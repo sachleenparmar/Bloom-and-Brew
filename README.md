@@ -15,5 +15,5 @@ Team 10 - co-C
 
 The game proposal document is available here:
 
-[View Game Proposal](doc\proposal.pdf)
+[View Game Proposal](.\doc\proposal.pdf)
 
