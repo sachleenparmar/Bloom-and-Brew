@@ -291,6 +291,34 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 	// action can be GLFW_PRESS GLFW_RELEASE GLFW_REPEAT
 	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
+	Motion& player_motion = registry.motions.get(player);
+	// Move salmon with WASD keys
+	// W and S move forward and backward, A and D turn left and right
+	if (key == GLFW_KEY_W || key == GLFW_KEY_UP) {
+		if (action == GLFW_PRESS)
+			player_motion.velocity.y -= 100.f;
+		else if (action == GLFW_RELEASE)
+			player_motion.velocity.y += 100.f;
+	}
+	else if (key == GLFW_KEY_S || key == GLFW_KEY_DOWN) {
+		if (action == GLFW_PRESS)
+			player_motion.velocity.y += 100.f;
+		else if (action == GLFW_RELEASE)
+			player_motion.velocity.y -= 100.f;
+	}
+	else if (key == GLFW_KEY_A || key == GLFW_KEY_LEFT) {
+		if (action == GLFW_PRESS)
+			player_motion.velocity.x -= 100.f;
+		else if (action == GLFW_RELEASE)
+			player_motion.velocity.x += 100.f;
+	}
+	else if (key == GLFW_KEY_D || key == GLFW_KEY_RIGHT) {
+		if (action == GLFW_PRESS)
+			player_motion.velocity.x += 100.f;
+		else if (action == GLFW_RELEASE)
+			player_motion.velocity.x -= 100.f;
+	}
+
 	// Resetting game
 	if (action == GLFW_RELEASE && key == GLFW_KEY_R) {
 		int w, h;
@@ -300,7 +328,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 	}
 
 	// Debugging
-	if (key == GLFW_KEY_D) {
+	if (key == GLFW_KEY_T) {
 		if (action == GLFW_RELEASE)
 			debugging.in_debug_mode = false;
 		else
