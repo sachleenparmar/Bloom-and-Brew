@@ -12,7 +12,7 @@ const float EEL_BB_WIDTH   = 0.6f * 300.f;	// 1001
 const float EEL_BB_HEIGHT  = 0.6f * 202.f;	// 870
 
 // the player
-Entity createSalmon(RenderSystem* renderer, vec2 pos);
+Entity createPlayer(RenderSystem* renderer, vec2 pos);
 
 // the prey
 Entity createFish(RenderSystem* renderer, vec2 position);
