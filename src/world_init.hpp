@@ -25,3 +25,16 @@ Entity createLine(vec2 position, vec2 size);
 
 // a egg
 // Entity createEgg(vec2 pos, vec2 size);
+
+
+// how big the garden (plantable area)
+const int garden_rows = 10;
+const int garden_columns = 10;
+const float ground_tile_size = 48.f;
+
+// create a grass tile
+Entity createGrassTile(vec2 position);
+
+// create a soil tile
+Entity createSoilTile(vec2 position, int row, int column);
+void createGarden();

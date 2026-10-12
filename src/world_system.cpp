@@ -14,11 +14,17 @@
 // const size_t EEL_SPAWN_DELAY_MS = 2000 * 3;
 // const size_t FISH_SPAWN_DELAY_MS = 5000 * 3;
 
+// // create the underwater world
+// WorldSystem::WorldSystem()
+// 	: points(0)
+// 	, next_eel_spawn(0.f)
+// 	, next_fish_spawn(0.f) {
+// 	// Seeding rng with random device
+// // 	rng = std::default_random_engine(std::random_device()());
+// }
+
 // create the underwater world
-WorldSystem::WorldSystem()
-	: points(0)
-	, next_eel_spawn(0.f)
-	, next_fish_spawn(0.f) {
+WorldSystem::WorldSystem() {
 	// Seeding rng with random device
 // 	rng = std::default_random_engine(std::random_device()());
 }
@@ -101,8 +107,8 @@ GLFWwindow* WorldSystem::create_window() {
 	}
 
 	background_music = Mix_LoadMUS(audio_path("music.wav").c_str());
-	// salmon_dead_sound = Mix_LoadWAV(audio_path("death_sound.wav").c_str());
-	// salmon_eat_sound = Mix_LoadWAV(audio_path("eat_sound.wav").c_str());
+	salmon_dead_sound = Mix_LoadWAV(audio_path("death_sound.wav").c_str());
+	salmon_eat_sound = Mix_LoadWAV(audio_path("eat_sound.wav").c_str());
 
 	if (background_music == nullptr || salmon_dead_sound == nullptr || salmon_eat_sound == nullptr) {
 		fprintf(stderr, "Failed to load sounds\n %s\n %s\n %s\n make sure the data directory is present",
@@ -217,6 +223,8 @@ void WorldSystem::restart_game() {
 	// Debugging for memory/component leaks
 	registry.list_all_components();
 
+	createGarden();
+
 	// create a new Salmon
 // 	player_salmon = createSalmon(renderer, { window_width_px/2, window_height_px - 200 });
 // 	registry.colors.insert(player_salmon, {1, 0.8f, 0.8f});
@@ -297,6 +305,13 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 		glfwGetWindowSize(window, &w, &h);
 
         restart_game();
+	}
+
+	// Pressing Escape to exit the game
+	// ESC key to exit
+	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
+		// printf("INFO: ESC key pressed, close window\n");
+		glfwSetWindowShouldClose(window, GLFW_TRUE);
 	}
 
 	// Debugging

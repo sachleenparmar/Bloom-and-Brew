@@ -38,8 +38,8 @@ bool RenderSystem::init(GLFWwindow* window_arg)
 	if (frame_buffer_width_px != window_width_px)
 	{
 		printf("WARNING: retina display! https://stackoverflow.com/questions/36672935/why-retina-screen-coordinate-value-is-twice-the-value-of-pixel-value\n");
-		printf("glfwGetFramebufferSize = %d,%d\n", frame_buffer_width_px, frame_buffer_height_px);
-		printf("window width_height = %d,%d\n", window_width_px, window_height_px);
+		// printf("glfwGetFramebufferSize = %d,%d\n", frame_buffer_width_px, frame_buffer_height_px);
+		// printf("window width_height = %d,%d\n", window_width_px, window_height_px);
 	}
 
 	// Hint: Ask your TA for how to setup pretty OpenGL error callbacks. 

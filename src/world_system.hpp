@@ -49,13 +49,13 @@ private:
 	GLFWwindow* window;
 
 	// Number of fish eaten by the salmon, displayed in the window title
-	unsigned int points;
+	// unsigned int points;
 
 	// Game state
 	RenderSystem* renderer;
-	float current_speed;
-	float next_eel_spawn;
-	float next_fish_spawn;
+	// float current_speed;
+	// float next_eel_spawn;
+	// float next_fish_spawn;
 	Entity player_salmon;
 
 	// music references
