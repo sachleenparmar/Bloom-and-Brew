@@ -6,19 +6,26 @@
 
 // These are hardcoded to the dimensions of the entity texture
 // BB = bounding box
-const float FISH_BB_WIDTH  = 0.6f * 165.f;
-const float FISH_BB_HEIGHT = 0.6f * 165.f;
-const float EEL_BB_WIDTH   = 0.6f * 300.f;	// 1001
-const float EEL_BB_HEIGHT  = 0.6f * 202.f;	// 870
+const float PLAYER_BB_WIDTH = 70.f;
+const float PLAYER_BB_HEIGHT = 220.f;
+const float FLOWER_BB_WIDTH = 46.f;
+const float FLOWER_BB_HEIGHT = 75.f;
+const float POTION_BB_WIDTH = 88.f;
+const float POTION_BB_HEIGHT = 128.f;
+const float ROCK_BB_WIDTH = 110.f;
+const float ROCK_BB_HEIGHT = 120.f;
 
 // the player
-Entity createPlayer(RenderSystem* renderer, vec2 pos);
+Entity createPlayer(RenderSystem *renderer, vec2 pos);
 
-// the prey
-Entity createFish(RenderSystem* renderer, vec2 position);
+// the flowers
+Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
 
-// the enemy
-Entity createEel(RenderSystem* renderer, vec2 position);
+// the potions
+Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
+
+// the rocks
+Entity createRock(RenderSystem *renderer, vec2 pos);
 
 // a red line for debugging purposes
 Entity createLine(vec2 position, vec2 size);
