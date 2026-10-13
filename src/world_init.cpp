@@ -77,29 +77,6 @@ Entity createLine(vec2 position, vec2 scale)
 	return entity;
 }
 
-// Entity createEgg(vec2 pos, vec2 size)
-// {
-// 	auto entity = Entity();
-
-// 	// Setting initial motion values
-// 	Motion& motion = registry.motions.emplace(entity);
-// 	motion.position = pos;
-// 	motion.angle = 0.f;
-// 	motion.velocity = { 0.f, 0.f };
-// 	motion.scale = size;
-
-// 	// create an empty component for our eggs
-// 	registry.deadlys.emplace(entity);
-// 	registry.renderRequests.insert(
-// 		entity, {
-// 			TEXTURE_ASSET_ID::TEXTURE_COUNT, // TEXTURE_COUNT indicates that no txture is needed
-// 			EFFECT_ASSET_ID::EGG,
-// 			GEOMETRY_BUFFER_ID::EGG
-// 		});
-
-// 	return entity;
-// }
-
 Entity createGrassTile(vec2 position)
 {
     Entity entity = Entity();
@@ -159,22 +136,12 @@ void createGarden()
 }
 
 /* Potion System */
-Entity createPotion(vec2 spawn_position)
-{
-    Entity entity = Entity();
-    Motion& motion = registry.motions.emplace(entity);
-    motion.position = spawn_position;
-    Potion& potion = registry.potions.emplace(entity);
-    potion.is_flying = false;
-
-    return entity;
-}
-
 Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
 	Entity e = createSprite(renderer, pos, {POTION_BB_WIDTH, POTION_BB_HEIGHT}, texture);
 	registry.potions.emplace(e);
 	registry.colliders.insert(e, {{POTION_BB_WIDTH, POTION_BB_HEIGHT}, {0.f, 8.f}});
-	registry.solids.emplace(e);
+	/* KNX : No need to add solid component into potion*/
+	// registry.solids.emplace(e);
 	return e;
 }

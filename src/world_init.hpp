@@ -21,9 +21,6 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos);
 // the flowers
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
 
-// the potions
-Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
-
 // the rocks
 Entity createRock(RenderSystem *renderer, vec2 pos);
 
@@ -48,4 +45,4 @@ void createGarden();
 
 /* Potion System */
 // Create a potion
-Entity createPotion(vec2 spawn_position);
+Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);

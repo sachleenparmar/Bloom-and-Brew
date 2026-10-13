@@ -229,9 +229,6 @@ void WorldSystem::restart_game()
 
 	createGarden();
 
-	/* M1 : Create a potion for testing potion trajectory calculation */
-	test_potion = createPotion(glm::vec2(624, 360));
-	potion->launchPotion(test_potion, glm::vec2(768, 504));
 
 	// create a new Player
 	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
@@ -240,7 +237,9 @@ void WorldSystem::restart_game()
 	createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_ORANGE);
 	createFlower(renderer, {450.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_YELLOW);
 
-	createPotion(renderer, {850.f, 200.f}, TEXTURE_ASSET_ID::POTION_BLUE);
+	/* M1 : Create a potion for testing potion trajectory calculation */
+	test_potion = createPotion(renderer, glm::vec2(624, 360), TEXTURE_ASSET_ID::POTION_BLUE);
+	potion->launchPotion(test_potion, glm::vec2(768, 504));
 	createPotion(renderer, {950.f, 200.f}, TEXTURE_ASSET_ID::POTION_ORANGE);
 	createPotion(renderer, {1050.f, 200.f}, TEXTURE_ASSET_ID::POTION_YELLOW);
 
