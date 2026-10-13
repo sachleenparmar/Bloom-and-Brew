@@ -57,6 +57,7 @@ private:
 	// float next_eel_spawn;
 	// float next_fish_spawn;
 	Entity player_salmon;
+	Entity test_potion;
 
 	// music references
 	Mix_Music* background_music = nullptr;

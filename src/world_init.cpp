@@ -192,3 +192,15 @@ void createGarden()
         }
     }
 }
+
+/* Potion System */
+Entity createPotion(vec2 spawn_position)
+{
+    Entity entity = Entity();
+    Motion& motion = registry.motions.emplace(entity);
+    motion.position = spawn_position;
+    Potion& potion = registry.potions.emplace(entity);
+    potion.is_flying = false;
+
+    return entity;
+}

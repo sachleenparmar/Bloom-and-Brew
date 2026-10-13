@@ -89,6 +89,9 @@ struct Mesh
 /* Potion System Components */
 struct Potion
 {
+	bool is_flying = false;
+
+	// Properties for trajectory calculation
 	vec2 start_pos = { 0 , 0 };		// Where the potion start its launching
 	float elapsed_seconds = 0.f;	// Flight elapsed time in seconds
 };

@@ -38,3 +38,7 @@ Entity createGrassTile(vec2 position);
 // create a soil tile
 Entity createSoilTile(vec2 position, int row, int column);
 void createGarden();
+
+/* Potion System */
+// Create a potion
+Entity createPotion(vec2 spawn_position);

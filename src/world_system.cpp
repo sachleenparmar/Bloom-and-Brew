@@ -225,6 +225,9 @@ void WorldSystem::restart_game() {
 
 	createGarden();
 
+	/* M1 : Create a potion for testing potion trajectory calculation */
+	test_potion = createPotion(glm::vec2(624, 360));
+
 	// create a new Salmon
 // 	player_salmon = createSalmon(renderer, { window_width_px/2, window_height_px - 200 });
 // 	registry.colors.insert(player_salmon, {1, 0.8f, 0.8f});
