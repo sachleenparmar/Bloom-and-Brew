@@ -86,6 +86,13 @@ struct Mesh
 	std::vector<uint16_t> vertex_indices;
 };
 
+/* Potion System Components */
+struct Potion
+{
+	vec2 start_pos = { 0 , 0 };		// Where the potion start its launching
+	float elapsed_seconds = 0.f;	// Flight elapsed time in seconds
+};
+
 /**
  * The following enumerators represent global identifiers refering to graphic
  * assets. For example TEXTURE_ASSET_ID are the identifiers of each texture
