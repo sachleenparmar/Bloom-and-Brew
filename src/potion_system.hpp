@@ -12,5 +12,5 @@ public:
     void launchPotion(Entity potion_entity, vec2 target_pos);
 private:
     const float FLIGHT_DURATION_SECONDS = 3.f;
-    const float GRAVITY = 9.8f;
+    const float GRAVITY = 70.f;
 };
