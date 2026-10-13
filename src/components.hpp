@@ -94,6 +94,7 @@ struct Potion
 	// Properties for trajectory calculation
 	vec2 start_pos = { 0 , 0 };		// Where the potion start its launching
 	float elapsed_seconds = 0.f;	// Flight elapsed time in seconds
+	float height = 0.f; 			// Height of potion while flying
 };
 
 /**
