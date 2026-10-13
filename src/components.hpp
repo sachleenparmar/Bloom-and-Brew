@@ -131,6 +131,31 @@ struct Mesh
  * enums there are, and as a default value to represent uninitialized fields.
  */
 
+enum class Element {
+    NEUTRAL,
+    FIRE,
+    ICE,
+    WATER,
+    LIGHTNING
+};
+
+struct GrassTile {};
+
+struct SoilTile {
+    int row = 0;
+    int column = 0;
+    Element element = Element::NEUTRAL;
+    bool plantable = true;
+};
+
+enum class RenderLayer {
+    BACKGROUND,
+    GROUND,
+    WORLD,
+    OVERLAY, //For later added objects
+    COUNT
+};
+
 enum class TEXTURE_ASSET_ID
 {
 	PLAYER = 0,
@@ -141,7 +166,9 @@ enum class TEXTURE_ASSET_ID
 	POTION_ORANGE = POTION_BLUE + 1,
 	POTION_YELLOW = POTION_ORANGE + 1,
 	ROCK = POTION_YELLOW + 1,
-	TEXTURE_COUNT = ROCK + 1
+	GRASS = ROCK + 1,
+	SOIL = GRASS + 1,
+	TEXTURE_COUNT = SOIL + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -172,4 +199,5 @@ struct RenderRequest
 	TEXTURE_ASSET_ID used_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
 	EFFECT_ASSET_ID used_effect = EFFECT_ASSET_ID::EFFECT_COUNT;
 	GEOMETRY_BUFFER_ID used_geometry = GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
+	RenderLayer layer = RenderLayer::WORLD;
 };

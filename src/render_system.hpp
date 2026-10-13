@@ -38,7 +38,9 @@ class RenderSystem
 		textures_path("potion_blue.png"),
 		textures_path("potion_orange.png"),
 		textures_path("potion_yellow.png"),
-		textures_path("rock.png")};
+		textures_path("rock.png"),
+		textures_path("grass.png"),
+		textures_path("soil.png")};
 
 	std::array<GLuint, effect_count> effects;
 	// Make sure these paths remain in sync with the associated enumerators.
