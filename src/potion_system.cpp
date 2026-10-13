@@ -29,10 +29,10 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
             motion.position = potion.start_pos + initial_velocity * potion.elapsed_seconds;
             potion.height = initial_velocity_z * potion.elapsed_seconds - 0.5f * GRAVITY * (potion.elapsed_seconds * potion.elapsed_seconds);
 
-            /* Debug log: Print elapsed flight time, ground position, and height */
-            std::cout << "Potion Flying: { Elapsed Time: " << potion.elapsed_seconds
-                << " s / Ground Position: (" << motion.position.x << ", " << motion.position.y
-                << ") / Height: " << potion.height << " }" << std::endl;
+            // /* Debug log: Print elapsed flight time, ground position, and height */
+            // std::cout << "Potion Flying: { Elapsed Time: " << potion.elapsed_seconds
+            //     << " s / Ground Position: (" << motion.position.x << ", " << motion.position.y
+            //     << ") / Height: " << potion.height << " }" << std::endl;
 
             // End flight and reset velocity and height upon landing
             if (potion.elapsed_seconds >= FLIGHT_DURATION_SECONDS){

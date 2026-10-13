@@ -12,7 +12,14 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	// specification for more info Incrementally updates transformation matrix,
 	// thus ORDER IS IMPORTANT
 	Transform transform;
-	transform.translate(motion.position);
+
+	/* Offset the potion sprite upward by its height without changing its ground position */
+	if(registry.potions.has(entity)){
+		Potion &potion = registry.potions.get(entity);
+		transform.translate(motion.position - glm::vec2(0, potion.height));
+	} else {
+		transform.translate(motion.position);
+	}
 	transform.scale(motion.scale);
 	// !!! TODO A1: add rotation to the chain of transformations, mind the order
 	// of transformations

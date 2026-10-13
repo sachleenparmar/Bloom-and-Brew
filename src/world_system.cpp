@@ -238,7 +238,7 @@ void WorldSystem::restart_game()
 	createFlower(renderer, {450.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_YELLOW);
 
 	/* M1 : Create a potion for testing potion trajectory calculation */
-	test_potion = createPotion(renderer, glm::vec2(624, 360), TEXTURE_ASSET_ID::POTION_BLUE);
+	test_potion = createPotion(renderer, registry.motions.get(player).position , TEXTURE_ASSET_ID::POTION_BLUE);
 	potion->launchPotion(test_potion, glm::vec2(768, 504));
 	createPotion(renderer, {950.f, 200.f}, TEXTURE_ASSET_ID::POTION_ORANGE);
 	createPotion(renderer, {1050.f, 200.f}, TEXTURE_ASSET_ID::POTION_YELLOW);
