@@ -7,27 +7,43 @@
 // Player component
 struct Player
 {
-
 };
 
 // anything that is deadly to the player
 struct Deadly
 {
-
 };
 
 // anything the player can eat
 struct Eatable
 {
+};
 
+struct Flower
+{
+};
+
+struct Rock
+{
+};
+
+struct Collider
+{
+	vec2 size = {0, 0};
+	vec2 offset = {0, 0};
+};
+
+struct Solid
+{
 };
 
 // All data relevant to the shape and motion of entities
-struct Motion {
-	vec2 position = { 0, 0 };
+struct Motion
+{
+	vec2 position = {0, 0};
 	float angle = 0;
-	vec2 velocity = { 0, 0 };
-	vec2 scale = { 10, 10 };
+	vec2 velocity = {0, 0};
+	vec2 scale = {10, 10};
 };
 
 // Stucture to store collision information
@@ -35,11 +51,12 @@ struct Collision
 {
 	// Note, the first object is stored in the ECS container.entities
 	Entity other; // the second object involved in the collision
-	Collision(Entity& other) { this->other = other; };
+	Collision(Entity &other) { this->other = other; };
 };
 
 // Data structure for toggling debug mode
-struct Debug {
+struct Debug
+{
 	bool in_debug_mode = 0;
 	bool in_freeze_mode = 0;
 };
@@ -80,8 +97,8 @@ struct TexturedVertex
 // Mesh datastructure for storing vertex and index buffers
 struct Mesh
 {
-	static bool loadFromOBJFile(std::string obj_path, std::vector<ColoredVertex>& out_vertices, std::vector<uint16_t>& out_vertex_indices, vec2& out_size);
-	vec2 original_size = {1,1};
+	static bool loadFromOBJFile(std::string obj_path, std::vector<ColoredVertex> &out_vertices, std::vector<uint16_t> &out_vertex_indices, vec2 &out_size);
+	vec2 original_size = {1, 1};
 	std::vector<ColoredVertex> vertices;
 	std::vector<uint16_t> vertex_indices;
 };
@@ -146,28 +163,38 @@ enum class RenderLayer {
     COUNT
 };
 
-enum class TEXTURE_ASSET_ID {
-	FISH = 0,
-	EEL = FISH + 1,
-	GRASS = EEL + 1,
+enum class TEXTURE_ASSET_ID
+{
+	PLAYER = 0,
+	GRASS = PLAYER + 1,
 	SOIL = GRASS + 1,
-	TEXTURE_COUNT = SOIL + 1
+	FLOWER_BLUE = SOIL + 1,
+	FLOWER_ORANGE = FLOWER_BLUE + 1,
+	FLOWER_YELLOW = FLOWER_ORANGE + 1,
+	POTION_BLUE = FLOWER_YELLOW + 1,
+	POTION_ORANGE = POTION_BLUE + 1,
+	POTION_YELLOW = POTION_ORANGE + 1,
+	ROCK = POTION_YELLOW + 1,
+	TEXTURE_COUNT = ROCK + 1
 };
+
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
-enum class EFFECT_ASSET_ID {
+enum class EFFECT_ASSET_ID
+{
 	COLOURED = 0,
 	EGG = COLOURED + 1,
-	SALMON = EGG + 1,
-	TEXTURED = SALMON + 1,
+	PLAYER = EGG + 1,
+	TEXTURED = PLAYER + 1,
 	WATER = TEXTURED + 1,
 	EFFECT_COUNT = WATER + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
 
-enum class GEOMETRY_BUFFER_ID {
-	SALMON = 0,
-	SPRITE = SALMON + 1,
+enum class GEOMETRY_BUFFER_ID
+{
+	PLAYER = 0,
+	SPRITE = PLAYER + 1,
 	EGG = SPRITE + 1,
 	DEBUG_LINE = EGG + 1,
 	SCREEN_TRIANGLE = DEBUG_LINE + 1,
@@ -175,10 +202,10 @@ enum class GEOMETRY_BUFFER_ID {
 };
 const int geometry_count = (int)GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
 
-struct RenderRequest {
+struct RenderRequest
+{
 	TEXTURE_ASSET_ID used_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
 	EFFECT_ASSET_ID used_effect = EFFECT_ASSET_ID::EFFECT_COUNT;
 	GEOMETRY_BUFFER_ID used_geometry = GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
 	RenderLayer layer = RenderLayer::WORLD;
 };
-

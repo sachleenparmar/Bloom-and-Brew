@@ -1,93 +1,60 @@
 #include "world_init.hpp"
 #include "tiny_ecs_registry.hpp"
 
-// Entity createSalmon(RenderSystem* renderer, vec2 pos)
-// {
-// 	auto entity = Entity();
+Entity createPlayer(RenderSystem *renderer, vec2 pos)
+{
+	auto entity = Entity();
 
-// 	// Store a reference to the potentially re-used mesh object
-// 	Mesh& mesh = renderer->getMesh(GEOMETRY_BUFFER_ID::SALMON);
-// 	registry.meshPtrs.emplace(entity, &mesh);
+	// Use the textured square sprite (person.png) instead of the salmon mesh
+	Mesh &mesh = renderer->getMesh(GEOMETRY_BUFFER_ID::SPRITE);
+	registry.meshPtrs.emplace(entity, &mesh);
 
-// 	// Setting initial motion values
-// 	Motion& motion = registry.motions.emplace(entity);
-// 	motion.position = pos;
-// 	motion.angle = 0.f;
-// 	motion.velocity = { 0.f, 0.f };
-// 	motion.scale = mesh.original_size * 300.f;
-// 	motion.scale.y *= -1; // point front to the right
+	// Setting initial motion values
+	Motion &motion = registry.motions.emplace(entity);
+	motion.position = pos;
+	motion.angle = 0.f;
+	motion.velocity = {0.f, 0.f};
+	motion.scale = {PLAYER_BB_WIDTH, PLAYER_BB_HEIGHT};
 
-// 	// create an empty Salmon component for our character
-// 	registry.players.emplace(entity);
-// 	registry.renderRequests.insert(
-// 		entity,
-// 		{ TEXTURE_ASSET_ID::TEXTURE_COUNT, // TEXTURE_COUNT indicates that no texture is needed
-// 			EFFECT_ASSET_ID::SALMON,
-// 			GEOMETRY_BUFFER_ID::SALMON });
+	// create an empty Player component for our character
+	registry.players.emplace(entity);
+	registry.renderRequests.insert(
+		entity,
+		{TEXTURE_ASSET_ID::PLAYER,
+		 EFFECT_ASSET_ID::TEXTURED,
+		 GEOMETRY_BUFFER_ID::SPRITE});
 
-// 	return entity;
-// }
+	registry.colliders.insert(entity, {{PLAYER_BB_WIDTH, PLAYER_BB_HEIGHT}, {0.f, 0.f}});
 
-// Entity createFish(RenderSystem* renderer, vec2 position)
-// {
-// 	// Reserve en entity
-// 	auto entity = Entity();
+	return entity;
+}
 
-// 	// Store a reference to the potentially re-used mesh object
-// 	Mesh& mesh = renderer->getMesh(GEOMETRY_BUFFER_ID::SPRITE);
-// 	registry.meshPtrs.emplace(entity, &mesh);
+static Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture)
+{
+	Entity e = Entity();
+	registry.meshPtrs.emplace(e, &renderer->getMesh(GEOMETRY_BUFFER_ID::SPRITE));
+	Motion &m = registry.motions.emplace(e);
+	m.position = pos;
+	m.scale = size;
+	registry.renderRequests.insert(e, {texture, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE});
+	return e;
+}
 
-// 	// Initialize the position, scale, and physics components
-// 	auto& motion = registry.motions.emplace(entity);
-// 	motion.angle = 0.f;
-// 	motion.velocity = { 0, 50 };
-// 	motion.position = position;
+Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
+{
+	Entity e = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture);
+	registry.flowers.emplace(e);
+	return e;
+}
 
-// 	// Setting initial values, scale is negative to make it face the opposite way
-// 	motion.scale = vec2({ -FISH_BB_WIDTH, FISH_BB_HEIGHT });
-
-// 	// Create an (empty) Bug component to be able to refer to all bug
-// 	registry.eatables.emplace(entity);
-// 	registry.renderRequests.insert(
-// 		entity,
-// 		{
-// 			TEXTURE_ASSET_ID::FISH,
-// 			EFFECT_ASSET_ID::TEXTURED,
-// 			GEOMETRY_BUFFER_ID::SPRITE
-// 		});
-
-// 	return entity;
-// }
-
-// Entity createEel(RenderSystem* renderer, vec2 position)
-// {
-// 	auto entity = Entity();
-
-// 	// Store a reference to the potentially re-used mesh object (the value is stored in the resource cache)
-// 	Mesh& mesh = renderer->getMesh(GEOMETRY_BUFFER_ID::SPRITE);
-// 	registry.meshPtrs.emplace(entity, &mesh);
-
-// 	// Initialize the motion
-// 	auto& motion = registry.motions.emplace(entity);
-// 	motion.angle = 0.f;
-// 	motion.velocity = { 0, 100.f };
-// 	motion.position = position;
-
-// 	// Setting initial values, scale is negative to make it face the opposite way
-// 	motion.scale = vec2({ -EEL_BB_WIDTH, EEL_BB_HEIGHT });
-
-// 	// create an empty Eel component to be able to refer to all eels
-// 	registry.deadlys.emplace(entity);
-// 	registry.renderRequests.insert(
-// 		entity,
-// 		{
-// 			TEXTURE_ASSET_ID::EEL,
-// 			EFFECT_ASSET_ID::TEXTURED,
-// 			GEOMETRY_BUFFER_ID::SPRITE
-// 		});
-
-// 	return entity;
-// }
+Entity createRock(RenderSystem *renderer, vec2 pos)
+{
+	Entity e = createSprite(renderer, pos, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, TEXTURE_ASSET_ID::ROCK);
+	registry.rocks.emplace(e);
+	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
+	registry.solids.emplace(e);
+	return e;
+}
 
 Entity createLine(vec2 position, vec2 scale)
 {
@@ -95,16 +62,14 @@ Entity createLine(vec2 position, vec2 scale)
 
 	// Store a reference to the potentially re-used mesh object (the value is stored in the resource cache)
 	registry.renderRequests.insert(
-		entity, {
-			TEXTURE_ASSET_ID::TEXTURE_COUNT,
-			EFFECT_ASSET_ID::EGG,
-			GEOMETRY_BUFFER_ID::DEBUG_LINE
-		});
+		entity, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+				 EFFECT_ASSET_ID::EGG,
+				 GEOMETRY_BUFFER_ID::DEBUG_LINE});
 
 	// Create motion
-	Motion& motion = registry.motions.emplace(entity);
+	Motion &motion = registry.motions.emplace(entity);
 	motion.angle = 0.f;
-	motion.velocity = { 0, 0 };
+	motion.velocity = {0, 0};
 	motion.position = position;
 	motion.scale = scale;
 
@@ -203,4 +168,13 @@ Entity createPotion(vec2 spawn_position)
     potion.is_flying = false;
 
     return entity;
+}
+
+Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
+{
+	Entity e = createSprite(renderer, pos, {POTION_BB_WIDTH, POTION_BB_HEIGHT}, texture);
+	registry.potions.emplace(e);
+	registry.colliders.insert(e, {{POTION_BB_WIDTH, POTION_BB_HEIGHT}, {0.f, 8.f}});
+	registry.solids.emplace(e);
+	return e;
 }

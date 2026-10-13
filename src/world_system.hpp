@@ -55,11 +55,12 @@ private:
 	// Game state
 	RenderSystem* renderer;
 	PotionSystem* potion;
-	// float current_speed;
-	// float next_eel_spawn;
-	// float next_fish_spawn;
 	Entity player_salmon;
 	Entity test_potion;
+	float current_speed;
+	float next_eel_spawn;
+	float next_fish_spawn;
+	Entity player;
 
 	// music references
 	Mix_Music* background_music = nullptr;
