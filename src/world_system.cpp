@@ -121,8 +121,9 @@ GLFWwindow* WorldSystem::create_window() {
 	return window;
 }
 
-void WorldSystem::init(RenderSystem* renderer_arg) {
+void WorldSystem::init(RenderSystem* renderer_arg, PotionSystem* potion_arg) {
 	this->renderer = renderer_arg;
+	this->potion = potion_arg;
 	// Playing background music indefinitely
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
@@ -227,6 +228,7 @@ void WorldSystem::restart_game() {
 
 	/* M1 : Create a potion for testing potion trajectory calculation */
 	test_potion = createPotion(glm::vec2(624, 360));
+	potion->launchPotion(test_potion, vec2(768, 504));
 
 	// create a new Salmon
 // 	player_salmon = createSalmon(renderer, { window_width_px/2, window_height_px - 200 });

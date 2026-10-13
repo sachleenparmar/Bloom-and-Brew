@@ -12,6 +12,7 @@
 #include <SDL_mixer.h>
 
 #include "render_system.hpp"
+#include "potion_system.hpp"
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
@@ -24,7 +25,7 @@ public:
 	GLFWwindow* create_window();
 
 	// starts the game
-	void init(RenderSystem* renderer);
+	void init(RenderSystem* renderer, PotionSystem* potion);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -53,6 +54,7 @@ private:
 
 	// Game state
 	RenderSystem* renderer;
+	PotionSystem* potion;
 	// float current_speed;
 	// float next_eel_spawn;
 	// float next_fish_spawn;

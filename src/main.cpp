@@ -9,6 +9,7 @@
 #include "physics_system.hpp"
 #include "render_system.hpp"
 #include "world_system.hpp"
+#include "potion_system.hpp"
 
 using Clock = std::chrono::high_resolution_clock;
 
@@ -19,6 +20,7 @@ int main()
 	WorldSystem world;
 	RenderSystem renderer;
 	PhysicsSystem physics;
+	PotionSystem potion;
 
 	// Initializing window
 	GLFWwindow* window = world.create_window();
@@ -31,7 +33,7 @@ int main()
 
 	// initialize the main systems
 	renderer.init(window);
-	world.init(&renderer);
+	world.init(&renderer, &potion);
 
 	// variable timestep loop
 	auto t = Clock::now();
@@ -47,6 +49,7 @@ int main()
 
 		world.step(elapsed_ms);
 		physics.step(elapsed_ms);
+		potion.step(elapsed_ms);
 		world.handle_collisions();
 
 		renderer.draw();

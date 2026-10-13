@@ -25,15 +25,25 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
             // Calculate ground position and height above the ground
             vec2 initial_velocity = motion.velocity;
 
-            float initial_velocity_z = 0.5 * GRAVITY * FLIGHT_DURATION_SECONDS;
+            float initial_velocity_z = 0.5f * GRAVITY * FLIGHT_DURATION_SECONDS;
             motion.position = potion.start_pos + initial_velocity * potion.elapsed_seconds;
-            potion.height = initial_velocity_z * potion.elapsed_seconds - 0.5 * GRAVITY * (potion.elapsed_seconds * potion.elapsed_seconds);
+            potion.height = initial_velocity_z * potion.elapsed_seconds - 0.5f * GRAVITY * (potion.elapsed_seconds * potion.elapsed_seconds);
+
+            /* Debug log: Print elapsed flight time, ground position, and height */
+            std::cout << "Potion Flying: { Elapsed Time: " << potion.elapsed_seconds
+                << " s / Ground Position: (" << motion.position.x << ", " << motion.position.y
+                << ") / Height: " << potion.height << " }" << std::endl;
 
             // End flight and reset velocity and height upon landing
             if (potion.elapsed_seconds >= FLIGHT_DURATION_SECONDS){
                 potion.is_flying = false;
                 motion.velocity = vec2(0, 0);
                 potion.height = 0.f;
+
+                /* Debug log: Print landing position, height, and flight status */
+                std::cout << "Potion Landed: { Ground Position: (" << motion.position.x << ", " << motion.position.y
+                    << ") / Height: " << potion.height
+                    << " / Is Flying: " << std::boolalpha << potion.is_flying << " }" << std::endl;
             }
         }
     }
@@ -51,5 +61,11 @@ void PotionSystem::launchPotion(Entity potion_entity, vec2 target_pos)
         potion.start_pos = motion.position;
         potion.elapsed_seconds = 0.f;
         motion.velocity = (target_pos - potion.start_pos) / FLIGHT_DURATION_SECONDS;
+
+        /* Debug log: Print launch position, target position, and initial ground velocity */
+        std::cout << "Potion Launched: { Start Position: (" << potion.start_pos.x << ", " << potion.start_pos.y
+            << ") / Target Position: (" << target_pos.x << ", " << target_pos.y
+            << ") / Ground Velocity: (" << motion.velocity.x << ", " << motion.velocity.y
+            << ") }" << std::endl;
     }
 }
