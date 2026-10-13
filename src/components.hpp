@@ -31,6 +31,16 @@ struct Rock
 {
 };
 
+struct Collider
+{
+	vec2 size = {0, 0};
+	vec2 offset = {0, 0};
+};
+
+struct Solid
+{
+};
+
 // All data relevant to the shape and motion of entities
 struct Motion
 {

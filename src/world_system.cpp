@@ -148,6 +148,22 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	while (registry.debugComponents.entities.size() > 0)
 		registry.remove_all_components_of(registry.debugComponents.entities.back());
 
+	// Draw collider outlines while T is held
+	if (debugging.in_debug_mode)
+	{
+		for (Entity e : registry.colliders.entities)
+		{
+			const Motion &m = registry.motions.get(e);
+			const Collider &c = registry.colliders.get(e);
+			vec2 ctr = m.position + c.offset;
+			float t = 3.f;												 // line thickness
+			createLine(ctr + vec2(0.f, -c.size.y / 2.f), {c.size.x, t}); // top
+			createLine(ctr + vec2(0.f, c.size.y / 2.f), {c.size.x, t});	 // bottom
+			createLine(ctr + vec2(-c.size.x / 2.f, 0.f), {t, c.size.y}); // left
+			createLine(ctr + vec2(c.size.x / 2.f, 0.f), {t, c.size.y});	 // right
+		}
+	}
+
 	// Removing out of screen entities
 	auto &motions_registry = registry.motions;
 

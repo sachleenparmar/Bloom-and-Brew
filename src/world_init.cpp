@@ -24,6 +24,8 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos)
 		 EFFECT_ASSET_ID::TEXTURED,
 		 GEOMETRY_BUFFER_ID::SPRITE});
 
+	registry.colliders.insert(entity, {{PLAYER_BB_WIDTH, PLAYER_BB_HEIGHT}, {0.f, 0.f}});
+
 	return entity;
 }
 
@@ -49,6 +51,8 @@ Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
 	Entity e = createSprite(renderer, pos, {POTION_BB_WIDTH, POTION_BB_HEIGHT}, texture);
 	registry.potions.emplace(e);
+	registry.colliders.insert(e, {{POTION_BB_WIDTH, POTION_BB_HEIGHT}, {0.f, 8.f}});
+	registry.solids.emplace(e);
 	return e;
 }
 
@@ -56,6 +60,8 @@ Entity createRock(RenderSystem *renderer, vec2 pos)
 {
 	Entity e = createSprite(renderer, pos, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, TEXTURE_ASSET_ID::ROCK);
 	registry.rocks.emplace(e);
+	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
+	registry.solids.emplace(e);
 	return e;
 }
 

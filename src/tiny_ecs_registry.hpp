@@ -26,6 +26,8 @@ public:
 	ComponentContainer<Flower> flowers;
 	ComponentContainer<Potion> potions;
 	ComponentContainer<Rock> rocks;
+	ComponentContainer<Collider> colliders;
+	ComponentContainer<Solid> solids;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -46,6 +48,8 @@ public:
 		registry_list.push_back(&flowers);
 		registry_list.push_back(&potions);
 		registry_list.push_back(&rocks);
+		registry_list.push_back(&colliders);
+		registry_list.push_back(&solids);
 	}
 
 	void clear_all_components()
