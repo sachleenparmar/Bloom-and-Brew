@@ -32,6 +32,7 @@ public:
 	ComponentContainer<Rock> rocks;
 	ComponentContainer<Collider> colliders;
 	ComponentContainer<Solid> solids;
+	ComponentContainer<SeedBag> seedBags;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -58,6 +59,7 @@ public:
 		registry_list.push_back(&rocks);
 		registry_list.push_back(&colliders);
 		registry_list.push_back(&solids);
+		registry_list.push_back(&seedBags);
 	}
 
 	void clear_all_components()

@@ -24,6 +24,9 @@ Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
 // the rocks
 Entity createRock(RenderSystem *renderer, vec2 pos);
 
+// the seed bag
+Entity createSeedBag(RenderSystem *renderer, vec2 pos);
+
 // a red line for debugging purposes
 Entity createLine(vec2 position, vec2 size);
 

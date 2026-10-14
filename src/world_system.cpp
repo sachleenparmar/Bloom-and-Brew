@@ -359,11 +359,22 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 					break;
 				}
 			}
-		} else {
+		} else if (!registry.seedBags.has(held_object)) {
 			/* M1: Put down held object 100.f next to player*/
 			placeHoldingObject(registry.motions.get(player).position + vec2(100.f, 0.f));
 		}
 	}
+
+
+	/* Press 1 to hold the seed bag */
+    if (action == GLFW_PRESS && key == GLFW_KEY_1) {
+		if (!is_holding_object) {
+			Entity seed_bag = createSeedBag(renderer, player_motion.position);
+			holdObject(seed_bag);
+
+		}
+    }
+
 
 	/* KNX : Do we still need this? */
 	// Control the current speed with `<` `>`
@@ -408,6 +419,11 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 void WorldSystem::on_mouse_button(int button, int action, int mod){
 
+    if (is_holding_object && (registry.seedBags.has(held_object) || registry.rocks.has(held_object))) {
+        return;
+	}
+
+
 	/* Potion Throwing */
 	Potion& potion = registry.potions.get(test_potion);
 	if(button == GLFW_MOUSE_BUTTON_LEFT){
@@ -437,6 +453,8 @@ void WorldSystem::holdObject(Entity object) {
     held_object = object;
 	is_holding_object = true;
     registry.solids.remove(object);
+
+	// std::cout << "Holding objec? " << is_holding_object << std::endl;
 }
 
 /* Place the holding object at position */

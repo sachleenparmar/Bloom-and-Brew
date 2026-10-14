@@ -27,6 +27,10 @@ struct Rock
 {
 };
 
+struct SeedBag
+{
+};
+
 struct Collider
 {
 	vec2 size = {0, 0};
@@ -175,7 +179,8 @@ enum class TEXTURE_ASSET_ID
 	POTION_ORANGE = POTION_BLUE + 1,
 	POTION_YELLOW = POTION_ORANGE + 1,
 	ROCK = POTION_YELLOW + 1,
-	TEXTURE_COUNT = ROCK + 1
+	SEED_BAG = ROCK + 1,
+	TEXTURE_COUNT = SEED_BAG + 1
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;

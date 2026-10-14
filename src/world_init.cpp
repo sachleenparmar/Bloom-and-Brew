@@ -47,6 +47,14 @@ Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 	return e;
 }
 
+/* Create a seed bag */
+Entity createSeedBag(RenderSystem *renderer, vec2 pos)
+{
+    Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG);
+    registry.seedBags.emplace(entity);
+    return entity;
+}
+
 Entity createRock(RenderSystem *renderer, vec2 pos)
 {
 	Entity e = createSprite(renderer, pos, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, TEXTURE_ASSET_ID::ROCK);
