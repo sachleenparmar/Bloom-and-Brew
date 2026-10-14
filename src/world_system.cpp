@@ -421,6 +421,8 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
 	mouse_pos = mouse_position;
 
+	vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
+
 	/* Snap the target position to the center of the selected garden tile */
 	float garden_w = garden_columns * ground_tile_size;
 	float garden_h = garden_rows * ground_tile_size;
@@ -429,8 +431,8 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
         (window_height_px - garden_h) / 2.f
     };
 
-	float local_x = mouse_pos.x - soil_origin.x;
-	float local_y = mouse_pos.y - soil_origin.y;
+	float local_x = mouse_world_pos.x - soil_origin.x;
+	float local_y = mouse_world_pos.y - soil_origin.y;
 	if (local_x >= 0 && local_x < garden_w && local_y >= 0 && local_y < garden_h){
 		is_in_garden = true;
 		int col = static_cast<int>(local_x/ground_tile_size);
