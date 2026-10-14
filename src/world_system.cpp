@@ -214,6 +214,24 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	// !!! TODO A1: update LightUp timers and remove if time drops below zero, similar to the death counter
 
+	for (Entity e: registry.pulses.entities){
+		Pulse &p = registry.pulses.get(e);
+		Motion &m = registry.motions.get(e);
+		if(p.active){
+			p.counter_ms += elapsed_ms_since_last_update;
+			if (p.counter_ms >= p.duration_ms){
+				p.counter_ms = 0;
+			}
+			float half = p.duration_ms/2;
+			float t = (p.counter_ms <half)? p.counter_ms /half : (p.duration_ms - p.counter_ms)/half;
+			m.scale = p.default_scale * mix(1.f,1.f +p.intensity,t);
+		}else {
+			p.counter_ms = 0.f;
+			m.scale = p.default_scale;
+		}
+		p.active = false;
+	}
+
 	return true;
 }
 
@@ -278,6 +296,10 @@ void WorldSystem::handle_collisions()
 		if (registry.players.has(entity))
 		{
 			// Player& player = registry.players.get(entity);
+
+			if (registry.pulses.has(entity_other)){
+				registry.pulses.get(entity_other).active = true;
+			}
 
 			// Checking Player - Deadly collisions
 			if (registry.deadlys.has(entity_other))

@@ -44,6 +44,9 @@ Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
 	Entity e = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture);
 	registry.flowers.emplace(e);
+	registry.colliders.insert(e, {{FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, {0.f, 0.f}});
+	Pulse& p = registry.pulses.emplace(e);
+	p.default_scale = {FLOWER_BB_WIDTH,FLOWER_BB_HEIGHT};
 	return e;
 }
 
