@@ -42,10 +42,14 @@ static Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_
 	return e;
 }
 
-Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
+Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_texture, TEXTURE_ASSET_ID mature_texture)
 {
-    Entity entity = createSprite(renderer, pos, {42.f, 42.f}, texture, RENDER_LAYER::WORLD);
-    registry.flowers.emplace(entity);
+    Entity entity = createSprite(renderer, pos, {42.f, 42.f}, sprout_texture, RENDER_LAYER::WORLD);
+    Flower& flower = registry.flowers.emplace(entity);
+
+	// flower growth timer
+	flower.growth_timer_ms = 2000.f;
+	flower.mature_texture = mature_texture;
     return entity;
 }
 
@@ -53,6 +57,7 @@ Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
 	Entity entity = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::WORLD);
 	registry.flowers.emplace(entity);
+
 	return entity;
 }
 

@@ -19,10 +19,6 @@ struct Eatable
 {
 };
 
-struct Flower
-{
-};
-
 struct Rock
 {
 };
@@ -216,4 +212,10 @@ struct RenderRequest
 	EFFECT_ASSET_ID used_effect = EFFECT_ASSET_ID::EFFECT_COUNT;
 	GEOMETRY_BUFFER_ID used_geometry = GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
 	RENDER_LAYER layer = RENDER_LAYER::WORLD;
+};
+
+struct Flower {
+	// flower advanced after 2 seconds
+	float growth_timer_ms = 0.f;
+	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
 };

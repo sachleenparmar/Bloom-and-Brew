@@ -186,8 +186,34 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			screen.darken_screen_factor = 0;
 			restart_game();
 			return true;
-		}
+		}	
 	}
+
+	int flower_before = registry.flowers.entities.size();
+
+	/* Keep track of all the flowers growth timer, after its growth timer expired, it will advanced to next stage */
+	for (Entity& flower: registry.flowers.entities) {
+		Flower& current_flower = registry.flowers.get(flower);
+
+		if(current_flower.growth_timer_ms <= 0) {
+			continue;
+		} else {
+			current_flower.growth_timer_ms -= elapsed_ms_since_last_update;
+
+			if (current_flower.growth_timer_ms < 0) { 
+				RenderRequest& render_request = registry.renderRequests.get(flower);
+
+				render_request.used_texture = current_flower.mature_texture;
+
+				Motion& flower_motion = registry.motions.get(flower);
+				flower_motion.scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
+
+				printFlowersNumber("Growth completed.", flower_before);
+			}
+		}
+
+	}
+
 
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
@@ -422,9 +448,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod){
 	/* seed planting -> sprouts */
     if (is_holding_object && registry.seedBags.has(held_object)) {
 
-		/* Testing: number of flowers before: 
-		size_t flowers_before = registry.flowers.entities.size();
-		*/
+		/* Testing: number of flowers before: */
+		// int flowers_before = registry.flowers.entities.size();
+		
 
         if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && is_in_garden) {
 
@@ -441,12 +467,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod){
 				for (Entity flower : registry.flowers.entities) {
 					if (registry.motions.get(flower).position == mouse_aiming_pos) {
 
-						/*
-						std::cout << "Planting blocked. Flowers before: " << flowers_before
-						<< ", after: " << registry.flowers.entities.size()
-						<< std::endl;
-						*/
-					
+						// printFlowersNumber("Planting blocked.", flowers_before);
+
 						return;
 					}
 				}
@@ -454,13 +476,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod){
                 registry.remove_all_components_of(held_object);
                 is_holding_object = false;
                 is_aiming = false;
-                createSprout(renderer, mouse_aiming_pos, TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS);
+                createSprout(renderer, mouse_aiming_pos, TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS, TEXTURE_ASSET_ID::FLOWER_BLUE);
 
-				/*
-				std::cout << "Planting completed. Flowers before: " << flowers_before
-				<< ", after: " << registry.flowers.entities.size()
-				<< std::endl;
-				*/
+				// printFlowersNumber("Planting Completed.", flowers_before);
 
                 break;
             }
@@ -527,4 +545,12 @@ void WorldSystem::update_Holding_Object_Position() {
     if (is_holding_object) {
 		registry.motions.get(held_object).position = registry.motions.get(player).position;
 	}
+}
+
+
+/* Debug: Check flowers numbers match with expected. */ 
+void WorldSystem::printFlowersNumber(std::string action, int flowers_before) {
+	std::cout << action << " Flowers before: " << flowers_before
+				<< ", after: " << registry.flowers.entities.size()
+				<< std::endl;
 }

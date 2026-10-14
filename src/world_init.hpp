@@ -22,7 +22,7 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos);
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
 
 // the sprouts
-Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
+Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_texture, TEXTURE_ASSET_ID mature_texture);
 
 // the rocks
 Entity createRock(RenderSystem *renderer, vec2 pos);
