@@ -283,17 +283,27 @@ void RenderSystem::draw()
 
 mat3 RenderSystem::createProjectionMatrix()
 {
-	// Fake projection matrix, scales with respect to window coordinates
-	float left = 0.f;
-	float top = 0.f;
+	if (registry.players.entities.size() > 0) {
+		Entity player = registry.players.entities[0];
+		camera_position = registry.motions.get(player).position;
+	}
 
-	gl_has_errors();
-	float right = (float) window_width_px;
-	float bottom = (float) window_height_px;
+	// Fake projection matrix, scales with respect to window coordinates
+	float left = camera_position.x - window_width_px / 2.f;
+    float right = camera_position.x + window_width_px / 2.f;
+    float top = camera_position.y - window_height_px / 2.f;
+    float bottom = camera_position.y + window_height_px / 2.f;
 
 	float sx = 2.f / (right - left);
 	float sy = 2.f / (top - bottom);
 	float tx = -(right + left) / (right - left);
 	float ty = -(top + bottom) / (top - bottom);
 	return {{sx, 0.f, 0.f}, {0.f, sy, 0.f}, {tx, ty, 1.f}};
+}
+
+// switch from screen coordinates to world coordinates, where the camera is centered on the player
+vec2 RenderSystem::screenToWorld(vec2 screen_position) const 
+{
+	return camera_position + screen_position 
+		- vec2(window_width_px / 2.f, window_height_px / 2.f);
 }

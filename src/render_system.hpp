@@ -87,6 +87,8 @@ public:
 
 	mat3 createProjectionMatrix();
 
+	vec2 screenToWorld(vec2 screen_position) const;
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const mat3 &projection);
@@ -101,6 +103,8 @@ private:
 	GLuint off_screen_render_buffer_depth;
 
 	Entity screen_state_entity;
+
+	vec2 camera_position = {0.f, 0.f};
 };
 
 bool loadEffectFromFile(
