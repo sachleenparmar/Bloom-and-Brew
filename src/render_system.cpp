@@ -223,6 +223,11 @@ void RenderSystem::draw()
 				continue;
 			if (!registry.motions.has(entity))
 				continue;
+			if (registry.potions.has(entity)){
+				Potion& potion = registry.potions.get(entity);
+				if (!potion.is_flying)
+					continue;
+			}
 			// Note, its not very efficient to access elements indirectly via the entity
 			// albeit iterating through all Sprites in sequence. A good point to optimize
 			drawTexturedMesh(entity, projection_2D);

@@ -9,37 +9,15 @@
 #include "physics_system.hpp"
 #include <iostream>
 
-// Game configuration
-// const size_t MAX_NUM_EELS = 15;
-// const size_t MAX_NUM_FISH = 5;
-// const size_t EEL_SPAWN_DELAY_MS = 2000 * 3;
-// const size_t FISH_SPAWN_DELAY_MS = 5000 * 3;
-
-// // create the underwater world
-// WorldSystem::WorldSystem()
-// 	: points(0)
-// 	, next_eel_spawn(0.f)
-// 	, next_fish_spawn(0.f) {
-// 	// Seeding rng with random device
-// // 	rng = std::default_random_engine(std::random_device()());
-// }
-
 // create the underwater world
 WorldSystem::WorldSystem() {
-	// Seeding rng with random device
-// 	rng = std::default_random_engine(std::random_device()());
 }
 
 WorldSystem::~WorldSystem()
 {
-
 	// destroy music components
 	if (background_music != nullptr)
 		Mix_FreeMusic(background_music);
-// 	if (salmon_dead_sound != nullptr)
-// 		Mix_FreeChunk(salmon_dead_sound);
-// 	if (salmon_eat_sound != nullptr)
-// 		Mix_FreeChunk(salmon_eat_sound);
 
 	Mix_CloseAudio();
 
@@ -382,6 +360,7 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
 	mouse_pos = mouse_position;
 
+	/* Snap the target position to the center of the selected garden tile */
 	float garden_w = garden_columns * ground_tile_size;
 	float garden_h = garden_rows * ground_tile_size;
 	vec2 soil_origin = {
