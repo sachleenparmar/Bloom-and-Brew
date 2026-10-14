@@ -9,6 +9,8 @@
 #include "physics_system.hpp"
 #include <iostream>
 
+const size_t MAX_RAIN_DROPS = 250;
+
 // create the underwater world
 WorldSystem::WorldSystem() {
 }
@@ -18,7 +20,6 @@ WorldSystem::~WorldSystem()
 	// destroy music components
 	if (background_music != nullptr)
 		Mix_FreeMusic(background_music);
-
 	Mix_CloseAudio();
 
 	// Destroy all created components
@@ -65,7 +66,8 @@ GLFWwindow *WorldSystem::create_window()
 
 	// Create the main window (for rendering, keyboard, and mouse input)
 	window = glfwCreateWindow(window_width_px, window_height_px, "Bloom & Brew", nullptr, nullptr);
-	if (window == nullptr) {
+	if (window == nullptr)
+	{
 		fprintf(stderr, "Failed to glfwCreateWindow");
 		return nullptr;
 	}
@@ -218,6 +220,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
 
+	update_rain();
+
 	return true;
 }
 
@@ -260,55 +264,83 @@ void WorldSystem::restart_game()
 	is_aiming = false;
 	is_in_garden = false;
 
-	createPotion(renderer, {950.f, 200.f}, TEXTURE_ASSET_ID::POTION_ORANGE);
-	createPotion(renderer, {1050.f, 200.f}, TEXTURE_ASSET_ID::POTION_YELLOW);
+	/* M1 : Use only blue potion for m1 */
+	// createPotion(renderer, {950.f, 200.f}, TEXTURE_ASSET_ID::POTION_ORANGE);
+	// createPotion(renderer, {1050.f, 200.f}, TEXTURE_ASSET_ID::POTION_YELLOW);
 
 	createRock(renderer, {640.f, 400.f});
+}
+
+// One drop at a random x, with random speed and length so the rain looks natural
+void WorldSystem::spawn_rain_drop(float y)
+{
+	float x = uniform_dist(rng) * window_width_px;
+	float speed = 500.f + uniform_dist(rng) * 300.f; // px per second
+	float length = 12.f + uniform_dist(rng) * 12.f;
+	createRainDrop({x, y}, {0.f, speed}, {2.f, length});
+}
+
+void WorldSystem::update_rain()
+{
+
+	for (int i = (int)registry.rainDrops.entities.size() - 1; i >= 0; --i)
+	{
+		Entity e = registry.rainDrops.entities[i];
+		Motion &m = registry.motions.get(e);
+		if (m.position.y - m.scale.y / 2.f > window_height_px)
+		{
+			if (is_raining)
+				m.position = {uniform_dist(rng) * window_width_px, -uniform_dist(rng) * 50.f};
+			else
+				registry.remove_all_components_of(e);
+		}
+	}
+
+	if (is_raining)
+	{
+		while (registry.rainDrops.size() < MAX_RAIN_DROPS)
+			spawn_rain_drop(-uniform_dist(rng) * window_height_px);
+	}
 }
 
 // Compute collisions between entities
 void WorldSystem::handle_collisions()
 {
-	/* KNX : Do we still need this? */
-	// Loop over all collisions detected by the physics system
-	auto &collisionsRegistry = registry.collisions;
-	for (uint i = 0; i < collisionsRegistry.components.size(); i++)
-	{
-		// The entity and its collider
-		Entity entity = collisionsRegistry.entities[i];
-		Entity entity_other = collisionsRegistry.components[i].other;
+	// 	// Loop over all collisions detected by the physics system
+	// 	auto& collisionsRegistry = registry.collisions;
+	// 	for (uint i = 0; i < collisionsRegistry.components.size(); i++) {
+	//		// The entity and its collider
+	// 		Entity entity = collisionsRegistry.entities[i];
+	// 		Entity entity_other = collisionsRegistry.components[i].other;
 
-		// for now, we are only interested in collisions that involve the player
-		if (registry.players.has(entity))
-		{
-			// Player& player = registry.players.get(entity);
+	//		// for now, we are only interested in collisions that involve the salmon
+	// 		if (registry.players.has(entity)) {
+	//			//Player& player = registry.players.get(entity);
 
-			// Checking Player - Deadly collisions
-			if (registry.deadlys.has(entity_other))
-			{
-				// initiate death unless already dying
-				if (!registry.deathTimers.has(entity))
-				{
-					// Scream, reset timer, and make the player sink
-					registry.deathTimers.emplace(entity);
-					Mix_PlayChannel(-1, salmon_dead_sound, 0);
+	//			// Checking Player - Deadly collisions
+	// 			if (registry.deadlys.has(entity_other)) {
+	//				// initiate death unless already dying
+	// 				if (!registry.deathTimers.has(entity)) {
+	//					// Scream, reset timer, and make the salmon sink
+	// 					registry.deathTimers.emplace(entity);
+	// 					Mix_PlayChannel(-1, salmon_dead_sound, 0);
 
-					// !!! TODO A1: change the salmon's orientation and color on death
-				}
-			}
-			// Checking Player - Eatable collisions
-			else if (registry.eatables.has(entity_other))
-			{
-				if (!registry.deathTimers.has(entity))
-				{
-					// chew, count points, and set the LightUp timer
-					registry.remove_all_components_of(entity_other);
-					Mix_PlayChannel(-1, salmon_eat_sound, 0);
-					// ++points;
-				}
-			}
-		}
-	}
+	//					// !!! TODO A1: change the salmon's orientation and color on death
+	// 				}
+	// 			}
+	//			// Checking Player - Eatable collisions
+	// else if (registry.eatables.has(entity_other)) {
+	// 	if (!registry.deathTimers.has(entity)) {
+	// 		// chew, count points, and set the LightUp timer
+	// 					registry.remove_all_components_of(entity_other);
+	// 					Mix_PlayChannel(-1, salmon_eat_sound, 0);
+	// 					++points;
+
+	// !!! TODO A1: create a new struct called LightUp in components.hpp and add an instance to the salmon entity by modifying the ECS registry
+	// 				}
+	// 			}
+	// 		}
+	// 	}
 
 	// Remove all collisions from this simulation step
 	registry.collisions.clear();
@@ -440,6 +472,29 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		}
 	}
 
+	if (action == GLFW_RELEASE && key == GLFW_KEY_Y)
+	{
+		is_raining = !is_raining;
+		printf("Rain %s\n", is_raining ? "on" : "off");
+	}
+
+	// Pressing Escape to exit the game
+	// ESC key to exit
+	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
+	{
+		// printf("INFO: ESC key pressed, close window\n");
+		glfwSetWindowShouldClose(window, GLFW_TRUE);
+	}
+
+
+
+	// Debugging
+	// 	if (key == GLFW_KEY_D) {
+	// 		if (action == GLFW_RELEASE)
+	// 			debugging.in_debug_mode = false;
+	// 		else
+	// 			debugging.in_debug_mode = true;
+	// 	}
 
 	/* Press 1 to hold the seed bag */
     if (action == GLFW_PRESS && key == GLFW_KEY_1) {
@@ -453,17 +508,15 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 	/* KNX : Do we still need this? */
 	// Control the current speed with `<` `>`
-	if (action == GLFW_RELEASE && (mod & GLFW_MOD_SHIFT) && key == GLFW_KEY_COMMA)
-	{
-		current_speed -= 0.1f;
-		printf("Current speed = %f\n", current_speed);
-	}
-	if (action == GLFW_RELEASE && (mod & GLFW_MOD_SHIFT) && key == GLFW_KEY_PERIOD)
-	{
-		current_speed += 0.1f;
-		printf("Current speed = %f\n", current_speed);
-	}
-	current_speed = fmax(0.f, current_speed);
+	// 	if (action == GLFW_RELEASE && (mod & GLFW_MOD_SHIFT) && key == GLFW_KEY_COMMA) {
+	// 		current_speed -= 0.1f;
+	// 		printf("Current speed = %f\n", current_speed);
+	// 	}
+	// 	if (action == GLFW_RELEASE && (mod & GLFW_MOD_SHIFT) && key == GLFW_KEY_PERIOD) {
+	// 		current_speed += 0.1f;
+	// 		printf("Current speed = %f\n", current_speed);
+	// 	}
+	// 	current_speed = fmax(0.f, current_speed);
 }
 
 void WorldSystem::on_mouse_move(vec2 mouse_position)

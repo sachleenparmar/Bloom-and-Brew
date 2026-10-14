@@ -23,7 +23,7 @@ public:
 	WorldSystem();
 
 	// Creates a window
-	GLFWwindow* create_window();
+	GLFWwindow *create_window();
 
 	// starts the game
 	void init(RenderSystem* renderer_arg, PotionSystem* potion_arg, PhysicsSystem* physics_arg);
@@ -38,7 +38,8 @@ public:
 	void handle_collisions();
 
 	// Should the game be over ?
-	bool is_over()const;
+	bool is_over() const;
+
 private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
@@ -61,16 +62,21 @@ private:
 	// restart level
 	void restart_game();
 
+	// rain stuff
+	void update_rain();
+	void spawn_rain_drop(float y);
+	bool is_raining = true;
+
 	// OpenGL window handle
-	GLFWwindow* window;
+	GLFWwindow *window;
 
 	// Number of fish eaten by the salmon, displayed in the window title
 	// unsigned int points;
 
 	// Game state
 	RenderSystem* renderer;
-	Entity player_salmon;
-	float current_speed;
+	// Entity player_salmon;
+	// float current_speed;
 	Entity player;
 
 	// Potion State
@@ -80,12 +86,13 @@ private:
 	bool is_in_garden = false;
 
 	// music references
-	Mix_Music* background_music = nullptr;
-	Mix_Chunk* salmon_dead_sound;
-	Mix_Chunk* salmon_eat_sound;
+	Mix_Music *background_music = nullptr;
+	Mix_Chunk *salmon_dead_sound;
+	Mix_Chunk *salmon_eat_sound;
 
 	// C++ random number generator
 	std::default_random_engine rng;
+	std::uniform_real_distribution<float> uniform_dist; // number between 0..1
 	
 	//Debug helper flower size: 
 	void printFlowersNumber(std::string action, int flowers_before);

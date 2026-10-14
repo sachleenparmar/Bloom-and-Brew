@@ -99,12 +99,30 @@ Entity createLine(vec2 position, vec2 scale)
 	return entity;
 }
 
+Entity createRainDrop(vec2 pos, vec2 velocity, vec2 size)
+{
+	Entity e = Entity();
+
+	Motion &m = registry.motions.emplace(e);
+	m.position = pos;
+	m.velocity = velocity;
+	m.scale = size;
+
+	registry.rainDrops.emplace(e);
+	registry.colors.insert(e, {0.6f, 0.75f, 1.f});
+	registry.renderRequests.insert(e, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+									   EFFECT_ASSET_ID::EGG,
+									   GEOMETRY_BUFFER_ID::RAIN_DROP,
+									   RENDER_LAYER::OVERLAY});
+	return e;
+}
+
 Entity createGrassTile(vec2 position)
 {
-    Entity entity = Entity();
-    Motion& motion = registry.motions.emplace(entity);
-    motion.position = position;
-    motion.scale = vec2(ground_tile_size);
+	Entity entity = Entity();
+	Motion &motion = registry.motions.emplace(entity);
+	motion.position = position;
+	motion.scale = vec2(ground_tile_size);
 
     registry.grassTiles.emplace(entity);
     registry.renderRequests.insert(entity, {
@@ -118,10 +136,10 @@ Entity createGrassTile(vec2 position)
 
 Entity createSoilTile(vec2 position, int row, int column)
 {
-    Entity entity = Entity();
-    Motion& motion = registry.motions.emplace(entity);
-    motion.position = position;
-    motion.scale = vec2(ground_tile_size);
+	Entity entity = Entity();
+	Motion &motion = registry.motions.emplace(entity);
+	motion.position = position;
+	motion.scale = vec2(ground_tile_size);
 
     registry.soilTiles.insert(entity, {row, column, Element::NEUTRAL});
     registry.renderRequests.insert(entity, {
@@ -135,26 +153,28 @@ Entity createSoilTile(vec2 position, int row, int column)
 
 void createGarden()
 {
-    vec2 soil_origin = {
-        (window_width_px - garden_columns * ground_tile_size) / 2.f,
-        (window_height_px - garden_rows * ground_tile_size) / 2.f
-    };
-    for (float y = 0.f; y < window_height_px; y += ground_tile_size) {
-        for (float x = 0.f; x < window_width_px; x += ground_tile_size) {
-            createGrassTile({x + ground_tile_size / 2.f,
-                             y + ground_tile_size / 2.f});
-        }
-    }
+	vec2 soil_origin = {
+		(window_width_px - garden_columns * ground_tile_size) / 2.f,
+		(window_height_px - garden_rows * ground_tile_size) / 2.f};
+	for (float y = 0.f; y < window_height_px; y += ground_tile_size)
+	{
+		for (float x = 0.f; x < window_width_px; x += ground_tile_size)
+		{
+			createGrassTile({x + ground_tile_size / 2.f,
+							 y + ground_tile_size / 2.f});
+		}
+	}
 
-    for (int row = 0; row < garden_rows; ++row) {
-        for (int column = 0; column < garden_columns; ++column) {
-            vec2 position = soil_origin + vec2(
-                (column + 0.5f) * ground_tile_size,
-                (row + 0.5f) * ground_tile_size
-            );
-            createSoilTile(position, row, column);
-        }
-    }
+	for (int row = 0; row < garden_rows; ++row)
+	{
+		for (int column = 0; column < garden_columns; ++column)
+		{
+			vec2 position = soil_origin + vec2(
+											  (column + 0.5f) * ground_tile_size,
+											  (row + 0.5f) * ground_tile_size);
+			createSoilTile(position, row, column);
+		}
+	}
 }
 
 /* Potion System */
