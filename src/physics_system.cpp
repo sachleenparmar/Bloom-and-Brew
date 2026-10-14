@@ -93,6 +93,16 @@ void clamp_player_to_window()
 	}
 }
 
+bool PhysicsSystem::isWithinInteractionRange(Entity player_entity, Entity object_entity)
+{
+	AABB p = get_aabb(player_entity);
+	AABB obj = get_aabb(object_entity);
+	obj.min -= 24;
+	obj.max += 24;
+
+	return overlaps(p, obj);
+}
+
 void PhysicsSystem::step(float elapsed_ms)
 {
 	// Move fish based on how much time has passed, this is to (partially) avoid

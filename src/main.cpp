@@ -33,7 +33,7 @@ int main()
 
 	// initialize the main systems
 	renderer.init(window);
-	world.init(&renderer, &potion);
+	world.init(&renderer, &potion, &physics);
 
 	// variable timestep loop
 	auto t = Clock::now();

@@ -113,9 +113,10 @@ GLFWwindow *WorldSystem::create_window()
 	return window;
 }
 
-void WorldSystem::init(RenderSystem* renderer_arg, PotionSystem* potion_arg) {
+void WorldSystem::init(RenderSystem* renderer_arg, PotionSystem* potion_arg, PhysicsSystem* physics_arg){
 	this->renderer = renderer_arg;
 	this->potion_system = potion_arg;
+	this->physics_system = physics_arg;
 	// Playing background music indefinitely
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
@@ -188,6 +189,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		}
 	}
 
+	/* M1: Held object follows player */
+	if(is_holding_object){
+		registry.motions.get(held_object).position = registry.motions.get(player).position;
+	}
+
 	return true;
 }
 
@@ -211,6 +217,7 @@ void WorldSystem::restart_game()
 
 	// create a new Player
 	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
+	is_holding_object = false;
 
 	createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
 	createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_ORANGE);
@@ -339,6 +346,29 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			debugging.in_debug_mode = false;
 		else
 			debugging.in_debug_mode = true;
+	}
+
+	// Pick up & Put down
+	if (action == GLFW_PRESS && key == GLFW_KEY_E)
+	{
+		if (!is_holding_object){
+			/* M1: Only able to pick up and put down rocks */
+			auto &rocks_registry = registry.rocks;
+			for (uint i = 0; i < rocks_registry.components.size(); i++){
+				Entity& obj = rocks_registry.entities[i];
+				if (physics_system->isWithinInteractionRange(player, obj)){
+					held_object = obj;
+					is_holding_object = true;
+					registry.solids.remove(obj);
+					break;
+				}
+			}
+		} else {
+			is_holding_object = false;
+			/* M1: Put down held object 100.f next to player*/
+			registry.motions.get(held_object).position = registry.motions.get(player).position + vec2(100.f, 0.f);
+			registry.solids.emplace(held_object);
+		}
 	}
 
 	/* KNX : Do we still need this? */

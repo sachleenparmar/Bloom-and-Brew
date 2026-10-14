@@ -13,6 +13,7 @@
 
 #include "render_system.hpp"
 #include "potion_system.hpp"
+#include "physics_system.hpp"
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
@@ -25,7 +26,7 @@ public:
 	GLFWwindow* create_window();
 
 	// starts the game
-	void init(RenderSystem* renderer, PotionSystem* potion);
+	void init(RenderSystem* renderer_arg, PotionSystem* potion_arg, PhysicsSystem* physics_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -43,8 +44,15 @@ private:
 	void on_key(int key, int, int action, int mod);
 	void on_mouse_move(vec2 pos);
 	void on_mouse_button(int button, int action, int mod);
+
+	// Keep Mouse Position
 	vec2 mouse_pos;
 	vec2 mouse_aiming_pos;
+
+	// Holding state
+	PhysicsSystem* physics_system;
+	bool is_holding_object = false;
+	Entity held_object;
 
 	// restart level
 	void restart_game();
