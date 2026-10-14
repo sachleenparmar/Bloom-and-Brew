@@ -190,9 +190,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	}
 
 	/* M1: Held object follows player */
-	if(is_holding_object){
-		registry.motions.get(held_object).position = registry.motions.get(player).position;
-	}
+	update_Holding_Object_Position();
 
 	return true;
 }
@@ -357,17 +355,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			for (uint i = 0; i < rocks_registry.components.size(); i++){
 				Entity& obj = rocks_registry.entities[i];
 				if (physics_system->isWithinInteractionRange(player, obj)){
-					held_object = obj;
-					is_holding_object = true;
-					registry.solids.remove(obj);
+					holdObject(obj);
 					break;
 				}
 			}
 		} else {
-			is_holding_object = false;
 			/* M1: Put down held object 100.f next to player*/
-			registry.motions.get(held_object).position = registry.motions.get(player).position + vec2(100.f, 0.f);
-			registry.solids.emplace(held_object);
+			placeHoldingObject(registry.motions.get(player).position + vec2(100.f, 0.f));
 		}
 	}
 
@@ -431,5 +425,35 @@ void WorldSystem::on_mouse_button(int button, int action, int mod){
 		}
 
 		if (action == GLFW_RELEASE) is_aiming = false;
+	}
+}
+
+/* */
+void WorldSystem::holdObject(Entity object) {
+    if (is_holding_object || !registry.motions.has(object)) {
+		return;
+	}
+
+    held_object = object;
+	is_holding_object = true;
+    registry.solids.remove(object);
+}
+
+/* Place the holding object at position */
+void WorldSystem::placeHoldingObject(vec2 position) {
+    if (!is_holding_object) {
+		return;
+	}
+
+    registry.motions.get(held_object).position = position;
+    registry.solids.emplace(held_object);
+    is_holding_object = false;
+}
+
+
+/* Held object will follow players position */
+void WorldSystem::update_Holding_Object_Position() {
+    if (is_holding_object) {
+		registry.motions.get(held_object).position = registry.motions.get(player).position;
 	}
 }

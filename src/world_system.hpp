@@ -54,6 +54,10 @@ private:
 	bool is_holding_object = false;
 	Entity held_object;
 
+	void holdObject(Entity object);
+	void placeHoldingObject(vec2 position);
+	void update_Holding_Object_Position();
+
 	// restart level
 	void restart_game();
 
