@@ -19,15 +19,11 @@ struct Eatable
 {
 };
 
-struct Flower
-{
-};
-
-struct Potion
-{
-};
-
 struct Rock
+{
+};
+
+struct SeedBag
 {
 };
 
@@ -121,6 +117,17 @@ struct Mesh
 	std::vector<uint16_t> vertex_indices;
 };
 
+/* Potion System Components */
+struct Potion
+{
+	bool is_flying = false;
+
+	// Properties for trajectory calculation
+	vec2 start_pos = { 0 , 0 };		// Where the potion start its launching
+	float elapsed_seconds = 0.f;	// Flight elapsed time in seconds
+	float height = 0.f; 			// Height of potion while flying
+};
+
 /**
  * The following enumerators represent global identifiers refering to graphic
  * assets. For example TEXTURE_ASSET_ID are the identifiers of each texture
@@ -145,18 +152,49 @@ struct Mesh
  * enums there are, and as a default value to represent uninitialized fields.
  */
 
+enum class Element {
+    NEUTRAL,
+    FIRE,
+    ICE,
+    WATER,
+    LIGHTNING
+};
+
+struct GrassTile {};
+
+struct SoilTile {
+    int row = 0;
+    int column = 0;
+    Element element = Element::NEUTRAL;
+    bool plantable = true;
+};
+
+enum class RENDER_LAYER {
+    BACKGROUND,
+    GROUND,
+    WORLD,
+	PLAYER,
+    OVERLAY, //For later added objects
+    COUNT
+};
+
 enum class TEXTURE_ASSET_ID
 {
 	PLAYER = 0,
-	FLOWER_BLUE = PLAYER + 1,
+	GRASS = PLAYER + 1,
+	SOIL = GRASS + 1,
+	FLOWER_BLUE = SOIL + 1,
 	FLOWER_ORANGE = FLOWER_BLUE + 1,
 	FLOWER_YELLOW = FLOWER_ORANGE + 1,
 	POTION_BLUE = FLOWER_YELLOW + 1,
 	POTION_ORANGE = POTION_BLUE + 1,
 	POTION_YELLOW = POTION_ORANGE + 1,
 	ROCK = POTION_YELLOW + 1,
-	TEXTURE_COUNT = ROCK + 1
+	SEED_BAG = ROCK + 1,
+	FLOWER_BLUE_SPROUTS = SEED_BAG + 1,
+	TEXTURE_COUNT = FLOWER_BLUE_SPROUTS + 1
 };
+
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
 enum class EFFECT_ASSET_ID
@@ -165,7 +203,8 @@ enum class EFFECT_ASSET_ID
 	EGG = COLOURED + 1,
 	PLAYER = EGG + 1,
 	TEXTURED = PLAYER + 1,
-	WATER = TEXTURED + 1,
+	SOIL = TEXTURED + 1,
+	WATER = SOIL + 1,
 	EFFECT_COUNT = WATER + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
@@ -186,4 +225,11 @@ struct RenderRequest
 	TEXTURE_ASSET_ID used_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
 	EFFECT_ASSET_ID used_effect = EFFECT_ASSET_ID::EFFECT_COUNT;
 	GEOMETRY_BUFFER_ID used_geometry = GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
+	RENDER_LAYER layer = RENDER_LAYER::WORLD;
+};
+
+struct Flower {
+	// flower advanced after 2 seconds
+	float growth_timer_ms = 0.f;
+	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
 };

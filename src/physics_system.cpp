@@ -93,6 +93,16 @@ void clamp_player_to_world()
 	}
 }
 
+bool PhysicsSystem::isWithinInteractionRange(Entity player_entity, Entity object_entity)
+{
+	AABB p = get_aabb(player_entity);
+	AABB obj = get_aabb(object_entity);
+	obj.min -= 24;
+	obj.max += 24;
+
+	return overlaps(p, obj);
+}
+
 void PhysicsSystem::step(float elapsed_ms)
 {
 	// Move fish based on how much time has passed, this is to (partially) avoid
@@ -100,9 +110,13 @@ void PhysicsSystem::step(float elapsed_ms)
 	auto &motion_registry = registry.motions;
 	for (uint i = 0; i < motion_registry.size(); i++)
 	{
-		// !!! TODO A1: update motion.position based on step_seconds and motion.velocity
 		Motion &motion = motion_registry.components[i];
-		// Entity entity = motion_registry.entities[i];
+		Entity entity = motion_registry.entities[i];
+
+		if (registry.potions.has(entity)){
+			if(registry.potions.get(entity).is_flying) continue;
+		}
+
 		float step_seconds = elapsed_ms / 1000.f;
 		motion.position += motion.velocity * step_seconds;
 	}
@@ -110,11 +124,6 @@ void PhysicsSystem::step(float elapsed_ms)
 	// Block the player with solids (rocks, potions) and keep it on screen
 	resolve_player_vs_solids();
 	clamp_player_to_world();
-
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-	// TODO A2: HANDLE EGG UPDATES HERE
-	// DON'T WORRY ABOUT THIS UNTIL ASSIGNMENT 2
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 	// Check for collisions between all moving entities
 	ComponentContainer<Motion> &motion_container = registry.motions;
@@ -137,9 +146,4 @@ void PhysicsSystem::step(float elapsed_ms)
 			}
 		}
 	}
-
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-	// TODO A2: HANDLE EGG collisions HERE
-	// DON'T WORRY ABOUT THIS UNTIL ASSIGNMENT 2
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 }
