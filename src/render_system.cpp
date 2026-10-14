@@ -256,7 +256,7 @@ void RenderSystem::draw()
 	mat3 projection_2D = createProjectionMatrix();
 
 	// Draw all textured meshes that have a position and size component by layer
-	for (int layer = 0; layer < static_cast<int>(RenderLayer::COUNT); ++layer) {
+	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer) {
 		for (Entity entity : registry.renderRequests.entities) {
 			if (static_cast<int>(registry.renderRequests.get(entity).layer) != layer)
 				continue;

@@ -419,8 +419,57 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 void WorldSystem::on_mouse_button(int button, int action, int mod){
 
-    if (is_holding_object && (registry.seedBags.has(held_object) || registry.rocks.has(held_object))) {
+	/* seed planting -> sprouts */
+    if (is_holding_object && registry.seedBags.has(held_object)) {
+
+		/* Testing: number of flowers before: 
+		size_t flowers_before = registry.flowers.entities.size();
+		*/
+
+        if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && is_in_garden) {
+
+            for (Entity soil : registry.soilTiles.entities) {
+                if (registry.motions.get(soil).position != mouse_aiming_pos) {
+                    continue;
+				}
+
+                if (!registry.soilTiles.get(soil).plantable || !physics_system->isWithinInteractionRange(player, soil)) {
+                    return;
+				}
+
+				/* check and make sure no flowers already exist in the soil tile */
+				for (Entity flower : registry.flowers.entities) {
+					if (registry.motions.get(flower).position == mouse_aiming_pos) {
+
+						/*
+						std::cout << "Planting blocked. Flowers before: " << flowers_before
+						<< ", after: " << registry.flowers.entities.size()
+						<< std::endl;
+						*/
+					
+						return;
+					}
+				}
+
+                registry.remove_all_components_of(held_object);
+                is_holding_object = false;
+                is_aiming = false;
+                createSprout(renderer, mouse_aiming_pos, TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS);
+
+				/*
+				std::cout << "Planting completed. Flowers before: " << flowers_before
+				<< ", after: " << registry.flowers.entities.size()
+				<< std::endl;
+				*/
+
+                break;
+            }
+        }
         return;
+    }
+
+	if (is_holding_object && registry.rocks.has(held_object)) {
+		return;
 	}
 
 
@@ -454,6 +503,8 @@ void WorldSystem::holdObject(Entity object) {
 	is_holding_object = true;
     registry.solids.remove(object);
 
+	registry.renderRequests.get(object).layer = RENDER_LAYER::OVERLAY;
+
 	// std::cout << "Holding objec? " << is_holding_object << std::endl;
 }
 
@@ -465,6 +516,8 @@ void WorldSystem::placeHoldingObject(vec2 position) {
 
     registry.motions.get(held_object).position = position;
     registry.solids.emplace(held_object);
+
+	registry.renderRequests.get(held_object).layer = RENDER_LAYER::WORLD;
     is_holding_object = false;
 }
 

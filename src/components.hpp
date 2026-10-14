@@ -159,10 +159,11 @@ struct SoilTile {
     bool plantable = true;
 };
 
-enum class RenderLayer {
+enum class RENDER_LAYER {
     BACKGROUND,
     GROUND,
     WORLD,
+	PLAYER,
     OVERLAY, //For later added objects
     COUNT
 };
@@ -180,7 +181,8 @@ enum class TEXTURE_ASSET_ID
 	POTION_YELLOW = POTION_ORANGE + 1,
 	ROCK = POTION_YELLOW + 1,
 	SEED_BAG = ROCK + 1,
-	TEXTURE_COUNT = SEED_BAG + 1
+	FLOWER_BLUE_SPROUTS = SEED_BAG + 1,
+	TEXTURE_COUNT = FLOWER_BLUE_SPROUTS + 1
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -213,5 +215,5 @@ struct RenderRequest
 	TEXTURE_ASSET_ID used_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
 	EFFECT_ASSET_ID used_effect = EFFECT_ASSET_ID::EFFECT_COUNT;
 	GEOMETRY_BUFFER_ID used_geometry = GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
-	RenderLayer layer = RenderLayer::WORLD;
+	RENDER_LAYER layer = RENDER_LAYER::WORLD;
 };

@@ -22,42 +22,51 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos)
 		entity,
 		{TEXTURE_ASSET_ID::PLAYER,
 		 EFFECT_ASSET_ID::TEXTURED,
-		 GEOMETRY_BUFFER_ID::SPRITE});
+		 GEOMETRY_BUFFER_ID::SPRITE,
+		 RENDER_LAYER::PLAYER
+		});
 
 	registry.colliders.insert(entity, {{PLAYER_BB_WIDTH, PLAYER_BB_HEIGHT}, {0.f, 0.f}});
 
 	return entity;
 }
 
-static Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture)
+static Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture, RENDER_LAYER layer)
 {
 	Entity e = Entity();
 	registry.meshPtrs.emplace(e, &renderer->getMesh(GEOMETRY_BUFFER_ID::SPRITE));
 	Motion &m = registry.motions.emplace(e);
 	m.position = pos;
 	m.scale = size;
-	registry.renderRequests.insert(e, {texture, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE});
+	registry.renderRequests.insert(e, {texture, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE, layer});
 	return e;
+}
+
+Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
+{
+    Entity entity = createSprite(renderer, pos, {42.f, 42.f}, texture, RENDER_LAYER::WORLD);
+    registry.flowers.emplace(entity);
+    return entity;
 }
 
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
-	Entity e = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture);
-	registry.flowers.emplace(e);
-	return e;
+	Entity entity = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::WORLD);
+	registry.flowers.emplace(entity);
+	return entity;
 }
 
 /* Create a seed bag */
 Entity createSeedBag(RenderSystem *renderer, vec2 pos)
 {
-    Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG);
+    Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG, RENDER_LAYER::OVERLAY);
     registry.seedBags.emplace(entity);
     return entity;
 }
 
 Entity createRock(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, TEXTURE_ASSET_ID::ROCK);
+	Entity e = createSprite(renderer, pos, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, TEXTURE_ASSET_ID::ROCK, RENDER_LAYER::WORLD);
 	registry.rocks.emplace(e);
 	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
@@ -97,7 +106,7 @@ Entity createGrassTile(vec2 position)
         TEXTURE_ASSET_ID::GRASS,
         EFFECT_ASSET_ID::TEXTURED,
         GEOMETRY_BUFFER_ID::SPRITE,
-        RenderLayer::BACKGROUND
+        RENDER_LAYER::BACKGROUND
     });
     return entity;
 }
@@ -114,7 +123,7 @@ Entity createSoilTile(vec2 position, int row, int column)
         TEXTURE_ASSET_ID::SOIL,
         EFFECT_ASSET_ID::SOIL,
         GEOMETRY_BUFFER_ID::SPRITE,
-        RenderLayer::GROUND
+        RENDER_LAYER::GROUND
     });
     return entity;
 }
@@ -146,7 +155,7 @@ void createGarden()
 /* Potion System */
 Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
-	Entity e = createSprite(renderer, pos, {POTION_BB_WIDTH, POTION_BB_HEIGHT}, texture);
+	Entity e = createSprite(renderer, pos, {POTION_BB_WIDTH, POTION_BB_HEIGHT}, texture, RENDER_LAYER::OVERLAY);
 	registry.potions.emplace(e);
 	registry.colliders.insert(e, {{POTION_BB_WIDTH, POTION_BB_HEIGHT}, {0.f, 8.f}});
 	/* KNX : No need to add solid component into potion*/

@@ -21,6 +21,9 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos);
 // the flowers
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
 
+// the sprouts
+Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
+
 // the rocks
 Entity createRock(RenderSystem *renderer, vec2 pos);
 
