@@ -98,6 +98,11 @@ struct TexturedVertex
 	vec2 texcoord;
 };
 
+struct WorldBoundaries {
+	vec2 min = {0,0};
+	vec2 max = {640,480};
+};
+extern WorldBoundaries world_bounds;//similar to the debug thing it makes one variable for the bounds 
 // Mesh datastructure for storing vertex and index buffers
 struct Mesh
 {

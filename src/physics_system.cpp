@@ -76,20 +76,20 @@ void resolve_player_vs_solids()
 	}
 }
 
-void clamp_player_to_window()
+void clamp_player_to_world()
 {
 	for (Entity p : registry.players.entities)
 	{
 		Motion &m = registry.motions.get(p);
 		AABB a = get_aabb(p);
-		if (a.min.x < 0.f)
+		if (a.min.x < world_bounds.min.x)
 			m.position.x -= a.min.x;
-		if (a.max.x > window_width_px)
-			m.position.x -= a.max.x - window_width_px;
-		if (a.min.y < 0.f)
+		if (a.max.x > world_bounds.max.x)
+			m.position.x -= a.max.x - world_bounds.max.x;
+		if (a.min.y < world_bounds.min.y)
 			m.position.y -= a.min.y;
-		if (a.max.y > window_height_px)
-			m.position.y -= a.max.y - window_height_px;
+		if (a.max.y > world_bounds.max.y)
+			m.position.y -= a.max.y - world_bounds.max.y;
 	}
 }
 
@@ -109,7 +109,7 @@ void PhysicsSystem::step(float elapsed_ms)
 
 	// Block the player with solids (rocks, potions) and keep it on screen
 	resolve_player_vs_solids();
-	clamp_player_to_window();
+	clamp_player_to_world();
 
 	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 	// TODO A2: HANDLE EGG UPDATES HERE
