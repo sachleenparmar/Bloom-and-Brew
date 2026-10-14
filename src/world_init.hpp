@@ -30,9 +30,7 @@ Entity createRock(RenderSystem *renderer, vec2 pos);
 // a red line for debugging purposes
 Entity createLine(vec2 position, vec2 size);
 
-// a egg
-// Entity createEgg(vec2 pos, vec2 size);
-
+Entity createRainDrop(vec2 pos, vec2 velocity, vec2 size);
 
 // how big the garden (plantable area)
 const int garden_rows = 10;

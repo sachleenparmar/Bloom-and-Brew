@@ -31,6 +31,10 @@ struct Rock
 {
 };
 
+struct RainDrop
+{
+};
+
 struct Collider
 {
 	vec2 size = {0, 0};
@@ -131,29 +135,34 @@ struct Mesh
  * enums there are, and as a default value to represent uninitialized fields.
  */
 
-enum class Element {
-    NEUTRAL,
-    FIRE,
-    ICE,
-    WATER,
-    LIGHTNING
+enum class Element
+{
+	NEUTRAL,
+	FIRE,
+	ICE,
+	WATER,
+	LIGHTNING
 };
 
-struct GrassTile {};
-
-struct SoilTile {
-    int row = 0;
-    int column = 0;
-    Element element = Element::NEUTRAL;
-    bool plantable = true;
+struct GrassTile
+{
 };
 
-enum class RenderLayer {
-    BACKGROUND,
-    GROUND,
-    WORLD,
-    OVERLAY, //For later added objects
-    COUNT
+struct SoilTile
+{
+	int row = 0;
+	int column = 0;
+	Element element = Element::NEUTRAL;
+	bool plantable = true;
+};
+
+enum class RenderLayer
+{
+	BACKGROUND,
+	GROUND,
+	WORLD,
+	OVERLAY, // For later added objects
+	COUNT
 };
 
 enum class TEXTURE_ASSET_ID
@@ -190,7 +199,8 @@ enum class GEOMETRY_BUFFER_ID
 	EGG = SPRITE + 1,
 	DEBUG_LINE = EGG + 1,
 	SCREEN_TRIANGLE = DEBUG_LINE + 1,
-	GEOMETRY_COUNT = SCREEN_TRIANGLE + 1
+	RAIN_DROP = SCREEN_TRIANGLE + 1,
+	GEOMETRY_COUNT = RAIN_DROP + 1
 };
 const int geometry_count = (int)GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
 
