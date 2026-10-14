@@ -189,7 +189,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		}	
 	}
 
-	int flower_before = registry.flowers.entities.size();
+	// int flower_before = registry.flowers.entities.size();
 
 	/* Keep track of all the flowers growth timer, after its growth timer expired, it will advanced to next stage */
 	for (Entity& flower: registry.flowers.entities) {
@@ -200,7 +200,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		} else {
 			current_flower.growth_timer_ms -= elapsed_ms_since_last_update;
 
-			if (current_flower.growth_timer_ms < 0) { 
+			if (current_flower.growth_timer_ms <= 0.f) { 
 				RenderRequest& render_request = registry.renderRequests.get(flower);
 
 				render_request.used_texture = current_flower.mature_texture;
@@ -208,7 +208,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 				Motion& flower_motion = registry.motions.get(flower);
 				flower_motion.scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
 
-				printFlowersNumber("Growth completed.", flower_before);
+				// printFlowersNumber("Growth completed.", flower_before);
 			}
 		}
 
@@ -243,9 +243,17 @@ void WorldSystem::restart_game()
 	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
 	is_holding_object = false;
 
-	createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
-	createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_ORANGE);
-	createFlower(renderer, {450.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_YELLOW);
+	vec2 position  = {(window_width_px - garden_columns * ground_tile_size) / 2.f, 
+					(window_height_px - garden_rows * ground_tile_size) / 2.f
+					};
+
+	// createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
+	// createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_ORANGE);
+	// createFlower(renderer, {450.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_YELLOW);
+
+	createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
+	createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_ORANGE);
+	createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
 
 	/* M1 : Create a potion for testing potion trajectory calculation */
 	test_potion = createPotion(renderer, registry.motions.get(player).position , TEXTURE_ASSET_ID::POTION_BLUE);
@@ -385,7 +393,48 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 					break;
 				}
 			}
-		} else if (!registry.seedBags.has(held_object)) {
+
+			/* Pick up a flower where mouse is pointing at*/
+			if (!is_holding_object) {
+				for (Entity flower : registry.flowers.entities) {
+
+					Motion& flower_motion = registry.motions.get(flower);
+
+					if (is_in_garden && flower_motion.position == mouse_aiming_pos
+						&& physics_system->isWithinInteractionRange(player, flower)) {
+						
+						holdObject(flower);
+						break;
+					}
+				}
+			}
+		} else if (registry.flowers.has(held_object)) {
+			if (!is_in_garden) {
+				return;
+			}
+
+			for (Entity soil : registry.soilTiles.entities) {
+				/*Not the selected tile, move on to the next tile*/
+				if (registry.motions.get(soil).position != mouse_aiming_pos) {
+					continue;
+				}
+
+				/*If the tile is not plantable, or not within interaction range */
+				if (!registry.soilTiles.get(soil).plantable || !physics_system->isWithinInteractionRange(player, soil)) {
+					return;
+				}
+
+				/* Check to see if another flower already occupied the aiming tile*/
+				for (Entity flower : registry.flowers.entities) {
+					if (flower != held_object && registry.motions.get(flower).position == mouse_aiming_pos) {
+						return;
+					}
+				}
+
+				placeHoldingObject(mouse_aiming_pos);
+				break;
+			}
+		} else if (registry.rocks.has(held_object)) {
 			/* M1: Put down held object 100.f next to player*/
 			placeHoldingObject(registry.motions.get(player).position + vec2(100.f, 0.f));
 		}
@@ -488,7 +537,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod){
         return;
     }
 
-	if (is_holding_object && registry.rocks.has(held_object)) {
+	if (is_holding_object) {
 		return;
 	}
 
@@ -535,7 +584,10 @@ void WorldSystem::placeHoldingObject(vec2 position) {
 	}
 
     registry.motions.get(held_object).position = position;
-    registry.solids.emplace(held_object);
+
+	if(registry.rocks.has(held_object)) {
+		registry.solids.emplace(held_object);
+	}
 
 	registry.renderRequests.get(held_object).layer = RENDER_LAYER::WORLD;
     is_holding_object = false;
