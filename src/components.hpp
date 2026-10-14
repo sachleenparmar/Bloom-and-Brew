@@ -176,6 +176,7 @@ enum class TEXTURE_ASSET_ID
 	POTION_YELLOW = POTION_ORANGE + 1,
 	ROCK = POTION_YELLOW + 1,
 	TEXTURE_COUNT = ROCK + 1
+>>>>>>>>> Temporary merge branch 2
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
