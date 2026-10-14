@@ -11,6 +11,8 @@ class PhysicsSystem
 public:
 	void step(float elapsed_ms);
 
+	bool isWithinInteractionRange(Entity player_entity, Entity object_entity);
+
 	PhysicsSystem()
 	{
 	}

@@ -23,11 +23,16 @@ public:
 	ComponentContainer<Deadly> deadlys;
 	ComponentContainer<DebugComponent> debugComponents;
 	ComponentContainer<vec3> colors;
-	ComponentContainer<Flower> flowers;
+
+	/* Added for Bloom & Brew */
+	ComponentContainer<GrassTile> grassTiles;
+	ComponentContainer<SoilTile> soilTiles;
 	ComponentContainer<Potion> potions;
+	ComponentContainer<Flower> flowers;
 	ComponentContainer<Rock> rocks;
 	ComponentContainer<Collider> colliders;
 	ComponentContainer<Solid> solids;
+	ComponentContainer<SeedBag> seedBags;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -45,11 +50,16 @@ public:
 		registry_list.push_back(&deadlys);
 		registry_list.push_back(&debugComponents);
 		registry_list.push_back(&colors);
-		registry_list.push_back(&flowers);
+
+		/* Added for Bloom & Brew */
+		registry_list.push_back(&grassTiles);
+		registry_list.push_back(&soilTiles);
 		registry_list.push_back(&potions);
+		registry_list.push_back(&flowers);
 		registry_list.push_back(&rocks);
 		registry_list.push_back(&colliders);
 		registry_list.push_back(&solids);
+		registry_list.push_back(&seedBags);
 	}
 
 	void clear_all_components()

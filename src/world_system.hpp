@@ -12,6 +12,8 @@
 #include <SDL_mixer.h>
 
 #include "render_system.hpp"
+#include "potion_system.hpp"
+#include "physics_system.hpp"
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
@@ -24,7 +26,7 @@ public:
 	GLFWwindow* create_window();
 
 	// starts the game
-	void init(RenderSystem* renderer);
+	void init(RenderSystem* renderer_arg, PotionSystem* potion_arg, PhysicsSystem* physics_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -41,6 +43,20 @@ private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
 	void on_mouse_move(vec2 pos);
+	void on_mouse_button(int button, int action, int mod);
+
+	// Keep Mouse Position
+	vec2 mouse_pos;
+	vec2 mouse_aiming_pos;
+
+	// Holding state
+	PhysicsSystem* physics_system;
+	bool is_holding_object = false;
+	Entity held_object;
+
+	void holdObject(Entity object);
+	void placeHoldingObject(vec2 position);
+	void update_Holding_Object_Position();
 
 	// restart level
 	void restart_game();
@@ -49,21 +65,28 @@ private:
 	GLFWwindow* window;
 
 	// Number of fish eaten by the salmon, displayed in the window title
-	unsigned int points;
+	// unsigned int points;
 
 	// Game state
 	RenderSystem* renderer;
+	Entity player_salmon;
 	float current_speed;
-	float next_eel_spawn;
-	float next_fish_spawn;
 	Entity player;
 
+	// Potion State
+	PotionSystem* potion_system;
+	Entity test_potion;
+	bool is_aiming = false;
+	bool is_in_garden = false;
+
 	// music references
-	Mix_Music* background_music;
+	Mix_Music* background_music = nullptr;
 	Mix_Chunk* salmon_dead_sound;
 	Mix_Chunk* salmon_eat_sound;
 
 	// C++ random number generator
 	std::default_random_engine rng;
-	std::uniform_real_distribution<float> uniform_dist; // number between 0..1
+	
+	//Debug helper flower size: 
+	void printFlowersNumber(std::string action, int flowers_before);
 };
