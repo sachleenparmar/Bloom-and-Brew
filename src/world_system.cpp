@@ -7,6 +7,7 @@
 #include <sstream>
 
 #include "physics_system.hpp"
+#include <iostream>
 
 // Game configuration
 // const size_t MAX_NUM_EELS = 15;
@@ -99,8 +100,11 @@ GLFWwindow *WorldSystem::create_window()
 	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_key(_0, _1, _2, _3); };
 	auto cursor_pos_redirect = [](GLFWwindow *wnd, double _0, double _1)
 	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_mouse_move({_0, _1}); };
+	auto mouse_button_redirect = [](GLFWwindow *wnd, int _0, int _1, int _2)
+	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_mouse_button(_0, _1, _2); };
 	glfwSetKeyCallback(window, key_redirect);
 	glfwSetCursorPosCallback(window, cursor_pos_redirect);
+	glfwSetMouseButtonCallback(window, mouse_button_redirect);
 
 	//////////////////////////////////////
 	// Loading music and sounds with SDL
@@ -133,7 +137,7 @@ GLFWwindow *WorldSystem::create_window()
 
 void WorldSystem::init(RenderSystem* renderer_arg, PotionSystem* potion_arg) {
 	this->renderer = renderer_arg;
-	this->potion = potion_arg;
+	this->potion_system = potion_arg;
 	// Playing background music indefinitely
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
@@ -216,9 +220,6 @@ void WorldSystem::restart_game()
 	registry.list_all_components();
 	printf("Restarting\n");
 
-	// Reset the game speed
-// 	current_speed = 1.f;
-
 	// Remove all entities that we created
 	// All that have a motion, we could also iterate over all fish, eels, ... but that would be more cumbersome
 	while (registry.motions.entities.size() > 0)
@@ -239,7 +240,9 @@ void WorldSystem::restart_game()
 
 	/* M1 : Create a potion for testing potion trajectory calculation */
 	test_potion = createPotion(renderer, registry.motions.get(player).position , TEXTURE_ASSET_ID::POTION_BLUE);
-	potion->launchPotion(test_potion, glm::vec2(768, 504));
+	is_aiming = false;
+	is_in_garden = false;
+
 	createPotion(renderer, {950.f, 200.f}, TEXTURE_ASSET_ID::POTION_ORANGE);
 	createPotion(renderer, {1050.f, 200.f}, TEXTURE_ASSET_ID::POTION_YELLOW);
 
@@ -249,6 +252,7 @@ void WorldSystem::restart_game()
 // Compute collisions between entities
 void WorldSystem::handle_collisions()
 {
+	/* KNX : Do we still need this? */
 	// Loop over all collisions detected by the physics system
 	auto &collisionsRegistry = registry.collisions;
 	for (uint i = 0; i < collisionsRegistry.components.size(); i++)
@@ -302,12 +306,6 @@ bool WorldSystem::is_over() const
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
 {
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-	// TODO A1: HANDLE SALMON MOVEMENT HERE
-	// key is of 'type' GLFW_KEY_
-	// action can be GLFW_PRESS GLFW_RELEASE GLFW_REPEAT
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
 	Motion &player_motion = registry.motions.get(player);
 	// Move salmon with WASD keys
 	// W and S move forward and backward, A and D turn left and right
@@ -365,7 +363,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			debugging.in_debug_mode = true;
 	}
 
-	/* KNX : Have to check */
+	/* KNX : Do we still need this? */
 	// Control the current speed with `<` `>`
 	if (action == GLFW_RELEASE && (mod & GLFW_MOD_SHIFT) && key == GLFW_KEY_COMMA)
 	{
@@ -382,11 +380,47 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-	// TODO A1: HANDLE SALMON ROTATION HERE
-	// xpos and ypos are relative to the top-left of the window, the salmon's
-	// default facing direction is (1, 0)
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+	mouse_pos = mouse_position;
 
-	(vec2) mouse_position; // dummy to avoid compiler warning
+	float garden_w = garden_columns * ground_tile_size;
+	float garden_h = garden_rows * ground_tile_size;
+	vec2 soil_origin = {
+        (window_width_px - garden_w) / 2.f,
+        (window_height_px - garden_h) / 2.f
+    };
+
+	float local_x = mouse_pos.x - soil_origin.x;
+	float local_y = mouse_pos.y - soil_origin.y;
+	if (local_x >= 0 && local_x < garden_w && local_y >= 0 && local_y < garden_h){
+		is_in_garden = true;
+		int col = static_cast<int>(local_x/ground_tile_size);
+		int row =  static_cast<int>(local_y/ground_tile_size);
+
+		mouse_aiming_pos.x = soil_origin.x + (col + 0.5f) * ground_tile_size;
+		mouse_aiming_pos.y = soil_origin.y + (row + 0.5f) * ground_tile_size;
+	} else {
+		is_in_garden = false;
+	}
+}
+
+void WorldSystem::on_mouse_button(int button, int action, int mod){
+
+	/* Potion Throwing */
+	Potion& potion = registry.potions.get(test_potion);
+	if(button == GLFW_MOUSE_BUTTON_LEFT){
+		if (!potion.is_flying){
+			if (action == GLFW_PRESS){
+				std::cout << "[INFO] Left Click Pressed: Potion aiming started" << std::endl;
+				is_aiming = true;
+			}
+			
+			if (is_aiming && action == GLFW_RELEASE && is_in_garden){
+				registry.motions.get(test_potion).position = registry.motions.get(player).position;
+				std::cout << "[INFO] Left Click Released: Potion launch requested" << std::endl;
+				potion_system->launchPotion(test_potion, mouse_aiming_pos);
+			}
+		}
+
+		if (action == GLFW_RELEASE) is_aiming = false;
+	}
 }

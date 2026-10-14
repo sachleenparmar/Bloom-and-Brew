@@ -10,8 +10,8 @@ const float PLAYER_BB_WIDTH = 70.f;
 const float PLAYER_BB_HEIGHT = 220.f;
 const float FLOWER_BB_WIDTH = 46.f;
 const float FLOWER_BB_HEIGHT = 75.f;
-const float POTION_BB_WIDTH = 88.f;
-const float POTION_BB_HEIGHT = 128.f;
+const float POTION_BB_WIDTH = 44.f;
+const float POTION_BB_HEIGHT = 64.f;
 const float ROCK_BB_WIDTH = 110.f;
 const float ROCK_BB_HEIGHT = 120.f;
 

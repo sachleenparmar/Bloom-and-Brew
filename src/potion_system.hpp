@@ -11,6 +11,6 @@ public:
     /* Initialize the potion's launch state and begin flight toward the target */
     void launchPotion(Entity potion_entity, vec2 target_pos);
 private:
-    const float FLIGHT_DURATION_SECONDS = 3.f;
-    const float GRAVITY = 70.f;
+    const float FLIGHT_DURATION_SECONDS = 1.5f;
+    const float GRAVITY = 300.f;
 };

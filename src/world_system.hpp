@@ -42,6 +42,9 @@ private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
 	void on_mouse_move(vec2 pos);
+	void on_mouse_button(int button, int action, int mod);
+	vec2 mouse_pos;
+	vec2 mouse_aiming_pos;
 
 	// restart level
 	void restart_game();
@@ -54,13 +57,15 @@ private:
 
 	// Game state
 	RenderSystem* renderer;
-	PotionSystem* potion;
 	Entity player_salmon;
-	Entity test_potion;
 	float current_speed;
-	float next_eel_spawn;
-	float next_fish_spawn;
 	Entity player;
+
+	// Potion State
+	PotionSystem* potion_system;
+	Entity test_potion;
+	bool is_aiming = false;
+	bool is_in_garden = false;
 
 	// music references
 	Mix_Music* background_music = nullptr;

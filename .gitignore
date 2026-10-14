@@ -2,3 +2,6 @@ build/
 out/
 
 .vscode/
+
+ext/project_path.hpp
+ext/project_path.hpp.in
