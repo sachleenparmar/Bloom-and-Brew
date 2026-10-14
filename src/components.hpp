@@ -176,7 +176,6 @@ enum class TEXTURE_ASSET_ID
 	POTION_YELLOW = POTION_ORANGE + 1,
 	ROCK = POTION_YELLOW + 1,
 	TEXTURE_COUNT = ROCK + 1
->>>>>>>>> Temporary merge branch 2
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -185,8 +184,8 @@ enum class EFFECT_ASSET_ID
 {
 	COLOURED = 0,
 	EGG = COLOURED + 1,
-	SALMON = EGG + 1,
-	TEXTURED = SALMON + 1,
+	PLAYER = EGG + 1,
+	TEXTURED = PLAYER + 1,
 	SOIL = TEXTURED + 1,
 	WATER = SOIL + 1,
 	EFFECT_COUNT = WATER + 1
