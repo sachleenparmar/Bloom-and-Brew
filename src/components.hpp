@@ -149,7 +149,8 @@ enum class EFFECT_ASSET_ID {
 	EGG = COLOURED + 1,
 	SALMON = EGG + 1,
 	TEXTURED = SALMON + 1,
-	WATER = TEXTURED + 1,
+	SOIL = TEXTURED + 1,
+	WATER = SOIL + 1,
 	EFFECT_COUNT = WATER + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;

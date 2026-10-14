@@ -42,6 +42,7 @@ class RenderSystem {
 		shader_path("egg"),
 		shader_path("salmon"),
 		shader_path("textured"),
+		shader_path("soil"),
 		shader_path("water") };
 
 	std::array<GLuint, geometry_count> vertex_buffers;

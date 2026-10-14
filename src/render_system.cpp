@@ -38,7 +38,8 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	gl_has_errors();
 
 	// Input data location as in the vertex buffer
-	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED
+	    || render_request.used_effect == EFFECT_ASSET_ID::SOIL)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
 		GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
@@ -66,6 +67,44 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 
 		glBindTexture(GL_TEXTURE_2D, texture_id);
 		gl_has_errors();
+
+        if (render_request.used_effect == EFFECT_ASSET_ID::SOIL)
+        {
+            SoilTile& tile = registry.soilTiles.get(entity);
+
+            vec3 element_colour = {1.f, 1.f, 1.f};
+
+            float tint_opacity = 0.25f;
+
+            switch (tile.element)
+            {
+            case Element::FIRE:
+                element_colour = {1.f, 0.3f, 0.2f};
+                break;
+            case Element::ICE:
+                element_colour = {0.6f, 0.9f, 1.f};
+                break;
+            case Element::WATER:
+                element_colour = {0.2f, 0.4f, 1.f};
+                break;
+            case Element::LIGHTNING:
+                element_colour = {1.f, 0.9f, 0.2f};
+                break;
+            case Element::NEUTRAL:
+                tint_opacity = 0.f;
+                break;
+            }
+
+            GLint element_colour_uloc = glGetUniformLocation(program, "element_colour");
+            glUniform3f(element_colour_uloc, element_colour.x, element_colour.y, element_colour.z);
+
+
+            GLint tint_opacity_uloc = glGetUniformLocation(program, "tint_opacity");
+            glUniform1f(tint_opacity_uloc, tint_opacity);
+
+            gl_has_errors();
+        }
+
 	}
 	else if (render_request.used_effect == EFFECT_ASSET_ID::SALMON || render_request.used_effect == EFFECT_ASSET_ID::EGG)
 	{

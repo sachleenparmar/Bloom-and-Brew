@@ -162,7 +162,7 @@ Entity createSoilTile(vec2 position, int row, int column)
     registry.soilTiles.insert(entity, {row, column, Element::NEUTRAL});
     registry.renderRequests.insert(entity, {
         TEXTURE_ASSET_ID::SOIL,
-        EFFECT_ASSET_ID::TEXTURED,
+        EFFECT_ASSET_ID::SOIL,
         GEOMETRY_BUFFER_ID::SPRITE,
         RenderLayer::GROUND
     });
