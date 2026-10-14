@@ -98,6 +98,20 @@ struct TexturedVertex
 	vec2 texcoord;
 };
 
+struct WorldBoundaries {
+	vec2 min = {0,0};
+	vec2 max = {1280,720};
+};
+extern WorldBoundaries world_bounds;//similar to the debug thing it makes one variable for the bounds 
+
+struct Pulse {
+	vec2 default_scale = {1,1};
+	float counter_ms = 0.f;
+	float duration_ms = 500.f;
+	float intensity = 0.2f;
+	bool active = false;
+};
+
 // Mesh datastructure for storing vertex and index buffers
 struct Mesh
 {

@@ -221,6 +221,23 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	update_Holding_Object_Position();
 
 	update_rain();
+	for (Entity e: registry.pulses.entities){
+		Pulse &p = registry.pulses.get(e);
+		Motion &m = registry.motions.get(e);
+		if(p.active){
+			p.counter_ms += elapsed_ms_since_last_update;
+			if (p.counter_ms >= p.duration_ms){
+				p.counter_ms = 0;
+			}
+			float half = p.duration_ms/2;
+			float t = (p.counter_ms <half)? p.counter_ms /half : (p.duration_ms - p.counter_ms)/half;
+			m.scale = p.default_scale * mix(1.f,1.f +p.intensity,t);
+		}else {
+			p.counter_ms = 0.f;
+			m.scale = p.default_scale;
+		}
+		p.active = false;
+	}
 
 	return true;
 }
@@ -307,28 +324,35 @@ void WorldSystem::update_rain()
 void WorldSystem::handle_collisions()
 {
 	// 	// Loop over all collisions detected by the physics system
-	// 	auto& collisionsRegistry = registry.collisions;
-	// 	for (uint i = 0; i < collisionsRegistry.components.size(); i++) {
-	//		// The entity and its collider
-	// 		Entity entity = collisionsRegistry.entities[i];
-	// 		Entity entity_other = collisionsRegistry.components[i].other;
+		auto& collisionsRegistry = registry.collisions;
+		for (uint i = 0; i < collisionsRegistry.components.size(); i++) {
+			// The entity and its collider
+			Entity entity = collisionsRegistry.entities[i];
+			Entity entity_other = collisionsRegistry.components[i].other;
 
-	//		// for now, we are only interested in collisions that involve the salmon
-	// 		if (registry.players.has(entity)) {
-	//			//Player& player = registry.players.get(entity);
+			// for now, we are only interested in collisions that involve the salmon
+			if (registry.players.has(entity)) {
+				//Player& player = registry.players.get(entity);
 
-	//			// Checking Player - Deadly collisions
-	// 			if (registry.deadlys.has(entity_other)) {
-	//				// initiate death unless already dying
-	// 				if (!registry.deathTimers.has(entity)) {
-	//					// Scream, reset timer, and make the salmon sink
-	// 					registry.deathTimers.emplace(entity);
-	// 					Mix_PlayChannel(-1, salmon_dead_sound, 0);
+			if (registry.pulses.has(entity_other)){
+				registry.pulses.get(entity_other).active = true;
+			}
+		
+			// // Checking Player - Deadly collisions
+			// if (registry.deadlys.has(entity_other))
+			// {
+			// 	// initiate death unless already dying
+			// 	if (!registry.deathTimers.has(entity))
+			// 	{
+			// 		// Scream, reset timer, and make the player sink
+			// 		registry.deathTimers.emplace(entity);
+			// 		Mix_PlayChannel(-1, salmon_dead_sound, 0);
 
-	//					// !!! TODO A1: change the salmon's orientation and color on death
-	// 				}
-	// 			}
-	//			// Checking Player - Eatable collisions
+			// 			// !!! TODO A1: change the salmon's orientation and color on death
+			// 	}
+			// }
+			
+				// Checking Player - Eatable collisions
 	// else if (registry.eatables.has(entity_other)) {
 	// 	if (!registry.deathTimers.has(entity)) {
 	// 		// chew, count points, and set the LightUp timer
@@ -337,10 +361,10 @@ void WorldSystem::handle_collisions()
 	// 					++points;
 
 	// !!! TODO A1: create a new struct called LightUp in components.hpp and add an instance to the salmon entity by modifying the ECS registry
-	// 				}
-	// 			}
-	// 		}
-	// 	}
+				// 	}
+				// }
+			}
+		}
 
 	// Remove all collisions from this simulation step
 	registry.collisions.clear();

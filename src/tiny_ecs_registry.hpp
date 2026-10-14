@@ -32,6 +32,7 @@ public:
 	ComponentContainer<Rock> rocks;
 	ComponentContainer<Collider> colliders;
 	ComponentContainer<Solid> solids;
+	ComponentContainer<Pulse> pulses;
 	ComponentContainer<SeedBag> seedBags;
 	ComponentContainer<RainDrop> rainDrops;
 
@@ -60,6 +61,7 @@ public:
 		registry_list.push_back(&rocks);
 		registry_list.push_back(&colliders);
 		registry_list.push_back(&solids);
+		registry_list.push_back(&pulses);
 		registry_list.push_back(&seedBags);
 		registry_list.push_back(&rainDrops);
 	}

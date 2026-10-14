@@ -55,10 +55,12 @@ Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_te
 
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
-	Entity entity = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::WORLD);
-	registry.flowers.emplace(entity);
-
-	return entity;
+	Entity e = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
+	registry.flowers.emplace(e);
+	registry.colliders.insert(e, {{FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, {0.f, 0.f}});
+	Pulse& p = registry.pulses.emplace(e);
+	p.default_scale = {FLOWER_BB_WIDTH,FLOWER_BB_HEIGHT};
+	return e;
 }
 
 /* Create a seed bag */

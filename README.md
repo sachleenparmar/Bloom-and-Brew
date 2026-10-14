@@ -17,3 +17,6 @@ The game proposal document is available here:
 
 [View Game Proposal](./doc/proposal.pdf)
 
+##interpolation 
+- flowers pulse when players are within their collision boxes, this can be used later on for interactibility 
+
