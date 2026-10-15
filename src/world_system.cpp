@@ -293,6 +293,8 @@ void WorldSystem::restart_game()
 	vec2 position = {(window_width_px - garden_columns * ground_tile_size) / 2.f,
 					 (window_height_px - garden_rows * ground_tile_size) / 2.f};
 
+	is_raining = true;
+
 	// createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
 	// createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_ORANGE);
 	// createFlower(renderer, {450.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_YELLOW);
