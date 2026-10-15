@@ -128,10 +128,6 @@ Entity createGrassTile(vec2 position)
 	Motion &motion = registry.motions.emplace(entity);
 	motion.position = position;
 	motion.scale = vec2(ground_tile_size);
-	Entity entity = Entity();
-	Motion &motion = registry.motions.emplace(entity);
-	motion.position = position;
-	motion.scale = vec2(ground_tile_size);
 
 	registry.grassTiles.emplace(entity);
 	registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::GRASS,
