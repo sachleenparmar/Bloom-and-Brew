@@ -12,7 +12,8 @@
 const size_t MAX_RAIN_DROPS = 250;
 
 // create the underwater world
-WorldSystem::WorldSystem() {
+WorldSystem::WorldSystem()
+{
 }
 
 WorldSystem::~WorldSystem()
@@ -115,7 +116,8 @@ GLFWwindow *WorldSystem::create_window()
 	return window;
 }
 
-void WorldSystem::init(RenderSystem* renderer_arg, PotionSystem* potion_arg, PhysicsSystem* physics_arg){
+void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg)
+{
 	this->renderer = renderer_arg;
 	this->potion_system = potion_arg;
 	this->physics_system = physics_arg;
@@ -130,6 +132,23 @@ void WorldSystem::init(RenderSystem* renderer_arg, PotionSystem* potion_arg, Phy
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update)
 {
+	// set velocity from keys currently held down
+	if (registry.motions.has(player))
+	{
+		const float PLAYER_SPEED = 100.f;
+		vec2 dir = {0.f, 0.f};
+		if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
+			dir.y -= 1.f;
+		if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS)
+			dir.y += 1.f;
+		if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS)
+			dir.x -= 1.f;
+		if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS)
+			dir.x += 1.f;
+
+		registry.motions.get(player).velocity = dir * PLAYER_SPEED;
+	}
+
 	// Remove debug info from the last step
 	while (registry.debugComponents.entities.size() > 0)
 		registry.remove_all_components_of(registry.debugComponents.entities.back());
@@ -142,11 +161,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			const Motion &m = registry.motions.get(e);
 			const Collider &c = registry.colliders.get(e);
 			glm::vec2 ctr = m.position + c.offset;
-			float t = 3.f;												 // line thickness
+			float t = 3.f;													  // line thickness
 			createLine(ctr + glm::vec2(0.f, -c.size.y / 2.f), {c.size.x, t}); // top
-			createLine(ctr + glm::vec2(0.f, c.size.y / 2.f), {c.size.x, t});	 // bottom
+			createLine(ctr + glm::vec2(0.f, c.size.y / 2.f), {c.size.x, t});  // bottom
 			createLine(ctr + glm::vec2(-c.size.x / 2.f, 0.f), {t, c.size.y}); // left
-			createLine(ctr + glm::vec2(c.size.x / 2.f, 0.f), {t, c.size.y});	 // right
+			createLine(ctr + glm::vec2(c.size.x / 2.f, 0.f), {t, c.size.y});  // right
 		}
 	}
 
@@ -188,51 +207,59 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			screen.darken_screen_factor = 0;
 			restart_game();
 			return true;
-		}	
+		}
 	}
 
 	// int flower_before = registry.flowers.entities.size();
 
 	/* Keep track of all the flowers growth timer, after its growth timer expired, it will advanced to next stage */
-	for (Entity& flower: registry.flowers.entities) {
-		Flower& current_flower = registry.flowers.get(flower);
+	for (Entity &flower : registry.flowers.entities)
+	{
+		Flower &current_flower = registry.flowers.get(flower);
 
-		if(current_flower.growth_timer_ms <= 0) {
+		if (current_flower.growth_timer_ms <= 0)
+		{
 			continue;
-		} else {
+		}
+		else
+		{
 			current_flower.growth_timer_ms -= elapsed_ms_since_last_update;
 
-			if (current_flower.growth_timer_ms <= 0.f) { 
-				RenderRequest& render_request = registry.renderRequests.get(flower);
+			if (current_flower.growth_timer_ms <= 0.f)
+			{
+				RenderRequest &render_request = registry.renderRequests.get(flower);
 
 				render_request.used_texture = current_flower.mature_texture;
 
-				Motion& flower_motion = registry.motions.get(flower);
+				Motion &flower_motion = registry.motions.get(flower);
 				flower_motion.scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
 
 				// printFlowersNumber("Growth completed.", flower_before);
 			}
 		}
-
 	}
-
 
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
 
 	update_rain();
-	for (Entity e: registry.pulses.entities){
+	for (Entity e : registry.pulses.entities)
+	{
 		Pulse &p = registry.pulses.get(e);
 		Motion &m = registry.motions.get(e);
-		if(p.active){
+		if (p.active)
+		{
 			p.counter_ms += elapsed_ms_since_last_update;
-			if (p.counter_ms >= p.duration_ms){
+			if (p.counter_ms >= p.duration_ms)
+			{
 				p.counter_ms = 0;
 			}
-			float half = p.duration_ms/2;
-			float t = (p.counter_ms <half)? p.counter_ms /half : (p.duration_ms - p.counter_ms)/half;
-			m.scale = p.default_scale * mix(1.f,1.f +p.intensity,t);
-		}else {
+			float half = p.duration_ms / 2;
+			float t = (p.counter_ms < half) ? p.counter_ms / half : (p.duration_ms - p.counter_ms) / half;
+			m.scale = p.default_scale * mix(1.f, 1.f + p.intensity, t);
+		}
+		else
+		{
 			p.counter_ms = 0.f;
 			m.scale = p.default_scale;
 		}
@@ -259,7 +286,6 @@ void WorldSystem::restart_game()
 
 	createGarden();
 
-
 	// create a new Player
 	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
 	is_holding_object = false;
@@ -277,7 +303,7 @@ void WorldSystem::restart_game()
 	createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
 
 	/* M1 : Create a potion for testing potion trajectory calculation */
-	test_potion = createPotion(renderer, registry.motions.get(player).position , TEXTURE_ASSET_ID::POTION_BLUE);
+	test_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 	is_aiming = false;
 	is_in_garden = false;
 
@@ -324,20 +350,23 @@ void WorldSystem::update_rain()
 void WorldSystem::handle_collisions()
 {
 	// 	// Loop over all collisions detected by the physics system
-		auto& collisionsRegistry = registry.collisions;
-		for (uint i = 0; i < collisionsRegistry.components.size(); i++) {
-			// The entity and its collider
-			Entity entity = collisionsRegistry.entities[i];
-			Entity entity_other = collisionsRegistry.components[i].other;
+	auto &collisionsRegistry = registry.collisions;
+	for (uint i = 0; i < collisionsRegistry.components.size(); i++)
+	{
+		// The entity and its collider
+		Entity entity = collisionsRegistry.entities[i];
+		Entity entity_other = collisionsRegistry.components[i].other;
 
-			// for now, we are only interested in collisions that involve the salmon
-			if (registry.players.has(entity)) {
-				//Player& player = registry.players.get(entity);
+		// for now, we are only interested in collisions that involve the salmon
+		if (registry.players.has(entity))
+		{
+			// Player& player = registry.players.get(entity);
 
-			if (registry.pulses.has(entity_other)){
+			if (registry.pulses.has(entity_other))
+			{
 				registry.pulses.get(entity_other).active = true;
 			}
-		
+
 			// // Checking Player - Deadly collisions
 			// if (registry.deadlys.has(entity_other))
 			// {
@@ -351,20 +380,20 @@ void WorldSystem::handle_collisions()
 			// 			// !!! TODO A1: change the salmon's orientation and color on death
 			// 	}
 			// }
-			
-				// Checking Player - Eatable collisions
-	// else if (registry.eatables.has(entity_other)) {
-	// 	if (!registry.deathTimers.has(entity)) {
-	// 		// chew, count points, and set the LightUp timer
-	// 					registry.remove_all_components_of(entity_other);
-	// 					Mix_PlayChannel(-1, salmon_eat_sound, 0);
-	// 					++points;
 
-	// !!! TODO A1: create a new struct called LightUp in components.hpp and add an instance to the salmon entity by modifying the ECS registry
-				// 	}
-				// }
-			}
+			// Checking Player - Eatable collisions
+			// else if (registry.eatables.has(entity_other)) {
+			// 	if (!registry.deathTimers.has(entity)) {
+			// 		// chew, count points, and set the LightUp timer
+			// 					registry.remove_all_components_of(entity_other);
+			// 					Mix_PlayChannel(-1, salmon_eat_sound, 0);
+			// 					++points;
+
+			// !!! TODO A1: create a new struct called LightUp in components.hpp and add an instance to the salmon entity by modifying the ECS registry
+			// 	}
+			// }
 		}
+	}
 
 	// Remove all collisions from this simulation step
 	registry.collisions.clear();
@@ -379,7 +408,10 @@ bool WorldSystem::is_over() const
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
 {
+	// commented out all of this code to change player movement as the current method causes the restart movement bug
+
 	Motion &player_motion = registry.motions.get(player);
+	/*
 	// Move salmon with WASD keys
 	// W and S move forward and backward, A and D turn left and right
 	if (key == GLFW_KEY_W || key == GLFW_KEY_UP)
@@ -410,6 +442,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		else if (action == GLFW_RELEASE)
 			player_motion.velocity.x -= 100.f;
 	}
+	*/
 
 	// Resetting game
 	if (action == GLFW_RELEASE && key == GLFW_KEY_R)
@@ -422,7 +455,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 	// Pressing Escape to exit the game
 	// ESC key to exit
-	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
+	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
+	{
 		// printf("INFO: ESC key pressed, close window\n");
 		glfwSetWindowShouldClose(window, GLFW_TRUE);
 	}
@@ -439,50 +473,63 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	// Pick up & Put down
 	if (action == GLFW_PRESS && key == GLFW_KEY_E)
 	{
-		if (!is_holding_object){
+		if (!is_holding_object)
+		{
 			/* M1: Only able to pick up and put down rocks */
 			auto &rocks_registry = registry.rocks;
-			for (uint i = 0; i < rocks_registry.components.size(); i++){
-				Entity& obj = rocks_registry.entities[i];
-				if (physics_system->isWithinInteractionRange(player, obj)){
+			for (uint i = 0; i < rocks_registry.components.size(); i++)
+			{
+				Entity &obj = rocks_registry.entities[i];
+				if (physics_system->isWithinInteractionRange(player, obj))
+				{
 					holdObject(obj);
 					break;
 				}
 			}
 
 			/* Pick up a flower where mouse is pointing at*/
-			if (!is_holding_object) {
-				for (Entity flower : registry.flowers.entities) {
+			if (!is_holding_object)
+			{
+				for (Entity flower : registry.flowers.entities)
+				{
 
-					Motion& flower_motion = registry.motions.get(flower);
+					Motion &flower_motion = registry.motions.get(flower);
 
-					if (is_in_garden && flower_motion.position == mouse_aiming_pos
-						&& physics_system->isWithinInteractionRange(player, flower)) {
-						
+					if (is_in_garden && flower_motion.position == mouse_aiming_pos && physics_system->isWithinInteractionRange(player, flower))
+					{
+
 						holdObject(flower);
 						break;
 					}
 				}
 			}
-		} else if (registry.flowers.has(held_object)) {
-			if (!is_in_garden) {
+		}
+		else if (registry.flowers.has(held_object))
+		{
+			if (!is_in_garden)
+			{
 				return;
 			}
 
-			for (Entity soil : registry.soilTiles.entities) {
+			for (Entity soil : registry.soilTiles.entities)
+			{
 				/*Not the selected tile, move on to the next tile*/
-				if (registry.motions.get(soil).position != mouse_aiming_pos) {
+				if (registry.motions.get(soil).position != mouse_aiming_pos)
+				{
 					continue;
 				}
 
 				/*If the tile is not plantable, or not within interaction range */
-				if (!registry.soilTiles.get(soil).plantable || !physics_system->isWithinInteractionRange(player, soil)) {
+				if (!registry.soilTiles.get(soil).plantable || !physics_system->isWithinInteractionRange(player, soil))
+				{
 					return;
 				}
 
 				/* Check to see if another flower already occupied the aiming tile*/
-				for (Entity flower : registry.flowers.entities) {
-					if (flower != held_object && registry.motions.get(flower).position == mouse_aiming_pos) {
+				for (Entity flower : registry.flowers.entities)
+				{
+					if (flower != held_object && registry.motions.get(flower).position == mouse_aiming_pos)
+					{
 						return;
 					}
 				}
@@ -490,7 +537,9 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 				placeHoldingObject(mouse_aiming_pos);
 				break;
 			}
-		} else if (registry.rocks.has(held_object)) {
+		}
+		else if (registry.rocks.has(held_object))
+		{
 			/* M1: Put down held object 100.f next to player*/
 			placeHoldingObject(registry.motions.get(player).position + vec2(100.f, 0.f));
 		}
@@ -510,8 +559,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		glfwSetWindowShouldClose(window, GLFW_TRUE);
 	}
 
-
-
 	// Debugging
 	// 	if (key == GLFW_KEY_D) {
 	// 		if (action == GLFW_RELEASE)
@@ -521,14 +568,14 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	// 	}
 
 	/* Press 1 to hold the seed bag */
-    if (action == GLFW_PRESS && key == GLFW_KEY_1) {
-		if (!is_holding_object) {
+	if (action == GLFW_PRESS && key == GLFW_KEY_1)
+	{
+		if (!is_holding_object)
+		{
 			Entity seed_bag = createSeedBag(renderer, player_motion.position);
 			holdObject(seed_bag);
-
 		}
-    }
-
+	}
 
 	/* KNX : Do we still need this? */
 	// Control the current speed with `<` `>`
@@ -559,41 +606,51 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 	float local_x = mouse_world_pos.x - soil_origin.x;
 	float local_y = mouse_world_pos.y - soil_origin.y;
-	if (local_x >= 0 && local_x < garden_w && local_y >= 0 && local_y < garden_h){
+	if (local_x >= 0 && local_x < garden_w && local_y >= 0 && local_y < garden_h)
+	{
 		is_in_garden = true;
-		int col = static_cast<int>(local_x/ground_tile_size);
-		int row =  static_cast<int>(local_y/ground_tile_size);
+		int col = static_cast<int>(local_x / ground_tile_size);
+		int row = static_cast<int>(local_y / ground_tile_size);
 
 		mouse_aiming_pos.x = soil_origin.x + (col + 0.5f) * ground_tile_size;
 		mouse_aiming_pos.y = soil_origin.y + (row + 0.5f) * ground_tile_size;
-	} else {
+	}
+	else
+	{
 		is_in_garden = false;
 	}
 }
 
-void WorldSystem::on_mouse_button(int button, int action, int mod){
+void WorldSystem::on_mouse_button(int button, int action, int mod)
+{
 
 	/* seed planting -> sprouts */
-    if (is_holding_object && registry.seedBags.has(held_object)) {
+	if (is_holding_object && registry.seedBags.has(held_object))
+	{
 
 		/* Testing: number of flowers before: */
 		// int flowers_before = registry.flowers.entities.size();
-		
 
-        if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && is_in_garden) {
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && is_in_garden)
+		{
 
-            for (Entity soil : registry.soilTiles.entities) {
-                if (registry.motions.get(soil).position != mouse_aiming_pos) {
-                    continue;
+			for (Entity soil : registry.soilTiles.entities)
+			{
+				if (registry.motions.get(soil).position != mouse_aiming_pos)
+				{
+					continue;
 				}
 
-                if (!registry.soilTiles.get(soil).plantable || !physics_system->isWithinInteractionRange(player, soil)) {
-                    return;
+				if (!registry.soilTiles.get(soil).plantable || !physics_system->isWithinInteractionRange(player, soil))
+				{
+					return;
 				}
 
 				/* check and make sure no flowers already exist in the soil tile */
-				for (Entity flower : registry.flowers.entities) {
-					if (registry.motions.get(flower).position == mouse_aiming_pos) {
+				for (Entity flower : registry.flowers.entities)
+				{
+					if (registry.motions.get(flower).position == mouse_aiming_pos)
+					{
 
 						// printFlowersNumber("Planting blocked.", flowers_before);
 
@@ -601,53 +658,60 @@ void WorldSystem::on_mouse_button(int button, int action, int mod){
 					}
 				}
 
-                registry.remove_all_components_of(held_object);
-                is_holding_object = false;
-                is_aiming = false;
-                createSprout(renderer, mouse_aiming_pos, TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS, TEXTURE_ASSET_ID::FLOWER_BLUE);
+				registry.remove_all_components_of(held_object);
+				is_holding_object = false;
+				is_aiming = false;
+				createSprout(renderer, mouse_aiming_pos, TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS, TEXTURE_ASSET_ID::FLOWER_BLUE);
 
 				// printFlowersNumber("Planting Completed.", flowers_before);
 
-                break;
-            }
-        }
-        return;
-    }
-
-	if (is_holding_object) {
+				break;
+			}
+		}
 		return;
 	}
 
+	if (is_holding_object)
+	{
+		return;
+	}
 
 	/* Potion Throwing */
-	Potion& potion = registry.potions.get(test_potion);
-	if(button == GLFW_MOUSE_BUTTON_LEFT){
-		if (!potion.is_flying){
-			if (action == GLFW_PRESS){
+	Potion &potion = registry.potions.get(test_potion);
+	if (button == GLFW_MOUSE_BUTTON_LEFT)
+	{
+		if (!potion.is_flying)
+		{
+			if (action == GLFW_PRESS)
+			{
 				std::cout << "[INFO] Left Click Pressed: Potion aiming started" << std::endl;
 				is_aiming = true;
 			}
-			
-			if (is_aiming && action == GLFW_RELEASE && is_in_garden){
+
+			if (is_aiming && action == GLFW_RELEASE && is_in_garden)
+			{
 				registry.motions.get(test_potion).position = registry.motions.get(player).position;
 				std::cout << "[INFO] Left Click Released: Potion launch requested" << std::endl;
 				potion_system->launchPotion(test_potion, mouse_aiming_pos);
 			}
 		}
 
-		if (action == GLFW_RELEASE) is_aiming = false;
+		if (action == GLFW_RELEASE)
+			is_aiming = false;
 	}
 }
 
 /* */
-void WorldSystem::holdObject(Entity object) {
-    if (is_holding_object || !registry.motions.has(object)) {
+void WorldSystem::holdObject(Entity object)
+{
+	if (is_holding_object || !registry.motions.has(object))
+	{
 		return;
 	}
 
-    held_object = object;
+	held_object = object;
 	is_holding_object = true;
-    registry.solids.remove(object);
+	registry.solids.remove(object);
 
 	registry.renderRequests.get(object).layer = RENDER_LAYER::OVERLAY;
 
@@ -655,33 +719,37 @@ void WorldSystem::holdObject(Entity object) {
 }
 
 /* Place the holding object at position */
-void WorldSystem::placeHoldingObject(vec2 position) {
-    if (!is_holding_object) {
+void WorldSystem::placeHoldingObject(vec2 position)
+{
+	if (!is_holding_object)
+	{
 		return;
 	}
 
-    registry.motions.get(held_object).position = position;
+	registry.motions.get(held_object).position = position;
 
-	if(registry.rocks.has(held_object)) {
+	if (registry.rocks.has(held_object))
+	{
 		registry.solids.emplace(held_object);
 	}
 
 	registry.renderRequests.get(held_object).layer = RENDER_LAYER::WORLD;
-    is_holding_object = false;
+	is_holding_object = false;
 }
 
-
 /* Held object will follow players position */
-void WorldSystem::update_Holding_Object_Position() {
-    if (is_holding_object) {
+void WorldSystem::update_Holding_Object_Position()
+{
+	if (is_holding_object)
+	{
 		registry.motions.get(held_object).position = registry.motions.get(player).position;
 	}
 }
 
-
-/* Debug: Check flowers numbers match with expected. */ 
-void WorldSystem::printFlowersNumber(std::string action, int flowers_before) {
+/* Debug: Check flowers numbers match with expected. */
+void WorldSystem::printFlowersNumber(std::string action, int flowers_before)
+{
 	std::cout << action << " Flowers before: " << flowers_before
-				<< ", after: " << registry.flowers.entities.size()
-				<< std::endl;
+			  << ", after: " << registry.flowers.entities.size()
+			  << std::endl;
 }
