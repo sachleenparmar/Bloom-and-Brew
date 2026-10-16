@@ -264,8 +264,8 @@ void WorldSystem::restart_game()
 	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
 	is_holding_object = false;
 
-	vec2 position  = {(window_width_px - garden_columns * ground_tile_size) / 2.f, 
-					(window_height_px - garden_rows * ground_tile_size) / 2.f
+	vec2 position  = {(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f, 
+					(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f
 					};
 
 	// createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
@@ -304,10 +304,10 @@ void WorldSystem::update_rain()
 	{
 		Entity e = registry.rainDrops.entities[i];
 		Motion &m = registry.motions.get(e);
-		if (m.position.y - m.scale.y / 2.f > window_height_px)
+		if (m.position.y - m.scale.y / 2.f > world_bounds.max.y)
 		{
 			if (is_raining)
-				m.position = {uniform_dist(rng) * window_width_px, -uniform_dist(rng) * 50.f};
+				m.position = {uniform_dist(rng) * world_bounds.max.x, -uniform_dist(rng) * 50.f};
 			else
 				registry.remove_all_components_of(e);
 		}
@@ -553,8 +553,8 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 	float garden_w = garden_columns * ground_tile_size;
 	float garden_h = garden_rows * ground_tile_size;
 	vec2 soil_origin = {
-        (window_width_px - garden_w) / 2.f,
-        (window_height_px - garden_h) / 2.f
+        (world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
+		(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f
     };
 
 	float local_x = mouse_world_pos.x - soil_origin.x;

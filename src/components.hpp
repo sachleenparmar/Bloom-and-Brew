@@ -100,7 +100,7 @@ struct TexturedVertex
 
 struct WorldBoundaries {
 	vec2 min = {0,0};
-	vec2 max = {1280,720};
+	vec2 max = {1296,960};
 };
 extern WorldBoundaries world_bounds;//similar to the debug thing it makes one variable for the bounds 
 
