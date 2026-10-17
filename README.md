@@ -17,3 +17,5 @@ The game proposal document is available here:
 
 [View Game Proposal](./doc/proposal.pdf)
 
+## Interpolation 
+- We implemented interpolation by changing the plant's scale whenever the player is in its collision box. This creates a pulsing animation that can be used in the future to show which flowers are in range of being interacted with.
