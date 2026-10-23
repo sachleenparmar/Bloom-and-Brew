@@ -10,6 +10,8 @@
 #include <iostream>
 
 const size_t MAX_RAIN_DROPS = 250;
+const float RING_RADIUS = 80.f;
+const float RING_DEADZONE = 20.f;
 
 // create the underwater world
 WorldSystem::WorldSystem()
@@ -290,9 +292,8 @@ void WorldSystem::restart_game()
 	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
 	is_holding_object = false;
 
-	vec2 position  = {(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f, 
-					(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f
-					};
+	vec2 position = {(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
+					 (world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
 
 	// createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
 	// createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_ORANGE);
@@ -577,6 +578,17 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		}
 	}
 
+	// ring hotbar stuff
+	if (action == GLFW_PRESS && key == GLFW_KEY_Q)
+	{
+		open_ring();
+	}
+
+	if (action == GLFW_RELEASE && key == GLFW_KEY_Q)
+	{
+		close_ring();
+	}
+
 	/* KNX : Do we still need this? */
 	// Control the current speed with `<` `>`
 	// 	if (action == GLFW_RELEASE && (mod & GLFW_MOD_SHIFT) && key == GLFW_KEY_COMMA) {
@@ -596,13 +608,19 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 	vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
+	// ring stuff
+	last_mouse_pos = mouse_position;
+	if (ring.open)
+	{
+		ring.hovered = get_ring_sector(mouse_position);
+	}
+
 	/* Snap the target position to the center of the selected garden tile */
 	float garden_w = garden_columns * ground_tile_size;
 	float garden_h = garden_rows * ground_tile_size;
 	vec2 soil_origin = {
-        (world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
-		(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f
-    };
+		(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
+		(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
 
 	float local_x = mouse_world_pos.x - soil_origin.x;
 	float local_y = mouse_world_pos.y - soil_origin.y;
@@ -752,4 +770,39 @@ void WorldSystem::printFlowersNumber(std::string action, int flowers_before)
 	std::cout << action << " Flowers before: " << flowers_before
 			  << ", after: " << registry.flowers.entities.size()
 			  << std::endl;
+}
+
+// finding the sector of the hotbar ring being used
+int WorldSystem::get_ring_sector(vec2 mouse)
+{
+	vec2 d = mouse - ring.center;
+	if (length(d) < RING_DEADZONE)
+		return -1;
+
+	int n = (int)ring.items.size();
+	float slice = 2.f * M_PI / n;
+	float angle = atan2(d.y, d.x);	   // -pi..pi, y points down
+	angle += M_PI / 2.f + slice / 2.f; // slot 0 centred at the top
+	angle = fmod(angle + 2.f * M_PI, 2.f * M_PI);
+	return (int)(angle / slice);
+}
+
+// what happens when the player opens the ring
+void WorldSystem::open_ring()
+{
+	ring.open = true;
+	ring.center = last_mouse_pos;
+	ring.hovered = -1;
+	// cancel_throw();  // hook in once the potion throw state exists
+}
+
+// what happens when you close the ring
+void WorldSystem::close_ring()
+{
+	if (ring.hovered != -1)
+	{
+		ring.held = ring.hovered;
+		printf("Selected slot %d\n", ring.held);
+	}
+	ring.open = false;
 }

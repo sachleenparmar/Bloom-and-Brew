@@ -98,14 +98,16 @@ struct TexturedVertex
 	vec2 texcoord;
 };
 
-struct WorldBoundaries {
-	vec2 min = {0,0};
-	vec2 max = {1296,960};
+struct WorldBoundaries
+{
+	vec2 min = {0, 0};
+	vec2 max = {1296, 960};
 };
-extern WorldBoundaries world_bounds;//similar to the debug thing it makes one variable for the bounds 
+extern WorldBoundaries world_bounds; // similar to the debug thing it makes one variable for the bounds
 
-struct Pulse {
-	vec2 default_scale = {1,1};
+struct Pulse
+{
+	vec2 default_scale = {1, 1};
 	float counter_ms = 0.f;
 	float duration_ms = 500.f;
 	float intensity = 0.2f;
@@ -127,9 +129,9 @@ struct Potion
 	bool is_flying = false;
 
 	// Properties for trajectory calculation
-	vec2 start_pos = { 0 , 0 };		// Where the potion start its launching
-	float elapsed_seconds = 0.f;	// Flight elapsed time in seconds
-	float height = 0.f; 			// Height of potion while flying
+	vec2 start_pos = {0, 0};	 // Where the potion start its launching
+	float elapsed_seconds = 0.f; // Flight elapsed time in seconds
+	float height = 0.f;			 // Height of potion while flying
 };
 
 /**
@@ -165,6 +167,20 @@ enum class Element
 	LIGHTNING
 };
 
+// used placeholder names for the potions, change once decide on types of potions
+enum class ItemType
+{
+	SEED_BASIC,
+	POTION_1,
+	POTION_2,
+	POTION_3
+};
+
+struct RadialSlot
+{
+	int index;
+};
+
 struct GrassTile
 {
 };
@@ -179,12 +195,12 @@ struct SoilTile
 
 enum class RENDER_LAYER
 {
-    BACKGROUND,
-    GROUND,
-    WORLD,
+	BACKGROUND,
+	GROUND,
+	WORLD,
 	PLAYER,
-    OVERLAY, //For later added objects
-    COUNT
+	OVERLAY, // For later added objects
+	COUNT
 };
 
 enum class TEXTURE_ASSET_ID
@@ -238,7 +254,8 @@ struct RenderRequest
 	RENDER_LAYER layer = RENDER_LAYER::WORLD;
 };
 
-struct Flower {
+struct Flower
+{
 	// flower advanced after 2 seconds
 	float growth_timer_ms = 0.f;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
