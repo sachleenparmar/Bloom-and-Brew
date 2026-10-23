@@ -10,8 +10,9 @@
 #include <iostream>
 
 const size_t MAX_RAIN_DROPS = 250;
-const float RING_RADIUS = 80.f;
+const float RING_RADIUS = 70.f;
 const float RING_DEADZONE = 20.f;
+const vec2 RING_OFFSET = {100.f, 0.f};
 
 // create the underwater world
 WorldSystem::WorldSystem()
@@ -149,6 +150,24 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			dir.x += 1.f;
 
 		registry.motions.get(player).velocity = dir * PLAYER_SPEED;
+	}
+
+	//
+	if (ring.open)
+	{
+		vec2 player_pos = registry.motions.get(player).position + RING_OFFSET;
+		ring.hovered = get_ring_sector(last_mouse_pos);
+
+		for (Entity dot : registry.ringDots.entities)
+			registry.motions.get(dot).position = player_pos + registry.ringDots.get(dot).offset;
+
+		for (Entity e : registry.radialSlots.entities)
+		{
+			RadialSlot &slot = registry.radialSlots.get(e);
+			Motion &m = registry.motions.get(e);
+			m.position = player_pos + slot.offset;
+			m.scale = (slot.index == ring.hovered) ? vec2(50.f, 58.f) : vec2(36.f, 42.f);
+		}
 	}
 
 	// Remove debug info from the last step
@@ -775,7 +794,8 @@ void WorldSystem::printFlowersNumber(std::string action, int flowers_before)
 // finding the sector of the hotbar ring being used
 int WorldSystem::get_ring_sector(vec2 mouse)
 {
-	vec2 d = mouse - ring.center;
+	vec2 player_pos = registry.motions.get(player).position + RING_OFFSET;
+	vec2 d = renderer->screenToWorld(mouse) - player_pos;
 	if (length(d) < RING_DEADZONE)
 		return -1;
 
@@ -790,19 +810,58 @@ int WorldSystem::get_ring_sector(vec2 mouse)
 // what happens when the player opens the ring
 void WorldSystem::open_ring()
 {
+	if (ring.open)
+		return; // never build a second ring
 	ring.open = true;
-	ring.center = last_mouse_pos;
 	ring.hovered = -1;
 	// cancel_throw();  // hook in once the potion throw state exists
+
+	vec2 player_pos = registry.motions.get(player).position + RING_OFFSET;
+	// white ring outline made of small squares
+	const int RING_DOTS = 64;
+	for (int i = 0; i < RING_DOTS; i++)
+	{
+		float a = i * 2.f * M_PI / RING_DOTS;
+		vec2 offset = RING_RADIUS * vec2(cos(a), sin(a));
+		Entity dot = Entity();
+		Motion &m = registry.motions.emplace(dot);
+		m.position = player_pos + offset;
+		m.scale = {6.f, 6.f};
+		registry.colors.insert(dot, {1.f, 1.f, 1.f});
+		registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+											 EFFECT_ASSET_ID::EGG,
+											 GEOMETRY_BUFFER_ID::RAIN_DROP,
+											 RENDER_LAYER::OVERLAY});
+		registry.ringDots.emplace(dot, RingDot{offset});
+	}
+
+	// item icons, slot 0 at the top, going clockwise
+	int n = (int)ring.items.size();
+	float slice = 2.f * M_PI / n;
+	for (int i = 0; i < n; i++)
+	{
+		float a = -M_PI / 2.f + i * slice; // same layout as the sector math
+		vec2 offset = RING_RADIUS * vec2(cos(a), sin(a));
+		Entity e = createSprite(renderer, player_pos + offset, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG, RENDER_LAYER::OVERLAY);
+		registry.radialSlots.emplace(e, RadialSlot{i, offset});
+	}
 }
 
 // what happens when you close the ring
 void WorldSystem::close_ring()
 {
+	if (!ring.open)
+		return;
 	if (ring.hovered != -1)
 	{
 		ring.held = ring.hovered;
 		printf("Selected slot %d\n", ring.held);
 	}
+
+	while (registry.ringDots.entities.size() > 0)
+		registry.remove_all_components_of(registry.ringDots.entities.back());
+	while (registry.radialSlots.entities.size() > 0)
+		registry.remove_all_components_of(registry.radialSlots.entities.back());
+
 	ring.open = false;
 }

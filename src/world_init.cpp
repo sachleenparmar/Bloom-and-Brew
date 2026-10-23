@@ -34,7 +34,7 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos)
 	return entity;
 }
 
-static Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture, RENDER_LAYER layer)
+Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture, RENDER_LAYER layer)
 {
 	Entity e = Entity();
 	registry.meshPtrs.emplace(e, &renderer->getMesh(GEOMETRY_BUFFER_ID::SPRITE));
@@ -158,17 +158,21 @@ void createGarden()
 		(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
 		(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
 
-	for (float y = world_bounds.min.y; y < world_bounds.max.y; y += ground_tile_size) {
-		for (float x = world_bounds.min.x; x < world_bounds.max.x; x += ground_tile_size) {
+	for (float y = world_bounds.min.y; y < world_bounds.max.y; y += ground_tile_size)
+	{
+		for (float x = world_bounds.min.x; x < world_bounds.max.x; x += ground_tile_size)
+		{
 			createGrassTile({x + ground_tile_size / 2.f,
 							 y + ground_tile_size / 2.f});
 		}
 	}
 
-	for (int row = 0; row < garden_rows; ++row) {
-		for (int column = 0; column < garden_columns; ++column) {
+	for (int row = 0; row < garden_rows; ++row)
+	{
+		for (int column = 0; column < garden_columns; ++column)
+		{
 			vec2 position = soil_origin + vec2((column + 0.5f) * ground_tile_size,
-												(row + 0.5f) * ground_tile_size);
+											   (row + 0.5f) * ground_tile_size);
 			createSoilTile(position, row, column);
 		}
 	}

@@ -179,6 +179,13 @@ enum class ItemType
 struct RadialSlot
 {
 	int index;
+	vec2 offset;
+};
+
+// draws the ring outline
+struct RingDot
+{
+	vec2 offset;
 };
 
 struct GrassTile

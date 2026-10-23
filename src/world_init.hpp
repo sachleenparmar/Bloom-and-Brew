@@ -30,6 +30,8 @@ Entity createRock(RenderSystem *renderer, vec2 pos);
 // the seed bag
 Entity createSeedBag(RenderSystem *renderer, vec2 pos);
 
+Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture, RENDER_LAYER layer);
+
 // a red line for debugging purposes
 Entity createLine(vec2 position, vec2 size);
 
