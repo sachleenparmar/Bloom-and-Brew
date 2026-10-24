@@ -97,21 +97,28 @@ private:
 	// Debug helper flower size:
 	void printFlowersNumber(std::string action, int flowers_before);
 
+	// one slot in the players inventory
+	struct InventorySlot
+	{
+		ItemType type;
+		int count;
+	};
+
 	// Ring hotbar stuff, for now on world system but can be moved to inventory component once made
 	struct RingState
 	{
 		bool open = false;
-		vec2 center = {0.f, 0.f};
 		int hovered = -1;
 		int held = 0;
-		std::vector<ItemType> items = {
-			ItemType::SEED_BASIC, ItemType::POTION_1,
-			ItemType::POTION_2, ItemType::POTION_3};
+		// slots 0-3 seeds, 4-7 potions, with starting counts
+		std::vector<InventorySlot> slots = {
+			{ItemType::SEED_1, 5}, {ItemType::SEED_2, 3}, {ItemType::SEED_3, 2}, {ItemType::SEED_4, 0}, {ItemType::POTION_1, 3}, {ItemType::POTION_2, 2}, {ItemType::POTION_3, 1}, {ItemType::POTION_4, 0}};
 	} ring;
-
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();
+	void use_held_item();
+	bool holding_usable(bool want_seed);
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
 };

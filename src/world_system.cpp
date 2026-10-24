@@ -13,8 +13,57 @@ const size_t MAX_RAIN_DROPS = 250;
 const float RING_RADIUS = 70.f;
 const float RING_DEADZONE = 20.f;
 const vec2 RING_OFFSET = {100.f, 0.f};
+const vec2 RING_ICON_SIZE = {36.f, 42.f};
+const int MAX_PIPS = 10;
 
-// create the underwater world
+// what each item looks like (placeholder textures, tinted to tell them apart)
+struct ItemDef
+{
+	const char *name;
+	TEXTURE_ASSET_ID texture;
+	vec3 tint;
+};
+
+static ItemDef get_item_def(ItemType type)
+{
+	switch (type)
+	{
+	case ItemType::SEED_1:
+		return {"Seed 1", TEXTURE_ASSET_ID::SEED_BAG, {1.f, 1.f, 1.f}};
+	case ItemType::SEED_2:
+		return {"Seed 2", TEXTURE_ASSET_ID::SEED_BAG, {1.f, 0.6f, 0.6f}};
+	case ItemType::SEED_3:
+		return {"Seed 3", TEXTURE_ASSET_ID::SEED_BAG, {0.6f, 1.f, 0.6f}};
+	case ItemType::SEED_4:
+		return {"Seed 4", TEXTURE_ASSET_ID::SEED_BAG, {1.f, 1.f, 0.5f}};
+	case ItemType::POTION_1:
+		return {"Potion 1", TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}};
+	case ItemType::POTION_2:
+		return {"Potion 2", TEXTURE_ASSET_ID::POTION_ORANGE, {1.f, 1.f, 1.f}};
+	case ItemType::POTION_3:
+		return {"Potion 3", TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}};
+	case ItemType::POTION_4:
+		return {"Potion 4", TEXTURE_ASSET_ID::POTION_BLUE, {0.7f, 1.f, 0.7f}};
+	}
+	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG, {1.f, 1.f, 1.f}};
+}
+
+// a small white square that follows the player (ring outline and counter pips)
+static void spawn_ring_dot(vec2 center, vec2 offset, float size)
+{
+	Entity dot = Entity();
+	Motion &m = registry.motions.emplace(dot);
+	m.position = center + offset;
+	m.scale = {size, size};
+	registry.colors.insert(dot, {1.f, 1.f, 1.f});
+	registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+										 EFFECT_ASSET_ID::EGG,
+										 GEOMETRY_BUFFER_ID::RAIN_DROP,
+										 RENDER_LAYER::OVERLAY});
+	registry.ringDots.emplace(dot, RingDot{offset});
+}
+
+// create the world
 WorldSystem::WorldSystem()
 {
 }
@@ -166,7 +215,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			RadialSlot &slot = registry.radialSlots.get(e);
 			Motion &m = registry.motions.get(e);
 			m.position = player_pos + slot.offset;
-			m.scale = (slot.index == ring.hovered) ? vec2(50.f, 58.f) : vec2(36.f, 42.f);
+			m.scale = (slot.index == ring.hovered) ? RING_ICON_SIZE * 1.35f : RING_ICON_SIZE;
 		}
 	}
 
@@ -310,6 +359,8 @@ void WorldSystem::restart_game()
 	// create a new Player
 	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
 	is_holding_object = false;
+	// reset the ring and inventory counts to their starting values
+	ring = RingState();
 
 	vec2 position = {(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
 					 (world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
@@ -590,7 +641,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	/* Press 1 to hold the seed bag */
 	if (action == GLFW_PRESS && key == GLFW_KEY_1)
 	{
-		if (!is_holding_object)
+		if (!is_holding_object && holding_usable(true))
 		{
 			Entity seed_bag = createSeedBag(renderer, player_motion.position);
 			holdObject(seed_bag);
@@ -699,6 +750,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				is_holding_object = false;
 				is_aiming = false;
 				createSprout(renderer, mouse_aiming_pos, TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS, TEXTURE_ASSET_ID::FLOWER_BLUE);
+				use_held_item();
 
 				// printFlowersNumber("Planting Completed.", flowers_before);
 
@@ -719,7 +771,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	{
 		if (!potion.is_flying)
 		{
-			if (action == GLFW_PRESS)
+			if (action == GLFW_PRESS && holding_usable(false))
 			{
 				std::cout << "[INFO] Left Click Pressed: Potion aiming started" << std::endl;
 				is_aiming = true;
@@ -730,6 +782,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				registry.motions.get(test_potion).position = registry.motions.get(player).position;
 				std::cout << "[INFO] Left Click Released: Potion launch requested" << std::endl;
 				potion_system->launchPotion(test_potion, mouse_aiming_pos);
+				use_held_item();
 			}
 		}
 
@@ -799,7 +852,7 @@ int WorldSystem::get_ring_sector(vec2 mouse)
 	if (length(d) < RING_DEADZONE)
 		return -1;
 
-	int n = (int)ring.items.size();
+	int n = (int)ring.slots.size();
 	float slice = 2.f * M_PI / n;
 	float angle = atan2(d.y, d.x);	   // -pi..pi, y points down
 	angle += M_PI / 2.f + slice / 2.f; // slot 0 centred at the top
@@ -816,34 +869,40 @@ void WorldSystem::open_ring()
 	ring.hovered = -1;
 	// cancel_throw();  // hook in once the potion throw state exists
 
-	vec2 player_pos = registry.motions.get(player).position + RING_OFFSET;
-	// white ring outline made of small squares
+	vec2 player_pos = registry.motions.get(player).position;
+
+	// white ring outline
 	const int RING_DOTS = 64;
 	for (int i = 0; i < RING_DOTS; i++)
 	{
 		float a = i * 2.f * M_PI / RING_DOTS;
-		vec2 offset = RING_RADIUS * vec2(cos(a), sin(a));
-		Entity dot = Entity();
-		Motion &m = registry.motions.emplace(dot);
-		m.position = player_pos + offset;
-		m.scale = {6.f, 6.f};
-		registry.colors.insert(dot, {1.f, 1.f, 1.f});
-		registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
-											 EFFECT_ASSET_ID::EGG,
-											 GEOMETRY_BUFFER_ID::RAIN_DROP,
-											 RENDER_LAYER::OVERLAY});
-		registry.ringDots.emplace(dot, RingDot{offset});
+		spawn_ring_dot(player_pos, RING_RADIUS * vec2(cos(a), sin(a)), 6.f);
 	}
 
 	// item icons, slot 0 at the top, going clockwise
-	int n = (int)ring.items.size();
+	int n = (int)ring.slots.size();
 	float slice = 2.f * M_PI / n;
 	for (int i = 0; i < n; i++)
 	{
 		float a = -M_PI / 2.f + i * slice; // same layout as the sector math
 		vec2 offset = RING_RADIUS * vec2(cos(a), sin(a));
-		Entity e = createSprite(renderer, player_pos + offset, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG, RENDER_LAYER::OVERLAY);
+		InventorySlot &slot = ring.slots[i];
+		ItemDef def = get_item_def(slot.type);
+
+		Entity e = createSprite(renderer, player_pos + offset, RING_ICON_SIZE, def.texture, RENDER_LAYER::OVERLAY);
+		// dim the icon when the player has none left
+		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
 		registry.radialSlots.emplace(e, RadialSlot{i, offset});
+
+		// counter: one pip per item, rows of 5 under the icon
+		int pips = slot.count < MAX_PIPS ? slot.count : MAX_PIPS;
+		for (int p = 0; p < pips; p++)
+		{
+			int col = p % 5;
+			int row = p / 5;
+			vec2 pip_offset = offset + vec2((col - 2) * 8.f, 32.f + row * 8.f);
+			spawn_ring_dot(player_pos, pip_offset, 5.f);
+		}
 	}
 }
 
@@ -852,16 +911,43 @@ void WorldSystem::close_ring()
 {
 	if (!ring.open)
 		return;
+
 	if (ring.hovered != -1)
 	{
 		ring.held = ring.hovered;
-		printf("Selected slot %d\n", ring.held);
+		InventorySlot &slot = ring.slots[ring.held];
+		printf("Holding %s (x%d)\n", get_item_def(slot.type).name, slot.count);
 	}
 
+	// remove the ring outline and counter pips
 	while (registry.ringDots.entities.size() > 0)
 		registry.remove_all_components_of(registry.ringDots.entities.back());
+
+	// remove the item icons
 	while (registry.radialSlots.entities.size() > 0)
 		registry.remove_all_components_of(registry.radialSlots.entities.back());
 
 	ring.open = false;
+}
+
+// use one of the held item; seed planting / potion throwing will hook in here later
+void WorldSystem::use_held_item()
+{
+	InventorySlot &slot = ring.slots[ring.held];
+	const char *name = get_item_def(slot.type).name;
+	if (slot.count <= 0)
+	{
+		printf("No %s left\n", name);
+		return;
+	}
+	slot.count--;
+	printf("Used %s, %d left\n", name, slot.count);
+}
+
+// true if the ring's held item is the right kind (seed or potion) and has some left
+bool WorldSystem::holding_usable(bool want_seed)
+{
+	InventorySlot &slot = ring.slots[ring.held];
+	bool is_seed = slot.type <= ItemType::SEED_4; // seeds come first in the enum
+	return is_seed == want_seed && slot.count > 0;
 }

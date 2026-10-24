@@ -170,10 +170,14 @@ enum class Element
 // used placeholder names for the potions, change once decide on types of potions
 enum class ItemType
 {
-	SEED_BASIC,
+	SEED_1,
+	SEED_2,
+	SEED_3,
+	SEED_4,
 	POTION_1,
 	POTION_2,
-	POTION_3
+	POTION_3,
+	POTION_4
 };
 
 struct RadialSlot
