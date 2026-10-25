@@ -44,7 +44,9 @@ private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
     void on_mouse_move(vec2 pos);
-    void snap_to_soil_tile(glm::vec2 &mouse_world_pos);
+    void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
+	bool is_within_throw_range();
+	void resolve_throw_target();
     void on_mouse_button(int button, int action, int mod);
 
 	// Keep Mouse Position
@@ -85,6 +87,9 @@ private:
 	Entity test_potion;
 	bool is_aiming = false;
 	bool is_in_garden = false;
+	Entity throwing_target_soil;
+	bool has_valid_throwing_target = false;
+	int max_throw_range_tiles = 3;
 
 	// music references
 	Mix_Music *background_music = nullptr;

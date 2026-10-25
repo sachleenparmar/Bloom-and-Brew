@@ -338,6 +338,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	/* Aim Automatically while a usable potion is selected */
 	is_aiming = holding_usable(false) && !ring.open && !is_holding_object;
+	const glm::vec2& world_mouse_pos = renderer->screenToWorld(mouse_pos);
+	snap_to_soil_tile(world_mouse_pos);
+	if (is_aiming){
+		resolve_throw_target();
+	}	
 
 	return true;
 }
@@ -679,7 +684,7 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
 	mouse_pos = mouse_position;
 
-	vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
+	// vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
 	// ring stuff
 	last_mouse_pos = mouse_position;
@@ -687,13 +692,12 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 	{
 		ring.hovered = get_ring_sector(mouse_position);
 	}
-
-	/* Snap the target position to the center of the selected garden tile */
-    snap_to_soil_tile(mouse_world_pos);
 }
 
-void WorldSystem::snap_to_soil_tile(glm::vec2 &mouse_world_pos)
+void WorldSystem::snap_to_soil_tile(const glm::vec2 &mouse_world_pos)
 {
+	/* Snap the target position to the center of the selected garden tile */
+	has_valid_throwing_target = false;
     float garden_w = garden_columns * ground_tile_size;
     float garden_h = garden_rows * ground_tile_size;
     vec2 soil_origin = {
@@ -708,13 +712,53 @@ void WorldSystem::snap_to_soil_tile(glm::vec2 &mouse_world_pos)
         int col = static_cast<int>(local_x / ground_tile_size);
         int row = static_cast<int>(local_y / ground_tile_size);
 
-        mouse_aiming_pos.x = soil_origin.x + (col + 0.5f) * ground_tile_size;
-        mouse_aiming_pos.y = soil_origin.y + (row + 0.5f) * ground_tile_size;
+		for (int i = (int)registry.soilTiles.components.size() - 1; i >= 0; --i){
+			SoilTile& tile = registry.soilTiles.components[i];
+			if (tile.column == col && tile.row == row){
+				throwing_target_soil = registry.soilTiles.entities[i];
+				has_valid_throwing_target = true;
+				mouse_aiming_pos = registry.motions.get(throwing_target_soil).position;
+				break;
+			}
+		}
+
+        // mouse_aiming_pos.x = soil_origin.x + (col + 0.5f) * ground_tile_size;
+        // mouse_aiming_pos.y = soil_origin.y + (row + 0.5f) * ground_tile_size;
     }
     else
     {
         is_in_garden = false;
     }
+}
+
+bool WorldSystem::is_within_throw_range()
+{
+	if (!has_valid_throwing_target) return false;
+	const glm::vec2& player_pos = registry.motions.get(player).position;
+	const glm::vec2& tile_pos = registry.motions.get(throwing_target_soil).position;
+	
+	float distance = glm::distance(player_pos, tile_pos);
+
+	if (distance <= max_throw_range_tiles * ground_tile_size){
+		return true;
+	}
+
+	return false;
+}
+
+void WorldSystem::resolve_throw_target()
+{
+	if (!has_valid_throwing_target) return;
+	if (is_within_throw_range()) return;
+		
+	const glm::vec2& player_pos = registry.motions.get(player).position;
+	const glm::vec2& tile_pos = registry.motions.get(throwing_target_soil).position;
+
+	glm::vec2 clamped_world_pos = glm::normalize(tile_pos - player_pos) * // Normalized Direction vector from player to target
+		(max_throw_range_tiles * ground_tile_size) +	// Find max distance
+		player_pos;
+
+	snap_to_soil_tile(clamped_world_pos);
 }
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
