@@ -336,6 +336,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		p.active = false;
 	}
 
+	/* Aim Automatically while a usable potion is selected */
+	is_aiming = holding_usable(false) && !ring.open && !is_holding_object;
+
 	return true;
 }
 
@@ -686,27 +689,32 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 	}
 
 	/* Snap the target position to the center of the selected garden tile */
-	float garden_w = garden_columns * ground_tile_size;
-	float garden_h = garden_rows * ground_tile_size;
-	vec2 soil_origin = {
-		(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
-		(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
+    snap_to_soil_tile(mouse_world_pos);
+}
 
-	float local_x = mouse_world_pos.x - soil_origin.x;
-	float local_y = mouse_world_pos.y - soil_origin.y;
-	if (local_x >= 0 && local_x < garden_w && local_y >= 0 && local_y < garden_h)
-	{
-		is_in_garden = true;
-		int col = static_cast<int>(local_x / ground_tile_size);
-		int row = static_cast<int>(local_y / ground_tile_size);
+void WorldSystem::snap_to_soil_tile(glm::vec2 &mouse_world_pos)
+{
+    float garden_w = garden_columns * ground_tile_size;
+    float garden_h = garden_rows * ground_tile_size;
+    vec2 soil_origin = {
+        (world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
+        (world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
 
-		mouse_aiming_pos.x = soil_origin.x + (col + 0.5f) * ground_tile_size;
-		mouse_aiming_pos.y = soil_origin.y + (row + 0.5f) * ground_tile_size;
-	}
-	else
-	{
-		is_in_garden = false;
-	}
+    float local_x = mouse_world_pos.x - soil_origin.x;
+    float local_y = mouse_world_pos.y - soil_origin.y;
+    if (local_x >= 0 && local_x < garden_w && local_y >= 0 && local_y < garden_h)
+    {
+        is_in_garden = true;
+        int col = static_cast<int>(local_x / ground_tile_size);
+        int row = static_cast<int>(local_y / ground_tile_size);
+
+        mouse_aiming_pos.x = soil_origin.x + (col + 0.5f) * ground_tile_size;
+        mouse_aiming_pos.y = soil_origin.y + (row + 0.5f) * ground_tile_size;
+    }
+    else
+    {
+        is_in_garden = false;
+    }
 }
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
@@ -766,28 +774,31 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	/* Potion Throwing */
-	Potion &potion = registry.potions.get(test_potion);
-	if (button == GLFW_MOUSE_BUTTON_LEFT)
+	if (button != GLFW_MOUSE_BUTTON_LEFT)
+		return;
+
+	Potion& potion = registry.potions.get(test_potion);
+
+	if (potion.is_flying || ring.open || !holding_usable(false))
+		return;
+
+	if (is_aiming && action == GLFW_RELEASE && is_in_garden)
 	{
-		if (!potion.is_flying)
-		{
-			if (action == GLFW_PRESS && holding_usable(false))
-			{
-				std::cout << "[INFO] Left Click Pressed: Potion aiming started" << std::endl;
-				is_aiming = true;
-			}
+		const InventorySlot& slot = ring.slots[ring.held];
+		ItemDef def = get_item_def(slot.type);
 
-			if (is_aiming && action == GLFW_RELEASE && is_in_garden)
-			{
-				registry.motions.get(test_potion).position = registry.motions.get(player).position;
-				std::cout << "[INFO] Left Click Released: Potion launch requested" << std::endl;
-				potion_system->launchPotion(test_potion, mouse_aiming_pos);
-				use_held_item();
-			}
-		}
+		registry.renderRequests.get(test_potion).used_texture = def.texture;
 
-		if (action == GLFW_RELEASE)
-			is_aiming = false;
+		if (registry.colors.has(test_potion))
+			registry.colors.get(test_potion) = def.tint;
+		else
+			registry.colors.insert(test_potion, def.tint);
+
+		registry.motions.get(test_potion).position =
+			registry.motions.get(player).position;
+
+		potion_system->launchPotion(test_potion, mouse_aiming_pos);
+		use_held_item();
 	}
 }
 

@@ -43,8 +43,9 @@ public:
 private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
-	void on_mouse_move(vec2 pos);
-	void on_mouse_button(int button, int action, int mod);
+    void on_mouse_move(vec2 pos);
+    void snap_to_soil_tile(glm::vec2 &mouse_world_pos);
+    void on_mouse_button(int button, int action, int mod);
 
 	// Keep Mouse Position
 	vec2 mouse_pos;
