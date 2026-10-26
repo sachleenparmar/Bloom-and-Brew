@@ -33,11 +33,11 @@ static ItemDef get_item_def(ItemType type)
 	case ItemType::SEED_1:
 		return {"Seed 1", TEXTURE_ASSET_ID::SEED_BAG, {1.f, 1.f, 1.f}};
 	case ItemType::SEED_2:
-		return {"Seed 2", TEXTURE_ASSET_ID::SEED_BAG, {1.f, 0.6f, 0.6f}};
+		return {"Seed 2", TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}};
 	case ItemType::SEED_3:
-		return {"Seed 3", TEXTURE_ASSET_ID::SEED_BAG, {0.6f, 1.f, 0.6f}};
+		return {"Seed 3", TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}};
 	case ItemType::SEED_4:
-		return {"Seed 4", TEXTURE_ASSET_ID::SEED_BAG, {1.f, 1.f, 0.5f}};
+		return {"Seed 4", TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_1:
 		return {"Potion 1", TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_2:
@@ -653,15 +653,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	// 			debugging.in_debug_mode = true;
 	// 	}
 
-	/* Press 1 to hold the seed bag */
-	if (action == GLFW_PRESS && key == GLFW_KEY_1)
-	{
-		if (!is_holding_object && holding_usable(true))
-		{
-			Entity seed_bag = createSeedBag(renderer, player_motion.position);
-			holdObject(seed_bag);
-		}
-	}
 
 	// ring hotbar stuff
 	if (action == GLFW_PRESS && key == GLFW_KEY_Q)
@@ -796,6 +787,15 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				is_aiming = false;
 				createSprout(renderer, mouse_aiming_pos, TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS, TEXTURE_ASSET_ID::FLOWER_BLUE);
 				use_held_item();
+
+				// Hold another bag if the selected seed has seeds left.
+				if (holding_usable(true)) {
+					ItemDef def = get_item_def(ring.slots[ring.held].type);
+					Entity seed_bag = createSeedBag(renderer, registry.motions.get(player).position);
+					registry.renderRequests.get(seed_bag).used_texture = def.texture;
+					registry.colors.insert(seed_bag, def.tint);
+					holdObject(seed_bag);
+				}
 
 				// printFlowersNumber("Planting Completed.", flowers_before);
 
@@ -967,6 +967,23 @@ void WorldSystem::close_ring()
 	{
 		ring.held = ring.hovered;
 		InventorySlot &slot = ring.slots[ring.held];
+
+		// Put away the old seed bag without consuming inventory seeds.
+		if (is_holding_object && registry.seedBags.has(held_object)) {
+			registry.remove_all_components_of(held_object);
+			is_holding_object = false;
+		}
+
+		// Equip the selected seed bag only when hands are free and seeds remain.
+		if (!is_holding_object && holding_usable(true)) {
+			ItemDef def = get_item_def(slot.type);
+			Entity seed_bag = createSeedBag(renderer, registry.motions.get(player).position);
+
+			registry.renderRequests.get(seed_bag).used_texture = def.texture;
+			registry.colors.insert(seed_bag, def.tint);
+			holdObject(seed_bag);
+		}
+
 		printf("Holding %s (x%d)\n", get_item_def(slot.type).name, slot.count);
 	}
 
