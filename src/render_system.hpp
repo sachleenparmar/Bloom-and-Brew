@@ -33,7 +33,7 @@ class RenderSystem
 	const std::array<std::string, texture_count> texture_paths = {
 		textures_path("person.png"),
 		textures_path("grass.png"),
-		textures_path("soil.png"),
+		// textures_path("soil.png"),
 		textures_path("flower_blue.png"),
 		textures_path("flower_orange.png"),
 		textures_path("flower_yellow.png"),
@@ -52,7 +52,8 @@ class RenderSystem
 		shader_path("egg"),
 		shader_path("salmon"),
 		shader_path("textured"),
-		shader_path("soil"),
+		// shader_path("soil"),
+		shader_path("grass"),
 		shader_path("water") };
 
 	std::array<GLuint, geometry_count> vertex_buffers;

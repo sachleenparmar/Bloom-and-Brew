@@ -38,9 +38,9 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
                 motion.velocity = vec2(0, 0);
                 potion.height = 0.f;
                 
-                if (registry.soilTiles.has(potion.target_soil)){
-                    SoilTile& soil = registry.soilTiles.get(potion.target_soil);
-                    soil.element = potion.target_element;
+                if (registry.grassTiles.has(potion.target_soil)){
+                    GrassTile& tile = registry.grassTiles.get(potion.target_soil);
+                    tile.element = potion.target_element;
                 }
 
                 /* Debug log: Print landing position, height, and flight status */

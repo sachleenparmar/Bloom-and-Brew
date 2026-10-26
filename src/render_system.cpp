@@ -45,8 +45,7 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	gl_has_errors();
 
 	// Input data location as in the vertex buffer
-	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED
-	    || render_request.used_effect == EFFECT_ASSET_ID::SOIL)
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED || render_request.used_effect == EFFECT_ASSET_ID::GRASS)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
 		GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
@@ -75,18 +74,18 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 		glBindTexture(GL_TEXTURE_2D, texture_id);
 		gl_has_errors();
 
-        if (render_request.used_effect == EFFECT_ASSET_ID::SOIL)
+        if (render_request.used_effect == EFFECT_ASSET_ID::GRASS)
         {
-            SoilTile& tile = registry.soilTiles.get(entity);
+            GrassTile& tile = registry.grassTiles.get(entity);
 
             vec3 element_colour = {1.f, 1.f, 1.f};
 
-            float tint_opacity = 0.25f;
+            float tint_opacity = 0.6f;
 
             switch (tile.element)
             {
             case Element::FIRE:
-                element_colour = {1.f, 0.3f, 0.2f};
+                element_colour = {1.f, 0.0f, 0.0f};
                 break;
             case Element::ICE:
                 element_colour = {0.6f, 0.9f, 1.f};

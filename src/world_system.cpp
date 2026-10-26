@@ -388,13 +388,14 @@ void WorldSystem::restart_game()
 	createGarden();
 
 	// create a new Player
-	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
+	player = createPlayer(renderer, {world_bounds.max.x/2, world_bounds.max.y/2});
 	is_holding_object = false;
 	// reset the ring and inventory counts to their starting values
 	ring = RingState();
 
-	vec2 position = {(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
-					 (world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
+	int row = 20;
+	int column = 22;
+	vec2 position = vec2(column, row) * ground_tile_size;
 
 	// createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
 	// createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_ORANGE);
@@ -477,31 +478,6 @@ void WorldSystem::handle_collisions()
 				registry.pulses.get(entity_other).active = true;
 			}
 
-			// // Checking Player - Deadly collisions
-			// if (registry.deadlys.has(entity_other))
-			// {
-			// 	// initiate death unless already dying
-			// 	if (!registry.deathTimers.has(entity))
-			// 	{
-			// 		// Scream, reset timer, and make the player sink
-			// 		registry.deathTimers.emplace(entity);
-			// 		Mix_PlayChannel(-1, salmon_dead_sound, 0);
-
-			// 			// !!! TODO A1: change the salmon's orientation and color on death
-			// 	}
-			// }
-
-			// Checking Player - Eatable collisions
-			// else if (registry.eatables.has(entity_other)) {
-			// 	if (!registry.deathTimers.has(entity)) {
-			// 		// chew, count points, and set the LightUp timer
-			// 					registry.remove_all_components_of(entity_other);
-			// 					Mix_PlayChannel(-1, salmon_eat_sound, 0);
-			// 					++points;
-
-			// !!! TODO A1: create a new struct called LightUp in components.hpp and add an instance to the salmon entity by modifying the ECS registry
-			// 	}
-			// }
 		}
 	}
 
@@ -621,7 +597,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 				return;
 			}
 
-			for (Entity soil : registry.soilTiles.entities)
+			for (Entity soil : registry.grassTiles.entities)
 			{
 				/*Not the selected tile, move on to the next tile*/
 				if (registry.motions.get(soil).position != mouse_aiming_pos)
@@ -630,7 +606,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 				}
 
 				/*If the tile is not plantable, or not within interaction range */
-				if (!registry.soilTiles.get(soil).plantable || !physics_system->isWithinInteractionRange(player, soil))
+				if (!registry.grassTiles.get(soil).plantable || !physics_system->isWithinInteractionRange(player, soil))
 				{
 					return;
 				}
@@ -697,18 +673,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	{
 		close_ring();
 	}
-
-	/* KNX : Do we still need this? */
-	// Control the current speed with `<` `>`
-	// 	if (action == GLFW_RELEASE && (mod & GLFW_MOD_SHIFT) && key == GLFW_KEY_COMMA) {
-	// 		current_speed -= 0.1f;
-	// 		printf("Current speed = %f\n", current_speed);
-	// 	}
-	// 	if (action == GLFW_RELEASE && (mod & GLFW_MOD_SHIFT) && key == GLFW_KEY_PERIOD) {
-	// 		current_speed += 0.1f;
-	// 		printf("Current speed = %f\n", current_speed);
-	// 	}
-	// 	current_speed = fmax(0.f, current_speed);
 }
 
 void WorldSystem::on_mouse_move(vec2 mouse_position)
@@ -731,9 +695,7 @@ void WorldSystem::snap_to_soil_tile(const glm::vec2 &mouse_world_pos)
 	has_valid_throwing_target = false;
     float garden_w = garden_columns * ground_tile_size;
     float garden_h = garden_rows * ground_tile_size;
-    vec2 soil_origin = {
-        (world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
-        (world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
+    vec2 soil_origin = world_bounds.min;
 
     float local_x = mouse_world_pos.x - soil_origin.x;
     float local_y = mouse_world_pos.y - soil_origin.y;
@@ -743,10 +705,10 @@ void WorldSystem::snap_to_soil_tile(const glm::vec2 &mouse_world_pos)
         int col = static_cast<int>(local_x / ground_tile_size);
         int row = static_cast<int>(local_y / ground_tile_size);
 
-		for (int i = (int)registry.soilTiles.components.size() - 1; i >= 0; --i){
-			SoilTile& tile = registry.soilTiles.components[i];
+		for (int i = (int)registry.grassTiles.components.size() - 1; i >= 0; --i){
+			GrassTile& tile = registry.grassTiles.components[i];
 			if (tile.column == col && tile.row == row){
-				throwing_target_soil = registry.soilTiles.entities[i];
+				throwing_target_soil = registry.grassTiles.entities[i];
 				has_valid_throwing_target = true;
 				mouse_aiming_pos = registry.motions.get(throwing_target_soil).position;
 				break;
@@ -805,14 +767,14 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && is_in_garden)
 		{
 
-			for (Entity soil : registry.soilTiles.entities)
+			for (Entity soil : registry.grassTiles.entities)
 			{
 				if (registry.motions.get(soil).position != mouse_aiming_pos)
 				{
 					continue;
 				}
 
-				if (!registry.soilTiles.get(soil).plantable || !physics_system->isWithinInteractionRange(player, soil))
+				if (!registry.grassTiles.get(soil).plantable || !physics_system->isWithinInteractionRange(player, soil))
 				{
 					return;
 				}

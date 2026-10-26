@@ -131,14 +131,14 @@ void PhysicsSystem::step(float elapsed_ms)
 	{
 		Motion &motion_i = motion_container.components[i];
 		Entity entity_i = motion_container.entities[i];
-		if (registry.rainDrops.has(entity_i) || registry.grassTiles.has(entity_i) || registry.soilTiles.has(entity_i))
+		if (registry.rainDrops.has(entity_i) || registry.grassTiles.has(entity_i))
 			continue;
 
 		for (uint j = i + 1; j < motion_container.components.size(); j++)
 		{
 			Motion &motion_j = motion_container.components[j];
 			Entity entity_j = motion_container.entities[j];
-			if (registry.rainDrops.has(entity_j) || registry.grassTiles.has(entity_j) || registry.soilTiles.has(entity_j))
+			if (registry.rainDrops.has(entity_j) || registry.grassTiles.has(entity_j))
 				continue;
 
 			if (collides(motion_i, motion_j))

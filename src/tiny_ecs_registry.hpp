@@ -26,7 +26,7 @@ public:
 
 	/* Added for Bloom & Brew */
 	ComponentContainer<GrassTile> grassTiles;
-	ComponentContainer<SoilTile> soilTiles;
+	// ComponentContainer<SoilTile> soilTiles;
 	ComponentContainer<Potion> potions;
 	ComponentContainer<Flower> flowers;
 	ComponentContainer<Rock> rocks;
@@ -61,7 +61,7 @@ public:
 
 		/* Added for Bloom & Brew */
 		registry_list.push_back(&grassTiles);
-		registry_list.push_back(&soilTiles);
+		// registry_list.push_back(&soilTiles);
 		registry_list.push_back(&potions);
 		registry_list.push_back(&flowers);
 		registry_list.push_back(&rocks);

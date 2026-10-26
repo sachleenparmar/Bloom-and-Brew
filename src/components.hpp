@@ -141,7 +141,7 @@ struct TexturedVertex
 struct WorldBoundaries
 {
 	vec2 min = {0, 0};
-	vec2 max = {1296, 960};
+	vec2 max = {garden_columns * ground_tile_size, garden_rows * ground_tile_size};
 };
 extern WorldBoundaries world_bounds; // similar to the debug thing it makes one variable for the bounds
 
@@ -223,10 +223,6 @@ struct RingDot
 
 struct GrassTile
 {
-};
-
-struct SoilTile
-{
 	int row = 0;
 	int column = 0;
 	Element element = Element::NEUTRAL;
@@ -247,8 +243,9 @@ enum class TEXTURE_ASSET_ID
 {
 	PLAYER = 0,
 	GRASS = PLAYER + 1,
-	SOIL = GRASS + 1,
-	FLOWER_BLUE = SOIL + 1,
+	// SOIL = GRASS + 1,
+	// FLOWER_BLUE = SOIL + 1,
+	FLOWER_BLUE = GRASS + 1,
 	FLOWER_ORANGE = FLOWER_BLUE + 1,
 	FLOWER_YELLOW = FLOWER_ORANGE + 1,
 	POTION_BLUE = FLOWER_YELLOW + 1,
@@ -268,8 +265,10 @@ enum class EFFECT_ASSET_ID
 	EGG = COLOURED + 1,
 	PLAYER = EGG + 1,
 	TEXTURED = PLAYER + 1,
-	SOIL = TEXTURED + 1,
-	WATER = SOIL + 1,
+	// SOIL = TEXTURED + 1,
+	// WATER = SOIL + 1,
+	GRASS = TEXTURED + 1,
+	WATER = GRASS + 1,
 	EFFECT_COUNT = WATER + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;

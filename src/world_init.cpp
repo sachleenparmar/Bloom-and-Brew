@@ -122,58 +122,56 @@ Entity createRainDrop(vec2 pos, vec2 velocity, vec2 size)
 	return e;
 }
 
-Entity createGrassTile(vec2 position)
+Entity createGrassTile(vec2 position, int row, int column)
 {
 	Entity entity = Entity();
 	Motion &motion = registry.motions.emplace(entity);
 	motion.position = position;
 	motion.scale = vec2(ground_tile_size);
 
-	registry.grassTiles.emplace(entity);
+	registry.grassTiles.insert(entity, {row, column, Element::NEUTRAL, true});
 	registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::GRASS,
-											EFFECT_ASSET_ID::TEXTURED,
+											EFFECT_ASSET_ID::GRASS,
 											GEOMETRY_BUFFER_ID::SPRITE,
 											RENDER_LAYER::BACKGROUND});
 	return entity;
 }
 
-Entity createSoilTile(vec2 position, int row, int column)
-{
-	Entity entity = Entity();
-	Motion &motion = registry.motions.emplace(entity);
-	motion.position = position;
-	motion.scale = vec2(ground_tile_size);
+// Entity createSoilTile(vec2 position, int row, int column)
+// {
+// 	Entity entity = Entity();
+// 	Motion &motion = registry.motions.emplace(entity);
+// 	motion.position = position;
+// 	motion.scale = vec2(ground_tile_size);
 
-	registry.soilTiles.insert(entity, {row, column, Element::NEUTRAL});
-	registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::SOIL,
-											EFFECT_ASSET_ID::SOIL,
-											GEOMETRY_BUFFER_ID::SPRITE,
-											RENDER_LAYER::GROUND});
-	return entity;
-}
+// 	registry.soilTiles.insert(entity, {row, column, Element::NEUTRAL});
+// 	registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::SOIL,
+// 											EFFECT_ASSET_ID::SOIL,
+// 											GEOMETRY_BUFFER_ID::SPRITE,
+// 											RENDER_LAYER::GROUND});
+// 	return entity;
+// }
 
 void createGarden()
 {
-	vec2 soil_origin = {
-		(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
-		(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
+	// vec2 soil_origin = {
+	// 	(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
+	// 	(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
 
-	for (float y = world_bounds.min.y; y < world_bounds.max.y; y += ground_tile_size)
-	{
-		for (float x = world_bounds.min.x; x < world_bounds.max.x; x += ground_tile_size)
-		{
-			createGrassTile({x + ground_tile_size / 2.f,
-							 y + ground_tile_size / 2.f});
-		}
-	}
+	// for (float y = world_bounds.min.y; y < world_bounds.max.y; y += ground_tile_size)
+	// {
+	// 	for (float x = world_bounds.min.x; x < world_bounds.max.x; x += ground_tile_size)
+	// 	{
+	// 		createGrassTile({x + ground_tile_size / 2.f,
+	// 						 y + ground_tile_size / 2.f});
+	// 	}
+	// }
 
-	for (int row = 0; row < garden_rows; ++row)
-	{
-		for (int column = 0; column < garden_columns; ++column)
-		{
-			vec2 position = soil_origin + vec2((column + 0.5f) * ground_tile_size,
-											   (row + 0.5f) * ground_tile_size);
-			createSoilTile(position, row, column);
+	for (int row = 0; row < garden_rows; ++row) {
+		for (int column = 0; column < garden_columns; ++column) {
+			vec2 position = world_bounds.min + vec2((column + 0.5f) * ground_tile_size,
+												(row + 0.5f) * ground_tile_size);
+			createGrassTile(position, row, column);
 		}
 	}
 }
