@@ -14,6 +14,8 @@ const float POTION_BB_WIDTH = 44.f;
 const float POTION_BB_HEIGHT = 64.f;
 const float ROCK_BB_WIDTH = 110.f;
 const float ROCK_BB_HEIGHT = 120.f;
+const float PLANT_EATER_BB_HEIGHT = 48.0f;
+const float PLANT_EATER_BB_WIDTH = 48.0f;
 
 // the player
 Entity createPlayer(RenderSystem *renderer, vec2 pos);
@@ -53,3 +55,7 @@ void createGarden();
 // Create a potion
 Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
 Entity createPreviewDot(vec2 dot_scale, float time_fraction);
+
+/* AI System */
+// Create a Plant Eater
+Entity createPlantEater(RenderSystem *renderer, vec2 pos);

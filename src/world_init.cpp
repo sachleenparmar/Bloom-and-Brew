@@ -205,3 +205,14 @@ Entity createPreviewDot(vec2 dot_scale, float time_fraction){
 
 	return entity;
 }
+
+/* AI System */
+Entity createPlantEater(RenderSystem *renderer, vec2 pos)
+{
+	// Placeholder art
+	Entity e = createSprite(renderer, pos, {PLANT_EATER_BB_WIDTH, PLANT_EATER_BB_HEIGHT}, TEXTURE_ASSET_ID::PLAYER, RENDER_LAYER::WORLD);
+	registry.colors.insert(e, vec3(1.f, 0.4f, 0.4f)); // red tint so it isn't mistaken for the player
+	registry.plantEaters.emplace(e);
+	registry.paths.emplace(e);
+	return e;
+}

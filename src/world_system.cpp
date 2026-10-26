@@ -420,6 +420,8 @@ void WorldSystem::restart_game()
 	// createPotion(renderer, {1050.f, 200.f}, TEXTURE_ASSET_ID::POTION_YELLOW);
 
 	createRock(renderer, {640.f, 400.f});
+
+	createPlantEater(renderer, {-10.f, -10.f});
 }
 
 // One drop at a random x, with random speed and length so the rain looks natural
