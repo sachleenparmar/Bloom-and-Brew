@@ -870,7 +870,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		registry.motions.get(test_potion).position =
 			registry.motions.get(player).position;
 
+		potion.target_element = get_potion_element(slot.type);
+		potion.target_soil = throwing_target_soil;
 		potion_system->launchPotion(test_potion, mouse_aiming_pos);
+
 		use_held_item();
 	}
 }
@@ -1034,4 +1037,15 @@ bool WorldSystem::holding_usable(bool want_seed)
 	InventorySlot &slot = ring.slots[ring.held];
 	bool is_seed = slot.type <= ItemType::SEED_4; // seeds come first in the enum
 	return is_seed == want_seed && slot.count > 0;
+}
+
+Element WorldSystem::get_potion_element(ItemType type){
+	switch (type)
+	{
+		case ItemType::POTION_1: return Element::WATER;
+		case ItemType::POTION_2: return Element::FIRE;
+		case ItemType::POTION_3: return Element::LIGHTNING;
+		case ItemType::POTION_4: return Element::ICE;
+	}
+	return Element::NEUTRAL;
 }

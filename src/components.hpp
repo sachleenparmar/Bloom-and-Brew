@@ -123,22 +123,6 @@ struct Mesh
 	std::vector<uint16_t> vertex_indices;
 };
 
-/* Potion System Components */
-struct Potion
-{
-	bool is_flying = false;
-
-	// Properties for trajectory calculation
-	vec2 start_pos = {0, 0};	 // Where the potion start its launching
-	float elapsed_seconds = 0.f; // Flight elapsed time in seconds
-	float height = 0.f;			 // Height of potion while flying
-};
-
-struct PreviewDot
-{
-	float time_fraction = 0;
-};
-
 /**
  * The following enumerators represent global identifiers refering to graphic
  * assets. For example TEXTURE_ASSET_ID are the identifiers of each texture
@@ -275,4 +259,23 @@ struct Flower
 	// flower advanced after 2 seconds
 	float growth_timer_ms = 0.f;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
+};
+
+/* Potion System Components */
+struct Potion
+{
+	bool is_flying = false;
+
+	// Properties for trajectory calculation
+	vec2 start_pos = {0, 0};	 // Where the potion start its launching
+	float elapsed_seconds = 0.f; // Flight elapsed time in seconds
+	float height = 0.f;			 // Height of potion while flying
+
+	Entity target_soil;
+	Element target_element;
+};
+
+struct PreviewDot
+{
+	float time_fraction = 0;
 };
