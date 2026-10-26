@@ -263,7 +263,7 @@ void RenderSystem::draw()
 				continue;
 			if (registry.potions.has(entity)){
 				Potion& potion = registry.potions.get(entity);
-				if (!potion.is_flying)
+				if (!potion.is_visible)
 					continue;
 			}
 			// Note, its not very efficient to access elements indirectly via the entity

@@ -37,6 +37,7 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
                 potion.is_flying = false;
                 motion.velocity = vec2(0, 0);
                 potion.height = 0.f;
+                potion.is_visible = false;
                 
                 if (registry.grassTiles.has(potion.target_soil)){
                     GrassTile& tile = registry.grassTiles.get(potion.target_soil);
