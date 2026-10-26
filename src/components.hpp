@@ -265,6 +265,7 @@ struct Flower
 struct Potion
 {
 	bool is_flying = false;
+	bool is_visible = false;
 
 	// Properties for trajectory calculation
 	vec2 start_pos = {0, 0};	 // Where the potion start its launching

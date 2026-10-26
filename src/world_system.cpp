@@ -339,9 +339,26 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	}
 
 	/* Aim Automatically while a usable potion is selected */
+	Potion& potion = registry.potions.get(test_potion);
 	is_aiming = holding_usable(false) && !ring.open && !is_holding_object;
+	potion.is_visible = is_aiming || potion.is_flying;
 	const glm::vec2& world_mouse_pos = renderer->screenToWorld(mouse_pos);
 	snap_to_soil_tile(world_mouse_pos);
+
+	if (is_aiming && !potion.is_flying){
+		const InventorySlot& slot = ring.slots[ring.held];
+		ItemDef def = get_item_def(slot.type);
+
+		registry.renderRequests.get(test_potion).used_texture = def.texture;
+
+		if (registry.colors.has(test_potion))
+			registry.colors.get(test_potion) = def.tint;
+		else
+			registry.colors.insert(test_potion, def.tint);
+
+		registry.motions.get(test_potion).position =
+			registry.motions.get(player).position;
+	}
 
 	if (is_aiming){
 		resolve_throw_target();
@@ -855,20 +872,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	if (potion.is_flying || ring.open || !holding_usable(false))
 		return;
 
-	if (is_aiming && action == GLFW_RELEASE && is_in_garden)
+	if (is_aiming && action == GLFW_PRESS && is_in_garden && has_valid_throwing_target)
 	{
 		const InventorySlot& slot = ring.slots[ring.held];
-		ItemDef def = get_item_def(slot.type);
-
-		registry.renderRequests.get(test_potion).used_texture = def.texture;
-
-		if (registry.colors.has(test_potion))
-			registry.colors.get(test_potion) = def.tint;
-		else
-			registry.colors.insert(test_potion, def.tint);
-
-		registry.motions.get(test_potion).position =
-			registry.motions.get(player).position;
 
 		potion.target_element = get_potion_element(slot.type);
 		potion.target_soil = throwing_target_soil;
