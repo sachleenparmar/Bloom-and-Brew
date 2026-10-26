@@ -84,7 +84,7 @@ private:
 
 	// Potion State
 	PotionSystem *potion_system;
-	Entity test_potion;
+	Entity throwing_potion;
 	bool is_aiming = false;
 	bool is_in_garden = false;
 	Entity throwing_target_soil;

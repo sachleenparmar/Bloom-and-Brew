@@ -339,7 +339,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	}
 
 	/* Aim Automatically while a usable potion is selected */
-	Potion& potion = registry.potions.get(test_potion);
+	Potion& potion = registry.potions.get(throwing_potion);
 	is_aiming = holding_usable(false) && !ring.open && !is_holding_object;
 	potion.is_visible = is_aiming || potion.is_flying;
 	const glm::vec2& world_mouse_pos = renderer->screenToWorld(mouse_pos);
@@ -349,14 +349,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		const InventorySlot& slot = ring.slots[ring.held];
 		ItemDef def = get_item_def(slot.type);
 
-		registry.renderRequests.get(test_potion).used_texture = def.texture;
+		registry.renderRequests.get(throwing_potion).used_texture = def.texture;
 
-		if (registry.colors.has(test_potion))
-			registry.colors.get(test_potion) = def.tint;
+		if (registry.colors.has(throwing_potion))
+			registry.colors.get(throwing_potion) = def.tint;
 		else
-			registry.colors.insert(test_potion, def.tint);
+			registry.colors.insert(throwing_potion, def.tint);
 
-		registry.motions.get(test_potion).position =
+		registry.motions.get(throwing_potion).position =
 			registry.motions.get(player).position;
 	}
 
@@ -422,7 +422,7 @@ void WorldSystem::restart_game()
 	createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
 
 	/* M1 : Create a potion for testing potion trajectory calculation */
-	test_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
+	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 	is_aiming = false;
 	is_in_garden = false;
 	has_valid_throwing_target = false;
@@ -867,7 +867,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	if (button != GLFW_MOUSE_BUTTON_LEFT)
 		return;
 
-	Potion& potion = registry.potions.get(test_potion);
+	Potion& potion = registry.potions.get(throwing_potion);
 
 	if (potion.is_flying || ring.open || !holding_usable(false))
 		return;
@@ -878,7 +878,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 		potion.target_element = get_potion_element(slot.type);
 		potion.target_soil = throwing_target_soil;
-		potion_system->launchPotion(test_potion, mouse_aiming_pos);
+		potion_system->launchPotion(throwing_potion, mouse_aiming_pos);
 
 		use_held_item();
 	}
