@@ -19,6 +19,46 @@ struct Eatable
 {
 };
 
+enum class EaterState
+{
+	SPAWNING,
+	EVALUATING,
+	MOVING,
+	EATING,
+	LEAVING,
+	FLEEING,
+	RETREATING // cooldown, off-map
+};
+
+struct PlantEater
+{
+	// state
+	EaterState state = EaterState::SPAWNING;
+	float timer_ms = 0.f;
+	// drives
+	float hunger = 0.5f, fear = 0.f, satiation = 0.f;
+	// target
+	unsigned int plant_id = 0;
+	ivec2 target_tile = {-1, -1};
+	float commitment_ms = 0.f, reeval_timer_ms = 0.f;
+	// awareness
+	float detection_radius = 5.f;
+	vec2 last_known_player_tile = {-1.f, -1.f};
+	float confidence = 0.f;
+};
+
+// On plants, so eaters can reserve them
+struct PlantClaim
+{
+	unsigned int claimed_by = 0; // 0 = unclaimed
+};
+
+struct Path
+{
+	std::vector<ivec2> tiles;
+	size_t index = 0;
+};
+
 struct Rock
 {
 };
