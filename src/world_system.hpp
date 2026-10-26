@@ -89,7 +89,6 @@ private:
 	bool is_in_garden = false;
 	Entity throwing_target_soil;
 	bool has_valid_throwing_target = false;
-	int max_throw_range_tiles = 3;
 
 	// music references
 	Mix_Music *background_music = nullptr;

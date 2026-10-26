@@ -52,3 +52,4 @@ void createGarden();
 /* Potion System */
 // Create a potion
 Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
+Entity createPreviewDot(vec2 dot_scale, float time_fraction);

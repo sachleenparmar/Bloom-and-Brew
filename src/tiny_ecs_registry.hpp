@@ -37,6 +37,7 @@ public:
 	ComponentContainer<RainDrop> rainDrops;
 	ComponentContainer<RadialSlot> radialSlots;
 	ComponentContainer<RingDot> ringDots;
+	ComponentContainer<PreviewDot> previewDots;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -68,6 +69,7 @@ public:
 		registry_list.push_back(&rainDrops);
 		registry_list.push_back(&radialSlots);
 		registry_list.push_back(&ringDots);
+		registry_list.push_back(&previewDots);
 	}
 
 	void clear_all_components()

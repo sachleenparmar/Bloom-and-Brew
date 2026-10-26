@@ -15,6 +15,8 @@ const float RING_DEADZONE = 20.f;
 const vec2 RING_OFFSET = {100.f, 0.f};
 const vec2 RING_ICON_SIZE = {36.f, 42.f};
 const int MAX_PIPS = 10;
+const int POTION_PREVIEW_DOT_COUNT = 15;
+const int MAX_THROW_RANGE_TILES = 3;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -340,9 +342,30 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	is_aiming = holding_usable(false) && !ring.open && !is_holding_object;
 	const glm::vec2& world_mouse_pos = renderer->screenToWorld(mouse_pos);
 	snap_to_soil_tile(world_mouse_pos);
+
 	if (is_aiming){
 		resolve_throw_target();
-	}	
+
+		if (has_valid_throwing_target){
+			vec2& target_pos = registry.motions.get(throwing_target_soil).position;
+			vec2& start_pos = registry.motions.get(player).position;
+			vec2 initial_velocity = (target_pos - start_pos) / PotionSystem::FLIGHT_DURATION_SECONDS;
+				
+			for (Entity e : registry.previewDots.entities){
+				PreviewDot& preview_dot = registry.previewDots.get(e);
+				Motion& motion = registry.motions.get(e);
+				motion.scale = vec2(5.f, 5.f);
+				float sample_time = preview_dot.time_fraction * PotionSystem::FLIGHT_DURATION_SECONDS;
+				PotionSystem::TrajectoryPoint point = potion_system->calculate_trajectory_point(start_pos, initial_velocity, sample_time);
+				motion.position = point.position - vec2(0.f, point.height);
+			}
+		}
+	} else {
+		for (Entity e : registry.previewDots.entities){
+			Motion& motion = registry.motions.get(e);
+			motion.scale = vec2(0.f);
+		}
+	}
 
 	return true;
 }
@@ -385,6 +408,12 @@ void WorldSystem::restart_game()
 	test_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 	is_aiming = false;
 	is_in_garden = false;
+	has_valid_throwing_target = false;
+
+	for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++){
+		float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
+		createPreviewDot(vec2(5, 5), time_fraction);
+	}
 
 	/* M1 : Use only blue potion for m1 */
 	// createPotion(renderer, {950.f, 200.f}, TEXTURE_ASSET_ID::POTION_ORANGE);
@@ -739,7 +768,7 @@ bool WorldSystem::is_within_throw_range()
 	
 	float distance = glm::distance(player_pos, tile_pos);
 
-	if (distance <= max_throw_range_tiles * ground_tile_size){
+	if (distance <= MAX_THROW_RANGE_TILES * ground_tile_size){
 		return true;
 	}
 
@@ -755,7 +784,7 @@ void WorldSystem::resolve_throw_target()
 	const glm::vec2& tile_pos = registry.motions.get(throwing_target_soil).position;
 
 	glm::vec2 clamped_world_pos = glm::normalize(tile_pos - player_pos) * // Normalized Direction vector from player to target
-		(max_throw_range_tiles * ground_tile_size) +	// Find max distance
+		(MAX_THROW_RANGE_TILES * ground_tile_size) +	// Find max distance
 		player_pos;
 
 	snap_to_soil_tile(clamped_world_pos);

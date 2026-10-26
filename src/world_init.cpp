@@ -188,3 +188,20 @@ Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 	// registry.solids.emplace(e);
 	return e;
 }
+
+Entity createPreviewDot(vec2 dot_scale, float time_fraction){
+	auto entity = Entity();
+
+	registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+										 	EFFECT_ASSET_ID::EGG,
+										 	GEOMETRY_BUFFER_ID::RAIN_DROP,
+											RENDER_LAYER::OVERLAY});
+
+	Motion& motion = registry.motions.emplace(entity);
+	motion.scale = dot_scale;
+	PreviewDot& preview_dot = registry.previewDots.emplace(entity);
+	preview_dot.time_fraction = time_fraction;
+	registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
+
+	return entity;
+}

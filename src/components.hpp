@@ -134,6 +134,11 @@ struct Potion
 	float height = 0.f;			 // Height of potion while flying
 };
 
+struct PreviewDot
+{
+	float time_fraction = 0;
+};
+
 /**
  * The following enumerators represent global identifiers refering to graphic
  * assets. For example TEXTURE_ASSET_ID are the identifiers of each texture

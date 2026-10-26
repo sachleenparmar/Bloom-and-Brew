@@ -23,11 +23,9 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
             }
 
             // Calculate ground position and height above the ground
-            vec2 initial_velocity = motion.velocity;
-
-            float initial_velocity_z = 0.5f * GRAVITY * FLIGHT_DURATION_SECONDS;
-            motion.position = potion.start_pos + initial_velocity * potion.elapsed_seconds;
-            potion.height = initial_velocity_z * potion.elapsed_seconds - 0.5f * GRAVITY * (potion.elapsed_seconds * potion.elapsed_seconds);
+            TrajectoryPoint potion_trajectory = calculate_trajectory_point(potion.start_pos, motion.velocity, potion.elapsed_seconds);
+            motion.position = potion_trajectory.position;
+            potion.height = potion_trajectory.height;
 
             // /* Debug log: Print elapsed flight time, ground position, and height */
             // std::cout << "Potion Flying: { Elapsed Time: " << potion.elapsed_seconds
@@ -47,6 +45,14 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
             }
         }
     }
+}
+
+PotionSystem::TrajectoryPoint PotionSystem::calculate_trajectory_point(glm::vec2 start_pos, glm::vec2 initial_velocity, float elapsed_seconds)
+{
+    float initial_velocity_z = 0.5f * GRAVITY * FLIGHT_DURATION_SECONDS;
+    vec2 potion_pos = start_pos + initial_velocity * elapsed_seconds;
+    float potion_height = initial_velocity_z * elapsed_seconds - 0.5f * GRAVITY * (elapsed_seconds * elapsed_seconds);
+    return {potion_pos, potion_height};
 }
 
 void PotionSystem::launchPotion(Entity potion_entity, vec2 target_pos)
