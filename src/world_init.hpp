@@ -10,6 +10,8 @@ const float PLAYER_BB_WIDTH = 70.f;
 const float PLAYER_BB_HEIGHT = 72.f;
 const float FLOWER_BB_WIDTH = 1.4f * ground_tile_size;
 const float FLOWER_BB_HEIGHT = 1.5f * ground_tile_size;
+const float FLOWER_DRAW_OFFSET_Y = 17.f;
+const float FLOWER_GROWTH_TIME_MS = 2000.f;
 const float POTION_BB_WIDTH = 64.f;
 const float POTION_BB_HEIGHT = 64.f;
 const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
@@ -21,10 +23,7 @@ const float PLANT_EATER_BB_WIDTH = 48.0f;
 Entity createPlayer(RenderSystem *renderer, vec2 pos);
 
 // the flowers
-Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
-
-// the sprouts
-Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_texture, TEXTURE_ASSET_ID mature_texture);
+Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage = GrowthStage::MATURE);
 
 // the rocks
 Entity createRock(RenderSystem *renderer, vec2 pos);

@@ -17,12 +17,13 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	if(registry.potions.has(entity)){
 		Potion &potion = registry.potions.get(entity);
 		transform.translate(motion.position - glm::vec2(0, potion.height));
+	} else if (registry.flowers.has(entity)) {
+		// Move only the artwork; the entity stays at its planted tile centre.
+		transform.translate(motion.position - vec2(0.f, registry.flowers.get(entity).sprite_offset_y));
 	} else {
 		transform.translate(motion.position);
 	}
 	transform.scale(motion.scale);
-	// !!! TODO A1: add rotation to the chain of transformations, mind the order
-	// of transformations
 
 	assert(registry.renderRequests.has(entity));
 	const RenderRequest &render_request = registry.renderRequests.get(entity);

@@ -284,33 +284,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	// int flower_before = registry.flowers.entities.size();
 
-	/* Keep track of all the flowers growth timer, after its growth timer expired, it will advanced to next stage */
-	for (Entity &flower : registry.flowers.entities)
-	{
-		Flower &current_flower = registry.flowers.get(flower);
-
-		if (current_flower.growth_timer_ms <= 0)
-		{
-			continue;
-		}
-		else
-		{
-			current_flower.growth_timer_ms -= elapsed_ms_since_last_update;
-
-			if (current_flower.growth_timer_ms <= 0.f)
-			{
-				RenderRequest &render_request = registry.renderRequests.get(flower);
-
-				render_request.used_texture = current_flower.mature_texture;
-
-				Motion &flower_motion = registry.motions.get(flower);
-				flower_motion.scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
-
-				// printFlowersNumber("Growth completed.", flower_before);
-			}
-		}
-	}
-
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
 
@@ -978,7 +951,7 @@ void WorldSystem::plantSeed(vec2 position)
 	registry.remove_all_components_of(held_object);
 	is_holding_object = false;
 	is_aiming = false;
-	createSprout(renderer, position, TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS, TEXTURE_ASSET_ID::FLOWER_BLUE);
+	createFlower(renderer, position, TEXTURE_ASSET_ID::FLOWER_BLUE, GrowthStage::SPROUT);
 	use_held_item();
 
 	// Hold another bag if the selected seed has seeds left.

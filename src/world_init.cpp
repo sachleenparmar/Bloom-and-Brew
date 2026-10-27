@@ -1,4 +1,5 @@
 #include "world_init.hpp"
+#include "flower_system.hpp"
 #include "tiny_ecs_registry.hpp"
 
 Entity createPlayer(RenderSystem *renderer, vec2 pos)
@@ -45,25 +46,14 @@ Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_I
 	return e;
 }
 
-Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_texture, TEXTURE_ASSET_ID mature_texture)
+Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage)
 {
-	Entity entity = createSprite(renderer, pos, {42.f, 42.f}, sprout_texture, RENDER_LAYER::WORLD);
-	Flower &flower = registry.flowers.emplace(entity);
-
-	// flower growth timer
-	flower.growth_timer_ms = 2000.f;
-	flower.mature_texture = mature_texture;
+	Entity entity = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
+	Flower& flower = registry.flowers.emplace(entity);
+	flower.mature_texture = texture;
+	registry.colliders.insert(entity, {{ground_tile_size, ground_tile_size}, {0.f, 0.f}});
+	FlowerSystem::setFlowerStage(entity, stage);
 	return entity;
-}
-
-Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
-{
-	Entity e = createSprite(renderer, {pos.x,pos.y-17.f}, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
-	registry.flowers.emplace(e);
-	registry.colliders.insert(e, {{ground_tile_size, ground_tile_size}, {0.f, 17.f}});
-	Pulse &p = registry.pulses.emplace(e);
-	p.default_scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
-	return e;
 }
 
 /* Create a seed bag */

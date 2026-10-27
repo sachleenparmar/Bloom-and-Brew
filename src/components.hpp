@@ -258,7 +258,8 @@ enum class TEXTURE_ASSET_ID
 	SEED_BAG_YELLOW = SEED_BAG_RED + 1,
 	SEED_BAG_WHITE = SEED_BAG_YELLOW + 1,
 	SLIME = SEED_BAG_WHITE+ 1,
-	TEXTURE_COUNT = SLIME + 1,
+	FLOWER_BLUE_BUD = SLIME + 1,
+	TEXTURE_COUNT = FLOWER_BLUE_BUD + 1,
 	
 };
 
@@ -298,10 +299,18 @@ struct RenderRequest
 	RENDER_LAYER layer = RENDER_LAYER::WORLD;
 };
 
+enum class GrowthStage
+{
+	SPROUT,
+	BUD,
+	MATURE
+};
+
 struct Flower
 {
-	// flower advanced after 2 seconds
+	GrowthStage stage = GrowthStage::MATURE;
 	float growth_timer_ms = 0.f;
+	float sprite_offset_y = 0.f;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
 };
 

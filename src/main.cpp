@@ -11,6 +11,7 @@
 #include "world_system.hpp"
 #include "potion_system.hpp"
 #include "ai_system.hpp"
+#include "flower_system.hpp"
 
 using Clock = std::chrono::high_resolution_clock;
 
@@ -23,6 +24,7 @@ int main()
 	RenderSystem renderer;
 	PhysicsSystem physics;
 	PotionSystem potion;
+	FlowerSystem flower_system;
 
 	// Initializing window
 	GLFWwindow* window = world.create_window();
@@ -50,6 +52,7 @@ int main()
 		t = now;
 
 		world.step(elapsed_ms);
+		flower_system.step(elapsed_ms);
 		ai.step(elapsed_ms);
 		physics.step(elapsed_ms);
 		potion.step(elapsed_ms);
