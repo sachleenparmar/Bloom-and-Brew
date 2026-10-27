@@ -27,6 +27,9 @@ Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_te
 // the rocks
 Entity createRock(RenderSystem *renderer, vec2 pos);
 
+// the crafting table
+Entity createCraftingTable(RenderSystem *renderer, vec2 pos);
+
 // the seed bag
 Entity createSeedBag(RenderSystem *renderer, vec2 pos);
 

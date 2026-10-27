@@ -290,9 +290,8 @@ void WorldSystem::restart_game()
 	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
 	is_holding_object = false;
 
-	vec2 position  = {(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f, 
-					(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f
-					};
+	vec2 position = {(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
+					 (world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
 
 	// createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
 	// createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_ORANGE);
@@ -302,7 +301,9 @@ void WorldSystem::restart_game()
 	createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_ORANGE);
 	createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
 
-	/* M1 : Create a potion for testing potion trajectory calculation */
+	createCraftingTable(renderer, {150.f, 300.f});
+
+		/* M1 : Create a potion for testing potion trajectory calculation */
 	test_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 	is_aiming = false;
 	is_in_garden = false;
@@ -600,9 +601,8 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 	float garden_w = garden_columns * ground_tile_size;
 	float garden_h = garden_rows * ground_tile_size;
 	vec2 soil_origin = {
-        (world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
-		(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f
-    };
+		(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
+		(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
 
 	float local_x = mouse_world_pos.x - soil_origin.x;
 	float local_y = mouse_world_pos.y - soil_origin.y;

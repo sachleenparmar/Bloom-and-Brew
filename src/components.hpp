@@ -98,14 +98,16 @@ struct TexturedVertex
 	vec2 texcoord;
 };
 
-struct WorldBoundaries {
-	vec2 min = {0,0};
-	vec2 max = {1296,960};
+struct WorldBoundaries
+{
+	vec2 min = {0, 0};
+	vec2 max = {1296, 960};
 };
-extern WorldBoundaries world_bounds;//similar to the debug thing it makes one variable for the bounds 
+extern WorldBoundaries world_bounds; // similar to the debug thing it makes one variable for the bounds
 
-struct Pulse {
-	vec2 default_scale = {1,1};
+struct Pulse
+{
+	vec2 default_scale = {1, 1};
 	float counter_ms = 0.f;
 	float duration_ms = 500.f;
 	float intensity = 0.2f;
@@ -127,9 +129,9 @@ struct Potion
 	bool is_flying = false;
 
 	// Properties for trajectory calculation
-	vec2 start_pos = { 0 , 0 };		// Where the potion start its launching
-	float elapsed_seconds = 0.f;	// Flight elapsed time in seconds
-	float height = 0.f; 			// Height of potion while flying
+	vec2 start_pos = {0, 0};	 // Where the potion start its launching
+	float elapsed_seconds = 0.f; // Flight elapsed time in seconds
+	float height = 0.f;			 // Height of potion while flying
 };
 
 /**
@@ -179,12 +181,12 @@ struct SoilTile
 
 enum class RENDER_LAYER
 {
-    BACKGROUND,
-    GROUND,
-    WORLD,
+	BACKGROUND,
+	GROUND,
+	WORLD,
 	PLAYER,
-    OVERLAY, //For later added objects
-    COUNT
+	OVERLAY, // For later added objects
+	COUNT
 };
 
 enum class TEXTURE_ASSET_ID
@@ -201,7 +203,8 @@ enum class TEXTURE_ASSET_ID
 	ROCK = POTION_YELLOW + 1,
 	SEED_BAG = ROCK + 1,
 	FLOWER_BLUE_SPROUTS = SEED_BAG + 1,
-	TEXTURE_COUNT = FLOWER_BLUE_SPROUTS + 1
+	CRAFTING_TABLE = FLOWER_BLUE_SPROUTS + 1,
+	TEXTURE_COUNT = CRAFTING_TABLE + 1
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -238,7 +241,8 @@ struct RenderRequest
 	RENDER_LAYER layer = RENDER_LAYER::WORLD;
 };
 
-struct Flower {
+struct Flower
+{
 	// flower advanced after 2 seconds
 	float growth_timer_ms = 0.f;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;

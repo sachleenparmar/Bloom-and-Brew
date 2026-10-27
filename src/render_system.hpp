@@ -43,6 +43,7 @@ class RenderSystem
 		textures_path("rock.png"),
 		textures_path("blue_flower_seed_bag.png"),
 		textures_path("blue_flower_sprouts.png"),
+		textures_path("crafting.png"),
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -53,7 +54,7 @@ class RenderSystem
 		shader_path("salmon"),
 		shader_path("textured"),
 		shader_path("soil"),
-		shader_path("water") };
+		shader_path("water")};
 
 	std::array<GLuint, geometry_count> vertex_buffers;
 	std::array<GLuint, geometry_count> index_buffers;
