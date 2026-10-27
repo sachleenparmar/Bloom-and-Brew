@@ -58,9 +58,9 @@ Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_te
 
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
-	Entity e = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
+	Entity e = createSprite(renderer, {pos.x,pos.y-17.f}, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
 	registry.flowers.emplace(e);
-	registry.colliders.insert(e, {{FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, {0.f, 0.f}});
+	registry.colliders.insert(e, {{ground_tile_size, ground_tile_size}, {0.f, 17.f}});
 	Pulse &p = registry.pulses.emplace(e);
 	p.default_scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
 	return e;
@@ -208,8 +208,7 @@ Entity createPreviewDot(vec2 dot_scale, float time_fraction){
 Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 {
 	// Placeholder art
-	Entity e = createSprite(renderer, pos, {PLANT_EATER_BB_WIDTH, PLANT_EATER_BB_HEIGHT}, TEXTURE_ASSET_ID::PLAYER, RENDER_LAYER::WORLD);
-	registry.colors.insert(e, vec3(1.f, 0.4f, 0.4f)); // red tint so it isn't mistaken for the player
+	Entity e = createSprite(renderer, pos, {PLANT_EATER_BB_WIDTH, PLANT_EATER_BB_HEIGHT}, TEXTURE_ASSET_ID::SLIME, RENDER_LAYER::WORLD);
 	registry.plantEaters.emplace(e);
 	registry.paths.emplace(e);
 	return e;

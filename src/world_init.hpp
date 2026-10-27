@@ -7,13 +7,13 @@
 // These are hardcoded to the dimensions of the entity texture
 // BB = bounding box
 const float PLAYER_BB_WIDTH = 70.f;
-const float PLAYER_BB_HEIGHT = 220.f;
-const float FLOWER_BB_WIDTH = 46.f;
-const float FLOWER_BB_HEIGHT = 75.f;
-const float POTION_BB_WIDTH = 44.f;
+const float PLAYER_BB_HEIGHT = 72.f;
+const float FLOWER_BB_WIDTH = 1.4f * ground_tile_size;
+const float FLOWER_BB_HEIGHT = 1.5f * ground_tile_size;
+const float POTION_BB_WIDTH = 64.f;
 const float POTION_BB_HEIGHT = 64.f;
-const float ROCK_BB_WIDTH = 3.f * ground_tile_size;
-const float ROCK_BB_HEIGHT = 3.f * ground_tile_size;
+const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
+const float ROCK_BB_HEIGHT = 2.f * ground_tile_size;
 const float PLANT_EATER_BB_HEIGHT = 48.0f;
 const float PLANT_EATER_BB_WIDTH = 48.0f;
 
