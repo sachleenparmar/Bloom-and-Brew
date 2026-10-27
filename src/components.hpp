@@ -7,27 +7,87 @@
 // Player component
 struct Player
 {
-
 };
 
 // anything that is deadly to the player
 struct Deadly
 {
-
 };
 
 // anything the player can eat
 struct Eatable
 {
+};
 
+enum class EaterState
+{
+	SPAWNING,
+	EVALUATING,
+	MOVING,
+	EATING,
+	LEAVING,
+	FLEEING,
+	RETREATING // cooldown, off-map
+};
+
+struct PlantEater
+{
+	// state
+	EaterState state = EaterState::SPAWNING;
+	float timer_ms = 0.f;
+	// drives
+	float hunger = 0.5f, fear = 0.f, satiation = 0.f;
+	// target
+	unsigned int plant_id = 0;
+	ivec2 target_tile = {-1, -1};
+	float commitment_ms = 0.f, reeval_timer_ms = 0.f;
+	// awareness
+	float detection_radius = 5.f;
+	vec2 last_known_player_tile = {-1.f, -1.f};
+	float confidence = 0.f;
+};
+
+// On plants, so eaters can reserve them
+struct PlantClaim
+{
+	unsigned int claimed_by = 0; // 0 = unclaimed
+};
+
+struct Path
+{
+	std::vector<ivec2> tiles;
+	size_t index = 0;
+};
+
+struct Rock
+{
+};
+
+struct SeedBag
+{
+};
+
+struct RainDrop
+{
+};
+
+struct Collider
+{
+	vec2 size = {0, 0};
+	vec2 offset = {0, 0};
+};
+
+struct Solid
+{
 };
 
 // All data relevant to the shape and motion of entities
-struct Motion {
-	vec2 position = { 0, 0 };
+struct Motion
+{
+	vec2 position = {0, 0};
 	float angle = 0;
-	vec2 velocity = { 0, 0 };
-	vec2 scale = { 10, 10 };
+	vec2 velocity = {0, 0};
+	vec2 scale = {10, 10};
 };
 
 // Stucture to store collision information
@@ -35,11 +95,12 @@ struct Collision
 {
 	// Note, the first object is stored in the ECS container.entities
 	Entity other; // the second object involved in the collision
-	Collision(Entity& other) { this->other = other; };
+	Collision(Entity &other) { this->other = other; };
 };
 
 // Data structure for toggling debug mode
-struct Debug {
+struct Debug
+{
 	bool in_debug_mode = 0;
 	bool in_freeze_mode = 0;
 };
@@ -77,11 +138,27 @@ struct TexturedVertex
 	vec2 texcoord;
 };
 
+struct WorldBoundaries
+{
+	vec2 min = {0, 0};
+	vec2 max = {garden_columns * ground_tile_size, garden_rows * ground_tile_size};
+};
+extern WorldBoundaries world_bounds; // similar to the debug thing it makes one variable for the bounds
+
+struct Pulse
+{
+	vec2 default_scale = {1, 1};
+	float counter_ms = 0.f;
+	float duration_ms = 500.f;
+	float intensity = 0.2f;
+	bool active = false;
+};
+
 // Mesh datastructure for storing vertex and index buffers
 struct Mesh
 {
-	static bool loadFromOBJFile(std::string obj_path, std::vector<ColoredVertex>& out_vertices, std::vector<uint16_t>& out_vertex_indices, vec2& out_size);
-	vec2 original_size = {1,1};
+	static bool loadFromOBJFile(std::string obj_path, std::vector<ColoredVertex> &out_vertices, std::vector<uint16_t> &out_vertex_indices, vec2 &out_size);
+	vec2 original_size = {1, 1};
 	std::vector<ColoredVertex> vertices;
 	std::vector<uint16_t> vertex_indices;
 };
@@ -110,36 +187,140 @@ struct Mesh
  * enums there are, and as a default value to represent uninitialized fields.
  */
 
-enum class TEXTURE_ASSET_ID {
-	FISH = 0,
-	EEL = FISH + 1,
-	TEXTURE_COUNT = EEL + 1
+enum class Element
+{
+	NEUTRAL,
+	FIRE,
+	ICE,
+	WATER,
+	LIGHTNING
 };
+
+// used placeholder names for the potions, change once decide on types of potions
+enum class ItemType
+{
+	SEED_1,
+	SEED_2,
+	SEED_3,
+	SEED_4,
+	POTION_1,
+	POTION_2,
+	POTION_3,
+	POTION_4
+};
+
+struct RadialSlot
+{
+	int index;
+	vec2 offset;
+};
+
+// draws the ring outline
+struct RingDot
+{
+	vec2 offset;
+};
+
+struct GrassTile
+{
+	int row = 0;
+	int column = 0;
+	Element element = Element::NEUTRAL;
+	bool plantable = true;
+};
+
+enum class RENDER_LAYER
+{
+	BACKGROUND,
+	GROUND,
+	WORLD,
+	PLAYER,
+	OVERLAY, // For later added objects
+	COUNT
+};
+
+enum class TEXTURE_ASSET_ID
+{
+	PLAYER = 0,
+	GRASS = PLAYER + 1,
+	// SOIL = GRASS + 1,
+	// FLOWER_BLUE = SOIL + 1,
+	FLOWER_BLUE = GRASS + 1,
+	FLOWER_ORANGE = FLOWER_BLUE + 1,
+	FLOWER_YELLOW = FLOWER_ORANGE + 1,
+	POTION_BLUE = FLOWER_YELLOW + 1,
+	POTION_ORANGE = POTION_BLUE + 1,
+	POTION_YELLOW = POTION_ORANGE + 1,
+	ROCK = POTION_YELLOW + 1,
+	SEED_BAG = ROCK + 1,
+	FLOWER_BLUE_SPROUTS = SEED_BAG + 1,
+	SEED_BAG_RED = FLOWER_BLUE_SPROUTS + 1,
+	SEED_BAG_YELLOW = SEED_BAG_RED + 1,
+	SEED_BAG_WHITE = SEED_BAG_YELLOW + 1,
+	SLIME = SEED_BAG_WHITE+ 1,
+	TEXTURE_COUNT = SLIME + 1,
+	
+};
+
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
-enum class EFFECT_ASSET_ID {
+enum class EFFECT_ASSET_ID
+{
 	COLOURED = 0,
 	EGG = COLOURED + 1,
-	SALMON = EGG + 1,
-	TEXTURED = SALMON + 1,
-	WATER = TEXTURED + 1,
+	PLAYER = EGG + 1,
+	TEXTURED = PLAYER + 1,
+	// SOIL = TEXTURED + 1,
+	// WATER = SOIL + 1,
+	GRASS = TEXTURED + 1,
+	WATER = GRASS + 1,
 	EFFECT_COUNT = WATER + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
 
-enum class GEOMETRY_BUFFER_ID {
-	SALMON = 0,
-	SPRITE = SALMON + 1,
+enum class GEOMETRY_BUFFER_ID
+{
+	PLAYER = 0,
+	SPRITE = PLAYER + 1,
 	EGG = SPRITE + 1,
 	DEBUG_LINE = EGG + 1,
 	SCREEN_TRIANGLE = DEBUG_LINE + 1,
-	GEOMETRY_COUNT = SCREEN_TRIANGLE + 1
+	RAIN_DROP = SCREEN_TRIANGLE + 1,
+	GEOMETRY_COUNT = RAIN_DROP + 1
 };
 const int geometry_count = (int)GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
 
-struct RenderRequest {
+struct RenderRequest
+{
 	TEXTURE_ASSET_ID used_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
 	EFFECT_ASSET_ID used_effect = EFFECT_ASSET_ID::EFFECT_COUNT;
 	GEOMETRY_BUFFER_ID used_geometry = GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
+	RENDER_LAYER layer = RENDER_LAYER::WORLD;
 };
 
+struct Flower
+{
+	// flower advanced after 2 seconds
+	float growth_timer_ms = 0.f;
+	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
+};
+
+/* Potion System Components */
+struct Potion
+{
+	bool is_flying = false;
+	bool is_visible = false;
+
+	// Properties for trajectory calculation
+	vec2 start_pos = {0, 0};	 // Where the potion start its launching
+	float elapsed_seconds = 0.f; // Flight elapsed time in seconds
+	float height = 0.f;			 // Height of potion while flying
+
+	Entity target_soil;
+	Element target_element;
+};
+
+struct PreviewDot
+{
+	float time_fraction = 0;
+};

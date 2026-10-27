@@ -12,7 +12,14 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	// specification for more info Incrementally updates transformation matrix,
 	// thus ORDER IS IMPORTANT
 	Transform transform;
-	transform.translate(motion.position);
+
+	/* Offset the potion sprite upward by its height without changing its ground position */
+	if(registry.potions.has(entity)){
+		Potion &potion = registry.potions.get(entity);
+		transform.translate(motion.position - glm::vec2(0, potion.height));
+	} else {
+		transform.translate(motion.position);
+	}
 	transform.scale(motion.scale);
 	// !!! TODO A1: add rotation to the chain of transformations, mind the order
 	// of transformations
@@ -38,7 +45,7 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	gl_has_errors();
 
 	// Input data location as in the vertex buffer
-	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED || render_request.used_effect == EFFECT_ASSET_ID::GRASS)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
 		GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
@@ -66,8 +73,46 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 
 		glBindTexture(GL_TEXTURE_2D, texture_id);
 		gl_has_errors();
+
+        if (render_request.used_effect == EFFECT_ASSET_ID::GRASS)
+        {
+            GrassTile& tile = registry.grassTiles.get(entity);
+
+            vec3 element_colour = {1.f, 1.f, 1.f};
+
+            float tint_opacity = 0.6f;
+
+            switch (tile.element)
+            {
+            case Element::FIRE:
+                element_colour = {1.f, 0.0f, 0.0f};
+                break;
+            case Element::ICE:
+                element_colour = {0.6f, 0.9f, 1.f};
+                break;
+            case Element::WATER:
+                element_colour = {0.2f, 0.4f, 1.f};
+                break;
+            case Element::LIGHTNING:
+                element_colour = {1.f, 0.9f, 0.2f};
+                break;
+            case Element::NEUTRAL:
+                tint_opacity = 0.f;
+                break;
+            }
+
+            GLint element_colour_uloc = glGetUniformLocation(program, "element_colour");
+            glUniform3f(element_colour_uloc, element_colour.x, element_colour.y, element_colour.z);
+
+
+            GLint tint_opacity_uloc = glGetUniformLocation(program, "tint_opacity");
+            glUniform1f(tint_opacity_uloc, tint_opacity);
+
+            gl_has_errors();
+        }
+
 	}
-	else if (render_request.used_effect == EFFECT_ASSET_ID::SALMON || render_request.used_effect == EFFECT_ASSET_ID::EGG)
+	else if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER || render_request.used_effect == EFFECT_ASSET_ID::EGG)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
 		GLint in_color_loc = glGetAttribLocation(program, "in_color");
@@ -83,7 +128,7 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 							  sizeof(ColoredVertex), (void *)sizeof(vec3));
 		gl_has_errors();
 
-		if (render_request.used_effect == EFFECT_ASSET_ID::SALMON)
+		if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER)
 		{
 			// Light up?
 			GLint light_up_uloc = glGetUniformLocation(program, "light_up");
@@ -208,14 +253,23 @@ void RenderSystem::draw()
 							  // sprites back to front
 	gl_has_errors();
 	mat3 projection_2D = createProjectionMatrix();
-	// Draw all textured meshes that have a position and size component
-	for (Entity entity : registry.renderRequests.entities)
-	{
-		if (!registry.motions.has(entity))
-			continue;
-		// Note, its not very efficient to access elements indirectly via the entity
-		// albeit iterating through all Sprites in sequence. A good point to optimize
-		drawTexturedMesh(entity, projection_2D);
+
+	// Draw all textured meshes that have a position and size component by layer
+	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer) {
+		for (Entity entity : registry.renderRequests.entities) {
+			if (static_cast<int>(registry.renderRequests.get(entity).layer) != layer)
+				continue;
+			if (!registry.motions.has(entity))
+				continue;
+			if (registry.potions.has(entity)){
+				Potion& potion = registry.potions.get(entity);
+				if (!potion.is_visible)
+					continue;
+			}
+			// Note, its not very efficient to access elements indirectly via the entity
+			// albeit iterating through all Sprites in sequence. A good point to optimize
+			drawTexturedMesh(entity, projection_2D);
+		}
 	}
 
 	// Truely render to the screen
@@ -228,17 +282,27 @@ void RenderSystem::draw()
 
 mat3 RenderSystem::createProjectionMatrix()
 {
-	// Fake projection matrix, scales with respect to window coordinates
-	float left = 0.f;
-	float top = 0.f;
+	if (registry.players.entities.size() > 0) {
+		Entity player = registry.players.entities[0];
+		camera_position = registry.motions.get(player).position;
+	}
 
-	gl_has_errors();
-	float right = (float) window_width_px;
-	float bottom = (float) window_height_px;
+	// Fake projection matrix, scales with respect to window coordinates
+	float left = camera_position.x - window_width_px / 2.f;
+    float right = camera_position.x + window_width_px / 2.f;
+    float top = camera_position.y - window_height_px / 2.f;
+    float bottom = camera_position.y + window_height_px / 2.f;
 
 	float sx = 2.f / (right - left);
 	float sy = 2.f / (top - bottom);
 	float tx = -(right + left) / (right - left);
 	float ty = -(top + bottom) / (top - bottom);
 	return {{sx, 0.f, 0.f}, {0.f, sy, 0.f}, {tx, ty, 1.f}};
+}
+
+// switch from screen coordinates to world coordinates, where the camera is centered on the player
+vec2 RenderSystem::screenToWorld(vec2 screen_position) const 
+{
+	return camera_position + screen_position 
+		- vec2(window_width_px / 2.f, window_height_px / 2.f);
 }

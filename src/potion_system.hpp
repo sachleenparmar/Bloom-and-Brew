@@ -1,0 +1,24 @@
+#pragma once
+
+#include "common.hpp"
+#include "tiny_ecs.hpp"
+
+class PotionSystem{
+public:
+    /* Update flying potions' positions and handle landing */
+    void step(float elapsed_ms_since_last_update);
+
+    struct TrajectoryPoint{
+        vec2 position;
+        float height;
+    };
+
+    PotionSystem::TrajectoryPoint calculate_trajectory_point(glm::vec2 start_pos, glm::vec2 initial_velocity, float elapsed_seconds);
+
+    /* Initialize the potion's launch state and begin flight toward the target */
+    void launchPotion(Entity potion_entity, vec2 target_pos);
+
+    static constexpr float FLIGHT_DURATION_SECONDS = 1.5f;
+private:
+    const float GRAVITY = 300.f;
+};

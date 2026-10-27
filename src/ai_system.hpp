@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include <cstdint>
 
 #include "tiny_ecs_registry.hpp"
 #include "common.hpp"
@@ -9,4 +10,51 @@ class AISystem
 {
 public:
 	void step(float elapsed_ms);
+	void mark_nav_dirty() { nav_dirty_ = true; } // escape hatch; rock changes are auto-detected
+
+private:
+	// ---- Navigation (only rebuild_nav and compute_nav_signature read the registry) ----
+	struct NavGrid
+	{
+		int width = 0, height = 0;
+		std::vector<float> cost; // 0 = blocked, else terrain multiplier (must be >= 1)
+		bool in_bounds(int x, int y) const { return x >= 0 && y >= 0 && x < width && y < height; }
+		bool walkable(int x, int y) const { return in_bounds(x, y) && cost[y * width + x] > 0.f; }
+	};
+	NavGrid nav_;
+	bool nav_dirty_ = true;
+	vec2 nav_origin_ = {0.f, 0.f}; // world position of tile (0,0)'s top-left corner
+	size_t nav_signature_ = 0;
+
+	// stamped search state (an entry is valid only if stamp_[i] == search_id_)
+	std::vector<uint32_t> stamp_;
+	std::vector<float> g_;
+	std::vector<int> parent_;
+	std::vector<ivec2> visited_;
+	uint32_t search_id_ = 0;
+
+	size_t compute_nav_signature() const;
+	void rebuild_nav();
+	ivec2 world_to_tile(vec2 p) const;
+	vec2 tile_center(ivec2 t) const;
+
+	void begin_search();
+	float step_cost(int x, int y, int dx, int dy) const; // <0 if the move is not allowed
+	std::vector<ivec2> find_path(ivec2 start, ivec2 goal); // A*
+	void flood(ivec2 start, float max_cost);               // bounded Dijkstra
+	bool reached(ivec2 t) const;
+	float cost_to(ivec2 t) const;
+	std::vector<ivec2> path_to(ivec2 t) const;
+
+	// ---- Plant eater ----
+	void update_eater(Entity e, float dt_ms, std::vector<Entity> &to_destroy);
+	bool is_planted(vec2 p) const;                 // sits on a tile center (so not held)
+	bool plant_valid(unsigned int plant_id) const; // exists, is a flower, is planted
+	bool path_clear(const Path &path) const;       // remaining tiles still walkable
+	bool follow_path(Motion &motion, Path &path, float speed, float dt_ms); // true on arrival
+	bool choose_target_placeholder(Entity self, Motion &motion, PlantEater &eater, Path &path);
+	void release_target(PlantEater &eater);
+	void start_leaving(Motion &motion, PlantEater &eater, Path &path);
+	void begin_retreat(Motion &motion, PlantEater &eater);
+	ivec2 find_exit_tile() const;
 };

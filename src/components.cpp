@@ -9,6 +9,7 @@
 #include <sstream>
 
 Debug debugging;
+WorldBoundaries world_bounds;
 float death_timer_counter_ms = 3000;
 
 // Very, VERY simple OBJ loader from https://github.com/opengl-tutorials/ogl tutorial 7
@@ -20,7 +21,7 @@ bool Mesh::loadFromOBJFile(std::string obj_path, std::vector<ColoredVertex>& out
 #pragma warning(disable:4996)
 #endif
 
-	printf("Loading OBJ file %s...\n", obj_path.c_str());
+	// printf("Loading OBJ file %s...\n", obj_path.c_str());
 	// Note, normal and UV indices are not loaded/used, but code is commented to do so
 	std::vector<uint16_t> out_uv_indices, out_normal_indices;
 	std::vector<glm::vec2> out_uvs;

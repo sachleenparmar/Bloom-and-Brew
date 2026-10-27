@@ -9,7 +9,8 @@
 
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
-class RenderSystem {
+class RenderSystem
+{
 	/**
 	 * The following arrays store the assets the game will use. They are loaded
 	 * at initialization and are assumed to not be modified by the render loop.
@@ -22,16 +23,31 @@ class RenderSystem {
 
 	// Make sure these paths remain in sync with the associated enumerators.
 	// Associated id with .obj path
-	const std::vector < std::pair<GEOMETRY_BUFFER_ID, std::string>> mesh_paths =
-	{
-		  std::pair<GEOMETRY_BUFFER_ID, std::string>(GEOMETRY_BUFFER_ID::SALMON, mesh_path("salmon.obj"))
-		  // specify meshes of other assets here
+	const std::vector<std::pair<GEOMETRY_BUFFER_ID, std::string>> mesh_paths =
+		{
+			std::pair<GEOMETRY_BUFFER_ID, std::string>(GEOMETRY_BUFFER_ID::PLAYER, mesh_path("salmon.obj"))
+			// specify meshes of other assets here
 	};
 
 	// Make sure these paths remain in sync with the associated enumerators.
 	const std::array<std::string, texture_count> texture_paths = {
-			textures_path("green_fish.png"),
-			textures_path("eel.png") };
+		textures_path("person.png"),
+		textures_path("grass.png"),
+		// textures_path("soil.png"),
+		textures_path("flower_blue.png"),
+		textures_path("flower_orange.png"),
+		textures_path("flower_yellow.png"),
+		textures_path("potion_blue.png"),
+		textures_path("potion_orange.png"),
+		textures_path("potion_yellow.png"),
+		textures_path("rock.png"),
+		textures_path("blue_flower_seed_bag.png"),
+		textures_path("blue_flower_sprouts.png"),
+		textures_path("orange_flower_seed_bag.png"),
+		textures_path("yellow_flower_seed_bag.png"),
+		textures_path("white_flower_seed_bag.png"),
+		textures_path("slime.png"),
+	};
 
 	std::array<GLuint, effect_count> effects;
 	// Make sure these paths remain in sync with the associated enumerators.
@@ -40,6 +56,8 @@ class RenderSystem {
 		shader_path("egg"),
 		shader_path("salmon"),
 		shader_path("textured"),
+		// shader_path("soil"),
+		shader_path("grass"),
 		shader_path("water") };
 
 	std::array<GLuint, geometry_count> vertex_buffers;
@@ -48,7 +66,7 @@ class RenderSystem {
 
 public:
 	// Initialize the window
-	bool init(GLFWwindow* window);
+	bool init(GLFWwindow *window);
 
 	template <class T>
 	void bindVBOandIBO(GEOMETRY_BUFFER_ID gid, std::vector<T> vertices, std::vector<uint16_t> indices);
@@ -58,7 +76,7 @@ public:
 	void initializeGlEffects();
 
 	void initializeGlMeshes();
-	Mesh& getMesh(GEOMETRY_BUFFER_ID id) { return meshes[(int)id]; };
+	Mesh &getMesh(GEOMETRY_BUFFER_ID id) { return meshes[(int)id]; };
 
 	void initializeGlGeometryBuffers();
 	// Initialize the screen texture used as intermediate render target
@@ -74,13 +92,15 @@ public:
 
 	mat3 createProjectionMatrix();
 
+	vec2 screenToWorld(vec2 screen_position) const;
+
 private:
 	// Internal drawing functions for each entity type
-	void drawTexturedMesh(Entity entity, const mat3& projection);
+	void drawTexturedMesh(Entity entity, const mat3 &projection);
 	void drawToScreen();
 
 	// Window handle
-	GLFWwindow* window;
+	GLFWwindow *window;
 
 	// Screen texture handles
 	GLuint frame_buffer;
@@ -88,7 +108,9 @@ private:
 	GLuint off_screen_render_buffer_depth;
 
 	Entity screen_state_entity;
+
+	vec2 camera_position = {0.f, 0.f};
 };
 
 bool loadEffectFromFile(
-	const std::string& vs_path, const std::string& fs_path, GLuint& out_program);
+	const std::string &vs_path, const std::string &fs_path, GLuint &out_program);

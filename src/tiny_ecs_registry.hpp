@@ -7,7 +7,7 @@
 class ECSRegistry
 {
 	// Callbacks to remove a particular or all entities in the system
-	std::vector<ContainerInterface*> registry_list;
+	std::vector<ContainerInterface *> registry_list;
 
 public:
 	// Manually created list of all components this game has
@@ -16,13 +16,31 @@ public:
 	ComponentContainer<Motion> motions;
 	ComponentContainer<Collision> collisions;
 	ComponentContainer<Player> players;
-	ComponentContainer<Mesh*> meshPtrs;
+	ComponentContainer<Mesh *> meshPtrs;
 	ComponentContainer<RenderRequest> renderRequests;
 	ComponentContainer<ScreenState> screenStates;
 	ComponentContainer<Eatable> eatables;
 	ComponentContainer<Deadly> deadlys;
 	ComponentContainer<DebugComponent> debugComponents;
 	ComponentContainer<vec3> colors;
+
+	/* Added for Bloom & Brew */
+	ComponentContainer<GrassTile> grassTiles;
+	// ComponentContainer<SoilTile> soilTiles;
+	ComponentContainer<Potion> potions;
+	ComponentContainer<Flower> flowers;
+	ComponentContainer<Rock> rocks;
+	ComponentContainer<Collider> colliders;
+	ComponentContainer<Solid> solids;
+	ComponentContainer<Pulse> pulses;
+	ComponentContainer<SeedBag> seedBags;
+	ComponentContainer<RainDrop> rainDrops;
+	ComponentContainer<RadialSlot> radialSlots;
+	ComponentContainer<RingDot> ringDots;
+	ComponentContainer<PlantEater> plantEaters;
+	ComponentContainer<PlantClaim> plantClaims;
+	ComponentContainer<Path> paths;
+	ComponentContainer<PreviewDot> previewDots;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -40,29 +58,51 @@ public:
 		registry_list.push_back(&deadlys);
 		registry_list.push_back(&debugComponents);
 		registry_list.push_back(&colors);
+
+		/* Added for Bloom & Brew */
+		registry_list.push_back(&grassTiles);
+		// registry_list.push_back(&soilTiles);
+		registry_list.push_back(&potions);
+		registry_list.push_back(&flowers);
+		registry_list.push_back(&rocks);
+		registry_list.push_back(&colliders);
+		registry_list.push_back(&solids);
+		registry_list.push_back(&pulses);
+		registry_list.push_back(&seedBags);
+		registry_list.push_back(&rainDrops);
+		registry_list.push_back(&radialSlots);
+		registry_list.push_back(&ringDots);
+		registry_list.push_back(&plantEaters);
+		registry_list.push_back(&plantClaims);
+		registry_list.push_back(&paths);
+		registry_list.push_back(&previewDots);
 	}
 
-	void clear_all_components() {
-		for (ContainerInterface* reg : registry_list)
+	void clear_all_components()
+	{
+		for (ContainerInterface *reg : registry_list)
 			reg->clear();
 	}
 
-	void list_all_components() {
+	void list_all_components()
+	{
 		printf("Debug info on all registry entries:\n");
-		for (ContainerInterface* reg : registry_list)
+		for (ContainerInterface *reg : registry_list)
 			if (reg->size() > 0)
 				printf("%4d components of type %s\n", (int)reg->size(), typeid(*reg).name());
 	}
 
-	void list_all_components_of(Entity e) {
+	void list_all_components_of(Entity e)
+	{
 		printf("Debug info on components of entity %u:\n", (unsigned int)e);
-		for (ContainerInterface* reg : registry_list)
+		for (ContainerInterface *reg : registry_list)
 			if (reg->has(e))
 				printf("type %s\n", typeid(*reg).name());
 	}
 
-	void remove_all_components_of(Entity e) {
-		for (ContainerInterface* reg : registry_list)
+	void remove_all_components_of(Entity e)
+	{
+		for (ContainerInterface *reg : registry_list)
 			reg->remove(e);
 	}
 };

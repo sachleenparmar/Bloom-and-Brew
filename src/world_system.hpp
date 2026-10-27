@@ -12,6 +12,8 @@
 #include <SDL_mixer.h>
 
 #include "render_system.hpp"
+#include "potion_system.hpp"
+#include "physics_system.hpp"
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
@@ -21,10 +23,10 @@ public:
 	WorldSystem();
 
 	// Creates a window
-	GLFWwindow* create_window();
+	GLFWwindow *create_window();
 
 	// starts the game
-	void init(RenderSystem* renderer);
+	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -36,34 +38,95 @@ public:
 	void handle_collisions();
 
 	// Should the game be over ?
-	bool is_over()const;
+	bool is_over() const;
+
 private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
-	void on_mouse_move(vec2 pos);
+    void on_mouse_move(vec2 pos);
+    void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
+	bool is_within_throw_range();
+	void resolve_throw_target();
+    void on_mouse_button(int button, int action, int mod);
+
+	// Keep Mouse Position
+	vec2 mouse_pos;
+	vec2 mouse_aiming_pos;
+
+	// Holding state
+	PhysicsSystem *physics_system;
+	bool is_holding_object = false;
+	Entity held_object;
+
+	void holdObject(Entity object);
+	void placeHoldingObject(vec2 position);
+	void update_Holding_Object_Position();
+	void plantSeed(vec2 position);
+	bool pickUpObject();
 
 	// restart level
 	void restart_game();
 
+	// rain stuff
+	void update_rain();
+	void spawn_rain_drop(float y);
+	bool is_raining = true;
+
 	// OpenGL window handle
-	GLFWwindow* window;
+	GLFWwindow *window;
 
 	// Number of fish eaten by the salmon, displayed in the window title
-	unsigned int points;
+	// unsigned int points;
 
 	// Game state
-	RenderSystem* renderer;
-	float current_speed;
-	float next_eel_spawn;
-	float next_fish_spawn;
-	Entity player_salmon;
+	RenderSystem *renderer;
+	// Entity player_salmon;
+	// float current_speed;
+	Entity player;
+
+	// Potion State
+	PotionSystem *potion_system;
+	Entity throwing_potion;
+	bool is_aiming = false;
+	bool is_in_garden = false;
+	Entity throwing_target_soil;
+	bool has_valid_throwing_target = false;
+	Element get_potion_element(ItemType type);
 
 	// music references
-	Mix_Music* background_music;
-	Mix_Chunk* salmon_dead_sound;
-	Mix_Chunk* salmon_eat_sound;
+	Mix_Music *background_music = nullptr;
+	Mix_Chunk *salmon_dead_sound;
+	Mix_Chunk *salmon_eat_sound;
 
 	// C++ random number generator
 	std::default_random_engine rng;
 	std::uniform_real_distribution<float> uniform_dist; // number between 0..1
+
+	// Debug helper flower size:
+	void printFlowersNumber(std::string action, int flowers_before);
+
+	// one slot in the players inventory
+	struct InventorySlot
+	{
+		ItemType type;
+		int count;
+	};
+
+	// Ring hotbar stuff, for now on world system but can be moved to inventory component once made
+	struct RingState
+	{
+		bool open = false;
+		int hovered = -1;
+		int held = 0;
+		// slots 0-3 seeds, 4-7 potions, with starting counts
+		std::vector<InventorySlot> slots = {
+			{ItemType::SEED_1, 5}, {ItemType::SEED_2, 3}, {ItemType::SEED_3, 2}, {ItemType::SEED_4, 0}, {ItemType::POTION_1, 3}, {ItemType::POTION_2, 2}, {ItemType::POTION_3, 1}, {ItemType::POTION_4, 0}};
+	} ring;
+	vec2 last_mouse_pos = {0.f, 0.f};
+
+	void open_ring();
+	void use_held_item();
+	bool holding_usable(bool want_seed);
+	void close_ring();
+	int get_ring_sector(vec2 mouse);
 };
