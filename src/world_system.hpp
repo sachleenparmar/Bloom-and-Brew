@@ -26,7 +26,7 @@ public:
 	GLFWwindow *create_window();
 
 	// starts the game
-	void init(RenderSystem* renderer_arg, PotionSystem* potion_arg, PhysicsSystem* physics_arg);
+	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -51,7 +51,7 @@ private:
 	vec2 mouse_aiming_pos;
 
 	// Holding state
-	PhysicsSystem* physics_system;
+	PhysicsSystem *physics_system;
 	bool is_holding_object = false;
 	Entity held_object;
 
@@ -74,13 +74,13 @@ private:
 	// unsigned int points;
 
 	// Game state
-	RenderSystem* renderer;
+	RenderSystem *renderer;
 	// Entity player_salmon;
 	// float current_speed;
 	Entity player;
 
 	// Potion State
-	PotionSystem* potion_system;
+	PotionSystem *potion_system;
 	Entity test_potion;
 	bool is_aiming = false;
 	bool is_in_garden = false;
@@ -93,7 +93,12 @@ private:
 	// C++ random number generator
 	std::default_random_engine rng;
 	std::uniform_real_distribution<float> uniform_dist; // number between 0..1
-	
-	//Debug helper flower size: 
+
+	// Debug helper flower size:
 	void printFlowersNumber(std::string action, int flowers_before);
+
+	// crafting menu
+	bool crafting_open = false;
+	void open_crafting();
+	void close_crafting();
 };

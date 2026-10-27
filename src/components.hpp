@@ -134,6 +134,16 @@ struct Potion
 	float height = 0.f;			 // Height of potion while flying
 };
 
+// the crafting station in the world
+struct CraftingTable
+{
+};
+
+// the crafting menu panel
+struct CraftingMenu
+{
+};
+
 /**
  * The following enumerators represent global identifiers refering to graphic
  * assets. For example TEXTURE_ASSET_ID are the identifiers of each texture
@@ -186,6 +196,7 @@ enum class RENDER_LAYER
 	WORLD,
 	PLAYER,
 	OVERLAY, // For later added objects
+	UI,		 // menus, drawn above everything
 	COUNT
 };
 

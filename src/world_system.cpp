@@ -146,7 +146,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS)
 			dir.x += 1.f;
 
-		registry.motions.get(player).velocity = dir * PLAYER_SPEED;
+		// can't move if crafting table is open
+		registry.motions.get(player).velocity = crafting_open ? vec2(0.f) : dir * PLAYER_SPEED;
 	}
 
 	// Remove debug info from the last step
@@ -289,6 +290,7 @@ void WorldSystem::restart_game()
 	// create a new Player
 	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
 	is_holding_object = false;
+	crafting_open = false;
 
 	vec2 position = {(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
 					 (world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
@@ -303,7 +305,7 @@ void WorldSystem::restart_game()
 
 	createCraftingTable(renderer, {150.f, 300.f});
 
-		/* M1 : Create a potion for testing potion trajectory calculation */
+	/* M1 : Create a potion for testing potion trajectory calculation */
 	test_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 	is_aiming = false;
 	is_in_garden = false;
@@ -409,6 +411,25 @@ bool WorldSystem::is_over() const
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
 {
+	// crafting menu: C near the table opens it, E or Esc closes it
+	if (crafting_open)
+	{
+		if ((action == GLFW_PRESS && key == GLFW_KEY_C) ||
+			(action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE))
+			close_crafting();
+		return; // ignore every other key while the menu is open
+	}
+	if (action == GLFW_PRESS && key == GLFW_KEY_C && !is_holding_object)
+	{
+		for (Entity table : registry.craftingTables.entities)
+		{
+			if (physics_system->isWithinInteractionRange(player, table))
+			{
+				open_crafting();
+				return; // don't also run the pickup code
+			}
+		}
+	}
 	// commented out all of this code to change player movement as the current method causes the restart movement bug
 
 	Motion &player_motion = registry.motions.get(player);
@@ -623,6 +644,8 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	if (crafting_open)
+		return;
 
 	/* seed planting -> sprouts */
 	if (is_holding_object && registry.seedBags.has(held_object))
@@ -752,4 +775,24 @@ void WorldSystem::printFlowersNumber(std::string action, int flowers_before)
 	std::cout << action << " Flowers before: " << flowers_before
 			  << ", after: " << registry.flowers.entities.size()
 			  << std::endl;
+}
+
+// show the crafting menu centred on the screen (the camera follows the player)
+void WorldSystem::open_crafting()
+{
+	if (crafting_open)
+		return;
+	crafting_open = true;
+	createCraftingMenu(registry.motions.get(player).position);
+	printf("Crafting menu opened\n");
+}
+
+void WorldSystem::close_crafting()
+{
+	if (!crafting_open)
+		return;
+	while (registry.craftingMenus.entities.size() > 0)
+		registry.remove_all_components_of(registry.craftingMenus.entities.back());
+	crafting_open = false;
+	printf("Crafting menu closed\n");
 }

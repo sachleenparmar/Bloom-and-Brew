@@ -89,6 +89,25 @@ Entity createCraftingTable(RenderSystem *renderer, vec2 pos)
 	Entity e = createSprite(renderer, pos, size, TEXTURE_ASSET_ID::CRAFTING_TABLE, RENDER_LAYER::WORLD);
 	registry.colliders.insert(e, {size, {0.f, 0.f}});
 	registry.solids.emplace(e);
+	registry.craftingTables.emplace(e);
+	return e;
+}
+
+// plain white panel covering the screen, leaving a border of the game visible
+// will be updated to have all the ui stuff needed
+Entity createCraftingMenu(vec2 center)
+{
+	const float BORDER = 80.f;
+	Entity e = Entity();
+	Motion &m = registry.motions.emplace(e);
+	m.position = center;
+	m.scale = {window_width_px - 2 * BORDER, window_height_px - 2 * BORDER};
+	registry.colors.insert(e, {1.f, 1.f, 1.f});
+	registry.renderRequests.insert(e, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+									   EFFECT_ASSET_ID::EGG,
+									   GEOMETRY_BUFFER_ID::RAIN_DROP,
+									   RENDER_LAYER::UI});
+	registry.craftingMenus.emplace(e);
 	return e;
 }
 

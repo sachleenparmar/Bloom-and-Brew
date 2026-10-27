@@ -30,6 +30,8 @@ Entity createRock(RenderSystem *renderer, vec2 pos);
 // the crafting table
 Entity createCraftingTable(RenderSystem *renderer, vec2 pos);
 
+Entity createCraftingMenu(vec2 center);
+
 // the seed bag
 Entity createSeedBag(RenderSystem *renderer, vec2 pos);
 
