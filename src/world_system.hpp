@@ -61,6 +61,8 @@ private:
 	void holdObject(Entity object);
 	void placeHoldingObject(vec2 position);
 	void update_Holding_Object_Position();
+	void plantSeed(vec2 position);
+	bool pickUpObject();
 
 	// restart level
 	void restart_game();

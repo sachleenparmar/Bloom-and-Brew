@@ -12,8 +12,8 @@ const float FLOWER_BB_WIDTH = 46.f;
 const float FLOWER_BB_HEIGHT = 75.f;
 const float POTION_BB_WIDTH = 44.f;
 const float POTION_BB_HEIGHT = 64.f;
-const float ROCK_BB_WIDTH = 110.f;
-const float ROCK_BB_HEIGHT = 120.f;
+const float ROCK_BB_WIDTH = 3.f * ground_tile_size;
+const float ROCK_BB_HEIGHT = 3.f * ground_tile_size;
 const float PLANT_EATER_BB_HEIGHT = 48.0f;
 const float PLANT_EATER_BB_WIDTH = 48.0f;
 
