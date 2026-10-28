@@ -58,7 +58,7 @@ Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_te
 
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
-	Entity e = createSprite(renderer, {pos.x,pos.y-17.f}, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
+	Entity e = createSprite(renderer, {pos.x, pos.y - 17.f}, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
 	registry.flowers.emplace(e);
 	registry.colliders.insert(e, {{ground_tile_size, ground_tile_size}, {0.f, 17.f}});
 	Pulse &p = registry.pulses.emplace(e);
@@ -74,12 +74,43 @@ Entity createSeedBag(RenderSystem *renderer, vec2 pos)
 	return entity;
 }
 
+// triangle fan around the rock's outline: centre vertex + rim vertices
+static CollisionMesh makeRockMesh()
+{
+	const vec2 IMG_SIZE = {26.f, 28.f};
+	const vec2 CENTRE_PX = {13.f, 14.f};
+	const std::vector<vec2> outline_px = {
+		{14, 0}, {19, 0}, {22, 3}, {22, 10}, {25, 14}, {25, 22}, {21, 25}, // top boulder, right side
+		{8, 25},
+		{1, 22},
+		{0, 17},
+		{1, 9},
+		{3, 7},
+		{7, 5},
+		{11, 4}}; // bottom, left side
+
+	CollisionMesh cm;
+	cm.vertices.push_back(CENTRE_PX / IMG_SIZE - 0.5f);
+	for (vec2 p : outline_px)
+		cm.vertices.push_back(p / IMG_SIZE - 0.5f);
+
+	const int RIM = (int)outline_px.size();
+	for (int i = 0; i < RIM; i++)
+	{
+		cm.indices.push_back(0);
+		cm.indices.push_back(1 + i);
+		cm.indices.push_back(1 + (i + 1) % RIM);
+	}
+	return cm;
+}
+
 Entity createRock(RenderSystem *renderer, vec2 pos)
 {
 	Entity e = createSprite(renderer, pos, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, TEXTURE_ASSET_ID::ROCK, RENDER_LAYER::WORLD);
 	registry.rocks.emplace(e);
 	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
+	registry.collisionMeshes.insert(e, makeRockMesh());
 	return e;
 }
 
@@ -167,10 +198,12 @@ void createGarden()
 	// 	}
 	// }
 
-	for (int row = 0; row < garden_rows; ++row) {
-		for (int column = 0; column < garden_columns; ++column) {
+	for (int row = 0; row < garden_rows; ++row)
+	{
+		for (int column = 0; column < garden_columns; ++column)
+		{
 			vec2 position = world_bounds.min + vec2((column + 0.5f) * ground_tile_size,
-												(row + 0.5f) * ground_tile_size);
+													(row + 0.5f) * ground_tile_size);
 			createGrassTile(position, row, column);
 		}
 	}
@@ -187,17 +220,18 @@ Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 	return e;
 }
 
-Entity createPreviewDot(vec2 dot_scale, float time_fraction){
+Entity createPreviewDot(vec2 dot_scale, float time_fraction)
+{
 	auto entity = Entity();
 
 	registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
-										 	EFFECT_ASSET_ID::EGG,
-										 	GEOMETRY_BUFFER_ID::RAIN_DROP,
+											EFFECT_ASSET_ID::EGG,
+											GEOMETRY_BUFFER_ID::RAIN_DROP,
 											RENDER_LAYER::OVERLAY});
 
-	Motion& motion = registry.motions.emplace(entity);
+	Motion &motion = registry.motions.emplace(entity);
 	motion.scale = dot_scale;
-	PreviewDot& preview_dot = registry.previewDots.emplace(entity);
+	PreviewDot &preview_dot = registry.previewDots.emplace(entity);
 	preview_dot.time_fraction = time_fraction;
 	registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
 

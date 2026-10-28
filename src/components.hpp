@@ -77,6 +77,13 @@ struct Collider
 	vec2 offset = {0, 0};
 };
 
+// triangle mesh used for the rock
+struct CollisionMesh
+{
+	std::vector<vec2> vertices;
+	std::vector<uint16_t> indices;
+};
+
 struct Solid
 {
 };
@@ -257,9 +264,8 @@ enum class TEXTURE_ASSET_ID
 	SEED_BAG_RED = FLOWER_BLUE_SPROUTS + 1,
 	SEED_BAG_YELLOW = SEED_BAG_RED + 1,
 	SEED_BAG_WHITE = SEED_BAG_YELLOW + 1,
-	SLIME = SEED_BAG_WHITE+ 1,
+	SLIME = SEED_BAG_WHITE + 1,
 	TEXTURE_COUNT = SLIME + 1,
-	
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;

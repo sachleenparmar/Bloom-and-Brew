@@ -20,8 +20,8 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	} else {
 		transform.translate(motion.position);
 	}
+	transform.rotate(motion.angle); // used by the angled debug lines of collision meshes
 	transform.scale(motion.scale);
-	// !!! TODO A1: add rotation to the chain of transformations, mind the order
 	// of transformations
 
 	assert(registry.renderRequests.has(entity));

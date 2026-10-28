@@ -41,6 +41,7 @@ public:
 	ComponentContainer<PlantClaim> plantClaims;
 	ComponentContainer<Path> paths;
 	ComponentContainer<PreviewDot> previewDots;
+	ComponentContainer<CollisionMesh> collisionMeshes;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -76,6 +77,7 @@ public:
 		registry_list.push_back(&plantClaims);
 		registry_list.push_back(&paths);
 		registry_list.push_back(&previewDots);
+		registry_list.push_back(&collisionMeshes);
 	}
 
 	void clear_all_components()
