@@ -475,6 +475,7 @@ void WorldSystem::restart_game()
 	}
 
 	createPlantEater(renderer, {10.f, 10.f});
+	createObstacleCreator(renderer, {1000.f, 1000.f});
 }
 
 // One drop at a random x, with random speed and length so the rain looks natural

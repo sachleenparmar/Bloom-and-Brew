@@ -5,14 +5,17 @@
 
 #include "tiny_ecs_registry.hpp"
 #include "common.hpp"
+#include "render_system.hpp"
 
 class AISystem
 {
 public:
+	void init(RenderSystem *renderer);
 	void step(float elapsed_ms);
 	void mark_nav_dirty() { nav_dirty_ = true; } // escape hatch; rock changes are auto-detected
 
 private:
+	RenderSystem *renderer = nullptr;
 	// ---- Navigation (only rebuild_nav and compute_nav_signature read the registry) ----
 	struct NavGrid
 	{
@@ -59,4 +62,13 @@ private:
 	void begin_retreat(Motion &motion, PlantEater &eater);
 	void start_fleeing(Motion &motion, PlantEater &eater, Path &path);
 	ivec2 find_exit_tile() const;
+
+	// ---- Obstacle creator ----
+void update_creator(Entity e, float dt_ms);
+void enter_idle(Motion &motion, ObstacleCreator &creator);
+bool start_wandering(const Motion &motion, Path &path);	// false if boxed in
+bool try_dig_rock(vec2 creature_pos);                   // true if a rock was spawned
+void box_tiles(vec2 center, vec2 size, ivec2 &lo, ivec2 &hi) const;
+vec2 rock_center_for(ivec2 anchor) const; // world center whose footprint is exactly the rock's tile size
+bool rock_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const;
 };

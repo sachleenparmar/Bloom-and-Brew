@@ -25,6 +25,12 @@ struct Shooable
 	bool shooed = false;
 };
 
+// anything the player can feed
+struct Feedable
+{
+	bool fed = false;
+};
+
 enum class EaterState
 {
 	SPAWNING,
@@ -34,6 +40,15 @@ enum class EaterState
 	LEAVING,
 	FLEEING,
 	RETREATING // cooldown, off-map
+};
+
+enum class CreatorState
+{
+	SPAWNING,
+	IDLE,
+	WANDERING,
+	DIGGING,
+	SLEEPING
 };
 
 struct PlantEater
@@ -51,6 +66,12 @@ struct PlantEater
 	float detection_radius = 5.f;
 	vec2 last_known_player_tile = {-1.f, -1.f};
 	float confidence = 0.f;
+};
+
+struct ObstacleCreator
+{
+	CreatorState state = CreatorState::SPAWNING;
+	float timer_ms = 0.f; // idle wait / dig time left / sleep time left
 };
 
 // On plants, so eaters can reserve them
