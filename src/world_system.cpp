@@ -31,7 +31,7 @@ static ItemDef get_item_def(ItemType type)
 	switch (type)
 	{
 	case ItemType::SEED_1:
-		return {"Seed 1", TEXTURE_ASSET_ID::SEED_BAG, {1.f, 1.f, 1.f}};
+		return {"Seed 1", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 	case ItemType::SEED_2:
 		return {"Seed 2", TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}};
 	case ItemType::SEED_3:
@@ -41,13 +41,13 @@ static ItemDef get_item_def(ItemType type)
 	case ItemType::POTION_1:
 		return {"Potion 1", TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_2:
-		return {"Potion 2", TEXTURE_ASSET_ID::POTION_ORANGE, {1.f, 1.f, 1.f}};
+		return {"Potion 2", TEXTURE_ASSET_ID::POTION_RED, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_3:
 		return {"Potion 3", TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_4:
-		return {"Potion 4", TEXTURE_ASSET_ID::POTION_BLUE, {0.7f, 1.f, 0.7f}};
+		return {"Potion 4", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
 	}
-	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG, {1.f, 1.f, 1.f}};
+	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
 
 // a small white square that follows the player (ring outline and counter pips)
@@ -287,33 +287,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	// int flower_before = registry.flowers.entities.size();
 
-	/* Keep track of all the flowers growth timer, after its growth timer expired, it will advanced to next stage */
-	for (Entity &flower : registry.flowers.entities)
-	{
-		Flower &current_flower = registry.flowers.get(flower);
-
-		if (current_flower.growth_timer_ms <= 0)
-		{
-			continue;
-		}
-		else
-		{
-			current_flower.growth_timer_ms -= elapsed_ms_since_last_update;
-
-			if (current_flower.growth_timer_ms <= 0.f)
-			{
-				RenderRequest &render_request = registry.renderRequests.get(flower);
-
-				render_request.used_texture = current_flower.mature_texture;
-
-				Motion &flower_motion = registry.motions.get(flower);
-				flower_motion.scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
-
-				// printFlowersNumber("Growth completed.", flower_before);
-			}
-		}
-	}
-
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
 
@@ -424,19 +397,20 @@ void WorldSystem::restart_game()
 	player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
 	is_holding_object = false;
 	crafting_open = false; // don't automatically open the crafting ui
+	ring = RingState(); // reset the ring and inventory counts to their starting values
 
 	int row = 20;
 	int column = 22;
 	vec2 position = vec2(column, row) * ground_tile_size;
 
 	// createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
-	// createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_ORANGE);
+	// createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_RED);
 	// createFlower(renderer, {450.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_YELLOW);
 
 	createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
-	createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_ORANGE);
+	createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
 	createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-
+	createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
 	createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
 
 	/* M1 : Create a potion for testing potion trajectory calculation */
@@ -452,7 +426,7 @@ void WorldSystem::restart_game()
 	}
 
 	/* M1 : Use only blue potion for m1 */
-	// createPotion(renderer, {950.f, 200.f}, TEXTURE_ASSET_ID::POTION_ORANGE);
+	// createPotion(renderer, {950.f, 200.f}, TEXTURE_ASSET_ID::POTION_RED);
 	// createPotion(renderer, {1050.f, 200.f}, TEXTURE_ASSET_ID::POTION_YELLOW);
 
 	/*Initaite map with random rock position*/
@@ -470,11 +444,9 @@ void WorldSystem::restart_game()
 			registry.renderRequests.get(e).layer = RENDER_LAYER::WORLD;
 			seed_num--;
 		}
-
 		createRock(renderer, pos);
-
-		createPlantEater(renderer, {-10.f, -10.f});
 	}
+	createPlantEater(renderer, {-10.f, -10.f});
 }
 
 // One drop at a random x, with random speed and length so the rain looks natural
@@ -906,7 +878,11 @@ void WorldSystem::holdObject(Entity object)
 	is_holding_object = true;
 	registry.solids.remove(object);
 
+	// Stop growing the flower
 	registry.renderRequests.get(object).layer = RENDER_LAYER::OVERLAY;
+	if (registry.flowers.has(object)){
+		registry.flowers.get(object).growth_paused = true;
+	}
 
 	// std::cout << "Holding objec? " << is_holding_object << std::endl;
 }
@@ -1038,6 +1014,11 @@ void WorldSystem::placeHoldingObject(vec2 position)
 
 	registry.motions.get(held_object).position = position;
 	registry.renderRequests.get(held_object).layer = RENDER_LAYER::WORLD;
+
+	// Resume growing the flower
+	if (registry.flowers.has(held_object)){
+		registry.flowers.get(held_object).growth_paused = false;
+	}
 	is_holding_object = false;
 }
 
@@ -1051,7 +1032,25 @@ void WorldSystem::plantSeed(vec2 position)
 	registry.remove_all_components_of(held_object);
 	is_holding_object = false;
 	is_aiming = false;
-	createSprout(renderer, position, TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS, TEXTURE_ASSET_ID::FLOWER_BLUE);
+
+	TEXTURE_ASSET_ID flower_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
+
+	InventorySlot& slot = ring.slots[ring.held];
+	switch (slot.type) {
+		case ItemType::SEED_2:
+			flower_texture = TEXTURE_ASSET_ID::FLOWER_RED;
+			break;
+		case ItemType::SEED_3:
+			flower_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW;
+			break;
+		case ItemType::SEED_4:
+			flower_texture = TEXTURE_ASSET_ID::FLOWER_WHITE;
+			break;
+		default:
+			break;
+	}
+	
+	createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
 	use_held_item();
 
 	// Hold another bag if the selected seed has seeds left.
@@ -1281,6 +1280,7 @@ Element WorldSystem::get_potion_element(ItemType type)
 		return Element::LIGHTNING;
 	case ItemType::POTION_4:
 		return Element::ICE;
+	default: break;
 	}
 	return Element::NEUTRAL;
 }

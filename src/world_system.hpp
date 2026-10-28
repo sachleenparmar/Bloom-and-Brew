@@ -129,7 +129,7 @@ private:
 		int held = 0;
 		// slots 0-3 seeds, 4-7 potions, with starting counts
 		std::vector<InventorySlot> slots = {
-			{ItemType::SEED_1, 0}, {ItemType::SEED_2, 0}, {ItemType::SEED_3, 0}, {ItemType::SEED_4, 0}, {ItemType::POTION_1, 0}, {ItemType::POTION_2, 0}, {ItemType::POTION_3, 0}, {ItemType::POTION_4, 0}};
+			{ItemType::SEED_1, 1}, {ItemType::SEED_2, 4}, {ItemType::SEED_3, 4}, {ItemType::SEED_4, 4}, {ItemType::POTION_1, 1}, {ItemType::POTION_2, 1}, {ItemType::POTION_3, 1}, {ItemType::POTION_4, 1}};
 	} ring;
 	vec2 last_mouse_pos = {0.f, 0.f};
 

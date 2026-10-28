@@ -1,4 +1,5 @@
 #include "world_init.hpp"
+#include "flower_system.hpp"
 #include "tiny_ecs_registry.hpp"
 
 Entity createPlayer(RenderSystem *renderer, vec2 pos)
@@ -45,31 +46,39 @@ Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_I
 	return e;
 }
 
-Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_texture, TEXTURE_ASSET_ID mature_texture)
+Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage)
 {
-	Entity entity = createSprite(renderer, pos, {42.f, 42.f}, sprout_texture, RENDER_LAYER::WORLD);
-	Flower &flower = registry.flowers.emplace(entity);
+	Entity entity = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
+	Flower& flower = registry.flowers.emplace(entity);
+	flower.mature_texture = texture;
 
-	// flower growth timer
-	flower.growth_timer_ms = 2000.f;
-	flower.mature_texture = mature_texture;
+	if (texture == TEXTURE_ASSET_ID::FLOWER_BLUE) {
+		flower.required_element = Element::WATER;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_BUD;
+	} else if (texture == TEXTURE_ASSET_ID::FLOWER_RED) {
+		flower.required_element = Element::FIRE;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_RED_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_RED_BUD;
+	} else if (texture == TEXTURE_ASSET_ID::FLOWER_YELLOW) {
+		flower.required_element = Element::LIGHTNING;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW_BUD;
+	} else if (texture == TEXTURE_ASSET_ID::FLOWER_WHITE) {
+		flower.required_element = Element::ICE;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_WHITE_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_WHITE_BUD;
+	}
+
+	registry.colliders.insert(entity, {{ground_tile_size, ground_tile_size}, {0.f, 0.f}});
+	FlowerSystem::setFlowerStage(entity, stage);
 	return entity;
-}
-
-Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
-{
-	Entity e = createSprite(renderer, {pos.x, pos.y - 17.f}, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
-	registry.flowers.emplace(e);
-	registry.colliders.insert(e, {{ground_tile_size, ground_tile_size}, {0.f, 17.f}});
-	Pulse &p = registry.pulses.emplace(e);
-	p.default_scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
-	return e;
 }
 
 /* Create a seed bag */
 Entity createSeedBag(RenderSystem *renderer, vec2 pos)
 {
-	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG, RENDER_LAYER::OVERLAY);
+	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, RENDER_LAYER::OVERLAY);
 	registry.seedBags.emplace(entity);
 	return entity;
 }
@@ -138,7 +147,7 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 
 		// seed with a tally of 3 underneath
 		vec2 seed_pos = {center.x - 300.f, y};
-		addMenuIcon(renderer, seed_pos, TEXTURE_ASSET_ID::SEED_BAG, r.seed_tint);
+		addMenuIcon(renderer, seed_pos, r.seed_texture, r.seed_tint);
 		for (int t = 0; t < SEEDS_PER_POTION; t++)
 			addMenuRect(seed_pos + vec2((t - 1) * 10.f, 40.f), {4.f, 20.f}, DARK);
 
