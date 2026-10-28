@@ -14,10 +14,11 @@ void TutorialSystem::next()
     if (step_index >= STEP_COUNT - 1){
         skip();
         return;
+    } else {
+        step_index++;
     }
-
-    step_index++;
 }
+    
 
 void TutorialSystem::skip()
 {

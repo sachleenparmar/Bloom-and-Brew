@@ -472,6 +472,7 @@ void WorldSystem::restart_game()
 	tutorial_skip_btn = tuto_ui.skip_btn;
 	
 	tutorial.start();
+	std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << std::endl;
 }
 
 // One drop at a random x, with random speed and length so the rain looks natural
@@ -721,6 +722,53 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	if (tutorial.is_active()){
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE){
+			vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
+			
+			Motion& next_btn_motion = registry.motions.get(tutorial_next_btn);
+			
+			vec2 next_btn_half_size = next_btn_motion.scale / 2.f;
+			vec2 next_min = next_btn_motion.position - next_btn_half_size;
+			vec2 next_max = next_btn_motion.position + next_btn_half_size;
+
+			if (mouse_world_pos.x > next_min.x && mouse_world_pos.y > next_min.y &&
+				mouse_world_pos.x < next_max.x && mouse_world_pos.y < next_max.y){
+					tutorial.next();
+
+					if (!tutorial.is_active()) {
+						registry.remove_all_components_of(tutorial_panel);
+						registry.remove_all_components_of(tutorial_next_btn);
+						registry.remove_all_components_of(tutorial_skip_btn);
+
+						std::cout << "[Tutorial] Complete" << std::endl;
+						return;
+					}
+
+					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << std::endl;
+			}	
+
+			Motion& skip_btn_motion = registry.motions.get(tutorial_skip_btn);
+			
+			vec2 skip_btn_half_size = skip_btn_motion.scale / 2.f;
+			vec2 skip_min = skip_btn_motion.position - skip_btn_half_size;
+			vec2 skip_max = skip_btn_motion.position + skip_btn_half_size;
+
+			if (mouse_world_pos.x > skip_min.x && mouse_world_pos.y > skip_min.y &&
+				mouse_world_pos.x < skip_max.x && mouse_world_pos.y < skip_max.y){
+					registry.remove_all_components_of(tutorial_panel);
+					registry.remove_all_components_of(tutorial_next_btn);
+					registry.remove_all_components_of(tutorial_skip_btn);
+
+					std::cout << "[Tutorial] Skip" << std::endl;
+					tutorial.skip();
+			}	
+
+		}
+
+		return;
+	}
+
 	if (ring.open) {
 		return;
 	}
