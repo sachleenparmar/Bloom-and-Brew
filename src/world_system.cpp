@@ -472,9 +472,9 @@ void WorldSystem::restart_game()
 		}
 
 		createRock(renderer, pos);
-
-		createPlantEater(renderer, {-10.f, -10.f});
 	}
+
+	createPlantEater(renderer, {10.f, 10.f});
 }
 
 // One drop at a random x, with random speed and length so the rain looks natural
@@ -777,6 +777,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 	if (!is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
+		if (shooCreature())
+		{
+			return;
+		}
 		if (pickUpObject())
 		{
 			return;
@@ -830,6 +834,32 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 		use_held_item();
 	}
+}
+
+/* Shoo a creature the mouse is on, if the player is close enough */
+bool WorldSystem::shooCreature()
+{
+	if (is_holding_object || !is_in_garden)
+	{
+		return false;
+	}
+
+	for (Entity creature : registry.shooables.entities)
+	{
+		Motion &creature_motion = registry.motions.get(creature);
+		vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - creature_motion.position);
+		vec2 half_size = glm::abs(creature_motion.scale) / 2.f;
+		if (distance.x <= half_size.x && distance.y <= half_size.y)
+		{
+			if (physics_system->isWithinInteractionRange(player, creature))
+			{
+				registry.shooables.get(creature).shooed = true;
+				is_aiming = false;
+			}
+			return true;
+		}
+	}
+	return false;
 }
 
 /*Pick up an object, rock first, then flower, then seed*/

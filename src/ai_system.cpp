@@ -19,6 +19,7 @@ namespace
 
 	// Plant eater tuning 
 	constexpr float EATER_SPEED = 60.f; // px/s (player is 100)
+	constexpr float FLEE_SPEED = 120.f; // faster than the player
 	constexpr float EAT_TIME_MS = 3000.f;
 	constexpr float EVAL_PAUSE_MS = 500.f;
 	constexpr float COOLDOWN_MS = 5000.f;
@@ -69,15 +70,8 @@ void AISystem::rebuild_nav()
 {
 	const float ts = ground_tile_size;
 
-	// Anchor the nav grid to the soil grid so plant positions are tile centers.
-	vec2 soil_origin = {(world_bounds.max.x - garden_columns * ts) / 2.f,
-						(world_bounds.max.y - garden_rows * ts) / 2.f};
-	auto wrap = [&](float v)
-	{ return std::fmod(std::fmod(v, ts) + ts, ts); };
-	nav_origin_ = {world_bounds.min.x + wrap(soil_origin.x - world_bounds.min.x),
-				   world_bounds.min.y + wrap(soil_origin.y - world_bounds.min.y)};
+	nav_origin_ = world_bounds.min;
 
-	// Only whole tiles inside the world
 	int w = (int)std::floor((world_bounds.max.x - nav_origin_.x) / ts);
 	int h = (int)std::floor((world_bounds.max.y - nav_origin_.y) / ts);
 
@@ -306,6 +300,26 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 	Motion &motion = registry.motions.get(e);
 	Path &path = registry.paths.get(e);
 
+	// Consume a shoo request. Only reacts when the eater is out in the garden.
+	if (registry.shooables.has(e) && registry.shooables.get(e).shooed)
+	{
+		registry.shooables.get(e).shooed = false;
+		switch (eater.state)
+		{
+		case EaterState::EVALUATING:
+		case EaterState::MOVING:
+		case EaterState::EATING:
+			// release_target frees the claim, and the plant survives because it is only
+			// destroyed when the eating timer finishes
+			release_target(eater);
+			eater.fear = 1.f;
+			start_fleeing(motion, eater, path);
+			break;
+		default: // SPAWNING, LEAVING, FLEEING, RETREATING: nothing to do
+			break;
+		}
+	}
+
 	switch (eater.state)
 	{
 	case EaterState::SPAWNING:
@@ -384,9 +398,25 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 			set_state(eater, EaterState::SPAWNING);
 		break;
 
-	case EaterState::FLEEING:  // TODO: shoo step
+	case EaterState::FLEEING:
+		if (!path_clear(path))
+		{
+			start_fleeing(motion, eater, path); // a rock got in the way: re-route
+			break;
+		}
+		if (follow_path(motion, path, FLEE_SPEED, dt))
+			begin_retreat(motion, eater);
 		break;
 	}
+}
+
+// A flower's sprite is drawn offset from its tile; the collider offset undoes that.
+vec2 AISystem::plant_anchor(Entity plant) const
+{
+	vec2 p = registry.motions.get(plant).position;
+	if (registry.colliders.has(plant))
+		p += registry.colliders.get(plant).offset;
+	return p;
 }
 
 bool AISystem::is_planted(vec2 p) const
@@ -402,7 +432,7 @@ bool AISystem::plant_valid(unsigned int plant_id) const
 	Entity plant(plant_id);
 	if (!registry.flowers.has(plant) || !registry.motions.has(plant))
 		return false;
-	return is_planted(registry.motions.get(plant).position);
+	return is_planted(plant_anchor(plant));
 }
 
 bool AISystem::path_clear(const Path &path) const
@@ -451,7 +481,7 @@ bool AISystem::choose_target_placeholder(Entity self, Motion &motion, PlantEater
 	{
 		if (!plant_valid((unsigned int)f) || registry.plantClaims.has(f))
 			continue;
-		ivec2 t = world_to_tile(registry.motions.get(f).position);
+		ivec2 t = world_to_tile(plant_anchor(f));
 		float c = cost_to(t);
 		if (c < best_cost)
 		{
@@ -500,6 +530,16 @@ void AISystem::begin_retreat(Motion &motion, PlantEater &eater)
 	motion.position = OFFMAP_POS;
 	eater.timer_ms = COOLDOWN_MS;
 	set_state(eater, EaterState::RETREATING);
+}
+
+void AISystem::start_fleeing(Motion &motion, PlantEater &eater, Path &path)
+{
+	path.tiles = find_path(world_to_tile(motion.position), find_exit_tile());
+	path.index = path.tiles.size() > 1 ? 1 : 0;
+	if (path.tiles.empty())
+		begin_retreat(motion, eater); // cut off: just vanish
+	else if (eater.state != EaterState::FLEEING)
+		set_state(eater, EaterState::FLEEING);
 }
 
 // Walkable tile in the leftmost column, nearest the middle (a rock may block some)

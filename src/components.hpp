@@ -19,6 +19,12 @@ struct Eatable
 {
 };
 
+// anything the player can shoo
+struct Shooable
+{
+	bool shooed = false;
+};
+
 enum class EaterState
 {
 	SPAWNING,

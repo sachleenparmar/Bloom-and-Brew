@@ -48,6 +48,7 @@ private:
 
 	// ---- Plant eater ----
 	void update_eater(Entity e, float dt_ms, std::vector<Entity> &to_destroy);
+	vec2 plant_anchor(Entity plant) const;         // tile-center position, corrected for the collider offset
 	bool is_planted(vec2 p) const;                 // sits on a tile center (so not held)
 	bool plant_valid(unsigned int plant_id) const; // exists, is a flower, is planted
 	bool path_clear(const Path &path) const;       // remaining tiles still walkable
@@ -56,5 +57,6 @@ private:
 	void release_target(PlantEater &eater);
 	void start_leaving(Motion &motion, PlantEater &eater, Path &path);
 	void begin_retreat(Motion &motion, PlantEater &eater);
+	void start_fleeing(Motion &motion, PlantEater &eater, Path &path);
 	ivec2 find_exit_tile() const;
 };
