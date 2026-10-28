@@ -14,6 +14,7 @@
 #include "render_system.hpp"
 #include "potion_system.hpp"
 #include "physics_system.hpp"
+#include "tutorial_system.hpp"
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
@@ -39,6 +40,9 @@ public:
 
 	// Should the game be over ?
 	bool is_over() const;
+
+	// Check the tutorial's active state
+	bool is_tutorial_active();
 
 private:
 	// Input callback functions
@@ -94,6 +98,7 @@ private:
 	Element get_potion_element(ItemType type);
 
 	// Tutorial
+	TutorialSystem tutorial;
 	Entity tutorial_panel;
 	Entity tutorial_next_btn;
 	Entity tutorial_skip_btn;

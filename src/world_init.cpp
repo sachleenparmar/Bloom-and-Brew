@@ -213,3 +213,47 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 	registry.paths.emplace(e);
 	return e;
 }
+
+
+/* Tutorial */
+TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos)
+{
+	const float TUTORIAL_PANEL_WIDTH = 1128.f;
+	const float TUTORIAL_PANEL_HEIGHT = 708.f;
+	const float TUTORIAL_NEXT_WIDTH = 588.f;
+	const float TUTORIAL_NEXT_HEIGHT = 96.f;
+	const float TUTORIAL_SKIP_WIDTH = 360.f;
+	const float TUTORIAL_SKIP_HEIGHT = 96.f;
+
+	const float TUTORIAL_RATIO = 2.5;
+
+	vec2 tutorial_size = {TUTORIAL_PANEL_WIDTH/TUTORIAL_RATIO, TUTORIAL_PANEL_HEIGHT/TUTORIAL_RATIO};
+	vec2 next_size = {TUTORIAL_NEXT_WIDTH/TUTORIAL_RATIO, TUTORIAL_NEXT_HEIGHT/TUTORIAL_RATIO};
+	vec2 skip_size = {TUTORIAL_SKIP_WIDTH/TUTORIAL_RATIO, TUTORIAL_SKIP_HEIGHT/TUTORIAL_RATIO};
+	
+	float padX = 80.f / TUTORIAL_RATIO;
+    float padBottom = 76.f / TUTORIAL_RATIO;
+    float left = pos.x - tutorial_size.x * 0.5f;
+    float right = pos.x + tutorial_size.x * 0.5f;
+    float bottom = pos.y + tutorial_size.y * 0.5f;
+
+	vec2 next_position = {
+		right - padX - next_size.x * 0.5f,
+		bottom - padBottom - next_size.y * 0.5f
+	};
+
+	vec2 skip_position = {
+		left + padX + skip_size.x * 0.5f,
+		bottom - padBottom - skip_size.y * 0.5f
+	};
+
+	Entity panel = createSprite(renderer, pos, tutorial_size,
+		TEXTURE_ASSET_ID::TUTORIAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL);
+
+	Entity next_btn = createSprite(renderer, next_position, next_size,
+		TEXTURE_ASSET_ID::TUTORIAL_NEXT, RENDER_LAYER::TUTORIAL_BUTTON);
+
+	Entity skip_btn = createSprite(renderer, skip_position, skip_size,
+		TEXTURE_ASSET_ID::TUTORIAL_SKIP, RENDER_LAYER::TUTORIAL_BUTTON);
+    return {panel, next_btn, skip_btn};
+}

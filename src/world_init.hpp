@@ -54,3 +54,14 @@ Entity createPreviewDot(vec2 dot_scale, float time_fraction);
 /* AI System */
 // Create a Plant Eater
 Entity createPlantEater(RenderSystem *renderer, vec2 pos);
+
+/* Tutorial */
+// Create Tutorial UI
+struct TutorialUI
+{
+	Entity panel;
+	Entity next_btn;
+	Entity skip_btn;
+};
+
+TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos);

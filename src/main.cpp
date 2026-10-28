@@ -49,11 +49,13 @@ int main()
 			(float)(std::chrono::duration_cast<std::chrono::microseconds>(now - t)).count() / 1000;
 		t = now;
 
-		world.step(elapsed_ms);
-		ai.step(elapsed_ms);
-		physics.step(elapsed_ms);
-		potion.step(elapsed_ms);
-		world.handle_collisions();
+		if(!world.is_tutorial_active()){
+			world.step(elapsed_ms);
+			ai.step(elapsed_ms);
+			physics.step(elapsed_ms);
+			potion.step(elapsed_ms);
+			world.handle_collisions();	
+		}
 
 		renderer.draw();
 	}
