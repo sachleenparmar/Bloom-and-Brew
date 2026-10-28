@@ -5,6 +5,7 @@
 // stlib
 #include <cassert>
 #include <sstream>
+#include <map>
 
 #include "physics_system.hpp"
 #include <iostream>
@@ -229,8 +230,34 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	// Draw collider outlines while T is held
 	if (debugging.in_debug_mode)
 	{
+		// Mesh colliders: draw only outline edges (edges used by a single triangle), not the inner fan spokes
+		for (Entity e : registry.collisionMeshes.entities)
+		{
+			const Motion &m = registry.motions.get(e);
+			const CollisionMesh &cm = registry.collisionMeshes.get(e);
+			std::map<std::pair<uint16_t, uint16_t>, int> edge_count;
+			for (size_t i = 0; i + 2 < cm.indices.size(); i += 3)
+				for (int k = 0; k < 3; k++)
+				{
+					uint16_t a = cm.indices[i + k], b = cm.indices[i + (k + 1) % 3];
+					edge_count[{std::min(a, b), std::max(a, b)}]++;
+				}
+			for (auto &[edge, count] : edge_count)
+			{
+				if (count != 1)
+					continue;
+				glm::vec2 p0 = m.position + cm.vertices[edge.first] * m.scale;
+				glm::vec2 p1 = m.position + cm.vertices[edge.second] * m.scale;
+				glm::vec2 d = p1 - p0;
+				Entity line = createLine((p0 + p1) / 2.f, {glm::length(d), 3.f});
+				registry.motions.get(line).angle = atan2(d.y, d.x);
+			}
+		}
+
 		for (Entity e : registry.colliders.entities)
 		{
+			if (registry.collisionMeshes.has(e))
+				continue; // drawn as a mesh outline above
 			const Motion &m = registry.motions.get(e);
 			const Collider &c = registry.colliders.get(e);
 			glm::vec2 ctr = m.position + c.offset;
@@ -397,7 +424,7 @@ void WorldSystem::restart_game()
 	player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
 	is_holding_object = false;
 	crafting_open = false; // don't automatically open the crafting ui
-	ring = RingState(); // reset the ring and inventory counts to their starting values
+	ring = RingState();	   // reset the ring and inventory counts to their starting values
 
 	int row = 20;
 	int column = 22;
@@ -880,7 +907,8 @@ void WorldSystem::holdObject(Entity object)
 
 	// Stop growing the flower
 	registry.renderRequests.get(object).layer = RENDER_LAYER::OVERLAY;
-	if (registry.flowers.has(object)){
+	if (registry.flowers.has(object))
+	{
 		registry.flowers.get(object).growth_paused = true;
 	}
 
@@ -1016,7 +1044,8 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	registry.renderRequests.get(held_object).layer = RENDER_LAYER::WORLD;
 
 	// Resume growing the flower
-	if (registry.flowers.has(held_object)){
+	if (registry.flowers.has(held_object))
+	{
 		registry.flowers.get(held_object).growth_paused = false;
 	}
 	is_holding_object = false;
@@ -1035,21 +1064,22 @@ void WorldSystem::plantSeed(vec2 position)
 
 	TEXTURE_ASSET_ID flower_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
 
-	InventorySlot& slot = ring.slots[ring.held];
-	switch (slot.type) {
-		case ItemType::SEED_2:
-			flower_texture = TEXTURE_ASSET_ID::FLOWER_RED;
-			break;
-		case ItemType::SEED_3:
-			flower_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW;
-			break;
-		case ItemType::SEED_4:
-			flower_texture = TEXTURE_ASSET_ID::FLOWER_WHITE;
-			break;
-		default:
-			break;
+	InventorySlot &slot = ring.slots[ring.held];
+	switch (slot.type)
+	{
+	case ItemType::SEED_2:
+		flower_texture = TEXTURE_ASSET_ID::FLOWER_RED;
+		break;
+	case ItemType::SEED_3:
+		flower_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW;
+		break;
+	case ItemType::SEED_4:
+		flower_texture = TEXTURE_ASSET_ID::FLOWER_WHITE;
+		break;
+	default:
+		break;
 	}
-	
+
 	createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
 	use_held_item();
 
@@ -1280,7 +1310,8 @@ Element WorldSystem::get_potion_element(ItemType type)
 		return Element::LIGHTNING;
 	case ItemType::POTION_4:
 		return Element::ICE;
-	default: break;
+	default:
+		break;
 	}
 	return Element::NEUTRAL;
 }

@@ -49,22 +49,29 @@ Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_I
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage)
 {
 	Entity entity = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
-	Flower& flower = registry.flowers.emplace(entity);
+	Flower &flower = registry.flowers.emplace(entity);
 	flower.mature_texture = texture;
 
-	if (texture == TEXTURE_ASSET_ID::FLOWER_BLUE) {
+	if (texture == TEXTURE_ASSET_ID::FLOWER_BLUE)
+	{
 		flower.required_element = Element::WATER;
 		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
 		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_BUD;
-	} else if (texture == TEXTURE_ASSET_ID::FLOWER_RED) {
+	}
+	else if (texture == TEXTURE_ASSET_ID::FLOWER_RED)
+	{
 		flower.required_element = Element::FIRE;
 		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_RED_SPROUTS;
 		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_RED_BUD;
-	} else if (texture == TEXTURE_ASSET_ID::FLOWER_YELLOW) {
+	}
+	else if (texture == TEXTURE_ASSET_ID::FLOWER_YELLOW)
+	{
 		flower.required_element = Element::LIGHTNING;
 		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW_SPROUTS;
 		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW_BUD;
-	} else if (texture == TEXTURE_ASSET_ID::FLOWER_WHITE) {
+	}
+	else if (texture == TEXTURE_ASSET_ID::FLOWER_WHITE)
+	{
 		flower.required_element = Element::ICE;
 		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_WHITE_SPROUTS;
 		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_WHITE_BUD;
@@ -83,12 +90,44 @@ Entity createSeedBag(RenderSystem *renderer, vec2 pos)
 	return entity;
 }
 
+// triangle fan around the rock's outline: centre vertex + rim vertices
+static CollisionMesh makeRockMesh()
+{
+	const vec2 IMG_SIZE = {26.f, 28.f};
+	const vec2 CENTRE_PX = {13.f, 14.f};
+	const std::vector<vec2> outline_px = {
+		{14, 0}, {19, 0}, {22, 3}, {22, 10}, {25, 14}, {25, 22}, {21, 25}, // top boulder, right side
+		{8, 25},
+		{1, 22},
+		{0, 17},
+		{1, 9},
+		{3, 7},
+		{7, 5},
+		{11, 4}}; // bottom, left side
+
+	CollisionMesh cm;
+	cm.vertices.push_back(CENTRE_PX / IMG_SIZE - 0.5f);
+	for (vec2 p : outline_px)
+		cm.vertices.push_back(p / IMG_SIZE - 0.5f);
+
+	const int RIM = (int)outline_px.size();
+	for (int i = 0; i < RIM; i++)
+	{
+		cm.indices.push_back(0);
+		cm.indices.push_back(1 + i);
+		cm.indices.push_back(1 + (i + 1) % RIM);
+	}
+	return cm;
+}
+
 Entity createRock(RenderSystem *renderer, vec2 pos)
 {
 	Entity e = createSprite(renderer, pos, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, TEXTURE_ASSET_ID::ROCK, RENDER_LAYER::WORLD);
 	registry.rocks.emplace(e);
 	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
+	registry.collisionMeshes.insert(e, makeRockMesh());
+
 	return e;
 }
 

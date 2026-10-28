@@ -5,6 +5,11 @@
 #include "components.hpp"
 #include "tiny_ecs_registry.hpp"
 
+struct AABB
+{
+	vec2 min, max;
+};
+
 // A simple physics system that moves rigid bodies and checks for collision
 class PhysicsSystem
 {
@@ -12,6 +17,8 @@ public:
 	void step(float elapsed_ms);
 
 	bool isWithinInteractionRange(Entity player_entity, Entity object_entity);
+	bool hitsMesh(const AABB &box);
+	void move_player_against_meshes(Motion &motion, Entity player, float step_seconds);
 
 	PhysicsSystem()
 	{

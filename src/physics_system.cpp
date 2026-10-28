@@ -1,6 +1,7 @@
 // internal
 #include "physics_system.hpp"
 #include "world_init.hpp"
+#include <algorithm>
 
 // Returns the local bounding coordinates scaled by the current size of the entity
 vec2 get_bounding_box(const Motion &motion)
@@ -26,10 +27,79 @@ bool collides(const Motion &motion1, const Motion &motion2)
 	return false;
 }
 
-struct AABB
+// CITATION: the four functions below are made with the help of this codebase: https://github.com/winstxnhdw/2d-separating-axis-theorem
+/**
+ * Calculates the normalised projection axis (edge normal) of an edge.
+ * :param current_point: the start point of the edge
+ * :param next_point: the end point of the edge
+ * :return: the unit length normal of the edge
+ */
+static vec2 calculate_normalised_projection_axis(const vec2 &current_point, const vec2 &next_point)
 {
-	vec2 min, max;
-};
+	vec2 edge = next_point - current_point;
+	vec2 axis = vec2(-edge.y, edge.x);
+	float len = length(axis);
+	return len > 0.f ? axis / len : vec2(0.f); // guard against duplicate points
+}
+
+/**
+ * Projects every vertex of a polygon onto an axis.
+ * :param bounds: the vertices of the polygon
+ * :param axis: the normalised projection axis
+ * :param projections: output, one projection per vertex
+ */
+static void compute_projections(const std::vector<vec2> &bounds, const vec2 &axis, std::vector<float> &projections)
+{
+	projections.clear();
+	for (const vec2 &v : bounds)
+		projections.push_back(dot(v, axis));
+}
+
+/**
+ * Checks whether two sets of projections overlap on the axis.
+ * :param projections_a: projections of polygon a
+ * :param projections_b: projections of polygon b
+ * :return: true if the ranges overlap
+ */
+static bool is_overlapping(const std::vector<float> &projections_a, const std::vector<float> &projections_b)
+{
+	float max_a = *std::max_element(projections_a.begin(), projections_a.end());
+	float min_a = *std::min_element(projections_a.begin(), projections_a.end());
+	float max_b = *std::max_element(projections_b.begin(), projections_b.end());
+	float min_b = *std::min_element(projections_b.begin(), projections_b.end());
+
+	return !(max_a <= min_b || max_b <= min_a);
+}
+
+/**
+ * Separating Axis Theorem: two convex polygons intersect if no edge normal
+ * of either polygon separates their projections.
+ * :param bounds_a: vertices of polygon a (e.g. one triangle of the rock mesh)
+ * :param bounds_b: vertices of polygon b (e.g. the player's feet box)
+ * :return: true if the polygons intersect
+ */
+static bool separating_axis_intersect(const std::vector<vec2> &bounds_a, const std::vector<vec2> &bounds_b)
+{
+	std::vector<float> projections_a, projections_b;
+	const std::vector<vec2> *polygons[2] = {&bounds_a, &bounds_b};
+
+	for (const std::vector<vec2> *polygon : polygons)
+	{
+		for (size_t i = 0; i < polygon->size(); i++)
+		{
+			const vec2 &current_point = (*polygon)[i];
+			const vec2 &next_point = (*polygon)[(i + 1) % polygon->size()];
+			vec2 axis = calculate_normalised_projection_axis(current_point, next_point);
+
+			compute_projections(bounds_a, axis, projections_a);
+			compute_projections(bounds_b, axis, projections_b);
+
+			if (!is_overlapping(projections_a, projections_b))
+				return false; // found a separating axis
+		}
+	}
+	return true;
+}
 
 AABB get_aabb(Entity e)
 {
@@ -51,6 +121,34 @@ bool overlaps(const AABB &a, const AABB &b)
 		   a.min.y < b.max.y && a.max.y > b.min.y;
 }
 
+// checks whether a box hits any triangle of any collision mesh
+bool PhysicsSystem::hitsMesh(const AABB &box)
+{
+	std::vector<vec2> box_bounds = {box.min, {box.max.x, box.min.y}, box.max, {box.min.x, box.max.y}};
+
+	for (Entity e : registry.collisionMeshes.entities)
+	{
+		// held rocks have no Solid and shouldn't block
+		if (!registry.solids.has(e) || !registry.motions.has(e) || !overlaps(get_aabb(e), box))
+			continue; // cheap box check first
+
+		const Motion &m = registry.motions.get(e);
+		const CollisionMesh &cm = registry.collisionMeshes.get(e);
+
+		for (size_t i = 0; i + 2 < cm.indices.size(); i += 3)
+		{
+			std::vector<vec2> triangle = {
+				m.position + cm.vertices[cm.indices[i]] * m.scale,
+				m.position + cm.vertices[cm.indices[i + 1]] * m.scale,
+				m.position + cm.vertices[cm.indices[i + 2]] * m.scale};
+
+			if (separating_axis_intersect(triangle, box_bounds))
+				return true;
+		}
+	}
+	return false;
+}
+
 void resolve_player_vs_solids()
 {
 	for (Entity p : registry.players.entities)
@@ -58,6 +156,9 @@ void resolve_player_vs_solids()
 		Motion &pm = registry.motions.get(p);
 		for (Entity s : registry.solids.entities)
 		{
+			if (registry.collisionMeshes.has(s))
+				continue; // mesh solids are handled by hitsMesh in step()
+
 			AABB a = get_aabb(p);
 			AABB b = get_aabb(s);
 			if (!overlaps(a, b))
@@ -103,6 +204,22 @@ bool PhysicsSystem::isWithinInteractionRange(Entity player_entity, Entity object
 	return overlaps(p, obj);
 }
 
+// Moves the player one axis at a time so it slides along mesh edges instead of sticking.
+// If the player already overlaps a mesh (e.g. a rock was dropped on it), the move is allowed so it can walk out.
+void PhysicsSystem::move_player_against_meshes(Motion &motion, Entity player, float step_seconds)
+{
+	vec2 delta = motion.velocity * step_seconds;
+	bool stuck = hitsMesh(get_aabb(player));
+
+	motion.position.x += delta.x;
+	if (!stuck && hitsMesh(get_aabb(player)))
+		motion.position.x -= delta.x;
+
+	motion.position.y += delta.y;
+	if (!stuck && hitsMesh(get_aabb(player)))
+		motion.position.y -= delta.y;
+}
+
 void PhysicsSystem::step(float elapsed_ms)
 {
 	// Move fish based on how much time has passed, this is to (partially) avoid
@@ -113,8 +230,16 @@ void PhysicsSystem::step(float elapsed_ms)
 		Motion &motion = motion_registry.components[i];
 		Entity entity = motion_registry.entities[i];
 
-		if (registry.potions.has(entity)){
-			if(registry.potions.get(entity).is_flying) continue;
+		if (registry.players.has(entity))
+		{
+			move_player_against_meshes(motion, entity, elapsed_ms / 1000.f);
+			continue;
+		}
+
+		if (registry.potions.has(entity))
+		{
+			if (registry.potions.get(entity).is_flying)
+				continue;
 		}
 
 		float step_seconds = elapsed_ms / 1000.f;
