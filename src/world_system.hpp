@@ -63,7 +63,9 @@ private:
 	void placeHoldingObject(vec2 position);
 	void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
+	void consumeHeldSeed();
 	bool shooCreature();
+	bool feedCreature(int button, int action);
 	bool pickUpObject();
 
 	// restart level
