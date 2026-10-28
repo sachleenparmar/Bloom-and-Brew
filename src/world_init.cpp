@@ -51,6 +51,25 @@ Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, 
 	Entity entity = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
 	Flower& flower = registry.flowers.emplace(entity);
 	flower.mature_texture = texture;
+
+	if (texture == TEXTURE_ASSET_ID::FLOWER_BLUE) {
+		flower.required_element = Element::WATER;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_BUD;
+	} else if (texture == TEXTURE_ASSET_ID::FLOWER_RED) {
+		flower.required_element = Element::FIRE;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_RED_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_RED_BUD;
+	} else if (texture == TEXTURE_ASSET_ID::FLOWER_YELLOW) {
+		flower.required_element = Element::LIGHTNING;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW_BUD;
+	} else if (texture == TEXTURE_ASSET_ID::FLOWER_WHITE) {
+		flower.required_element = Element::ICE;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_WHITE_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_WHITE_BUD;
+	}
+
 	registry.colliders.insert(entity, {{ground_tile_size, ground_tile_size}, {0.f, 0.f}});
 	FlowerSystem::setFlowerStage(entity, stage);
 	return entity;
@@ -59,7 +78,7 @@ Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, 
 /* Create a seed bag */
 Entity createSeedBag(RenderSystem *renderer, vec2 pos)
 {
-	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG, RENDER_LAYER::OVERLAY);
+	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, RENDER_LAYER::OVERLAY);
 	registry.seedBags.emplace(entity);
 	return entity;
 }
