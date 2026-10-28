@@ -259,8 +259,13 @@ enum class TEXTURE_ASSET_ID
 	SEED_BAG_WHITE = SEED_BAG_YELLOW + 1,
 	SLIME = SEED_BAG_WHITE+ 1,
 	FLOWER_BLUE_BUD = SLIME + 1,
-	TEXTURE_COUNT = FLOWER_BLUE_BUD + 1,
-	
+	FLOWER_ORANGE_SPROUTS = FLOWER_BLUE_BUD + 1,
+	FLOWER_YELLOW_SPROUTS = FLOWER_ORANGE_SPROUTS + 1,
+	FLOWER_WHITE_SPROUTS = FLOWER_YELLOW_SPROUTS + 1,
+	FLOWER_ORANGE_BUD = FLOWER_WHITE_SPROUTS + 1,
+	FLOWER_YELLOW_BUD = FLOWER_ORANGE_BUD + 1,
+	FLOWER_WHITE_BUD = FLOWER_YELLOW_BUD + 1,
+	TEXTURE_COUNT = FLOWER_WHITE_BUD + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -308,7 +313,9 @@ enum class GrowthStage
 
 struct Flower
 {
+	bool growth_paused = false;
 	GrowthStage stage = GrowthStage::MATURE;
+	Element required_element = Element::WATER;
 	float growth_timer_ms = 0.f;
 	float sprite_offset_y = 0.f;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;

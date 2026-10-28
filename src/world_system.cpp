@@ -805,7 +805,11 @@ void WorldSystem::holdObject(Entity object)
 	is_holding_object = true;
 	registry.solids.remove(object);
 
+	// Stop growing the flower
 	registry.renderRequests.get(object).layer = RENDER_LAYER::OVERLAY;
+	if (registry.flowers.has(object)){
+		registry.flowers.get(object).growth_paused = true;
+	}
 
 	// std::cout << "Holding objec? " << is_holding_object << std::endl;
 }
@@ -938,6 +942,11 @@ void WorldSystem::placeHoldingObject(vec2 position)
 
 	registry.motions.get(held_object).position = position;
 	registry.renderRequests.get(held_object).layer = RENDER_LAYER::WORLD;
+
+	// Resume growing the flower
+	if (registry.flowers.has(held_object)){
+		registry.flowers.get(held_object).growth_paused = false;
+	}
 	is_holding_object = false;
 }
 

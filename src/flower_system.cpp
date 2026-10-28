@@ -8,22 +8,34 @@ void FlowerSystem::step(float elapsed_ms)
 	for (Entity flower: registry.flowers.entities)
 	{
 		Flower& current_flower = registry.flowers.get(flower);
-		if (current_flower.stage == GrowthStage::MATURE) {
+		if (current_flower.stage == GrowthStage::MATURE || current_flower.growth_paused) {
 			continue;
 		}
 
-		current_flower.growth_timer_ms -= elapsed_ms;
-		if (current_flower.growth_timer_ms <= 0.f)
-		{
-			if (current_flower.stage == GrowthStage::SPROUT) {
-				setFlowerStage(flower, GrowthStage::BUD);
+		for (Entity grass: registry.grassTiles.entities) {
+			if (registry.motions.get(grass).position != registry.motions.get(flower).position) {
+				continue;
 			}
-			else {
-				setFlowerStage(flower, GrowthStage::MATURE);
+
+			GrassTile& tile = registry.grassTiles.get(grass);
+			if (tile.element != current_flower.required_element) {
+				current_flower.growth_timer_ms = FLOWER_GROWTH_TIME_MS;
+				break;
 			}
+
+			current_flower.growth_timer_ms -= elapsed_ms;
+			if (current_flower.growth_timer_ms <= 0.f) {
+				tile.element = Element::NEUTRAL;
+				if (current_flower.stage == GrowthStage::SPROUT){
+					setFlowerStage(flower, GrowthStage::BUD);
+				}
+				else {
+					setFlowerStage(flower, GrowthStage::MATURE);
+				}
+			}
+			break;
 		}
 	}
-
 }
 
 void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
