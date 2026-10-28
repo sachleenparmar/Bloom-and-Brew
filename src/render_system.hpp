@@ -56,6 +56,7 @@ class RenderSystem
 		textures_path("Yellow_Flower_Bud.png"),
 		textures_path("White_Flower_Bud.png"),
 		textures_path("flower_white.png"),
+		textures_path("crafting.png"),
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -67,7 +68,7 @@ class RenderSystem
 		shader_path("textured"),
 		// shader_path("soil"),
 		shader_path("grass"),
-		shader_path("water") };
+		shader_path("water")};
 
 	std::array<GLuint, geometry_count> vertex_buffers;
 	std::array<GLuint, geometry_count> index_buffers;

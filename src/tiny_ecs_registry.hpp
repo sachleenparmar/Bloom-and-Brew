@@ -35,6 +35,9 @@ public:
 	ComponentContainer<Pulse> pulses;
 	ComponentContainer<SeedBag> seedBags;
 	ComponentContainer<RainDrop> rainDrops;
+	ComponentContainer<CraftingTable> craftingTables;
+	ComponentContainer<CraftingMenu> craftingMenus;
+	ComponentContainer<CraftingButton> craftingButtons;
 	ComponentContainer<RadialSlot> radialSlots;
 	ComponentContainer<RingDot> ringDots;
 	ComponentContainer<PlantEater> plantEaters;
@@ -70,6 +73,9 @@ public:
 		registry_list.push_back(&pulses);
 		registry_list.push_back(&seedBags);
 		registry_list.push_back(&rainDrops);
+		registry_list.push_back(&craftingTables);
+		registry_list.push_back(&craftingMenus);
+		registry_list.push_back(&craftingButtons);
 		registry_list.push_back(&radialSlots);
 		registry_list.push_back(&ringDots);
 		registry_list.push_back(&plantEaters);

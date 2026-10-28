@@ -163,6 +163,22 @@ struct Mesh
 	std::vector<uint16_t> vertex_indices;
 };
 
+// the crafting station in the world
+struct CraftingTable
+{
+};
+
+// the crafting menu panel
+struct CraftingMenu
+{
+};
+
+// allows player to click and craft
+struct CraftingButton
+{
+	int recipe;
+};
+
 /**
  * The following enumerators represent global identifiers refering to graphic
  * assets. For example TEXTURE_ASSET_ID are the identifiers of each texture
@@ -236,6 +252,8 @@ enum class RENDER_LAYER
 	WORLD,
 	PLAYER,
 	OVERLAY, // For later added objects
+	MENU_BG, // menu backgrounds
+	UI,		 // menu content
 	COUNT
 };
 
@@ -267,7 +285,8 @@ enum class TEXTURE_ASSET_ID
 	FLOWER_YELLOW_BUD = FLOWER_RED_BUD + 1,
 	FLOWER_WHITE_BUD = FLOWER_YELLOW_BUD + 1,
 	FLOWER_WHITE = FLOWER_WHITE_BUD + 1,
-	TEXTURE_COUNT = FLOWER_WHITE + 1,
+	CRAFTING_TABLE = FLOWER_WHITE + 1,
+	TEXTURE_COUNT = CRAFTING_TABLE + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
