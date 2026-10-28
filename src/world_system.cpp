@@ -181,8 +181,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		Motion &motion = motions_registry.components[i];
 		if (motion.position.x + abs(motion.scale.x) < 0.f)
 		{
-			if (!registry.players.has(motions_registry.entities[i])) // don't remove the player
-				registry.remove_all_components_of(motions_registry.entities[i]);
+			Entity e = motions_registry.entities[i];
+			// don't remove the player or the crafting menu ui
+			if (!registry.players.has(e) && !registry.craftingMenus.has(e))
+				registry.remove_all_components_of(e);
 		}
 	}
 
@@ -290,7 +292,9 @@ void WorldSystem::restart_game()
 	// create a new Player
 	player = createPlayer(renderer, {window_width_px / 2, window_height_px - 200});
 	is_holding_object = false;
-	crafting_open = false;
+	crafting_open = false; // don't automatically open the crafting ui
+	seed_counts = {5, 3, 2};
+	potion_counts = {0, 0, 0};
 
 	vec2 position = {(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
 					 (world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
@@ -644,8 +648,29 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	// while the crafting menu is open, clicks only go to its buttons
 	if (crafting_open)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+		{
+			vec2 click = renderer->screenToWorld(mouse_pos);
+			int clicked = -1;
+			for (Entity b : registry.craftingButtons.entities)
+			{
+				const Motion &m = registry.motions.get(b);
+				vec2 half = m.scale / 2.f;
+				if (abs(click.x - m.position.x) <= half.x && abs(click.y - m.position.y) <= half.y)
+				{
+					clicked = registry.craftingButtons.get(b).recipe;
+					break;
+				}
+			}
+			// craft after the loop, since crafting rebuilds the buttons
+			if (clicked != -1)
+				craft(clicked);
+		}
 		return;
+	}
 
 	/* seed planting -> sprouts */
 	if (is_holding_object && registry.seedBags.has(held_object))
@@ -783,8 +808,35 @@ void WorldSystem::open_crafting()
 	if (crafting_open)
 		return;
 	crafting_open = true;
-	createCraftingMenu(registry.motions.get(player).position);
-	printf("Crafting menu opened\n");
+	rebuild_crafting_menu();
+}
+
+// redraw the menu so the buttons match the current seed counts
+void WorldSystem::rebuild_crafting_menu()
+{
+	while (registry.craftingMenus.entities.size() > 0)
+		registry.remove_all_components_of(registry.craftingMenus.entities.back());
+
+	bool can_craft[NUM_RECIPES];
+	for (int i = 0; i < NUM_RECIPES; i++)
+		can_craft[i] = seed_counts[i] >= SEEDS_PER_POTION;
+
+	createCraftingMenu(renderer, registry.motions.get(player).position, can_craft);
+}
+
+// turn 3 seeds into 1 potion of the matching type
+void WorldSystem::craft(int recipe)
+{
+	if (seed_counts[recipe] < SEEDS_PER_POTION)
+	{
+		printf("Not enough seeds for recipe %d (have %d)\n", recipe, seed_counts[recipe]);
+		return;
+	}
+	seed_counts[recipe] -= SEEDS_PER_POTION;
+	potion_counts[recipe] += 1;
+	printf("Crafted potion %d. Seeds left: %d, potions: %d\n",
+		   recipe, seed_counts[recipe], potion_counts[recipe]);
+	rebuild_crafting_menu();
 }
 
 void WorldSystem::close_crafting()

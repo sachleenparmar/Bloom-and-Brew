@@ -144,6 +144,12 @@ struct CraftingMenu
 {
 };
 
+// allows player to click and craft
+struct CraftingButton
+{
+	int recipe;
+};
+
 /**
  * The following enumerators represent global identifiers refering to graphic
  * assets. For example TEXTURE_ASSET_ID are the identifiers of each texture
@@ -196,7 +202,8 @@ enum class RENDER_LAYER
 	WORLD,
 	PLAYER,
 	OVERLAY, // For later added objects
-	UI,		 // menus, drawn above everything
+	MENU_BG, // menu backgrounds
+	UI,		 // menu content
 	COUNT
 };
 

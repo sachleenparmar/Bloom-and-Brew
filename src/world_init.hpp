@@ -14,6 +14,8 @@ const float POTION_BB_WIDTH = 44.f;
 const float POTION_BB_HEIGHT = 64.f;
 const float ROCK_BB_WIDTH = 110.f;
 const float ROCK_BB_HEIGHT = 120.f;
+const int NUM_RECIPES = 3;      // for now
+const int SEEDS_PER_POTION = 3; // for now, playtest this
 
 // the player
 Entity createPlayer(RenderSystem *renderer, vec2 pos);
@@ -55,3 +57,18 @@ void createGarden();
 /* Potion System */
 // Create a potion
 Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
+
+struct Recipe
+{
+    vec3 seed_tint;
+    TEXTURE_ASSET_ID potion_texture;
+    vec3 potion_tint;
+};
+
+// placeholder looks, same tints as the ring hotbar, will be after I make sure it actually works
+const Recipe RECIPES[NUM_RECIPES] = {
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}},
+    {{1.f, 0.6f, 0.6f}, TEXTURE_ASSET_ID::POTION_ORANGE, {1.f, 1.f, 1.f}},
+    {{0.6f, 1.f, 0.6f}, TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}}};
+
+Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES]);

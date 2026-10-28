@@ -14,6 +14,7 @@
 #include "render_system.hpp"
 #include "potion_system.hpp"
 #include "physics_system.hpp"
+#include "world_init.hpp"
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
@@ -101,4 +102,10 @@ private:
 	bool crafting_open = false;
 	void open_crafting();
 	void close_crafting();
+	// TEMP inventory until feature/inventory (ring hotbar) is merged in
+	std::array<int, NUM_RECIPES> seed_counts = {5, 3, 2};
+	std::array<int, NUM_RECIPES> potion_counts = {0, 0, 0};
+
+	void craft(int recipe);
+	void rebuild_crafting_menu();
 };

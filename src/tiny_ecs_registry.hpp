@@ -37,6 +37,7 @@ public:
 	ComponentContainer<RainDrop> rainDrops;
 	ComponentContainer<CraftingTable> craftingTables;
 	ComponentContainer<CraftingMenu> craftingMenus;
+	ComponentContainer<CraftingButton> craftingButtons;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -68,6 +69,7 @@ public:
 		registry_list.push_back(&rainDrops);
 		registry_list.push_back(&craftingTables);
 		registry_list.push_back(&craftingMenus);
+		registry_list.push_back(&craftingButtons);
 	}
 
 	void clear_all_components()
