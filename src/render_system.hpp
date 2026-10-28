@@ -47,6 +47,9 @@ class RenderSystem
 		textures_path("yellow_flower_seed_bag.png"),
 		textures_path("white_flower_seed_bag.png"),
 		textures_path("slime.png"),
+		textures_path("tutorials/tutorial_btn_next.png"),
+		textures_path("tutorials/tutorial_btn_skip.png"),
+		textures_path("tutorials/tutorial_move.png"),
 	};
 
 	std::array<GLuint, effect_count> effects;

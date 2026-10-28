@@ -93,6 +93,11 @@ private:
 	bool has_valid_throwing_target = false;
 	Element get_potion_element(ItemType type);
 
+	// Tutorial
+	Entity tutorial_panel;
+	Entity tutorial_next_btn;
+	Entity tutorial_skip_btn;
+
 	// music references
 	Mix_Music *background_music = nullptr;
 	Mix_Chunk *salmon_dead_sound;
