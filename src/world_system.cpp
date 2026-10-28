@@ -745,6 +745,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						return;
 					}
 
+					registry.renderRequests.get(tutorial_panel).used_texture = tutorial.current_texture();
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << std::endl;
 			}	
 

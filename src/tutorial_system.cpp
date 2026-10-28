@@ -34,3 +34,8 @@ int TutorialSystem::current_step_index() const
 {
     return step_index;
 }
+
+TEXTURE_ASSET_ID TutorialSystem::current_texture() const
+{
+    return tutorial_textures[current_step_index()];
+}
