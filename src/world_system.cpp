@@ -473,7 +473,9 @@ void WorldSystem::restart_game()
 		}
 		createRock(renderer, pos);
 	}
-	createPlantEater(renderer, {-10.f, -10.f});
+
+	createPlantEater(renderer, {10.f, 10.f});
+	createObstacleCreator(renderer, {1000.f, 900.f});
 }
 
 // One drop at a random x, with random speed and length so the rain looks natural
@@ -776,6 +778,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 	if (!is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
+		if (shooCreature())
+		{
+			return;
+		}
 		if (pickUpObject())
 		{
 			return;
@@ -792,6 +798,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	/* seed planting -> sprouts */
 	if (is_holding_object && registry.seedBags.has(held_object))
 	{
+		if (feedCreature(button, action))
+		{
+			return;
+		}
 
 		/* Testing: number of flowers before: */
 		// int flowers_before = registry.flowers.entities.size();
@@ -829,6 +839,53 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 		use_held_item();
 	}
+}
+
+/* Shoo a creature the mouse is on, if the player is close enough */
+bool WorldSystem::shooCreature()
+{
+	if (is_holding_object || !is_in_garden)
+	{
+		return false;
+	}
+
+	for (Entity creature : registry.shooables.entities)
+	{
+		Motion &creature_motion = registry.motions.get(creature);
+		vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - creature_motion.position);
+		vec2 half_size = glm::abs(creature_motion.scale) / 2.f;
+		if (distance.x <= half_size.x && distance.y <= half_size.y)
+		{
+			if (physics_system->isWithinInteractionRange(player, creature))
+			{
+				registry.shooables.get(creature).shooed = true;
+				is_aiming = false;
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
+bool WorldSystem::feedCreature(int button, int action)
+{
+	for (Entity creature : registry.feedables.entities)
+	{
+		Motion &creature_motion = registry.motions.get(creature);
+		vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - creature_motion.position);
+		vec2 half_size = glm::abs(creature_motion.scale) / 2.f;
+		if (distance.x <= half_size.x && distance.y <= half_size.y)
+		{
+			if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
+				physics_system->isWithinInteractionRange(player, creature) && holding_usable(true))
+			{
+				registry.feedables.get(creature).fed = true;
+				use_held_item();
+			}
+			return true;
+		}
+	}
+	return false;
 }
 
 /*Pick up an object, rock first, then flower, then seed*/
@@ -1058,6 +1115,11 @@ void WorldSystem::plantSeed(vec2 position)
 	{
 		return;
 	}
+	consumeHeldSeed(position);
+}
+
+void WorldSystem::consumeHeldSeed(vec2 position)
+{
 	registry.remove_all_components_of(held_object);
 	is_holding_object = false;
 	is_aiming = false;
@@ -1080,10 +1142,11 @@ void WorldSystem::plantSeed(vec2 position)
 		break;
 	}
 
-	createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
 	use_held_item();
 
-	// Hold another bag if the selected seed has seeds left.
+	createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
+	
+
 	if (holding_usable(true))
 	{
 		ItemDef def = get_item_def(ring.slots[ring.held].type);

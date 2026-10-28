@@ -18,6 +18,8 @@ const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
 const float ROCK_BB_HEIGHT = 2.f * ground_tile_size;
 const float PLANT_EATER_BB_HEIGHT = 48.0f;
 const float PLANT_EATER_BB_WIDTH = 48.0f;
+const float OBSTACLE_CREATOR_BB_WIDTH = 72.0f;
+const float OBSTACLE_CREATOR_BB_HEIGHT = 72.0f;
 const int NUM_RECIPES = 3;      // for now
 const int SEEDS_PER_POTION = 3; // for now, playtest this
 
@@ -76,3 +78,5 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 /* AI System */
 // Create a Plant Eater
 Entity createPlantEater(RenderSystem *renderer, vec2 pos);
+
+Entity createObstacleCreator(RenderSystem *renderer, vec2 pos);
