@@ -14,6 +14,7 @@
 #include "render_system.hpp"
 #include "potion_system.hpp"
 #include "physics_system.hpp"
+#include "world_init.hpp"
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
@@ -43,11 +44,11 @@ public:
 private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
-    void on_mouse_move(vec2 pos);
-    void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
+	void on_mouse_move(vec2 pos);
+	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
 	bool is_within_throw_range();
 	void resolve_throw_target();
-    void on_mouse_button(int button, int action, int mod);
+	void on_mouse_button(int button, int action, int mod);
 
 	// Keep Mouse Position
 	vec2 mouse_pos;
@@ -105,6 +106,14 @@ private:
 	// Debug helper flower size:
 	void printFlowersNumber(std::string action, int flowers_before);
 
+	// crafting menu
+	bool crafting_open = false;
+	void open_crafting();
+	void close_crafting();
+
+	void craft(int recipe);
+	void rebuild_crafting_menu();
+
 	// one slot in the players inventory
 	struct InventorySlot
 	{
@@ -120,7 +129,7 @@ private:
 		int held = 0;
 		// slots 0-3 seeds, 4-7 potions, with starting counts
 		std::vector<InventorySlot> slots = {
-			{ItemType::SEED_1, 5}, {ItemType::SEED_2, 3}, {ItemType::SEED_3, 2}, {ItemType::SEED_4, 0}, {ItemType::POTION_1, 3}, {ItemType::POTION_2, 2}, {ItemType::POTION_3, 1}, {ItemType::POTION_4, 0}};
+			{ItemType::SEED_1, 0}, {ItemType::SEED_2, 0}, {ItemType::SEED_3, 0}, {ItemType::SEED_4, 0}, {ItemType::POTION_1, 0}, {ItemType::POTION_2, 0}, {ItemType::POTION_3, 0}, {ItemType::POTION_4, 0}};
 	} ring;
 	vec2 last_mouse_pos = {0.f, 0.f};
 
