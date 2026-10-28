@@ -420,6 +420,19 @@ void WorldSystem::restart_game()
 
 	createGarden();
 
+	/* Put each soil tile into lookup map*/
+	grass_tile_lookup.clear();
+	grass_tile_lookup.reserve(registry.grassTiles.components.size());
+
+	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1;
+		i >= 0; --i)
+	{
+		const GrassTile& tile = registry.grassTiles.components[i];
+		const int key = tile.row * garden_columns + tile.column;
+
+		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
+	}
+
 	// create a new Player
 	player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
 	is_holding_object = false;
@@ -689,17 +702,26 @@ void WorldSystem::snap_to_soil_tile(const glm::vec2 &mouse_world_pos)
 		int col = static_cast<int>(local_x / ground_tile_size);
 		int row = static_cast<int>(local_y / ground_tile_size);
 
-		for (int i = (int)registry.grassTiles.components.size() - 1; i >= 0; --i)
-		{
-			GrassTile &tile = registry.grassTiles.components[i];
-			if (tile.column == col && tile.row == row)
-			{
-				throwing_target_soil = registry.grassTiles.entities[i];
-				has_valid_throwing_target = true;
-				mouse_aiming_pos = registry.motions.get(throwing_target_soil).position;
-				break;
-			}
+		const int key = row * garden_columns + col;
+		const auto it = grass_tile_lookup.find(key);
+
+		if (it != grass_tile_lookup.end()){
+			throwing_target_soil = it->second;
+			has_valid_throwing_target = true;
+			mouse_aiming_pos = registry.motions.get(throwing_target_soil).position;
 		}
+
+		// for (int i = (int)registry.grassTiles.components.size() - 1; i >= 0; --i)
+		// {
+		// 	GrassTile &tile = registry.grassTiles.components[i];
+		// 	if (tile.column == col && tile.row == row)
+		// 	{
+		// 		throwing_target_soil = registry.grassTiles.entities[i];
+		// 		has_valid_throwing_target = true;
+		// 		mouse_aiming_pos = registry.motions.get(throwing_target_soil).position;
+		// 		break;
+		// 	}
+		// }
 
 		// mouse_aiming_pos.x = soil_origin.x + (col + 0.5f) * ground_tile_size;
 		// mouse_aiming_pos.y = soil_origin.y + (row + 0.5f) * ground_tile_size;
@@ -991,19 +1013,43 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	else if (registry.flowers.has(held_object) || registry.seedBags.has(held_object))
 	{
 		// Flowers and seeds need an empty, plantable tile near the player.
-		for (Entity grass : registry.grassTiles.entities)
-		{
-			if (registry.motions.get(grass).position != position)
-			{
-				continue;
-			}
-			if (!registry.grassTiles.get(grass).plantable || !physics_system->isWithinInteractionRange(player, grass))
-			{
-				return;
-			}
+		const vec2 local = position - world_bounds.min;
 
-			break;
+		if (!(local.x >= 0 && local.x < garden_columns * ground_tile_size &&
+			local.y >= 0 && local.y < garden_rows * ground_tile_size))
+		{
+			return;
 		}
+
+		const int col = static_cast<int>(local.x / ground_tile_size);
+		const int row = static_cast<int>(local.y / ground_tile_size);
+
+		const auto it = grass_tile_lookup.find(row * garden_columns + col);
+		if (it == grass_tile_lookup.end())
+		{
+			return;
+		}
+
+		const Entity grass = it->second;
+
+		if (!registry.grassTiles.get(grass).plantable ||
+			!physics_system->isWithinInteractionRange(player, grass))
+		{
+			return;
+		}
+		// for (Entity grass : registry.grassTiles.entities)
+		// {
+		// 	if (registry.motions.get(grass).position != position)
+		// 	{
+		// 		continue;
+		// 	}
+		// 	if (!registry.grassTiles.get(grass).plantable || !physics_system->isWithinInteractionRange(player, grass))
+		// 	{
+		// 		return;
+		// 	}
+
+		// 	break;
+		// }
 
 		for (Entity flower : registry.flowers.entities)
 		{

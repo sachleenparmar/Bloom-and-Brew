@@ -11,6 +11,8 @@
 #include <SDL.h>
 #include <SDL_mixer.h>
 
+#include <unordered_map>
+
 #include "render_system.hpp"
 #include "potion_system.hpp"
 #include "physics_system.hpp"
@@ -93,6 +95,9 @@ private:
 	Entity throwing_target_soil;
 	bool has_valid_throwing_target = false;
 	Element get_potion_element(ItemType type);
+
+	// Tile Lookup
+	std::unordered_map<int, Entity> grass_tile_lookup;
 
 	// music references
 	Mix_Music *background_music = nullptr;
