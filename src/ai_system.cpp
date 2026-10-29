@@ -48,14 +48,14 @@ namespace
 	{
 		static const char *names[] = {"SPAWNING", "EVALUATING", "MOVING", "EATING",
 									  "LEAVING", "FLEEING", "RETREATING", "REPELLED"};
-		printf("[eater] %s -> %s\n", names[(int)eater.state], names[(int)s]);
+		// printf("[eater] %s -> %s\n", names[(int)eater.state], names[(int)s]);
 		eater.state = s;
 	}
 
 	void set_state(ObstacleCreator &c, CreatorState s)
 	{
 		static const char *names[] = {"SPAWNING", "IDLE", "WANDERING", "DIGGING", "SLEEPING"};
-		printf("[creator] %s -> %s\n", names[(int)c.state], names[(int)s]);
+		// printf("[creator] %s -> %s\n", names[(int)c.state], names[(int)s]);
 		c.state = s;
 	}
 
@@ -643,10 +643,10 @@ bool AISystem::try_dig_rock(vec2 creature_pos)
 		createRock(renderer, center);
 		rebuild_nav(); // so a second creature this frame sees the new rock
 		nav_signature_ = compute_nav_signature();
-		printf("[creator] dug a rock at tile (%d,%d)\n", anchor.x, anchor.y);
+		// printf("[creator] dug a rock at tile (%d,%d)\n", anchor.x, anchor.y);
 		return true;
 	}
-	printf("[creator] dig found no valid spot\n");
+	// printf("[creator] dig found no valid spot\n");
 	return false;
 }
 

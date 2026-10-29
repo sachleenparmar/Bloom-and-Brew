@@ -258,6 +258,7 @@ void RenderSystem::draw()
 							  // sprites back to front
 	gl_has_errors();
 	mat3 projection_2D = createProjectionMatrix();
+	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
 
 	// Draw all textured meshes that have a position and size component by layer
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
@@ -268,6 +269,18 @@ void RenderSystem::draw()
 				continue;
 			if (!registry.motions.has(entity))
 				continue;
+
+			if (registry.grassTiles.has(entity) || registry.rocks.has(entity) || registry.flowers.has(entity))
+			{
+				Motion& motion = registry.motions.get(entity);
+				vec2 distance = glm::abs(motion.position-camera_position);
+				vec2 half_size = glm::abs(motion.scale) / 2.f;
+				if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
+				{
+					continue;
+				}
+			}
+
 			if (registry.potions.has(entity))
 			{
 				Potion &potion = registry.potions.get(entity);

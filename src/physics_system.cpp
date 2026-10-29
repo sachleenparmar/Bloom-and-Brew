@@ -70,6 +70,26 @@ static bool separating_axis_intersect(const vec2 *a, int na, const vec2 *b, int 
 	return true;
 }
 
+AABB get_aabb(Entity e)
+{
+	const Motion &m = registry.motions.get(e);
+	vec2 size = abs(m.scale);
+	vec2 offset = {0.f, 0.f};
+	if (registry.colliders.has(e))
+	{
+		size = registry.colliders.get(e).size;
+		offset = registry.colliders.get(e).offset;
+	}
+	vec2 center = m.position + offset;
+	return {center - size / 2.f, center + size / 2.f};
+}
+
+bool overlaps(const AABB &a, const AABB &b)
+{
+	return a.min.x < b.max.x && a.max.x > b.min.x &&
+		   a.min.y < b.max.y && a.max.y > b.min.y;
+}
+
 // checks whether a box hits any triangle of any collision mesh
 bool PhysicsSystem::hitsMesh(const AABB &box)
 {
@@ -101,26 +121,6 @@ bool PhysicsSystem::hitsMesh(const AABB &box)
 		}
 	}
 	return false;
-}
-
-AABB get_aabb(Entity e)
-{
-	const Motion &m = registry.motions.get(e);
-	vec2 size = abs(m.scale);
-	vec2 offset = {0.f, 0.f};
-	if (registry.colliders.has(e))
-	{
-		size = registry.colliders.get(e).size;
-		offset = registry.colliders.get(e).offset;
-	}
-	vec2 center = m.position + offset;
-	return {center - size / 2.f, center + size / 2.f};
-}
-
-bool overlaps(const AABB &a, const AABB &b)
-{
-	return a.min.x < b.max.x && a.max.x > b.min.x &&
-		   a.min.y < b.max.y && a.max.y > b.min.y;
 }
 
 void resolve_player_vs_solids()
