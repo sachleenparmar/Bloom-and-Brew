@@ -252,22 +252,32 @@ void PhysicsSystem::step(float elapsed_ms)
 
 	// Check for collisions between all moving entities
 	ComponentContainer<Motion> &motion_container = registry.motions;
+
+	// Pass 1: only keep the items you can collide with (no rainDrops and grassTiles)
+	static std::vector<uint> collidable;
+	collidable.clear();
 	for (uint i = 0; i < motion_container.components.size(); i++)
 	{
+		Entity e = motion_container.entities[i];
+		if (!registry.rainDrops.has(e) && !registry.grassTiles.has(e))
+			collidable.push_back(i);
+	}
+
+	// Pass 2: check over the items remaining
+	for (uint a = 0; a < collidable.size(); a++)
+	{
+		uint i = collidable[a];
 		Motion &motion_i = motion_container.components[i];
 		Entity entity_i = motion_container.entities[i];
-		if (registry.rainDrops.has(entity_i) || registry.grassTiles.has(entity_i))
-			continue;
 
-		for (uint j = i + 1; j < motion_container.components.size(); j++)
+		for (uint b = a + 1; b < collidable.size(); b++)
 		{
+			uint j = collidable[b];
 			Motion &motion_j = motion_container.components[j];
-			Entity entity_j = motion_container.entities[j];
-			if (registry.rainDrops.has(entity_j) || registry.grassTiles.has(entity_j))
-				continue;
 
 			if (collides(motion_i, motion_j))
 			{
+				Entity entity_j = motion_container.entities[j];
 				registry.collisions.emplace_with_duplicates(entity_i, entity_j);
 				registry.collisions.emplace_with_duplicates(entity_j, entity_i);
 			}
