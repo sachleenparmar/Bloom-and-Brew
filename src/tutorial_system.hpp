@@ -11,11 +11,24 @@ class TutorialSystem{
         void next();
         void skip();
 
+        // Getters
         bool is_active() const;
         int current_step_index() const;
+        bool is_showing_instruction() const;
+        bool is_practicing() const;
 
         TEXTURE_ASSET_ID current_texture() const;
+
+        // Setters
+        void begin_practice();
+        void show_instruction();
+        
     private:
+        enum class TutorialPhase{
+            INSTRUCTION,
+            PRACTICE
+        };
+
         const std::array<TEXTURE_ASSET_ID, 12> tutorial_textures = {
             TEXTURE_ASSET_ID::TUTORIAL_MOVE,
             TEXTURE_ASSET_ID::TUTORIAL_ROCK,
@@ -33,4 +46,5 @@ class TutorialSystem{
 
         bool active = false;
         int step_index = 0;
+        TutorialPhase phase = TutorialPhase::INSTRUCTION;
 };

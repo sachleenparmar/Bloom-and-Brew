@@ -52,6 +52,9 @@ public:
 	// Check the tutorial's active state
 	bool is_tutorial_active();
 
+	// Check tutorial's phase
+	bool is_tutorial_instruction_showing();
+
 private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
@@ -59,9 +62,11 @@ private:
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
 	bool is_within_throw_range();
 	void resolve_throw_target();
-	void on_mouse_button(int button, int action, int mod);
+    void on_mouse_button(int button, int action, int mod);
 
-	// Keep Mouse Position
+    void hide_tutorial_ui();
+
+    // Keep Mouse Position
 	vec2 mouse_pos;
 	vec2 mouse_aiming_pos;
 
@@ -121,6 +126,9 @@ private:
 	Entity tutorial_next_btn;
 	Entity tutorial_skip_btn;
 	WorldMode world_mode = WorldMode::TUTORIAL;
+	vec2 tutorial_practice_start_position = {0.f, 0.f};
+
+	void show_tutorial_ui();
 
 	// music references
 	Mix_Music *background_music = nullptr;

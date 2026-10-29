@@ -400,6 +400,29 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		}
 	}
 
+	/* Tutorial Practice Check */
+
+	if (tutorial.is_practicing()){
+		switch(tutorial.current_step_index()){
+			case 0 : {
+				// Check moving distance of player
+				float distance = glm::distance(tutorial_practice_start_position, registry.motions.get(player).position);
+
+				if (distance > 2 * ground_tile_size){
+					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
+						" Movement complete" << std::endl;
+					tutorial.next();
+					tutorial.show_instruction();
+					show_tutorial_ui();
+				}
+
+				break;
+			}
+			default :
+				break;
+		}
+	}
+
 	return true;
 }
 
@@ -782,7 +805,7 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
-	if (tutorial.is_active()){
+	if (tutorial.is_showing_instruction()){
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE){
 			vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 			
@@ -794,21 +817,30 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 			if (mouse_world_pos.x > next_min.x && mouse_world_pos.y > next_min.y &&
 				mouse_world_pos.x < next_max.x && mouse_world_pos.y < next_max.y){
-					tutorial.next();
+					/* KNX : Complete work will be done in seperate place */
+					// tutorial.next();
 
-					if (!tutorial.is_active()) {
-						registry.remove_all_components_of(tutorial_panel);
-						registry.remove_all_components_of(tutorial_next_btn);
-						registry.remove_all_components_of(tutorial_skip_btn);
+					// if (!tutorial.is_active()) {
+					// 	registry.remove_all_components_of(tutorial_panel);
+					// 	registry.remove_all_components_of(tutorial_next_btn);
+					// 	registry.remove_all_components_of(tutorial_skip_btn);
 
-						std::cout << "[Tutorial] Complete" << std::endl;
-						world_mode = WorldMode::GAME;
-						restart_game();
-						return;
-					}
+					// 	std::cout << "[Tutorial] Complete" << std::endl;
+					// 	world_mode = WorldMode::GAME;
+					// 	restart_game();
+					// 	return;
+					// }
 
-					registry.renderRequests.get(tutorial_panel).used_texture = tutorial.current_texture();
-					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << std::endl;
+					// Store player's start position
+					tutorial_practice_start_position = registry.motions.get(player).position;
+				
+					tutorial.begin_practice();
+					std::cout << "[Tutorial] Practice step " << tutorial.current_step_index() + 1 << std::endl;
+					// registry.renderRequests.get(tutorial_panel).used_texture = tutorial.current_texture();
+                    hide_tutorial_ui();
+
+                    // std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << std::endl;
+					return;
 			}	
 
 			Motion& skip_btn_motion = registry.motions.get(tutorial_skip_btn);
@@ -903,6 +935,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		use_held_item();
 	}
 }
+
+
 
 /* Shoo a creature the mouse is on, if the player is close enough */
 bool WorldSystem::shooCreature()
@@ -1443,7 +1477,52 @@ Element WorldSystem::get_potion_element(ItemType type)
 	return Element::NEUTRAL;
 }
 
+/* Tutorial Helper Functions */
+void WorldSystem::hide_tutorial_ui()
+{
+    registry.renderRequests.remove(tutorial_panel);
+    registry.renderRequests.remove(tutorial_next_btn);
+    registry.renderRequests.remove(tutorial_skip_btn);
+}
+
+void WorldSystem::show_tutorial_ui()
+{
+	vec2 position = registry.motions.get(player).position
+    + vec2(-350.f, -200.f);
+
+	positionTutorialUI(
+		{tutorial_panel, tutorial_next_btn, tutorial_skip_btn},
+		position
+	);
+	
+    registry.renderRequests.insert(tutorial_panel, {
+        tutorial.current_texture(),
+        EFFECT_ASSET_ID::TEXTURED,
+        GEOMETRY_BUFFER_ID::SPRITE,
+        RENDER_LAYER::TUTORIAL_PANEL
+    });
+
+    registry.renderRequests.insert(tutorial_next_btn, {
+        TEXTURE_ASSET_ID::TUTORIAL_NEXT,
+        EFFECT_ASSET_ID::TEXTURED,
+        GEOMETRY_BUFFER_ID::SPRITE,
+        RENDER_LAYER::TUTORIAL_BUTTON
+    });
+
+    registry.renderRequests.insert(tutorial_skip_btn, {
+        TEXTURE_ASSET_ID::TUTORIAL_SKIP,
+        EFFECT_ASSET_ID::TEXTURED,
+        GEOMETRY_BUFFER_ID::SPRITE,
+        RENDER_LAYER::TUTORIAL_BUTTON
+    });
+}
+
 bool WorldSystem::is_tutorial_active()
 {
     return tutorial.is_active();
+}
+
+bool WorldSystem::is_tutorial_instruction_showing()
+{
+    return tutorial.is_showing_instruction();
 }

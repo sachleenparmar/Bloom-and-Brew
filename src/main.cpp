@@ -54,7 +54,7 @@ int main()
 			(float)(std::chrono::duration_cast<std::chrono::microseconds>(now - t)).count() / 1000;
 		t = now;
 
-		if(!world.is_tutorial_active()){
+		if(!world.is_tutorial_instruction_showing()){
 			world.step(elapsed_ms);
 			flower_system.step(elapsed_ms);
 			ai.step(elapsed_ms);
