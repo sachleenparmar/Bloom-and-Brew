@@ -406,6 +406,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 // Reset the world state to its initial state
 void WorldSystem::restart_game()
 {
+	/* Reset the registry */
 	// Debugging for memory/component leaks
 	registry.list_all_components();
 	printf("Restarting\n");
@@ -418,78 +419,97 @@ void WorldSystem::restart_game()
 	// Debugging for memory/component leaks
 	registry.list_all_components();
 
-	createGarden();
-
-	// create a new Player
-	player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
+	/* Reset the flags & Inventory */
 	is_holding_object = false;
 	crafting_open = false; // don't automatically open the crafting ui
-	ring = RingState();	   // reset the ring and inventory counts to their starting values
-
-	int row = 20;
-	int column = 22;
-	vec2 position = vec2(column, row) * ground_tile_size;
-
-	// createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
-	// createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_RED);
-	// createFlower(renderer, {450.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-
-	createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
-	createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
-	createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-	createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
-	createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
-
-	/* M1 : Create a potion for testing potion trajectory calculation */
-	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 	is_aiming = false;
 	is_in_garden = false;
 	has_valid_throwing_target = false;
+	ring = RingState();	   // reset the ring and inventory counts to their starting values
 
-	for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++)
-	{
-		float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
-		createPreviewDot(vec2(5, 5), time_fraction);
+	if (world_mode == WorldMode::TUTORIAL){
+		setup_tutorial_world();
+
+		/* Tutorial UI Setup */
+		vec2 tutorial_position = registry.motions.get(player).position
+			+ vec2(-350.f, -200.f);
+		
+		TutorialUI tuto_ui = createTutorialUI(renderer, tutorial_position);
+		tutorial_panel = tuto_ui.panel;
+		tutorial_next_btn = tuto_ui.next_btn;
+		tutorial_skip_btn = tuto_ui.skip_btn;
+		
+		tutorial.start();
+		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << std::endl;
+	} else {
+		setup_game_world();
 	}
 
-	/* M1 : Use only blue potion for m1 */
-	// createPotion(renderer, {950.f, 200.f}, TEXTURE_ASSET_ID::POTION_RED);
-	// createPotion(renderer, {1050.f, 200.f}, TEXTURE_ASSET_ID::POTION_YELLOW);
+    /* M1 : Create a potion for testing potion trajectory calculation */
+    throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 
+    for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++)
+    {
+        float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
+        createPreviewDot(vec2(5, 5), time_fraction);
+    }
+}
 
-	/* Initaite map with random rock position */
-	/*Initaite map with random rock position*/
-	int rock_num = 8;
-	int seed_num = 5;
-	for (int i = 0; i < rock_num; i++)
-	{
-		int row = 1 + rand() % (garden_rows - 2);
-		int column = 1 + rand() % (garden_columns - 2);
-		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+void WorldSystem::setup_game_world()
+{
+    /* Set up the map and entities for game world */
+    createGarden();
 
-		if (seed_num > 0)
-		{
-			Entity e = createSeedBag(renderer, pos);
-			registry.renderRequests.get(e).layer = RENDER_LAYER::WORLD;
-			seed_num--;
-		}
-		createRock(renderer, pos);
-	}
+    // create a new Player
+    player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
 
-	/* Tutorial */
-	vec2 tutorial_position = registry.motions.get(player).position
-		+ vec2(-350.f, -200.f);
-	
-	TutorialUI tuto_ui = createTutorialUI(renderer, tutorial_position);
-	tutorial_panel = tuto_ui.panel;
-	tutorial_next_btn = tuto_ui.next_btn;
-	tutorial_skip_btn = tuto_ui.skip_btn;
-	
-	tutorial.start();
-	std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << std::endl;
-	
-	createPlantEater(renderer, {10.f, 10.f});
-	createObstacleCreator(renderer, {1000.f, 900.f});
+    int row = 20;
+    int column = 22;
+    vec2 position = vec2(column, row) * ground_tile_size;
+
+    createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
+    createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
+    createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
+    createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
+    createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
+
+    /* Initaite map with random rock position*/
+    int rock_num = 8;
+    int seed_num = 5;
+    for (int i = 0; i < rock_num; i++)
+    {
+        int row = 1 + rand() % (garden_rows - 2);
+        int column = 1 + rand() % (garden_columns - 2);
+        vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+        if (seed_num > 0)
+        {
+            Entity e = createSeedBag(renderer, pos);
+            registry.renderRequests.get(e).layer = RENDER_LAYER::WORLD;
+            seed_num--;
+        }
+        createRock(renderer, pos);
+    }
+
+    /* AI */
+    createPlantEater(renderer, {10.f, 10.f});
+    createObstacleCreator(renderer, {1000.f, 900.f});
+}
+
+void WorldSystem::setup_tutorial_world()
+{
+	/* Set up the map and entities for tutorial */
+	createGarden();
+
+	// create a new Player
+    player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
+
+	// create a rock near player
+	int row = 22;
+    int column = 25;
+    vec2 position = vec2(column, row) * ground_tile_size;
+
+	createRock(renderer, position);
 }
 
 // One drop at a random x, with random speed and length so the rain looks natural
@@ -782,6 +802,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						registry.remove_all_components_of(tutorial_skip_btn);
 
 						std::cout << "[Tutorial] Complete" << std::endl;
+						world_mode = WorldMode::GAME;
+						restart_game();
 						return;
 					}
 
@@ -803,6 +825,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 					std::cout << "[Tutorial] Skip" << std::endl;
 					tutorial.skip();
+					world_mode = WorldMode::GAME;
+					restart_game();
+					return;
 			}	
 
 		}

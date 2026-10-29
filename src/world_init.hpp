@@ -82,7 +82,6 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 // Create a Plant Eater
 Entity createPlantEater(RenderSystem *renderer, vec2 pos);
 
-<<<<<<< HEAD
 /* Tutorial */
 // Create Tutorial UI
 struct TutorialUI
@@ -93,6 +92,4 @@ struct TutorialUI
 };
 
 TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos);
-=======
 Entity createObstacleCreator(RenderSystem *renderer, vec2 pos);
->>>>>>> integration/m2

@@ -19,6 +19,13 @@
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
+
+/* Seperate tutorial world and game world */
+enum class WorldMode {
+	TUTORIAL,
+	GAME
+};
+
 class WorldSystem
 {
 public:
@@ -73,9 +80,16 @@ private:
 	bool pickUpObject();
 
 	// restart level
-	void restart_game();
+    void restart_game();
 
-	// rain stuff
+	/* World Setup */
+	// Game World Setup
+    void setup_game_world();
+
+	// Tutorial World Setup
+	void setup_tutorial_world();
+
+    // rain stuff
 	void update_rain();
 	void spawn_rain_drop(float y);
 	bool is_raining = true;
@@ -106,6 +120,7 @@ private:
 	Entity tutorial_panel;
 	Entity tutorial_next_btn;
 	Entity tutorial_skip_btn;
+	WorldMode world_mode = WorldMode::TUTORIAL;
 
 	// music references
 	Mix_Music *background_music = nullptr;
