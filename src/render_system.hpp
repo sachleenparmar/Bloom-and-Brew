@@ -2,10 +2,22 @@
 
 #include <array>
 #include <utility>
+#include <map>
 
 #include "common.hpp"
 #include "components.hpp"
 #include "tiny_ecs.hpp"
+#include <ft2build.h>
+#include FT_FREETYPE_H
+
+// font character structure
+struct Character {
+	unsigned int TextureID;  // ID handle of the glyph texture
+	glm::ivec2   Size;       // Size of glyph
+	glm::ivec2   Bearing;    // Offset from baseline to left/top of glyph
+	unsigned int Advance;    // Offset to advance to next glyph
+	char character;
+};
 
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
@@ -85,6 +97,9 @@ public:
 
 	void initializeGlEffects();
 
+	bool fontInit(const std::string& font_filename, unsigned int font_default_size);
+	void renderText(const std::string& text, float x, float y, float scale, const glm::vec3& color);
+
 	void initializeGlMeshes();
 	Mesh &getMesh(GEOMETRY_BUFFER_ID id) { return meshes[(int)id]; };
 
@@ -111,6 +126,13 @@ private:
 
 	// Window handle
 	GLFWwindow *window;
+
+	// font members
+	std::map<char, Character> m_ftCharacters;
+	GLuint m_font_shaderProgram;
+	GLuint m_font_VAO;
+	GLuint m_font_VBO;
+	GLuint default_vao;
 
 	// Screen texture handles
 	GLuint frame_buffer;
