@@ -19,6 +19,18 @@ struct Eatable
 {
 };
 
+// anything the player can shoo
+struct Shooable
+{
+	bool shooed = false;
+};
+
+// anything the player can feed
+struct Feedable
+{
+	bool fed = false;
+};
+
 enum class EaterState
 {
 	SPAWNING,
@@ -28,6 +40,15 @@ enum class EaterState
 	LEAVING,
 	FLEEING,
 	RETREATING // cooldown, off-map
+};
+
+enum class CreatorState
+{
+	SPAWNING,
+	IDLE,
+	WANDERING,
+	DIGGING,
+	SLEEPING
 };
 
 struct PlantEater
@@ -45,6 +66,12 @@ struct PlantEater
 	float detection_radius = 5.f;
 	vec2 last_known_player_tile = {-1.f, -1.f};
 	float confidence = 0.f;
+};
+
+struct ObstacleCreator
+{
+	CreatorState state = CreatorState::SPAWNING;
+	float timer_ms = 0.f; // idle wait / dig time left / sleep time left
 };
 
 // On plants, so eaters can reserve them
@@ -65,6 +92,7 @@ struct Rock
 
 struct SeedBag
 {
+	int amount = 1;
 };
 
 struct RainDrop
@@ -344,8 +372,11 @@ struct Flower
 	bool growth_paused = false;
 	GrowthStage stage = GrowthStage::MATURE;
 	Element required_element = Element::WATER;
+
+	float seed_spawn_timer_ms = 0.f;
 	float growth_timer_ms = 0.f;
 	float sprite_offset_y = 0.f;
+	int seed_cycle = 2;
 	TEXTURE_ASSET_ID sprout_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
 	TEXTURE_ASSET_ID bud_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_BUD;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;

@@ -42,7 +42,10 @@ public:
 	ComponentContainer<RingDot> ringDots;
 	ComponentContainer<PlantEater> plantEaters;
 	ComponentContainer<PlantClaim> plantClaims;
+	ComponentContainer<ObstacleCreator> obstacleCreators;
 	ComponentContainer<Path> paths;
+	ComponentContainer<Shooable> shooables;
+	ComponentContainer<Feedable> feedables;
 	ComponentContainer<PreviewDot> previewDots;
 	ComponentContainer<CollisionMesh> collisionMeshes;
 
@@ -81,7 +84,10 @@ public:
 		registry_list.push_back(&ringDots);
 		registry_list.push_back(&plantEaters);
 		registry_list.push_back(&plantClaims);
+		registry_list.push_back(&obstacleCreators);
 		registry_list.push_back(&paths);
+		registry_list.push_back(&shooables);
+		registry_list.push_back(&feedables);
 		registry_list.push_back(&previewDots);
 		registry_list.push_back(&collisionMeshes);
 	}

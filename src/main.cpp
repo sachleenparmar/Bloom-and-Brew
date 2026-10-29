@@ -38,6 +38,9 @@ int main()
 	// initialize the main systems
 	renderer.init(window);
 	world.init(&renderer, &potion, &physics);
+	flower_system.init(&renderer);
+	ai.init(&renderer);
+	
 
 	// variable timestep loop
 	auto t = Clock::now();

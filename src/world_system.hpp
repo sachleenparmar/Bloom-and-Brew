@@ -65,6 +65,9 @@ private:
 	void placeHoldingObject(vec2 position);
 	void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
+	void consumeHeldSeed(vec2 position);
+	bool shooCreature();
+	bool feedCreature(int button, int action);
 	bool pickUpObject();
 
 	// restart level
@@ -134,7 +137,7 @@ private:
 		int held = 0;
 		// slots 0-3 seeds, 4-7 potions, with starting counts
 		std::vector<InventorySlot> slots = {
-			{ItemType::SEED_1, 1}, {ItemType::SEED_2, 4}, {ItemType::SEED_3, 4}, {ItemType::SEED_4, 4}, {ItemType::POTION_1, 1}, {ItemType::POTION_2, 1}, {ItemType::POTION_3, 1}, {ItemType::POTION_4, 1}};
+			{ItemType::SEED_1, 4}, {ItemType::SEED_2, 4}, {ItemType::SEED_3, 4}, {ItemType::SEED_4, 4}, {ItemType::POTION_1, 5}, {ItemType::POTION_2, 4}, {ItemType::POTION_3, 4}, {ItemType::POTION_4, 4}};
 	} ring;
 	vec2 last_mouse_pos = {0.f, 0.f};
 

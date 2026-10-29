@@ -339,5 +339,16 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 	Entity e = createSprite(renderer, pos, {PLANT_EATER_BB_WIDTH, PLANT_EATER_BB_HEIGHT}, TEXTURE_ASSET_ID::SLIME, RENDER_LAYER::WORLD);
 	registry.plantEaters.emplace(e);
 	registry.paths.emplace(e);
+	registry.shooables.emplace(e);
+	return e;
+}
+
+Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
+{
+	// Placeholder art
+	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::SLIME, RENDER_LAYER::WORLD);
+	registry.obstacleCreators.emplace(e);
+	registry.paths.emplace(e);
+	registry.feedables.emplace(e);
 	return e;
 }
