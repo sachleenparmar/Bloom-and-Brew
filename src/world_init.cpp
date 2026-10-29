@@ -1,4 +1,5 @@
 #include "world_init.hpp"
+#include "flower_system.hpp"
 #include "tiny_ecs_registry.hpp"
 
 Entity createPlayer(RenderSystem *renderer, vec2 pos)
@@ -45,33 +46,78 @@ Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_I
 	return e;
 }
 
-Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_texture, TEXTURE_ASSET_ID mature_texture)
+Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage)
 {
-	Entity entity = createSprite(renderer, pos, {42.f, 42.f}, sprout_texture, RENDER_LAYER::WORLD);
+	Entity entity = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
 	Flower &flower = registry.flowers.emplace(entity);
+	flower.mature_texture = texture;
 
-	// flower growth timer
-	flower.growth_timer_ms = 2000.f;
-	flower.mature_texture = mature_texture;
+	if (texture == TEXTURE_ASSET_ID::FLOWER_BLUE)
+	{
+		flower.required_element = Element::WATER;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_BUD;
+	}
+	else if (texture == TEXTURE_ASSET_ID::FLOWER_RED)
+	{
+		flower.required_element = Element::FIRE;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_RED_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_RED_BUD;
+	}
+	else if (texture == TEXTURE_ASSET_ID::FLOWER_YELLOW)
+	{
+		flower.required_element = Element::LIGHTNING;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_YELLOW_BUD;
+	}
+	else if (texture == TEXTURE_ASSET_ID::FLOWER_WHITE)
+	{
+		flower.required_element = Element::ICE;
+		flower.sprout_texture = TEXTURE_ASSET_ID::FLOWER_WHITE_SPROUTS;
+		flower.bud_texture = TEXTURE_ASSET_ID::FLOWER_WHITE_BUD;
+	}
+
+	registry.colliders.insert(entity, {{ground_tile_size, ground_tile_size}, {0.f, 0.f}});
+	FlowerSystem::setFlowerStage(entity, stage);
 	return entity;
-}
-
-Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
-{
-	Entity e = createSprite(renderer, {pos.x,pos.y-17.f}, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
-	registry.flowers.emplace(e);
-	registry.colliders.insert(e, {{ground_tile_size, ground_tile_size}, {0.f, 17.f}});
-	Pulse &p = registry.pulses.emplace(e);
-	p.default_scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
-	return e;
 }
 
 /* Create a seed bag */
 Entity createSeedBag(RenderSystem *renderer, vec2 pos)
 {
-	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG, RENDER_LAYER::OVERLAY);
+	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, RENDER_LAYER::OVERLAY);
 	registry.seedBags.emplace(entity);
 	return entity;
+}
+
+// triangle fan around the rock's outline: centre vertex + rim vertices
+static CollisionMesh makeRockMesh()
+{
+	const vec2 IMG_SIZE = {26.f, 28.f};
+	const vec2 CENTRE_PX = {13.f, 14.f};
+	const std::vector<vec2> outline_px = {
+		{14, 0}, {19, 0}, {22, 3}, {22, 10}, {25, 14}, {25, 22}, {21, 25}, // top boulder, right side
+		{8, 25},
+		{1, 22},
+		{0, 17},
+		{1, 9},
+		{3, 7},
+		{7, 5},
+		{11, 4}}; // bottom, left side
+
+	CollisionMesh cm;
+	cm.vertices.push_back(CENTRE_PX / IMG_SIZE - 0.5f);
+	for (vec2 p : outline_px)
+		cm.vertices.push_back(p / IMG_SIZE - 0.5f);
+
+	const int RIM = (int)outline_px.size();
+	for (int i = 0; i < RIM; i++)
+	{
+		cm.indices.push_back(0);
+		cm.indices.push_back(1 + i);
+		cm.indices.push_back(1 + (i + 1) % RIM);
+	}
+	return cm;
 }
 
 Entity createRock(RenderSystem *renderer, vec2 pos)
@@ -80,7 +126,86 @@ Entity createRock(RenderSystem *renderer, vec2 pos)
 	registry.rocks.emplace(e);
 	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
+	registry.collisionMeshes.insert(e, makeRockMesh());
+
 	return e;
+}
+
+Entity createCraftingTable(RenderSystem *renderer, vec2 pos)
+{
+	vec2 size = {100.f, 96.f}; // keeps the image's 778x744 shape
+	Entity e = createSprite(renderer, pos, size, TEXTURE_ASSET_ID::CRAFTING_TABLE, RENDER_LAYER::WORLD);
+	registry.colliders.insert(e, {size, {0.f, 0.f}});
+	registry.solids.emplace(e);
+	registry.craftingTables.emplace(e);
+	return e;
+}
+
+// plain white panel covering the screen, leaving a border of the game visible
+// will be updated to have all the ui stuff needed
+// plain coloured rectangle that belongs to the crafting menu
+static Entity addMenuRect(vec2 pos, vec2 size, vec3 color, RENDER_LAYER layer = RENDER_LAYER::UI)
+{
+	Entity e = Entity();
+	Motion &m = registry.motions.emplace(e);
+	m.position = pos;
+	m.scale = size;
+	registry.colors.insert(e, color);
+	registry.renderRequests.insert(e, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+									   EFFECT_ASSET_ID::EGG,
+									   GEOMETRY_BUFFER_ID::RAIN_DROP,
+									   layer});
+	registry.craftingMenus.emplace(e);
+	return e;
+}
+
+// sprite that belongs to the crafting menu
+static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, vec3 tint)
+{
+	Entity e = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::UI);
+	registry.colors.insert(e, tint);
+	registry.craftingMenus.emplace(e);
+	return e;
+}
+
+// white panel with one row per recipe: seed + tally -> arrow -> potion, then a craft button
+// will be fixed to look nicer after i ensure it actually works
+Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES])
+{
+	const float BORDER = 80.f;
+	const vec3 DARK = {0.2f, 0.2f, 0.2f};
+
+	// panel first so everything else draws on top of it
+	Entity panel = addMenuRect(center, {window_width_px - 2 * BORDER, window_height_px - 2 * BORDER},
+							   {1.f, 1.f, 1.f}, RENDER_LAYER::MENU_BG);
+
+	for (int i = 0; i < NUM_RECIPES; i++)
+	{
+		const Recipe &r = RECIPES[i];
+		float y = center.y - 180.f + i * 120.f;
+
+		// seed with a tally of 3 underneath
+		vec2 seed_pos = {center.x - 300.f, y};
+		addMenuIcon(renderer, seed_pos, r.seed_texture, r.seed_tint);
+		for (int t = 0; t < SEEDS_PER_POTION; t++)
+			addMenuRect(seed_pos + vec2((t - 1) * 10.f, 40.f), {4.f, 20.f}, DARK);
+
+		// arrow: shaft plus a stepped triangle head (no rotation in the renderer yet)
+		float ax = center.x - 100.f;
+		addMenuRect({ax, y}, {60.f, 6.f}, DARK);
+		addMenuRect({ax + 32.f, y}, {4.f, 24.f}, DARK);
+		addMenuRect({ax + 36.f, y}, {4.f, 16.f}, DARK);
+		addMenuRect({ax + 40.f, y}, {4.f, 8.f}, DARK);
+
+		// resulting potion
+		addMenuIcon(renderer, {center.x + 100.f, y}, r.potion_texture, r.potion_tint);
+
+		// craft button: green if the player has enough seeds, grey if not
+		vec3 col = can_craft[i] ? vec3(0.3f, 0.8f, 0.3f) : vec3(0.7f, 0.7f, 0.7f);
+		Entity button = addMenuRect({center.x + 300.f, y}, {90.f, 50.f}, col);
+		registry.craftingButtons.emplace(button, CraftingButton{i});
+	}
+	return panel;
 }
 
 Entity createLine(vec2 position, vec2 scale)
@@ -167,10 +292,12 @@ void createGarden()
 	// 	}
 	// }
 
-	for (int row = 0; row < garden_rows; ++row) {
-		for (int column = 0; column < garden_columns; ++column) {
+	for (int row = 0; row < garden_rows; ++row)
+	{
+		for (int column = 0; column < garden_columns; ++column)
+		{
 			vec2 position = world_bounds.min + vec2((column + 0.5f) * ground_tile_size,
-												(row + 0.5f) * ground_tile_size);
+													(row + 0.5f) * ground_tile_size);
 			createGrassTile(position, row, column);
 		}
 	}
@@ -187,17 +314,18 @@ Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 	return e;
 }
 
-Entity createPreviewDot(vec2 dot_scale, float time_fraction){
+Entity createPreviewDot(vec2 dot_scale, float time_fraction)
+{
 	auto entity = Entity();
 
 	registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
-										 	EFFECT_ASSET_ID::EGG,
-										 	GEOMETRY_BUFFER_ID::RAIN_DROP,
+											EFFECT_ASSET_ID::EGG,
+											GEOMETRY_BUFFER_ID::RAIN_DROP,
 											RENDER_LAYER::OVERLAY});
 
-	Motion& motion = registry.motions.emplace(entity);
+	Motion &motion = registry.motions.emplace(entity);
 	motion.scale = dot_scale;
-	PreviewDot& preview_dot = registry.previewDots.emplace(entity);
+	PreviewDot &preview_dot = registry.previewDots.emplace(entity);
 	preview_dot.time_fraction = time_fraction;
 	registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
 
@@ -211,6 +339,17 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 	Entity e = createSprite(renderer, pos, {PLANT_EATER_BB_WIDTH, PLANT_EATER_BB_HEIGHT}, TEXTURE_ASSET_ID::SLIME, RENDER_LAYER::WORLD);
 	registry.plantEaters.emplace(e);
 	registry.paths.emplace(e);
+	registry.shooables.emplace(e);
+	return e;
+}
+
+Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
+{
+	// Placeholder art
+	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::SLIME, RENDER_LAYER::WORLD);
+	registry.obstacleCreators.emplace(e);
+	registry.paths.emplace(e);
+	registry.feedables.emplace(e);
 	return e;
 }
 

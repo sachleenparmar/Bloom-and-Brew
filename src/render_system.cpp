@@ -14,15 +14,22 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	Transform transform;
 
 	/* Offset the potion sprite upward by its height without changing its ground position */
-	if(registry.potions.has(entity)){
+	if (registry.potions.has(entity))
+	{
 		Potion &potion = registry.potions.get(entity);
 		transform.translate(motion.position - glm::vec2(0, potion.height));
-	} else {
+	}
+	else if (registry.flowers.has(entity))
+	{
+		// Offset the flower sprite to stays at its tile centre.
+		transform.translate(motion.position - vec2(0.f, registry.flowers.get(entity).sprite_offset_y));
+	}
+	else
+	{
 		transform.translate(motion.position);
 	}
+	transform.rotate(motion.angle); // used by the angled debug lines of collision meshes
 	transform.scale(motion.scale);
-	// !!! TODO A1: add rotation to the chain of transformations, mind the order
-	// of transformations
 
 	assert(registry.renderRequests.has(entity));
 	const RenderRequest &render_request = registry.renderRequests.get(entity);
@@ -74,43 +81,41 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 		glBindTexture(GL_TEXTURE_2D, texture_id);
 		gl_has_errors();
 
-        if (render_request.used_effect == EFFECT_ASSET_ID::GRASS)
-        {
-            GrassTile& tile = registry.grassTiles.get(entity);
+		if (render_request.used_effect == EFFECT_ASSET_ID::GRASS)
+		{
+			GrassTile &tile = registry.grassTiles.get(entity);
 
-            vec3 element_colour = {1.f, 1.f, 1.f};
+			vec3 element_colour = {1.f, 1.f, 1.f};
 
-            float tint_opacity = 0.6f;
+			float tint_opacity = 0.6f;
 
-            switch (tile.element)
-            {
-            case Element::FIRE:
-                element_colour = {1.f, 0.0f, 0.0f};
-                break;
-            case Element::ICE:
-                element_colour = {0.6f, 0.9f, 1.f};
-                break;
-            case Element::WATER:
-                element_colour = {0.2f, 0.4f, 1.f};
-                break;
-            case Element::LIGHTNING:
-                element_colour = {1.f, 0.9f, 0.2f};
-                break;
-            case Element::NEUTRAL:
-                tint_opacity = 0.f;
-                break;
-            }
+			switch (tile.element)
+			{
+			case Element::FIRE:
+				element_colour = {1.f, 0.0f, 0.0f};
+				break;
+			case Element::ICE:
+				element_colour = {0.6f, 0.9f, 1.f};
+				break;
+			case Element::WATER:
+				element_colour = {0.2f, 0.4f, 1.f};
+				break;
+			case Element::LIGHTNING:
+				element_colour = {1.f, 0.9f, 0.2f};
+				break;
+			case Element::NEUTRAL:
+				tint_opacity = 0.f;
+				break;
+			}
 
-            GLint element_colour_uloc = glGetUniformLocation(program, "element_colour");
-            glUniform3f(element_colour_uloc, element_colour.x, element_colour.y, element_colour.z);
+			GLint element_colour_uloc = glGetUniformLocation(program, "element_colour");
+			glUniform3f(element_colour_uloc, element_colour.x, element_colour.y, element_colour.z);
 
+			GLint tint_opacity_uloc = glGetUniformLocation(program, "tint_opacity");
+			glUniform1f(tint_opacity_uloc, tint_opacity);
 
-            GLint tint_opacity_uloc = glGetUniformLocation(program, "tint_opacity");
-            glUniform1f(tint_opacity_uloc, tint_opacity);
-
-            gl_has_errors();
-        }
-
+			gl_has_errors();
+		}
 	}
 	else if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER || render_request.used_effect == EFFECT_ASSET_ID::EGG)
 	{
@@ -255,14 +260,17 @@ void RenderSystem::draw()
 	mat3 projection_2D = createProjectionMatrix();
 
 	// Draw all textured meshes that have a position and size component by layer
-	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer) {
-		for (Entity entity : registry.renderRequests.entities) {
+	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
+	{
+		for (Entity entity : registry.renderRequests.entities)
+		{
 			if (static_cast<int>(registry.renderRequests.get(entity).layer) != layer)
 				continue;
 			if (!registry.motions.has(entity))
 				continue;
-			if (registry.potions.has(entity)){
-				Potion& potion = registry.potions.get(entity);
+			if (registry.potions.has(entity))
+			{
+				Potion &potion = registry.potions.get(entity);
 				if (!potion.is_visible)
 					continue;
 			}
@@ -282,16 +290,17 @@ void RenderSystem::draw()
 
 mat3 RenderSystem::createProjectionMatrix()
 {
-	if (registry.players.entities.size() > 0) {
+	if (registry.players.entities.size() > 0)
+	{
 		Entity player = registry.players.entities[0];
 		camera_position = registry.motions.get(player).position;
 	}
 
 	// Fake projection matrix, scales with respect to window coordinates
 	float left = camera_position.x - window_width_px / 2.f;
-    float right = camera_position.x + window_width_px / 2.f;
-    float top = camera_position.y - window_height_px / 2.f;
-    float bottom = camera_position.y + window_height_px / 2.f;
+	float right = camera_position.x + window_width_px / 2.f;
+	float top = camera_position.y - window_height_px / 2.f;
+	float bottom = camera_position.y + window_height_px / 2.f;
 
 	float sx = 2.f / (right - left);
 	float sy = 2.f / (top - bottom);
@@ -301,8 +310,7 @@ mat3 RenderSystem::createProjectionMatrix()
 }
 
 // switch from screen coordinates to world coordinates, where the camera is centered on the player
-vec2 RenderSystem::screenToWorld(vec2 screen_position) const 
+vec2 RenderSystem::screenToWorld(vec2 screen_position) const
 {
-	return camera_position + screen_position 
-		- vec2(window_width_px / 2.f, window_height_px / 2.f);
+	return camera_position + screen_position - vec2(window_width_px / 2.f, window_height_px / 2.f);
 }

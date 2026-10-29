@@ -19,6 +19,18 @@ struct Eatable
 {
 };
 
+// anything the player can shoo
+struct Shooable
+{
+	bool shooed = false;
+};
+
+// anything the player can feed
+struct Feedable
+{
+	bool fed = false;
+};
+
 enum class EaterState
 {
 	SPAWNING,
@@ -28,6 +40,15 @@ enum class EaterState
 	LEAVING,
 	FLEEING,
 	RETREATING // cooldown, off-map
+};
+
+enum class CreatorState
+{
+	SPAWNING,
+	IDLE,
+	WANDERING,
+	DIGGING,
+	SLEEPING
 };
 
 struct PlantEater
@@ -45,6 +66,12 @@ struct PlantEater
 	float detection_radius = 5.f;
 	vec2 last_known_player_tile = {-1.f, -1.f};
 	float confidence = 0.f;
+};
+
+struct ObstacleCreator
+{
+	CreatorState state = CreatorState::SPAWNING;
+	float timer_ms = 0.f; // idle wait / dig time left / sleep time left
 };
 
 // On plants, so eaters can reserve them
@@ -65,6 +92,7 @@ struct Rock
 
 struct SeedBag
 {
+	int amount = 1;
 };
 
 struct RainDrop
@@ -75,6 +103,13 @@ struct Collider
 {
 	vec2 size = {0, 0};
 	vec2 offset = {0, 0};
+};
+
+// triangle mesh used for the rock
+struct CollisionMesh
+{
+	std::vector<vec2> vertices;
+	std::vector<uint16_t> indices;
 };
 
 struct Solid
@@ -163,6 +198,22 @@ struct Mesh
 	std::vector<uint16_t> vertex_indices;
 };
 
+// the crafting station in the world
+struct CraftingTable
+{
+};
+
+// the crafting menu panel
+struct CraftingMenu
+{
+};
+
+// allows player to click and craft
+struct CraftingButton
+{
+	int recipe;
+};
+
 /**
  * The following enumerators represent global identifiers refering to graphic
  * assets. For example TEXTURE_ASSET_ID are the identifiers of each texture
@@ -238,6 +289,8 @@ enum class RENDER_LAYER
 	OVERLAY, // For later added objects
 	TUTORIAL_PANEL,
 	TUTORIAL_BUTTON,
+	MENU_BG, // menu backgrounds
+	UI,		 // menu content
 	COUNT
 };
 
@@ -248,23 +301,35 @@ enum class TEXTURE_ASSET_ID
 	// SOIL = GRASS + 1,
 	// FLOWER_BLUE = SOIL + 1,
 	FLOWER_BLUE = GRASS + 1,
-	FLOWER_ORANGE = FLOWER_BLUE + 1,
-	FLOWER_YELLOW = FLOWER_ORANGE + 1,
+	FLOWER_RED = FLOWER_BLUE + 1,
+	FLOWER_YELLOW = FLOWER_RED + 1,
 	POTION_BLUE = FLOWER_YELLOW + 1,
-	POTION_ORANGE = POTION_BLUE + 1,
-	POTION_YELLOW = POTION_ORANGE + 1,
-	ROCK = POTION_YELLOW + 1,
-	SEED_BAG = ROCK + 1,
-	FLOWER_BLUE_SPROUTS = SEED_BAG + 1,
+	POTION_RED = POTION_BLUE + 1,
+	POTION_YELLOW = POTION_RED + 1,
+	POTION_GREEN = POTION_YELLOW + 1,
+	ROCK = POTION_GREEN + 1,
+	SEED_BAG_BLUE = ROCK + 1,
+	FLOWER_BLUE_SPROUTS = SEED_BAG_BLUE + 1,
 	SEED_BAG_RED = FLOWER_BLUE_SPROUTS + 1,
 	SEED_BAG_YELLOW = SEED_BAG_RED + 1,
 	SEED_BAG_WHITE = SEED_BAG_YELLOW + 1,
 	SLIME = SEED_BAG_WHITE+ 1,
 	
-	TUTORIAL_NEXT = SLIME + 1,
+	FLOWER_BLUE_BUD = SLIME + 1,
+	FLOWER_RED_SPROUTS = FLOWER_BLUE_BUD + 1,
+	FLOWER_YELLOW_SPROUTS = FLOWER_RED_SPROUTS + 1,
+	FLOWER_WHITE_SPROUTS = FLOWER_YELLOW_SPROUTS + 1,
+	FLOWER_RED_BUD = FLOWER_WHITE_SPROUTS + 1,
+	FLOWER_YELLOW_BUD = FLOWER_RED_BUD + 1,
+	FLOWER_WHITE_BUD = FLOWER_YELLOW_BUD + 1,
+	FLOWER_WHITE = FLOWER_WHITE_BUD + 1,
+	CRAFTING_TABLE = FLOWER_WHITE + 1,
+
+	TUTORIAL_NEXT = CRAFTING_TABLE + 1,
 	TUTORIAL_SKIP = TUTORIAL_NEXT + 1,
 	TUTORIAL_MOVE = TUTORIAL_SKIP + 1,
 	TUTORIAL_ROCK = TUTORIAL_MOVE + 1,
+
 	TEXTURE_COUNT = TUTORIAL_ROCK + 1,
 };
 
@@ -304,10 +369,25 @@ struct RenderRequest
 	RENDER_LAYER layer = RENDER_LAYER::WORLD;
 };
 
+enum class GrowthStage
+{
+	SPROUT,
+	BUD,
+	MATURE
+};
+
 struct Flower
 {
-	// flower advanced after 2 seconds
+	bool growth_paused = false;
+	GrowthStage stage = GrowthStage::MATURE;
+	Element required_element = Element::WATER;
+
+	float seed_spawn_timer_ms = 0.f;
 	float growth_timer_ms = 0.f;
+	float sprite_offset_y = 0.f;
+	int seed_cycle = 2;
+	TEXTURE_ASSET_ID sprout_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
+	TEXTURE_ASSET_ID bud_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_BUD;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
 };
 

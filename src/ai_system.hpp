@@ -5,14 +5,17 @@
 
 #include "tiny_ecs_registry.hpp"
 #include "common.hpp"
+#include "render_system.hpp"
 
 class AISystem
 {
 public:
+	void init(RenderSystem *renderer);
 	void step(float elapsed_ms);
 	void mark_nav_dirty() { nav_dirty_ = true; } // escape hatch; rock changes are auto-detected
 
 private:
+	RenderSystem *renderer = nullptr;
 	// ---- Navigation (only rebuild_nav and compute_nav_signature read the registry) ----
 	struct NavGrid
 	{
@@ -48,6 +51,7 @@ private:
 
 	// ---- Plant eater ----
 	void update_eater(Entity e, float dt_ms, std::vector<Entity> &to_destroy);
+	vec2 plant_anchor(Entity plant) const;         // tile-center position, corrected for the collider offset
 	bool is_planted(vec2 p) const;                 // sits on a tile center (so not held)
 	bool plant_valid(unsigned int plant_id) const; // exists, is a flower, is planted
 	bool path_clear(const Path &path) const;       // remaining tiles still walkable
@@ -56,5 +60,15 @@ private:
 	void release_target(PlantEater &eater);
 	void start_leaving(Motion &motion, PlantEater &eater, Path &path);
 	void begin_retreat(Motion &motion, PlantEater &eater);
+	void start_fleeing(Motion &motion, PlantEater &eater, Path &path);
 	ivec2 find_exit_tile() const;
+
+	// ---- Obstacle creator ----
+void update_creator(Entity e, float dt_ms);
+void enter_idle(Motion &motion, ObstacleCreator &creator);
+bool start_wandering(const Motion &motion, Path &path);	// false if boxed in
+bool try_dig_rock(vec2 creature_pos);                   // true if a rock was spawned
+void box_tiles(vec2 center, vec2 size, ivec2 &lo, ivec2 &hi) const;
+vec2 rock_center_for(ivec2 anchor) const; // world center whose footprint is exactly the rock's tile size
+bool rock_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const;
 };

@@ -35,18 +35,30 @@ class RenderSystem
 		textures_path("grass.png"),
 		// textures_path("soil.png"),
 		textures_path("flower_blue.png"),
-		textures_path("flower_orange.png"),
+		textures_path("flower_red.png"),
 		textures_path("flower_yellow.png"),
 		textures_path("potion_blue.png"),
-		textures_path("potion_orange.png"),
+		textures_path("potion_red.png"),
 		textures_path("potion_yellow.png"),
+		textures_path("potion_green.png"),
 		textures_path("rock.png"),
 		textures_path("blue_flower_seed_bag.png"),
 		textures_path("blue_flower_sprouts.png"),
-		textures_path("orange_flower_seed_bag.png"),
+		textures_path("red_flower_seed_bag.png"),
 		textures_path("yellow_flower_seed_bag.png"),
 		textures_path("white_flower_seed_bag.png"),
 		textures_path("slime.png"),
+		
+		textures_path("Blue_Flower_Bud.png"),
+		textures_path("red_flower_sprouts.png"),
+		textures_path("yellow_flower_sprouts.png"),
+		textures_path("white_flower_sprouts.png"),
+		textures_path("Red_Flower_Bud.png"),
+		textures_path("Yellow_Flower_Bud.png"),
+		textures_path("White_Flower_Bud.png"),
+		textures_path("flower_white.png"),
+		textures_path("crafting.png"),
+
 		textures_path("tutorials/tutorial_btn_next.png"),
 		textures_path("tutorials/tutorial_btn_skip.png"),
 		textures_path("tutorials/tutorial_move.png"),
@@ -62,7 +74,7 @@ class RenderSystem
 		shader_path("textured"),
 		// shader_path("soil"),
 		shader_path("grass"),
-		shader_path("water") };
+		shader_path("water")};
 
 	std::array<GLuint, geometry_count> vertex_buffers;
 	std::array<GLuint, geometry_count> index_buffers;

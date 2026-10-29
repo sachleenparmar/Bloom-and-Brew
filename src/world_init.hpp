@@ -10,24 +10,35 @@ const float PLAYER_BB_WIDTH = 70.f;
 const float PLAYER_BB_HEIGHT = 72.f;
 const float FLOWER_BB_WIDTH = 1.4f * ground_tile_size;
 const float FLOWER_BB_HEIGHT = 1.5f * ground_tile_size;
+const float FLOWER_DRAW_OFFSET_Y = 17.f;
+const float FLOWER_GROWTH_TIME_MS = 2000.f;
+const float SEED_SPAWN_TIME_MS = 2000.f;
+const int SEED_CYCLE = 2;
+const int NUM_SEED_SPAWN = 5;
 const float POTION_BB_WIDTH = 64.f;
 const float POTION_BB_HEIGHT = 64.f;
 const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
 const float ROCK_BB_HEIGHT = 2.f * ground_tile_size;
 const float PLANT_EATER_BB_HEIGHT = 48.0f;
 const float PLANT_EATER_BB_WIDTH = 48.0f;
+const float OBSTACLE_CREATOR_BB_WIDTH = 72.0f;
+const float OBSTACLE_CREATOR_BB_HEIGHT = 72.0f;
+const int NUM_RECIPES = 3;      // for now
+const int SEEDS_PER_POTION = 3; // for now, playtest this
 
 // the player
 Entity createPlayer(RenderSystem *renderer, vec2 pos);
 
 // the flowers
-Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
-
-// the sprouts
-Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_texture, TEXTURE_ASSET_ID mature_texture);
+Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage = GrowthStage::MATURE);
 
 // the rocks
 Entity createRock(RenderSystem *renderer, vec2 pos);
+
+// the crafting table
+Entity createCraftingTable(RenderSystem *renderer, vec2 pos);
+
+Entity createCraftingMenu(vec2 center);
 
 // the seed bag
 Entity createSeedBag(RenderSystem *renderer, vec2 pos);
@@ -51,10 +62,27 @@ void createGarden();
 Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
 Entity createPreviewDot(vec2 dot_scale, float time_fraction);
 
+struct Recipe
+{
+    vec3 seed_tint;
+    TEXTURE_ASSET_ID seed_texture;
+    TEXTURE_ASSET_ID potion_texture;
+    vec3 potion_tint;
+};
+
+// placeholder looks, same tints as the ring hotbar, will be after I make sure it actually works
+const Recipe RECIPES[NUM_RECIPES] = {
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}},
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_RED, TEXTURE_ASSET_ID::POTION_RED, {1.f, 1.f, 1.f}},
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}}};
+
+Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES]);
+
 /* AI System */
 // Create a Plant Eater
 Entity createPlantEater(RenderSystem *renderer, vec2 pos);
 
+<<<<<<< HEAD
 /* Tutorial */
 // Create Tutorial UI
 struct TutorialUI
@@ -65,3 +93,6 @@ struct TutorialUI
 };
 
 TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos);
+=======
+Entity createObstacleCreator(RenderSystem *renderer, vec2 pos);
+>>>>>>> integration/m2
