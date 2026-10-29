@@ -27,78 +27,80 @@ bool collides(const Motion &motion1, const Motion &motion2)
 	return false;
 }
 
-// CITATION: the four functions below are made with the help of this codebase: https://github.com/winstxnhdw/2d-separating-axis-theorem
-/**
- * Calculates the normalised projection axis (edge normal) of an edge.
- * :param current_point: the start point of the edge
- * :param next_point: the end point of the edge
- * :return: the unit length normal of the edge
- */
-static vec2 calculate_normalised_projection_axis(const vec2 &current_point, const vec2 &next_point)
-{
-	vec2 edge = next_point - current_point;
-	vec2 axis = vec2(-edge.y, edge.x);
-	float len = length(axis);
-	return len > 0.f ? axis / len : vec2(0.f); // guard against duplicate points
-}
+// CITATION: the SAT approach for the 4 functions below was learned from this codebase: https://github.com/winstxnhdw/2d-separating-axis-theorem
 
-/**
- * Projects every vertex of a polygon onto an axis.
- * :param bounds: the vertices of the polygon
- * :param axis: the normalised projection axis
- * :param projections: output, one projection per vertex
- */
-static void compute_projections(const std::vector<vec2> &bounds, const vec2 &axis, std::vector<float> &projections)
+// Projects n points onto an axis and returns the [min, max] range.
+static void project(const vec2 *pts, int n, const vec2 &axis, float &min_out, float &max_out)
 {
-	projections.clear();
-	for (const vec2 &v : bounds)
-		projections.push_back(dot(v, axis));
-}
-
-/**
- * Checks whether two sets of projections overlap on the axis.
- * :param projections_a: projections of polygon a
- * :param projections_b: projections of polygon b
- * :return: true if the ranges overlap
- */
-static bool is_overlapping(const std::vector<float> &projections_a, const std::vector<float> &projections_b)
-{
-	float max_a = *std::max_element(projections_a.begin(), projections_a.end());
-	float min_a = *std::min_element(projections_a.begin(), projections_a.end());
-	float max_b = *std::max_element(projections_b.begin(), projections_b.end());
-	float min_b = *std::min_element(projections_b.begin(), projections_b.end());
-
-	return !(max_a <= min_b || max_b <= min_a);
+	min_out = max_out = dot(pts[0], axis);
+	for (int i = 1; i < n; i++)
+	{
+		float p = dot(pts[i], axis);
+		min_out = std::min(min_out, p);
+		max_out = std::max(max_out, p);
+	}
 }
 
 /**
  * Separating Axis Theorem: two convex polygons intersect if no edge normal
  * of either polygon separates their projections.
- * :param bounds_a: vertices of polygon a (e.g. one triangle of the rock mesh)
- * :param bounds_b: vertices of polygon b (e.g. the player's feet box)
- * :return: true if the polygons intersect
+ * Uses plain arrays so nothing is allocated per call.
  */
-static bool separating_axis_intersect(const std::vector<vec2> &bounds_a, const std::vector<vec2> &bounds_b)
+static bool separating_axis_intersect(const vec2 *a, int na, const vec2 *b, int nb)
 {
-	std::vector<float> projections_a, projections_b;
-	const std::vector<vec2> *polygons[2] = {&bounds_a, &bounds_b};
+	const vec2 *polys[2] = {a, b};
+	const int counts[2] = {na, nb};
 
-	for (const std::vector<vec2> *polygon : polygons)
+	for (int p = 0; p < 2; p++)
 	{
-		for (size_t i = 0; i < polygon->size(); i++)
+		for (int i = 0; i < counts[p]; i++)
 		{
-			const vec2 &current_point = (*polygon)[i];
-			const vec2 &next_point = (*polygon)[(i + 1) % polygon->size()];
-			vec2 axis = calculate_normalised_projection_axis(current_point, next_point);
+			vec2 edge = polys[p][(i + 1) % counts[p]] - polys[p][i];
+			vec2 axis = vec2(-edge.y, edge.x); // no need to normalise for a yes/no overlap test
+			if (axis.x == 0.f && axis.y == 0.f)
+				continue; // duplicate points, not a real edge
 
-			compute_projections(bounds_a, axis, projections_a);
-			compute_projections(bounds_b, axis, projections_b);
-
-			if (!is_overlapping(projections_a, projections_b))
+			float min_a, max_a, min_b, max_b;
+			project(a, na, axis, min_a, max_a);
+			project(b, nb, axis, min_b, max_b);
+			if (max_a <= min_b || max_b <= min_a)
 				return false; // found a separating axis
 		}
 	}
 	return true;
+}
+
+// checks whether a box hits any triangle of any collision mesh
+bool PhysicsSystem::hitsMesh(const AABB &box)
+{
+	const vec2 box_bounds[4] = {box.min, {box.max.x, box.min.y}, box.max, {box.min.x, box.max.y}};
+
+	for (Entity e : registry.collisionMeshes.entities)
+	{
+		// held rocks have no Solid and shouldn't block
+		if (!registry.solids.has(e) || !registry.motions.has(e) || !overlaps(get_aabb(e), box))
+			continue; // cheap box check first
+
+		const Motion &m = registry.motions.get(e);
+		const CollisionMesh &cm = registry.collisionMeshes.get(e);
+
+		for (size_t i = 0; i + 2 < cm.indices.size(); i += 3)
+		{
+			const vec2 tri[3] = {
+				m.position + cm.vertices[cm.indices[i]] * m.scale,
+				m.position + cm.vertices[cm.indices[i + 1]] * m.scale,
+				m.position + cm.vertices[cm.indices[i + 2]] * m.scale};
+
+			// cheap per-triangle box check before the full SAT test
+			AABB tri_box = {min(min(tri[0], tri[1]), tri[2]), max(max(tri[0], tri[1]), tri[2])};
+			if (!overlaps(tri_box, box))
+				continue;
+
+			if (separating_axis_intersect(tri, 3, box_bounds, 4))
+				return true;
+		}
+	}
+	return false;
 }
 
 AABB get_aabb(Entity e)
@@ -119,34 +121,6 @@ bool overlaps(const AABB &a, const AABB &b)
 {
 	return a.min.x < b.max.x && a.max.x > b.min.x &&
 		   a.min.y < b.max.y && a.max.y > b.min.y;
-}
-
-// checks whether a box hits any triangle of any collision mesh
-bool PhysicsSystem::hitsMesh(const AABB &box)
-{
-	std::vector<vec2> box_bounds = {box.min, {box.max.x, box.min.y}, box.max, {box.min.x, box.max.y}};
-
-	for (Entity e : registry.collisionMeshes.entities)
-	{
-		// held rocks have no Solid and shouldn't block
-		if (!registry.solids.has(e) || !registry.motions.has(e) || !overlaps(get_aabb(e), box))
-			continue; // cheap box check first
-
-		const Motion &m = registry.motions.get(e);
-		const CollisionMesh &cm = registry.collisionMeshes.get(e);
-
-		for (size_t i = 0; i + 2 < cm.indices.size(); i += 3)
-		{
-			std::vector<vec2> triangle = {
-				m.position + cm.vertices[cm.indices[i]] * m.scale,
-				m.position + cm.vertices[cm.indices[i + 1]] * m.scale,
-				m.position + cm.vertices[cm.indices[i + 2]] * m.scale};
-
-			if (separating_axis_intersect(triangle, box_bounds))
-				return true;
-		}
-	}
-	return false;
 }
 
 void resolve_player_vs_solids()
