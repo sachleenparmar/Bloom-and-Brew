@@ -16,6 +16,8 @@
 #include "physics_system.hpp"
 #include "world_init.hpp"
 
+const int NO_ITEM_EQUIPPED = -1;
+
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
 class WorldSystem
@@ -128,8 +130,8 @@ private:
 	struct RingState
 	{
 		bool open = false;
-		int hovered = -1;
-		int held = 0;
+		int hovered = NO_ITEM_EQUIPPED;
+		int held = NO_ITEM_EQUIPPED;
 		// slots 0-3 seeds, 4-7 potions, with starting counts
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 4}, {ItemType::SEED_2, 4}, {ItemType::SEED_3, 4}, {ItemType::SEED_4, 4}, {ItemType::POTION_1, 5}, {ItemType::POTION_2, 4}, {ItemType::POTION_3, 4}, {ItemType::POTION_4, 4}};
@@ -139,6 +141,7 @@ private:
 	void open_ring();
 	void use_held_item();
 	bool holding_usable(bool want_seed);
+	void empty_hands();
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
 };
