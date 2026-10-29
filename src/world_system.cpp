@@ -912,17 +912,6 @@ bool WorldSystem::pickUpObject()
 		}
 	}
 
-	for (Entity flower : registry.flowers.entities)
-	{
-		Motion &flower_motion = registry.motions.get(flower);
-		if (is_in_garden && flower_motion.position == mouse_aiming_pos && physics_system->isWithinInteractionRange(player, flower))
-		{
-			holdObject(flower);
-			is_aiming = false;
-			return true;
-		}
-	}
-
 	for (Entity seed : registry.seedBags.entities)
 	{
 		Motion &seed_motion = registry.motions.get(seed);
@@ -937,7 +926,7 @@ bool WorldSystem::pickUpObject()
 				{
 					if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
 					{
-						slot.count++;
+						slot.count += registry.seedBags.get(seed).amount;
 						registry.remove_all_components_of(seed);
 						is_aiming = false;
 						return true;
@@ -947,6 +936,18 @@ bool WorldSystem::pickUpObject()
 			return true;
 		}
 	}
+	
+	for (Entity flower: registry.flowers.entities)
+	{
+		Motion &flower_motion = registry.motions.get(flower);
+		if (is_in_garden && flower_motion.position == mouse_aiming_pos && physics_system->isWithinInteractionRange(player, flower))
+		{
+			holdObject(flower);
+			is_aiming = false;
+			return true;
+		}
+	}
+
 	return false;
 }
 

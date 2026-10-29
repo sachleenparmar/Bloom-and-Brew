@@ -39,7 +39,7 @@ namespace
 	constexpr float WANDER_MAX_COST = 5.f;
 	constexpr size_t MAX_ROCKS = 60;
 	constexpr int PLAYER_CLEARANCE_TILES = 1;   // keep rocks this far from the player
-	constexpr float FLOOD_UNBOUNDED = 1e9f;
+	// constexpr float FLOOD_UNBOUNDED = 1e9f;
 
 	std::mt19937 rng{std::random_device{}()};
 	float rand_range(float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(rng); }
