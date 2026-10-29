@@ -546,25 +546,16 @@ bool WorldSystem::is_over() const
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
 {
-	// crafting menu: C near the table opens it, E or Esc closes it
+	// crafting menu: Esc closes it
 	if (crafting_open)
 	{
-		if ((action == GLFW_PRESS && key == GLFW_KEY_C) ||
-			(action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE))
+		if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
+		{
 			close_crafting();
+		}
 		return; // ignore every other key while the menu is open
 	}
-	if (action == GLFW_PRESS && key == GLFW_KEY_C && !is_holding_object)
-	{
-		for (Entity table : registry.craftingTables.entities)
-		{
-			if (physics_system->isWithinInteractionRange(player, table))
-			{
-				open_crafting();
-				return; // don't also run the pickup code
-			}
-		}
-	}
+
 	// commented out all of this code to change player movement as the current method causes the restart movement bug
 
 	// Motion &player_motion = registry.motions.get(player);
@@ -778,6 +769,16 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 	if (!is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
+		// open the crafting menu if the player is close to a crafting table
+		for (Entity table : registry.craftingTables.entities)
+		{
+			if (physics_system->isWithinInteractionRange(player, table))
+			{
+				open_crafting();
+				return; // this click is used up, don't also shoo or pick something up
+			}
+		}
+
 		if (shooCreature())
 		{
 			return;
@@ -936,8 +937,8 @@ bool WorldSystem::pickUpObject()
 			return true;
 		}
 	}
-	
-	for (Entity flower: registry.flowers.entities)
+
+	for (Entity flower : registry.flowers.entities)
 	{
 		Motion &flower_motion = registry.motions.get(flower);
 		if (is_in_garden && flower_motion.position == mouse_aiming_pos && physics_system->isWithinInteractionRange(player, flower))
@@ -1146,7 +1147,6 @@ void WorldSystem::consumeHeldSeed(vec2 position)
 	use_held_item();
 
 	createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
-	
 
 	if (holding_usable(true))
 	{
