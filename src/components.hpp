@@ -65,6 +65,7 @@ struct Rock
 
 struct SeedBag
 {
+	int amount = 1;
 };
 
 struct RainDrop
@@ -337,8 +338,11 @@ struct Flower
 	bool growth_paused = false;
 	GrowthStage stage = GrowthStage::MATURE;
 	Element required_element = Element::WATER;
+
+	float seed_spawn_timer_ms = 0.f;
 	float growth_timer_ms = 0.f;
 	float sprite_offset_y = 0.f;
+	int seed_cycle = 2;
 	TEXTURE_ASSET_ID sprout_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
 	TEXTURE_ASSET_ID bud_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_BUD;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
