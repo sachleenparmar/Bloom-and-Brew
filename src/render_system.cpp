@@ -4,8 +4,8 @@
 
 #include "tiny_ecs_registry.hpp"
 
-void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest& render_request,
-                                    Motion& motion, const mat3& projection)
+void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
+									Motion &motion, const mat3 &projection)
 {
 	// Transformation code, see Rendering and Transformation in the template
 	// specification for more info Incrementally updates transformation matrix,
@@ -63,7 +63,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest& render_r
 				vec3)); // note the stride to skip the preceeding vertex position
 
 		// Enabling and binding texture to slot 0
-		glActiveTexture(GL_TEXTURE0);	
+		glActiveTexture(GL_TEXTURE0);
 
 		GLuint texture_id = texture_gl_handles[(GLuint)render_request.used_texture];
 		glBindTexture(GL_TEXTURE_2D, texture_id);
@@ -114,21 +114,20 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest& render_r
 
 			GLint tint_opacity_uloc = glGetUniformLocation(program, "tint_opacity");
 			glUniform1f(tint_opacity_uloc, tint_opacity);
-	
 		}
 	}
 	else if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER || render_request.used_effect == EFFECT_ASSET_ID::EGG)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
-		GLint in_color_loc = glGetAttribLocation(program, "in_color");	
+		GLint in_color_loc = glGetAttribLocation(program, "in_color");
 
 		glEnableVertexAttribArray(in_position_loc);
 		glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
-							  sizeof(ColoredVertex), (void *)0);	
+							  sizeof(ColoredVertex), (void *)0);
 
 		glEnableVertexAttribArray(in_color_loc);
 		glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE,
-							  sizeof(ColoredVertex), (void *)sizeof(vec3));	
+							  sizeof(ColoredVertex), (void *)sizeof(vec3));
 
 		if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER)
 		{
@@ -137,7 +136,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest& render_r
 			assert(light_up_uloc >= 0);
 
 			// !!! TODO A1: set the light_up shader variable using glUniform1i,
-			// similar to the glUniform1f call below. The 1f or 1i specified the type, here a single int.		
+			// similar to the glUniform1f call below. The 1f or 1i specified the type, here a single int.
 		}
 	}
 	else
@@ -150,11 +149,12 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest& render_r
 	const vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1);
 	glUniform3fv(color_uloc, 1, (float *)&color);
 
-	// Get number of indices from index buffer, which has elements uint16_t 
-	//index count per geometry looked up once now
-	static GLsizei index_counts[(int)GEOMETRY_BUFFER_ID::GEOMETRY_COUNT] = {};  // 0 = unknown
-	GLsizei& cached = index_counts[(GLuint)render_request.used_geometry];
-	if (cached == 0) {
+	// Get number of indices from index buffer, which has elements uint16_t
+	// index count per geometry looked up once now
+	static GLsizei index_counts[(int)GEOMETRY_BUFFER_ID::GEOMETRY_COUNT] = {}; // 0 = unknown
+	GLsizei &cached = index_counts[(GLuint)render_request.used_geometry];
+	if (cached == 0)
+	{
 		GLint size = 0;
 		glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &size);
 		cached = size / sizeof(uint16_t);
@@ -246,18 +246,18 @@ void RenderSystem::draw()
 	// Draw all textured meshes that have a position and size component by layer
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
 	{
-		auto& requests = registry.renderRequests;
+		auto &requests = registry.renderRequests;
 		for (size_t i = 0; i < requests.entities.size(); ++i)
 		{
 			if (static_cast<int>(requests.components[i].layer) != layer)
-            	continue;     
+				continue;
 			Entity entity = requests.entities[i];
 			if (!registry.motions.has(entity))
 				continue;
 			if (registry.grassTiles.has(entity) || registry.rocks.has(entity) || registry.flowers.has(entity))
 			{
-				Motion& motion = registry.motions.get(entity);
-				vec2 distance = glm::abs(motion.position-camera_position);
+				Motion &motion = registry.motions.get(entity);
+				vec2 distance = glm::abs(motion.position - camera_position);
 				vec2 half_size = glm::abs(motion.scale) / 2.f;
 				if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
 				{
@@ -278,24 +278,21 @@ void RenderSystem::draw()
 	}
 	// Truely render to the screen
 	drawToScreen();
-	//FPS
+	// FPS
 	fps_frame_count++;
 	double now = glfwGetTime();
-	if(now - fps_last_time >= 0.5) {
-    fps_display = (int)(fps_frame_count / (now - fps_last_time) + 0.5);//avg frames in this half of a second
-    fps_frame_count = 0;//reset
-    fps_last_time = now;//moves frame
+	if (now - fps_last_time >= 0.5)
+	{
+		fps_display = (int)(fps_frame_count / (now - fps_last_time) + 0.5); // avg frames in this half of a second
+		fps_frame_count = 0;												// reset
+		fps_last_time = now;												// moves frame
 	}
 	if (show_fps) {
 		renderText("FPS: "+ std::to_string(fps_display), 20.f, window_height_px -40.f, 1.f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
 	}
-	
-	if (show_fps) {
-		renderText("FPS: "+ std::to_string(fps_display), 20.f, window_height_px -40.f, 1.f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
-	}
-	//fonts text test
-	//renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
-	// flicker-free display with a double buffer
+	// fonts text test
+	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+	//  flicker-free display with a double buffer
 	glfwSwapBuffers(window);
 	gl_has_errors();
 }
@@ -307,6 +304,10 @@ mat3 RenderSystem::createProjectionMatrix()
 		Entity player = registry.players.entities[0];
 		camera_position = registry.motions.get(player).position;
 	}
+
+	// Keep the camera inside the garden so the area outside the grass is never shown.
+	vec2 half_screen = vec2(window_width_px, window_height_px) / 2.f;
+	camera_position = clamp(camera_position, world_bounds.min + half_screen, world_bounds.max - half_screen);
 
 	// Fake projection matrix, scales with respect to window coordinates
 	float left = camera_position.x - window_width_px / 2.f;
@@ -327,29 +328,30 @@ vec2 RenderSystem::screenToWorld(vec2 screen_position) const
 	return camera_position + screen_position - vec2(window_width_px / 2.f, window_height_px / 2.f);
 }
 
-void RenderSystem::renderText(const std::string& text, float x, float y, float scale, const glm::vec3& color){
+void RenderSystem::renderText(const std::string &text, float x, float y, float scale, const glm::vec3 &color)
+{
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	
+
 	// TODO: use program
 	glUseProgram(m_font_shaderProgram);
-	
+
 	// TODO: load shader variables
 	GLint textColor_location = glGetUniformLocation(m_font_shaderProgram, "textColor");
 	assert(textColor_location > -1);
-	// std::cout << "textColor_location: " << textColor_location << std::endl; 
+	// std::cout << "textColor_location: " << textColor_location << std::endl;
 	glUniform3f(textColor_location, color.x, color.y, color.z);
 
-	glm::mat4 trans(1.0f);  
+	glm::mat4 trans(1.0f);
 
 	auto transformLoc = glGetUniformLocation(m_font_shaderProgram, "transform");
-	// std::cout << "transformLoc: " << transformLoc << std::endl; 
+	// std::cout << "transformLoc: " << transformLoc << std::endl;
 	assert(transformLoc > -1);
 	glUniformMatrix4fv(transformLoc, 1, GL_FALSE, glm::value_ptr(trans));
-	
+
 	// TODO: bind to VAO
 	glBindVertexArray(m_font_VAO);
-	
+
 	// iterate through characters of the text string
 	std::string::const_iterator c;
 	for (c = text.begin(); c != text.end(); c++)
@@ -364,14 +366,13 @@ void RenderSystem::renderText(const std::string& text, float x, float y, float s
 
 		// update VBO for each character
 		float vertices[6][4] = {
-			{ xpos,     ypos + h,   0.0f, 0.0f },
-			{ xpos,     ypos,       0.0f, 1.0f },
-			{ xpos + w, ypos,       1.0f, 1.0f },
+			{xpos, ypos + h, 0.0f, 0.0f},
+			{xpos, ypos, 0.0f, 1.0f},
+			{xpos + w, ypos, 1.0f, 1.0f},
 
-			{ xpos,     ypos + h,   0.0f, 0.0f },
-			{ xpos + w, ypos,       1.0f, 1.0f },
-			{ xpos + w, ypos + h,   1.0f, 0.0f }
-		};
+			{xpos, ypos + h, 0.0f, 0.0f},
+			{xpos + w, ypos, 1.0f, 1.0f},
+			{xpos + w, ypos + h, 1.0f, 0.0f}};
 
 		// render glyph texture over quad
 

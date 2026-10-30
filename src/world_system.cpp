@@ -457,9 +457,9 @@ void WorldSystem::restart_game()
 	grass_tile_lookup.reserve(registry.grassTiles.components.size());
 
 	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1;
-		i >= 0; --i)
+		 i >= 0; --i)
 	{
-		const GrassTile& tile = registry.grassTiles.components[i];
+		const GrassTile &tile = registry.grassTiles.components[i];
 		const int key = tile.row * garden_columns + tile.column;
 
 		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
@@ -743,7 +743,8 @@ void WorldSystem::snap_to_soil_tile(const glm::vec2 &mouse_world_pos)
 		const int key = row * garden_columns + col;
 		const auto it = grass_tile_lookup.find(key);
 
-		if (it != grass_tile_lookup.end()){
+		if (it != grass_tile_lookup.end())
+		{
 			throwing_target_soil = it->second;
 			has_valid_throwing_target = true;
 			mouse_aiming_pos = registry.motions.get(throwing_target_soil).position;
@@ -1120,7 +1121,7 @@ void WorldSystem::placeHoldingObject(vec2 position)
 		const vec2 local = position - world_bounds.min;
 
 		if (!(local.x >= 0 && local.x < garden_columns * ground_tile_size &&
-			local.y >= 0 && local.y < garden_rows * ground_tile_size))
+			  local.y >= 0 && local.y < garden_rows * ground_tile_size))
 		{
 			return;
 		}
@@ -1285,7 +1286,7 @@ void WorldSystem::rebuild_crafting_menu()
 	for (int i = 0; i < NUM_RECIPES; i++)
 		can_craft[i] = ring.slots[i].count >= SEEDS_PER_POTION; // seed slots are 0-3
 
-	createCraftingMenu(renderer, registry.motions.get(player).position, can_craft);
+	createCraftingMenu(renderer, renderer->getCameraPosition(), can_craft);
 }
 
 // turn 3 seeds into 1 potion of the matching type
