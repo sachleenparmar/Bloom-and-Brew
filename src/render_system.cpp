@@ -264,8 +264,19 @@ void RenderSystem::draw()
 	}
 	// Truely render to the screen
 	drawToScreen();
-	//fonts text 
-	renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+	//FPS
+	fps_frame_count++;
+	double now = glfwGetTime();
+	if(now - fps_last_time >= 0.5) {
+    fps_display = (int)(fps_frame_count / (now - fps_last_time) + 0.5);//avg frames in this half of a second
+    fps_frame_count = 0;//reset
+    fps_last_time = now;//moves frame
+	}
+	if (show_fps) {
+		renderText("FPS: "+ std::to_string(fps_display), 20.f, window_height_px -40.f, 1.f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
+	}
+	//fonts text test
+	//renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
 	// flicker-free display with a double buffer
 	glfwSwapBuffers(window);
 	gl_has_errors();

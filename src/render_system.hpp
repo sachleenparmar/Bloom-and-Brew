@@ -119,6 +119,8 @@ public:
 
 	vec2 screenToWorld(vec2 screen_position) const;
 
+	bool show_fps = false;
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest& render_request,
@@ -134,6 +136,10 @@ private:
 	GLuint m_font_VAO;
 	GLuint m_font_VBO;
 	GLuint default_vao;
+	
+	double fps_last_time = 0.0;
+	int fps_frame_count = 0;  
+	int fps_display = 0;
 
 	// Screen texture handles
 	GLuint frame_buffer;

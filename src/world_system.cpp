@@ -622,6 +622,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		glfwSetWindowShouldClose(window, GLFW_TRUE);
 	}
 
+	//f for fps
+	if (action == GLFW_RELEASE && key == GLFW_KEY_F)
+	{
+		renderer->show_fps = !renderer->show_fps;
+		printf("FPS counter %s\n", renderer->show_fps ? "on" : "off");
+	}
+
 	// Debugging
 	if (key == GLFW_KEY_T)
 	{
