@@ -287,9 +287,8 @@ void RenderSystem::draw()
 		fps_frame_count = 0;												// reset
 		fps_last_time = now;												// moves frame
 	}
-	if (show_fps)
-	{
-		renderText("FPS: " + std::to_string(fps_display), 20.f, window_height_px - 40.f, 1.f, glm::vec3(1.f, 1.f, 0.f)); // format is (string,x pos, y pos, size, color)
+	if (show_fps) {
+		renderText("FPS: "+ std::to_string(fps_display), 20.f, window_height_px -40.f, 1.f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
