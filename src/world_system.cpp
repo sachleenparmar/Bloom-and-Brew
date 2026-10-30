@@ -203,6 +203,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 		// can't move if crafting table is open
 		registry.motions.get(player).velocity = crafting_open ? vec2(0.f) : dir * PLAYER_SPEED;
+
+		//face mouse if craft menu not open
+		if (!crafting_open)
+		{
+			int facing = get_facing_direction(last_mouse_pos);
+			if (facing >= 0)
+				registry.players.get(player).facing = facing;
+		}
 	}
 
 	//
@@ -398,6 +406,21 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			Motion &motion = registry.motions.get(e);
 			motion.scale = vec2(0.f);
 		}
+	}
+
+	Player &p = registry.players.get(player);
+	bool moving = registry.motions.get(player).velocity != vec2(0,0);
+	if (moving) {
+		p.anim_timer_ms += elapsed_ms_since_last_update;
+		//animation pattern
+		const int anim_pattern[] = {0, 1, 2, 1};
+	if (p.anim_timer_ms > 200.f) {
+		p.anim_timer_ms = 0.f;
+		p.anim_index = (p.anim_index + 1) % 4;//4 frames of
+		p.anim_frame = anim_pattern[p.anim_index];
+	}
+	} else {
+		p.anim_frame = 1;  // or whichever row is your idle pose
 	}
 
 	return true;
@@ -1296,6 +1319,20 @@ int WorldSystem::get_ring_sector(vec2 mouse)
 	angle += M_PI / 2.f + slice / 2.f; // slot 0 centred at the top
 	angle = fmod(angle + 2.f * M_PI, 2.f * M_PI);
 	return (int)(angle / slice);
+}
+
+int WorldSystem::get_facing_direction(vec2 mouse)//adapted from get ring sector
+{
+	const float FACING_DEADZONE = 10.f;
+	vec2 d = renderer->screenToWorld(mouse) - registry.motions.get(player).position;
+	if (length(d) < FACING_DEADZONE)
+		return -1;
+
+	const float slice = 2.f * M_PI / 8.f;
+	float angle = atan2(d.y, d.x);	   // -pi..pi, y points down
+	angle += M_PI / 2.f + slice / 2.f; // direction 0 (north) centred at the top, going clockwise
+	angle = fmod(angle + 2.f * M_PI, 2.f * M_PI);
+	return (int)(angle / slice) % 8;
 }
 
 // what happens when the player opens the ring
