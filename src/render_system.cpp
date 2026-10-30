@@ -296,6 +296,9 @@ void RenderSystem::draw()
 	// Truely render to the screen
 	drawToScreen();
 
+	//fonts text 
+	renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+
 	// flicker-free display with a double buffer
 	glfwSwapBuffers(window);
 	gl_has_errors();
@@ -326,4 +329,71 @@ mat3 RenderSystem::createProjectionMatrix()
 vec2 RenderSystem::screenToWorld(vec2 screen_position) const
 {
 	return camera_position + screen_position - vec2(window_width_px / 2.f, window_height_px / 2.f);
+}
+
+void RenderSystem::renderText(const std::string& text, float x, float y, float scale, const glm::vec3& color){
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	
+	// TODO: use program
+	glUseProgram(m_font_shaderProgram);
+	
+	// TODO: load shader variables
+	GLint textColor_location = glGetUniformLocation(m_font_shaderProgram, "textColor");
+	assert(textColor_location > -1);
+	// std::cout << "textColor_location: " << textColor_location << std::endl; 
+	glUniform3f(textColor_location, color.x, color.y, color.z);
+
+	glm::mat4 trans(1.0f);  
+
+	auto transformLoc = glGetUniformLocation(m_font_shaderProgram, "transform");
+	// std::cout << "transformLoc: " << transformLoc << std::endl; 
+	assert(transformLoc > -1);
+	glUniformMatrix4fv(transformLoc, 1, GL_FALSE, glm::value_ptr(trans));
+	
+	// TODO: bind to VAO
+	glBindVertexArray(m_font_VAO);
+	
+	// iterate through characters of the text string
+	std::string::const_iterator c;
+	for (c = text.begin(); c != text.end(); c++)
+	{
+		Character ch = m_ftCharacters[*c];
+
+		float xpos = x + ch.Bearing.x * scale;
+		float ypos = y - (ch.Size.y - ch.Bearing.y) * scale;
+
+		float w = ch.Size.x * scale;
+		float h = ch.Size.y * scale;
+
+		// update VBO for each character
+		float vertices[6][4] = {
+			{ xpos,     ypos + h,   0.0f, 0.0f },
+			{ xpos,     ypos,       0.0f, 1.0f },
+			{ xpos + w, ypos,       1.0f, 1.0f },
+
+			{ xpos,     ypos + h,   0.0f, 0.0f },
+			{ xpos + w, ypos,       1.0f, 1.0f },
+			{ xpos + w, ypos + h,   1.0f, 0.0f }
+		};
+
+		// render glyph texture over quad
+
+		// bind current char texture
+		glBindTexture(GL_TEXTURE_2D, ch.TextureID);
+		// std::cout << "binding texture: " << ch.character << " = " << ch.TextureID << std::endl;
+
+		// update content of VBO memory
+		glBindBuffer(GL_ARRAY_BUFFER, m_font_VBO);
+		glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+		// render quad
+		glDrawArrays(GL_TRIANGLES, 0, 6);
+
+		// advance position for next glyph (note that advance is number of 1/64 pixels)
+		x += (ch.Advance >> 6) * scale; // bitshift by 6 to get value in pixels (2^6 = 64)
+	}
+	glBindVertexArray(default_vao);
+	glBindTexture(GL_TEXTURE_2D, 0);
 }

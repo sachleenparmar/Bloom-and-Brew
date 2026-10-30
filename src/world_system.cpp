@@ -559,25 +559,16 @@ bool WorldSystem::is_over() const
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
 {
-	// crafting menu: C near the table opens it, E or Esc closes it
+	// crafting menu: Esc closes it
 	if (crafting_open)
 	{
-		if ((action == GLFW_PRESS && key == GLFW_KEY_C) ||
-			(action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE))
+		if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
+		{
 			close_crafting();
+		}
 		return; // ignore every other key while the menu is open
 	}
-	if (action == GLFW_PRESS && key == GLFW_KEY_C && !is_holding_object)
-	{
-		for (Entity table : registry.craftingTables.entities)
-		{
-			if (physics_system->isWithinInteractionRange(player, table))
-			{
-				open_crafting();
-				return; // don't also run the pickup code
-			}
-		}
-	}
+
 	// commented out all of this code to change player movement as the current method causes the restart movement bug
 
 	// Motion &player_motion = registry.motions.get(player);
@@ -671,6 +662,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (action == GLFW_RELEASE && key == GLFW_KEY_Q)
 	{
 		close_ring();
+	}
+
+	if (action == GLFW_PRESS && key == GLFW_KEY_X && !ring.open)
+	{
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
 	}
 }
 
@@ -800,6 +797,16 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 	if (!is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
+		// open the crafting menu if the player is close to a crafting table
+		for (Entity table : registry.craftingTables.entities)
+		{
+			if (physics_system->isWithinInteractionRange(player, table))
+			{
+				open_crafting();
+				return; // this click is used up, don't also shoo or pick something up
+			}
+		}
+
 		if (shooCreature())
 		{
 			return;
@@ -958,8 +965,8 @@ bool WorldSystem::pickUpObject()
 			return true;
 		}
 	}
-	
-	for (Entity flower: registry.flowers.entities)
+
+	for (Entity flower : registry.flowers.entities)
 	{
 		Motion &flower_motion = registry.motions.get(flower);
 		if (is_in_garden && flower_motion.position == mouse_aiming_pos && physics_system->isWithinInteractionRange(player, flower))
@@ -1192,7 +1199,6 @@ void WorldSystem::consumeHeldSeed(vec2 position)
 	use_held_item();
 
 	createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
-	
 
 	if (holding_usable(true))
 	{
@@ -1291,7 +1297,7 @@ void WorldSystem::open_ring()
 	if (ring.open)
 		return; // never build a second ring
 	ring.open = true;
-	ring.hovered = -1;
+	ring.hovered = NO_ITEM_EQUIPPED;
 	// cancel_throw();  // hook in once the potion throw state exists
 
 	vec2 player_pos = registry.motions.get(player).position;
@@ -1331,30 +1337,33 @@ void WorldSystem::open_ring()
 	}
 }
 
+// helper to make player be able to hold nothing in their hands
+void WorldSystem::empty_hands()
+{
+	if (is_holding_object && registry.seedBags.has(held_object))
+	{
+		registry.remove_all_components_of(held_object);
+		is_holding_object = false;
+	}
+	else if (is_holding_object && registry.potions.has(held_object))
+	{
+		registry.potions.get(held_object).is_visible = false;
+		is_holding_object = false;
+	}
+}
+
 // what happens when you close the ring
 void WorldSystem::close_ring()
 {
 	if (!ring.open)
 		return;
 
-	if (ring.hovered != -1)
+	if (ring.hovered != NO_ITEM_EQUIPPED)
 	{
 		ring.held = ring.hovered;
 		InventorySlot &slot = ring.slots[ring.held];
 
-		// Put away the old seed bag without consuming any.
-		if (is_holding_object && registry.seedBags.has(held_object))
-		{
-			// Remove holding seed bag and reset empty hand
-			registry.remove_all_components_of(held_object);
-			is_holding_object = false;
-		}
-		else if (is_holding_object && registry.potions.has(held_object))
-		{
-			// Hide the potion
-			registry.potions.get(held_object).is_visible = false;
-			is_holding_object = false;
-		}
+		empty_hands();
 
 		// Equip the selected seed bag if hands are free and have seeds remain.
 		if (!is_holding_object && holding_usable(true))
@@ -1389,6 +1398,10 @@ void WorldSystem::close_ring()
 // use one of the held item; seed planting / potion throwing will hook in here later
 void WorldSystem::use_held_item()
 {
+	if (ring.held == NO_ITEM_EQUIPPED)
+	{
+		return;
+	}
 	InventorySlot &slot = ring.slots[ring.held];
 	const char *name = get_item_def(slot.type).name;
 	if (slot.count <= 0)
@@ -1403,6 +1416,10 @@ void WorldSystem::use_held_item()
 // true if the ring's held item is the right kind (seed or potion) and has some left
 bool WorldSystem::holding_usable(bool want_seed)
 {
+	if (ring.held == NO_ITEM_EQUIPPED)
+	{
+		return false;
+	}
 	InventorySlot &slot = ring.slots[ring.held];
 	bool is_seed = slot.type <= ItemType::SEED_4; // seeds come first in the enum
 	return is_seed == want_seed && slot.count > 0;

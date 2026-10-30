@@ -10,6 +10,11 @@
 #include <gl3w.h>
 #include <GLFW/glfw3.h>
 
+// font stuff
+#include <glm/mat4x4.hpp>
+#include <glm/gtc/matrix_transform.hpp> 
+#include <glm/gtc/type_ptr.hpp>         
+
 // The glm library provides vector and matrix operations as in GLSL
 #include <glm/vec2.hpp>				// vec2
 #include <glm/ext/vector_int2.hpp>  // ivec2
@@ -28,6 +33,7 @@ inline std::string shader_path(const std::string& name) {return std::string(PROJ
 inline std::string textures_path(const std::string& name) {return data_path() + "/textures/" + std::string(name);};
 inline std::string audio_path(const std::string& name) {return data_path() + "/audio/" + std::string(name);};
 inline std::string mesh_path(const std::string& name) {return data_path() + "/meshes/" + std::string(name);};
+inline std::string fonts_path(const std::string& name) { return data_path() + "/fonts/" + name; };
 
 const int window_width_px = 1296;
 const int window_height_px = 768;
