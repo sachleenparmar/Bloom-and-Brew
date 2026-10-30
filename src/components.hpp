@@ -57,7 +57,7 @@ struct PlantEater
 	EaterState state = EaterState::SPAWNING;
 	float timer_ms = 0.f;
 	// drives
-	float hunger = 0.5f, fear = 0.f, satiation = 0.f;
+	float hunger = 0.5f, fear = 0.f;
 	// target
 	unsigned int plant_id = 0;
 	ivec2 target_tile = {-1, -1};
