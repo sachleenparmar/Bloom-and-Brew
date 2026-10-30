@@ -67,6 +67,20 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 		GLuint texture_id = texture_gl_handles[(GLuint)render_request.used_texture];
 		glBindTexture(GL_TEXTURE_2D, texture_id);
+		
+		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
+		{
+			vec2 uv_scale = {1.f, 1.f};//default
+			vec2 uv_offset = {0.f, 0.f};
+			if (registry.players.has(entity))
+			{
+				const Player &p = registry.players.get(entity);
+				uv_scale  = vec2(1.f / PLAYER_SHEET_FRAMES, 1.f / PLAYER_SHEET_ROWS);
+    			uv_offset = vec2(p.facing * uv_scale.x, p.anim_frame * uv_scale.y);
+			}
+			glUniform2f(glGetUniformLocation(program, "uv_scale"), uv_scale.x, uv_scale.y);
+			glUniform2f(glGetUniformLocation(program, "uv_offset"), uv_offset.x, uv_offset.y);
+		}
 
 		if (render_request.used_effect == EFFECT_ASSET_ID::GRASS)
 		{

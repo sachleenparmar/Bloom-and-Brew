@@ -149,4 +149,5 @@ private:
 	void empty_hands();
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
+	int get_facing_direction(vec2 mouse);
 };
