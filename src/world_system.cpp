@@ -11,9 +11,9 @@
 #include <iostream>
 
 const size_t MAX_RAIN_DROPS = 250;
-const float RING_RADIUS = 70.f;
+const float RING_RADIUS = 140.f;
 const float RING_DEADZONE = 20.f;
-const vec2 RING_OFFSET = {100.f, 0.f};
+const vec2 RING_OFFSET = {0.f, 0.f};
 const vec2 RING_ICON_SIZE = {36.f, 42.f};
 const int MAX_PIPS = 10;
 const int POTION_PREVIEW_DOT_COUNT = 15;
@@ -204,13 +204,18 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		// can't move if crafting table is open
 		registry.motions.get(player).velocity = crafting_open ? vec2(0.f) : dir * PLAYER_SPEED;
 
-		//face mouse if craft menu not open
-		if (!crafting_open)
-		{
-			int facing = get_facing_direction(last_mouse_pos);
-			if (facing >= 0)
-				registry.players.get(player).facing = facing;
+		//face walk directoin
+		static const int DIR_TO_FACING[9] = {
+		7, 0, 1,   // NW, N, NE
+		6, -1, 2,  // W, (none), E
+		5, 4, 3    // SW, S, SE
+		};
+		if (!is_aiming){
+			int f = DIR_TO_FACING[((int)dir.y + 1) * 3 + ((int)dir.x + 1)];
+   			if (f >= 0) registry.players.get(player).facing = f;
 		}
+		
+		
 	}
 
 	//
@@ -375,11 +380,15 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			registry.colors.insert(throwing_potion, def.tint);
 
 		registry.motions.get(throwing_potion).position =
-			registry.motions.get(player).position;
+			registry.motions.get(player).position + vec2(0,-45);//redundant 
 	}
 
 	if (is_aiming)
 	{
+		int facing = get_facing_direction(last_mouse_pos);
+		if (facing >= 0)
+		registry.players.get(player).facing = facing;
+
 		resolve_throw_target();
 
 		if (has_valid_throwing_target)
@@ -1245,7 +1254,7 @@ void WorldSystem::update_Holding_Object_Position()
 {
 	if (is_holding_object)
 	{
-		registry.motions.get(held_object).position = registry.motions.get(player).position;
+		registry.motions.get(held_object).position = registry.motions.get(player).position + vec2(0,-35);
 	}
 }
 
