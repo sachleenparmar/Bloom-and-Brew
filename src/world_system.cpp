@@ -509,7 +509,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 					Flower& flower = registry.flowers.get(tutorial_planted_seed);
 					if (tutorial_seed_plant && flower.stage == GrowthStage::BUD){
 						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
-							" Growing a flower with potion " << std::endl;
+							" Growing a flower with potion complete" << std::endl;
 						complete_tutorial_step();
 					}
 				}
@@ -521,7 +521,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 					Flower& flower = registry.flowers.get(tutorial_planted_seed);
 					if (tutorial_seed_plant && flower.stage == GrowthStage::MATURE){
 						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
-							" Growing a flower to mature " << std::endl;
+							" Growing a flower to mature complete" << std::endl;
 						complete_tutorial_step();
 					}
 				}
@@ -532,7 +532,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			case 8 : {
 				if (tutorial_harvested){
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
-						" Harvested seed from mature plant " << std::endl;
+						" Harvested seed from mature plant complete" << std::endl;
 					complete_tutorial_step();
 				}
 
@@ -542,7 +542,16 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			case 9 : {
 				if (tutorial_crafted && !crafting_open){
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
-						" Crafted a potion  " << std::endl;
+						" Crafted a potion complete " << std::endl;
+					complete_tutorial_step();
+				}
+				break;
+			}
+
+			case 10 : {
+				if (tutorial_shoo_eater && tutorial_sleep_digger){
+					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
+						" Enemy interaction complete " << std::endl;
 					complete_tutorial_step();
 				}
 				break;
@@ -568,6 +577,13 @@ void WorldSystem::complete_tutorial_step()
 
 		if (tutorial.current_step_index() == 9) {
 			spawn_tutorial_crafting_table();
+		}
+
+		if (tutorial.current_step_index() == 10) {
+			const vec2 player_pos = registry.motions.get(player).position;
+
+			createPlantEater(renderer, player_pos + vec2(-2.f, -4.f)  * ground_tile_size);
+    		createObstacleCreator(renderer,  player_pos + vec2(2.f, -4.f)  * ground_tile_size);
 		}
 	} else {
 		world_mode = WorldMode::GAME;
@@ -778,7 +794,6 @@ void WorldSystem::setup_tutorial_world()
 	Entity seedBag = createSeedBag(renderer, position);
 	registry.renderRequests.get(seedBag).layer = RENDER_LAYER::WORLD;
 	createRock(renderer, position);
-	
 }
 
 // One drop at a random x, with random speed and length so the rain looks natural
@@ -1110,7 +1125,12 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 							tutorial_harvested = false;
 						case 9 :
 							tutorial_crafted = false;
+						case 10 : {
+							tutorial_shoo_eater = false;
+							tutorial_sleep_digger = false;
+						}
 							
+
 						default :
 							break;
 					}
@@ -1275,6 +1295,11 @@ bool WorldSystem::shooCreature()
 			{
 				registry.shooables.get(creature).shooed = true;
 				is_aiming = false;
+
+				if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
+					!tutorial_shoo_eater){
+					tutorial_shoo_eater = true;
+				}
 			}
 			return true;
 		}
@@ -1296,6 +1321,11 @@ bool WorldSystem::feedCreature(int button, int action)
 			{
 				registry.feedables.get(creature).fed = true;
 				use_held_item();
+
+				if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
+					!tutorial_sleep_digger){
+					tutorial_sleep_digger = true;
+				}
 			}
 			return true;
 		}

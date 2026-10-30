@@ -143,6 +143,8 @@ private:
 	Entity tutorial_planted_seed{0};
 	bool tutorial_harvested = false;
 	bool tutorial_crafted = false;
+	bool tutorial_shoo_eater = false;
+	bool tutorial_sleep_digger = false;
 
 	void show_tutorial_ui();
 
