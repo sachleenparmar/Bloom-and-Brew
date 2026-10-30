@@ -50,25 +50,49 @@ private:
 	std::vector<ivec2> path_to(ivec2 t) const;
 
 	// ---- Plant eater ----
+
+	struct Candidate
+	{
+		unsigned int id;
+		ivec2 tile;
+		float score;
+		float growth; // reward (0..1)
+		float cluster;// reward (0..1)
+		float type;   // reward (0..1y)
+		float path;   // penalty (0..1)
+		float shoo;   // penalty (0..1)
+		float prox;   // penalty (0..1)
+	};
+	std::vector<Candidate> candidates_;
+	std::vector<float> type_pref_; // learned preference per flower type, indexed by texture id
+
+	std::vector<float> zone_shoo_; // shoo memory per ZONE_SIZE x ZONE_SIZE block of tiles
+	int zones_w_ = 0, zones_h_ = 0;
+	int zone_index(ivec2 t) const;
+	float zone_shoo_at(ivec2 t) const;
+	void add_shoo_memory(ivec2 t);
+
 	void update_eater(Entity e, float dt_ms, std::vector<Entity> &to_destroy);
 	vec2 plant_anchor(Entity plant) const;         // tile-center position, corrected for the collider offset
 	bool is_planted(vec2 p) const;                 // sits on a tile center (so not held)
 	bool plant_valid(unsigned int plant_id) const; // exists, is a flower, is planted
 	bool path_clear(const Path &path) const;       // remaining tiles still walkable
 	bool follow_path(Motion &motion, Path &path, float speed, float dt_ms); // true on arrival
-	bool choose_target_placeholder(Entity self, Motion &motion, PlantEater &eater, Path &path);
+	bool choose_target(Entity self, Motion &motion, PlantEater &eater, Path &path);
 	void release_target(PlantEater &eater);
 	void start_leaving(Motion &motion, PlantEater &eater, Path &path);
 	void begin_retreat(Motion &motion, PlantEater &eater);
 	void start_fleeing(Motion &motion, PlantEater &eater, Path &path);
+	void update_perception(PlantEater &eater, const Motion &motion, float dt_ms);
+	bool player_tile_pos(vec2 &out) const; // player position in fractional tile coordinates
 	ivec2 find_exit_tile() const;
 
 	// ---- Obstacle creator ----
-void update_creator(Entity e, float dt_ms);
-void enter_idle(Motion &motion, ObstacleCreator &creator);
-bool start_wandering(const Motion &motion, Path &path);	// false if boxed in
-bool try_dig_rock(vec2 creature_pos);                   // true if a rock was spawned
-void box_tiles(vec2 center, vec2 size, ivec2 &lo, ivec2 &hi) const;
-vec2 rock_center_for(ivec2 anchor) const; // world center whose footprint is exactly the rock's tile size
-bool rock_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const;
+	void update_creator(Entity e, float dt_ms);
+	void enter_idle(Motion &motion, ObstacleCreator &creator);
+	bool start_wandering(const Motion &motion, Path &path);	// false if boxed in
+	bool try_dig_rock(vec2 creature_pos);                   // true if a rock was spawned
+	void box_tiles(vec2 center, vec2 size, ivec2 &lo, ivec2 &hi) const;
+	vec2 rock_center_for(ivec2 anchor) const; // world center whose footprint is exactly the rock's tile size
+	bool rock_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const;
 };
