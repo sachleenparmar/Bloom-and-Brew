@@ -272,8 +272,8 @@ void RenderSystem::draw()
 
 			if (registry.grassTiles.has(entity) || registry.rocks.has(entity) || registry.flowers.has(entity))
 			{
-				Motion& motion = registry.motions.get(entity);
-				vec2 distance = glm::abs(motion.position-camera_position);
+				Motion &motion = registry.motions.get(entity);
+				vec2 distance = glm::abs(motion.position - camera_position);
 				vec2 half_size = glm::abs(motion.scale) / 2.f;
 				if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
 				{
@@ -296,7 +296,7 @@ void RenderSystem::draw()
 	// Truely render to the screen
 	drawToScreen();
 
-	//fonts text 
+	// fonts text
 	renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
 
 	// flicker-free display with a double buffer
@@ -311,6 +311,10 @@ mat3 RenderSystem::createProjectionMatrix()
 		Entity player = registry.players.entities[0];
 		camera_position = registry.motions.get(player).position;
 	}
+
+	// Keep the camera inside the garden so the area outside the grass is never shown.
+	vec2 half_screen = vec2(window_width_px, window_height_px) / 2.f;
+	camera_position = clamp(camera_position, world_bounds.min + half_screen, world_bounds.max - half_screen);
 
 	// Fake projection matrix, scales with respect to window coordinates
 	float left = camera_position.x - window_width_px / 2.f;
@@ -331,29 +335,30 @@ vec2 RenderSystem::screenToWorld(vec2 screen_position) const
 	return camera_position + screen_position - vec2(window_width_px / 2.f, window_height_px / 2.f);
 }
 
-void RenderSystem::renderText(const std::string& text, float x, float y, float scale, const glm::vec3& color){
+void RenderSystem::renderText(const std::string &text, float x, float y, float scale, const glm::vec3 &color)
+{
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	
+
 	// TODO: use program
 	glUseProgram(m_font_shaderProgram);
-	
+
 	// TODO: load shader variables
 	GLint textColor_location = glGetUniformLocation(m_font_shaderProgram, "textColor");
 	assert(textColor_location > -1);
-	// std::cout << "textColor_location: " << textColor_location << std::endl; 
+	// std::cout << "textColor_location: " << textColor_location << std::endl;
 	glUniform3f(textColor_location, color.x, color.y, color.z);
 
-	glm::mat4 trans(1.0f);  
+	glm::mat4 trans(1.0f);
 
 	auto transformLoc = glGetUniformLocation(m_font_shaderProgram, "transform");
-	// std::cout << "transformLoc: " << transformLoc << std::endl; 
+	// std::cout << "transformLoc: " << transformLoc << std::endl;
 	assert(transformLoc > -1);
 	glUniformMatrix4fv(transformLoc, 1, GL_FALSE, glm::value_ptr(trans));
-	
+
 	// TODO: bind to VAO
 	glBindVertexArray(m_font_VAO);
-	
+
 	// iterate through characters of the text string
 	std::string::const_iterator c;
 	for (c = text.begin(); c != text.end(); c++)
@@ -368,14 +373,13 @@ void RenderSystem::renderText(const std::string& text, float x, float y, float s
 
 		// update VBO for each character
 		float vertices[6][4] = {
-			{ xpos,     ypos + h,   0.0f, 0.0f },
-			{ xpos,     ypos,       0.0f, 1.0f },
-			{ xpos + w, ypos,       1.0f, 1.0f },
+			{xpos, ypos + h, 0.0f, 0.0f},
+			{xpos, ypos, 0.0f, 1.0f},
+			{xpos + w, ypos, 1.0f, 1.0f},
 
-			{ xpos,     ypos + h,   0.0f, 0.0f },
-			{ xpos + w, ypos,       1.0f, 1.0f },
-			{ xpos + w, ypos + h,   1.0f, 0.0f }
-		};
+			{xpos, ypos + h, 0.0f, 0.0f},
+			{xpos + w, ypos, 1.0f, 1.0f},
+			{xpos + w, ypos + h, 1.0f, 0.0f}};
 
 		// render glyph texture over quad
 
