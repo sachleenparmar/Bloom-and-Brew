@@ -96,7 +96,7 @@ namespace
 	void set_state(ObstacleCreator &c, CreatorState s)
 	{
 		static const char *names[] = {"SPAWNING", "IDLE", "WANDERING", "DIGGING", "SLEEPING"};
-		// printf("[creator] %s -> %s\n", names[(int)c.state], names[(int)s]);
+		printf("[creator] %s -> %s\n", names[(int)c.state], names[(int)s]);
 		c.state = s;
 	}
 
