@@ -82,5 +82,18 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 /* AI System */
 // Create a Plant Eater
 Entity createPlantEater(RenderSystem *renderer, vec2 pos);
-
 Entity createObstacleCreator(RenderSystem *renderer, vec2 pos);
+
+/* Tutorial */
+// Create Tutorial UI
+struct TutorialUI
+{
+	Entity panel;
+	Entity next_btn;
+	Entity skip_btn;
+};
+
+TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos);
+void positionTutorialUI(const TutorialUI& ui, vec2 panel_pos);
+
+

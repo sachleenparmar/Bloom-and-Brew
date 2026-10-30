@@ -40,7 +40,6 @@ int main()
 	world.init(&renderer, &potion, &physics);
 	flower_system.init(&renderer);
 	ai.init(&renderer);
-	
 
 	// variable timestep loop
 	auto t = Clock::now();
@@ -58,19 +57,28 @@ int main()
 			(float)(std::chrono::duration_cast<std::chrono::microseconds>(now - t)).count() / 1000;
 		t = now;
 
+		double start = 0.f;
+		double after_world = 0.f;
+		double after_flowers = 0.f;
+		double after_ai = 0.f;
+		double after_physics = 0.f;
+		double after_potions = 0.f;
+		double after_collisions = 0.f;
+		if(!world.is_tutorial_instruction_showing()){
 		// double start = glfwGetTime();
-		world.step(elapsed_ms);
-		// double after_world = glfwGetTime();
-		flower_system.step(elapsed_ms);
-		// double after_flowers = glfwGetTime();
-		ai.step(elapsed_ms);
-		// double after_ai = glfwGetTime();
-		physics.step(elapsed_ms);
-		// double after_physics = glfwGetTime();
-		potion.step(elapsed_ms);
-		// double after_potions = glfwGetTime();
-		world.handle_collisions();
-		// double after_collisions = glfwGetTime();
+			world.step(elapsed_ms);
+			// double after_world = glfwGetTime();
+			flower_system.step(elapsed_ms);
+			// double after_flowers = glfwGetTime();
+			ai.step(elapsed_ms);
+			// double after_ai = glfwGetTime();
+			physics.step(elapsed_ms);
+			// double after_physics = glfwGetTime();
+			potion.step(elapsed_ms);
+			// double after_potions = glfwGetTime();
+			world.handle_collisions();
+			// double after_collisions = glfwGetTime();
+		}
 
 		renderer.draw();
 		double after_render = glfwGetTime();

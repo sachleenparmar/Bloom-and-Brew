@@ -352,3 +352,66 @@ Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
 	registry.feedables.emplace(e);
 	return e;
 }
+
+
+/* Tutorial */
+const float TUTORIAL_RATIO = 2.5;
+
+TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos)
+{
+	const float TUTORIAL_PANEL_WIDTH = 1128.f;
+	const float TUTORIAL_PANEL_HEIGHT = 708.f;
+	const float TUTORIAL_NEXT_WIDTH = 588.f;
+	const float TUTORIAL_NEXT_HEIGHT = 96.f;
+	const float TUTORIAL_SKIP_WIDTH = 360.f;
+	const float TUTORIAL_SKIP_HEIGHT = 96.f;
+
+
+	vec2 tutorial_size = {TUTORIAL_PANEL_WIDTH/TUTORIAL_RATIO, TUTORIAL_PANEL_HEIGHT/TUTORIAL_RATIO};
+	vec2 next_size = {TUTORIAL_NEXT_WIDTH/TUTORIAL_RATIO, TUTORIAL_NEXT_HEIGHT/TUTORIAL_RATIO};
+	vec2 skip_size = {TUTORIAL_SKIP_WIDTH/TUTORIAL_RATIO, TUTORIAL_SKIP_HEIGHT/TUTORIAL_RATIO};
+
+	Entity panel = createSprite(renderer, pos, tutorial_size,
+		TEXTURE_ASSET_ID::TUTORIAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL);
+
+	Entity next_btn = createSprite(renderer, pos, next_size,
+		TEXTURE_ASSET_ID::TUTORIAL_NEXT, RENDER_LAYER::TUTORIAL_BUTTON);
+
+	Entity skip_btn = createSprite(renderer, pos, skip_size,
+		TEXTURE_ASSET_ID::TUTORIAL_SKIP, RENDER_LAYER::TUTORIAL_BUTTON);
+
+	TutorialUI ui = {panel, next_btn, skip_btn};
+
+	positionTutorialUI(ui, pos);
+
+    return {panel, next_btn, skip_btn};
+}
+
+/* Helper function to calculate tutorial UI position */
+void positionTutorialUI(const TutorialUI &ui, vec2 panel_pos)
+{
+	Motion& panel_motion = registry.motions.get(ui.panel);
+	Motion& next_motion = registry.motions.get(ui.next_btn);
+	Motion& skip_motion = registry.motions.get(ui.skip_btn);
+
+	panel_motion.position = panel_pos;
+	
+	float padX = 80.f / TUTORIAL_RATIO;
+    float padBottom = 76.f / TUTORIAL_RATIO;
+    float left = panel_pos.x - panel_motion.scale.x * 0.5f;
+    float right = panel_pos.x + panel_motion.scale.x * 0.5f;
+    float bottom = panel_pos.y + panel_motion.scale.y * 0.5f;
+
+	vec2 next_position = {
+		right - padX - next_motion.scale.x * 0.5f,
+		bottom - padBottom - next_motion.scale.y * 0.5f
+	};
+
+	vec2 skip_position = {
+		left + padX + skip_motion.scale.x * 0.5f,
+		bottom - padBottom - skip_motion.scale.y * 0.5f
+	};
+
+	next_motion.position = next_position;
+	skip_motion.position = skip_position;
+}
