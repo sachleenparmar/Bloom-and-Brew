@@ -148,6 +148,9 @@ void FlowerSystem::produceSeed(Entity entity, int cycle)
 	vec2 position = registry.motions.get(entity).position + vec2(direction * ground_tile_size / 3.f, -ground_tile_size / 3.f);
 	Entity seed = createSeedBag(renderer, position);
 
+	SeedBag& seed_bag = registry.seedBags.get(seed);
+	seed_bag.source_flower = entity;
+
 	Motion& seed_motion = registry.motions.get(seed);
 	vec2 half_size = glm::abs(seed_motion.scale) / 2.f;
 	seed_motion.position = glm::clamp(seed_motion.position, half_size, world_bounds.max - half_size);

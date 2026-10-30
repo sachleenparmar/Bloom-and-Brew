@@ -138,6 +138,7 @@ private:
 	bool tutorial_open_inventory = false;
 	bool tutorial_seed_plant = false;
 	Entity tutorial_planted_seed{0};
+	bool tutorial_harvested = false;
 
 	void show_tutorial_ui();
 

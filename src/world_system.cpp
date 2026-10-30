@@ -513,7 +513,25 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 						complete_tutorial_step();
 					}
 				}
+				break;
 			}
+
+			case 7 : {
+				complete_tutorial_step();
+				break;
+			}
+
+			case 8 : {
+				if (tutorial_harvested){
+					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
+						" Harvested seed from mature plant " << std::endl;
+					complete_tutorial_step();
+				}
+
+				break;
+			}
+
+
 			
 			default :
 				break;
@@ -665,7 +683,7 @@ void WorldSystem::setup_tutorial_world()
     player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
 
 	// create a rock near player
-	int row = 22;
+	int row = 21;
     int column = 25;
     vec2 position = vec2(column, row) * ground_tile_size;
 
@@ -1001,7 +1019,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 							break;
 						case 4 :
 							tutorial_seed_plant = false;
-						case 6 :
+						case 8 :
+							tutorial_harvested = false;
 							
 						default :
 							break;
@@ -1204,12 +1223,21 @@ bool WorldSystem::pickUpObject()
 		{
 			if (physics_system->isWithinInteractionRange(player, seed))
 			{
+				SeedBag& seed_bag = registry.seedBags.get(seed);
+
 				// Add the seed to the matching seed in the inventory
 				for (InventorySlot &slot : ring.slots)
 				{
 					if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
 					{
-						slot.count += registry.seedBags.get(seed).amount;
+						slot.count += registry.seedBags.get(seed).amount;	
+
+						// Check the player harvesting successfully in tutorial
+						if (seed_bag.source_flower == tutorial_planted_seed && tutorial.current_step_index() == 8
+							&& tutorial.is_practicing()){
+							tutorial_harvested = true;
+						}
+
 						registry.remove_all_components_of(seed);
 						is_aiming = false;
 						return true;
