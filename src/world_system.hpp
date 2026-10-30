@@ -49,6 +49,8 @@ public:
 
     void complete_tutorial_step();
 
+    
+
     // Check for collisions
 	void handle_collisions();
 
@@ -99,6 +101,7 @@ private:
 
 	// Tutorial World Setup
 	void setup_tutorial_world();
+	void spawn_tutorial_crafting_table();
 
     // rain stuff
 	void update_rain();
@@ -139,6 +142,7 @@ private:
 	bool tutorial_seed_plant = false;
 	Entity tutorial_planted_seed{0};
 	bool tutorial_harvested = false;
+	bool tutorial_crafted = false;
 
 	void show_tutorial_ui();
 

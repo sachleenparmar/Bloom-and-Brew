@@ -517,7 +517,15 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			}
 
 			case 7 : {
-				complete_tutorial_step();
+				if (registry.flowers.has(tutorial_planted_seed)){
+					Flower& flower = registry.flowers.get(tutorial_planted_seed);
+					if (tutorial_seed_plant && flower.stage == GrowthStage::MATURE){
+						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
+							" Growing a flower to mature " << std::endl;
+						complete_tutorial_step();
+					}
+				}
+
 				break;
 			}
 
@@ -531,7 +539,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 				break;
 			}
 
-
+			case 9 : {
+				if (tutorial_crafted && !crafting_open){
+					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
+						" Crafted a potion  " << std::endl;
+					complete_tutorial_step();
+				}
+				break;
+			}
 			
 			default :
 				break;
@@ -550,11 +565,83 @@ void WorldSystem::complete_tutorial_step()
     	show_tutorial_ui();
 
 		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" <<  std::endl;
+
+		if (tutorial.current_step_index() == 9) {
+			spawn_tutorial_crafting_table();
+		}
 	} else {
 		world_mode = WorldMode::GAME;
 		restart_game();
 		return;
 	}
+}
+
+void WorldSystem::spawn_tutorial_crafting_table(){
+	const vec2 player_pos = registry.motions.get(player).position;
+    const vec2 preferred_pos = player_pos + vec2(-5.f * ground_tile_size, 0.f);
+    const vec2 table_half_size = vec2(100.f, 96.f) * 0.5f;
+
+    auto can_place = [&](vec2 position) {
+        // Keep the entire table inside the map.
+        if (position.x - table_half_size.x < world_bounds.min.x ||
+            position.y - table_half_size.y < world_bounds.min.y ||
+            position.x + table_half_size.x > world_bounds.max.x ||
+            position.y + table_half_size.y > world_bounds.max.y) {
+            return false;
+        }
+
+        auto overlaps = [&](Entity entity) {
+            const Motion& motion = registry.motions.get(entity);
+            const vec2 distance = glm::abs(position - motion.position);
+            const vec2 min_distance = table_half_size + glm::abs(motion.scale) * 0.5f + vec2(4.f);
+
+            return distance.x < min_distance.x &&
+                   distance.y < min_distance.y;
+        };
+
+        if (overlaps(player)) return false;
+
+        for (Entity rock : registry.rocks.entities) {
+            if (overlaps(rock)) return false;
+        }
+        for (Entity flower : registry.flowers.entities) {
+            if (overlaps(flower)) return false;
+        }
+        for (Entity seed : registry.seedBags.entities) {
+            if (overlaps(seed)) return false;
+        }
+        for (Entity table : registry.craftingTables.entities) {
+            if (overlaps(table)) return false;
+        }
+
+        return true;
+    };
+
+    bool found = false;
+    vec2 best_position = preferred_pos;
+    float best_distance = 0.f;
+
+    for (int row = 0; row < garden_rows; ++row) {
+        for (int col = 0; col < garden_columns; ++col) {
+            const vec2 candidate = world_bounds.min
+                + vec2(col + 0.5f, row + 0.5f) * ground_tile_size;
+
+            if (!can_place(candidate)) continue;
+
+            const float distance = glm::distance(candidate, preferred_pos);
+            if (!found || distance < best_distance) {
+                found = true;
+                best_distance = distance;
+                best_position = candidate;
+            }
+        }
+    }
+
+    if (found) {
+        createCraftingTable(renderer, best_position);
+    } else {
+        std::cout << "[Tutorial] No space for crafting table" << std::endl;
+    }
 }
 
 // Reset the world state to its initial state
@@ -1021,6 +1108,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 							tutorial_seed_plant = false;
 						case 8 :
 							tutorial_harvested = false;
+						case 9 :
+							tutorial_crafted = false;
 							
 						default :
 							break;
@@ -1057,6 +1146,30 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 		}
 
+		return;
+	}
+
+	// while the crafting menu is open, clicks only go to its buttons
+	if (crafting_open)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+		{
+			vec2 click = renderer->screenToWorld(mouse_pos);
+			int clicked = -1;
+			for (Entity b : registry.craftingButtons.entities)
+			{
+				const Motion &m = registry.motions.get(b);
+				vec2 half = m.scale / 2.f;
+				if (abs(click.x - m.position.x) <= half.x && abs(click.y - m.position.y) <= half.y)
+				{
+					clicked = registry.craftingButtons.get(b).recipe;
+					break;
+				}
+			}
+			// craft after the loop, since crafting rebuilds the buttons
+			if (clicked != -1)
+				craft(clicked);
+		}
 		return;
 	}
 
@@ -1554,6 +1667,11 @@ void WorldSystem::craft(int recipe)
 	potions.count += 1;
 	printf("Crafted %s. Seeds left: %d, potions: %d\n",
 		   get_item_def(potions.type).name, seeds.count, potions.count);
+
+	if (tutorial.is_practicing() && tutorial.current_step_index() == 9) {
+		tutorial_crafted = true;
+	}
+
 	rebuild_crafting_menu();
 }
 

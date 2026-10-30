@@ -83,6 +83,7 @@ class RenderSystem
 		textures_path("tutorials/tutorial_potion_throwing.png"),
 		textures_path("tutorials/tutorial_growth_stage.png"),
 		textures_path("tutorials/tutorial_harvesting.png"),
+		textures_path("tutorials/tutorial_crafting_potion.png"),
 	};
 
 	std::array<GLuint, effect_count> effects;
