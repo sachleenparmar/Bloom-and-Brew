@@ -11,11 +11,12 @@
 #include FT_FREETYPE_H
 
 // font character structure
-struct Character {
-	unsigned int TextureID;  // ID handle of the glyph texture
-	glm::ivec2   Size;       // Size of glyph
-	glm::ivec2   Bearing;    // Offset from baseline to left/top of glyph
-	unsigned int Advance;    // Offset to advance to next glyph
+struct Character
+{
+	unsigned int TextureID; // ID handle of the glyph texture
+	glm::ivec2 Size;		// Size of glyph
+	glm::ivec2 Bearing;		// Offset from baseline to left/top of glyph
+	unsigned int Advance;	// Offset to advance to next glyph
 	char character;
 };
 
@@ -97,8 +98,8 @@ public:
 
 	void initializeGlEffects();
 
-	bool fontInit(const std::string& font_filename, unsigned int font_default_size);
-	void renderText(const std::string& text, float x, float y, float scale, const glm::vec3& color);
+	bool fontInit(const std::string &font_filename, unsigned int font_default_size);
+	void renderText(const std::string &text, float x, float y, float scale, const glm::vec3 &color);
 
 	void initializeGlMeshes();
 	Mesh &getMesh(GEOMETRY_BUFFER_ID id) { return meshes[(int)id]; };
@@ -119,12 +120,14 @@ public:
 
 	vec2 screenToWorld(vec2 screen_position) const;
 
+	vec2 getCameraPosition() const { return camera_position; }
+
 	bool show_fps = false;
 
 private:
 	// Internal drawing functions for each entity type
-	void drawTexturedMesh(Entity entity, const RenderRequest& render_request,
-                      Motion& motion, const mat3& projection);
+	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
+						  Motion &motion, const mat3 &projection);
 	void drawToScreen();
 
 	// Window handle
@@ -136,9 +139,9 @@ private:
 	GLuint m_font_VAO;
 	GLuint m_font_VBO;
 	GLuint default_vao;
-	
+
 	double fps_last_time = 0.0;
-	int fps_frame_count = 0;  
+	int fps_frame_count = 0;
 	int fps_display = 0;
 
 	// Screen texture handles
