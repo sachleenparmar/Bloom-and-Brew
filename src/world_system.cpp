@@ -448,6 +448,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 				break;
 			}
+				
 			case 1 : {
 				// Check player pick up the rock
 				if (!tutorial_rock_picked_up && is_holding_object &&
@@ -463,6 +464,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 				}
 				break;
 			}
+			
 			case 2 : {
 				// Check player pick up seed
 				if (ring.slots[0].count > tutorial_initial_seed_count){
@@ -472,10 +474,51 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 				}
 				break;
 			}
+			
+			case 3 : {
+				// Check player open inventory and select blue seed
+				if (tutorial_open_inventory && !ring.open && 
+					is_holding_object && registry.seedBags.has(held_object)){
+					RenderRequest seed = registry.renderRequests.get(held_object);
+					if (seed.used_texture == TEXTURE_ASSET_ID::SEED_BAG_BLUE){
+						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
+							" Select seed from inventory complete " << std::endl;
+						complete_tutorial_step();
+					}
+				}
+				break;
+			}
+				
+			case 4 : {
+				// Check player plant a seed
+				if (tutorial_seed_plant){
+					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
+						" Plant a seed complete " << std::endl;
+					complete_tutorial_step();
+				}
+				break;
+			}
+
+			case 5 : {
+				complete_tutorial_step();
+				break;
+			}
+
+			case 6 : {
+				if (registry.flowers.has(tutorial_planted_seed)){
+					Flower& flower = registry.flowers.get(tutorial_planted_seed);
+					if (tutorial_seed_plant && flower.stage == GrowthStage::BUD){
+						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
+							" Growing a flower with potion " << std::endl;
+						complete_tutorial_step();
+					}
+				}
+			}
+			
 			default :
 				break;
 		}
-
+	}
 
 	return true;
 }
@@ -487,6 +530,8 @@ void WorldSystem::complete_tutorial_step()
 	if (tutorial.is_active()){
 		tutorial.show_instruction();
     	show_tutorial_ui();
+
+		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" <<  std::endl;
 	} else {
 		world_mode = WorldMode::GAME;
 		restart_game();
@@ -517,6 +562,7 @@ void WorldSystem::restart_game()
 	is_in_garden = false;
 	has_valid_throwing_target = false;
 	ring = RingState();	   // reset the ring and inventory counts to their starting values
+	tutorial_planted_seed = Entity{0};
 
 	if (world_mode == WorldMode::TUTORIAL){
 		setup_tutorial_world();
@@ -531,7 +577,7 @@ void WorldSystem::restart_game()
 		tutorial_skip_btn = tuto_ui.skip_btn;
 		
 		tutorial.start();
-		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << std::endl;
+		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" <<  std::endl;
 	} else {
 		setup_game_world();
 	}
@@ -564,6 +610,19 @@ void WorldSystem::setup_game_world()
     /* Set up the map and entities for game world */
     createGarden();
 
+    // create a new Player
+    player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
+
+    int row = 20;
+    int column = 22;
+    vec2 position = vec2(column, row) * ground_tile_size;
+
+    // createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
+    // createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
+    // createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
+    // createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
+    createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
+
 	/* Initaite map with random rock position */
 	int rock_num = 16;
 	int seed_num = 12;
@@ -591,37 +650,6 @@ void WorldSystem::setup_game_world()
 		}
 		createRock(renderer, pos);
 	}
-
-    // create a new Player
-    player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
-
-    int row = 20;
-    int column = 22;
-    vec2 position = vec2(column, row) * ground_tile_size;
-
-    // createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
-    // createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
-    // createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-    // createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
-    createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
-
-    /* Initaite map with random rock position*/
-    int rock_num = 8;
-    int seed_num = 5;
-    for (int i = 0; i < rock_num; i++)
-    {
-        int row = 1 + rand() % (garden_rows - 2);
-        int column = 1 + rand() % (garden_columns - 2);
-        vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
-
-        if (seed_num > 0)
-        {
-            Entity e = createSeedBag(renderer, pos);
-            registry.renderRequests.get(e).layer = RENDER_LAYER::WORLD;
-            seed_num--;
-        }
-        createRock(renderer, pos);
-    }
 
     /* AI */
     createPlantEater(renderer, {10.f, 10.f});
@@ -960,14 +988,25 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 					// Store player's start position
 					tutorial_practice_start_position = registry.motions.get(player).position;
-					
-					if(tutorial.current_step_index() == 1){
-						tutorial_rock_picked_up = false;
+
+					switch(tutorial.current_step_index()){
+						case 1 :
+							tutorial_rock_picked_up = false;
+							break;
+						case 2 :
+							tutorial_initial_seed_count = ring.slots[0].count;
+							break;
+						case 3 :
+							tutorial_open_inventory = false;
+							break;
+						case 4 :
+							tutorial_seed_plant = false;
+						case 6 :
+							
+						default :
+							break;
 					}
 					
-					if(tutorial.current_step_index() == 2){
-						tutorial_initial_seed_count = ring.slots[0].count;
-					}
 
 					tutorial.begin_practice();
 					std::cout << "[Tutorial] Practice step " << tutorial.current_step_index() + 1 << std::endl;
@@ -1076,6 +1115,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		potion.target_soil = throwing_target_soil;
 		potion_system->launchPotion(throwing_potion, mouse_aiming_pos);
 		is_holding_object = false;
+
+		Potion& potion = registry.potions.get(throwing_potion);
 
 		use_held_item();
 	}
@@ -1382,7 +1423,13 @@ void WorldSystem::plantSeed(vec2 position)
 	{
 		return;
 	}
+
 	consumeHeldSeed(position);
+
+	if (tutorial.is_practicing() && tutorial.current_step_index() == 4
+		&& !tutorial_seed_plant){
+		tutorial_seed_plant = true;
+	}
 }
 
 void WorldSystem::consumeHeldSeed(vec2 position)
@@ -1411,7 +1458,10 @@ void WorldSystem::consumeHeldSeed(vec2 position)
 
 	use_held_item();
 
-	createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
+	Entity flower = createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
+	if (tutorial.is_practicing() && tutorial.current_step_index() == 4 && !tutorial_seed_plant){
+		tutorial_planted_seed = flower;
+	}
 
 	if (holding_usable(true))
 	{
@@ -1562,6 +1612,10 @@ void WorldSystem::open_ring()
 			spawn_ring_dot(player_pos, pip_offset, 5.f);
 		}
 	}
+
+	if (tutorial.is_practicing() && !tutorial_open_inventory){
+		tutorial_open_inventory = true;
+	}
 }
 
 // helper to make player be able to hold nothing in their hands
@@ -1680,6 +1734,7 @@ void WorldSystem::hide_tutorial_ui()
 
 void WorldSystem::show_tutorial_ui()
 {
+
 	vec2 position = registry.motions.get(player).position
     + vec2(-350.f, -200.f);
 
