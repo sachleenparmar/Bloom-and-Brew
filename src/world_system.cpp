@@ -411,11 +411,33 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 				if (distance > 2 * ground_tile_size){
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 						" Movement complete" << std::endl;
-					tutorial.next();
-					tutorial.show_instruction();
-					show_tutorial_ui();
-				}
+                    complete_tutorial_step();
+                }
 
+				break;
+			}
+			case 1 : {
+				// Check player pick up the rock
+				if (!tutorial_rock_picked_up && is_holding_object &&
+					registry.rocks.has(held_object)) {
+					std::cout << "[Tutorial] Rock picked up" << std::endl;
+					tutorial_rock_picked_up = true;
+				}
+				else if (tutorial_rock_picked_up && !is_holding_object) {
+					tutorial_rock_picked_up = false;
+					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
+						" Rock pick up and put down complete" << std::endl;
+					complete_tutorial_step();
+				}
+				break;
+			}
+			case 2 : {
+				// Check player pick up seed
+				if (ring.slots[0].count > tutorial_initial_seed_count){
+					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
+						" Pick up seed complete" << std::endl;
+					complete_tutorial_step();
+				}
 				break;
 			}
 			default :
@@ -424,6 +446,20 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	}
 
 	return true;
+}
+
+void WorldSystem::complete_tutorial_step()
+{
+    tutorial.next();
+
+	if (tutorial.is_active()){
+		tutorial.show_instruction();
+    	show_tutorial_ui();
+	} else {
+		world_mode = WorldMode::GAME;
+		restart_game();
+		return;
+	}
 }
 
 // Reset the world state to its initial state
@@ -532,7 +568,11 @@ void WorldSystem::setup_tutorial_world()
     int column = 25;
     vec2 position = vec2(column, row) * ground_tile_size;
 
+	// hide seedbag underneath a rock
+	Entity seedBag = createSeedBag(renderer, position);
+	registry.renderRequests.get(seedBag).layer = RENDER_LAYER::WORLD;
 	createRock(renderer, position);
+	
 }
 
 // One drop at a random x, with random speed and length so the rain looks natural
@@ -833,7 +873,15 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 					// Store player's start position
 					tutorial_practice_start_position = registry.motions.get(player).position;
-				
+					
+					if(tutorial.current_step_index() == 1){
+						tutorial_rock_picked_up = false;
+					}
+					
+					if(tutorial.current_step_index() == 2){
+						tutorial_initial_seed_count = ring.slots[0].count;
+					}
+
 					tutorial.begin_practice();
 					std::cout << "[Tutorial] Practice step " << tutorial.current_step_index() + 1 << std::endl;
 					// registry.renderRequests.get(tutorial_panel).used_texture = tutorial.current_texture();

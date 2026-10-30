@@ -32,7 +32,7 @@ class TutorialSystem{
         const std::array<TEXTURE_ASSET_ID, 12> tutorial_textures = {
             TEXTURE_ASSET_ID::TUTORIAL_MOVE,
             TEXTURE_ASSET_ID::TUTORIAL_ROCK,
-            TEXTURE_ASSET_ID::TUTORIAL_MOVE,
+            TEXTURE_ASSET_ID::TUTORIAL_SEED_REVEAL,
             TEXTURE_ASSET_ID::TUTORIAL_MOVE,
             TEXTURE_ASSET_ID::TUTORIAL_MOVE,
             TEXTURE_ASSET_ID::TUTORIAL_MOVE,

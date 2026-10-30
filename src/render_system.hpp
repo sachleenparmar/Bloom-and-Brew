@@ -63,6 +63,7 @@ class RenderSystem
 		textures_path("tutorials/tutorial_btn_skip.png"),
 		textures_path("tutorials/tutorial_move.png"),
 		textures_path("tutorials/tutorial_rock.png"),
+		textures_path("tutorials/tutorial_seed_reveal.png"),
 	};
 
 	std::array<GLuint, effect_count> effects;

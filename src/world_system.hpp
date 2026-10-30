@@ -41,9 +41,11 @@ public:
 	~WorldSystem();
 
 	// Steps the game ahead by ms milliseconds
-	bool step(float elapsed_ms);
+    bool step(float elapsed_ms);
 
-	// Check for collisions
+    void complete_tutorial_step();
+
+    // Check for collisions
 	void handle_collisions();
 
 	// Should the game be over ?
@@ -127,6 +129,8 @@ private:
 	Entity tutorial_skip_btn;
 	WorldMode world_mode = WorldMode::TUTORIAL;
 	vec2 tutorial_practice_start_position = {0.f, 0.f};
+	bool tutorial_rock_picked_up = false;
+	int tutorial_initial_seed_count = 0;
 
 	void show_tutorial_ui();
 
