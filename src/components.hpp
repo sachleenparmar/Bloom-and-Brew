@@ -7,7 +7,13 @@
 // Player component
 struct Player
 {
+	int facing = 4;//going to use for sprite directions, 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW 
+	int anim_frame = 0; //is 0,1 or 2
+	float anim_timer_ms = 0;
+	int anim_index = 0;
 };
+const int PLAYER_SHEET_FRAMES = 8;
+const int PLAYER_SHEET_ROWS = 3;
 
 // anything that is deadly to the player
 struct Deadly
@@ -57,7 +63,7 @@ struct PlantEater
 	EaterState state = EaterState::SPAWNING;
 	float timer_ms = 0.f;
 	// drives
-	float hunger = 0.5f, fear = 0.f, satiation = 0.f;
+	float hunger = 0.5f, fear = 0.f;
 	// target
 	unsigned int plant_id = 0;
 	ivec2 target_tile = {-1, -1};

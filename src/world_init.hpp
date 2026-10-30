@@ -23,7 +23,7 @@ const float PLANT_EATER_BB_HEIGHT = 48.0f;
 const float PLANT_EATER_BB_WIDTH = 48.0f;
 const float OBSTACLE_CREATOR_BB_WIDTH = 72.0f;
 const float OBSTACLE_CREATOR_BB_HEIGHT = 72.0f;
-const int NUM_RECIPES = 3;      // for now
+const int NUM_RECIPES = 4;      // for now
 const int SEEDS_PER_POTION = 3; // for now, playtest this
 
 // the player
@@ -74,7 +74,8 @@ struct Recipe
 const Recipe RECIPES[NUM_RECIPES] = {
     {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}},
     {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_RED, TEXTURE_ASSET_ID::POTION_RED, {1.f, 1.f, 1.f}},
-    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}}};
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}},
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_WHITE, TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}}};
 
 Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES]);
 

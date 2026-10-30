@@ -11,9 +11,9 @@
 #include <iostream>
 
 const size_t MAX_RAIN_DROPS = 250;
-const float RING_RADIUS = 70.f;
+const float RING_RADIUS = 140.f;
 const float RING_DEADZONE = 20.f;
-const vec2 RING_OFFSET = {100.f, 0.f};
+const vec2 RING_OFFSET = {0.f, 0.f};
 const vec2 RING_ICON_SIZE = {36.f, 42.f};
 const int MAX_PIPS = 10;
 const int POTION_PREVIEW_DOT_COUNT = 15;
@@ -203,6 +203,19 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 		// can't move if crafting table is open
 		registry.motions.get(player).velocity = crafting_open ? vec2(0.f) : dir * PLAYER_SPEED;
+
+		//face walk directoin
+		static const int DIR_TO_FACING[9] = {
+		7, 0, 1,   // NW, N, NE
+		6, -1, 2,  // W, (none), E
+		5, 4, 3    // SW, S, SE
+		};
+		if (!is_aiming){
+			int f = DIR_TO_FACING[((int)dir.y + 1) * 3 + ((int)dir.x + 1)];
+   			if (f >= 0) registry.players.get(player).facing = f;
+		}
+		
+		
 	}
 
 	//
@@ -367,11 +380,15 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			registry.colors.insert(throwing_potion, def.tint);
 
 		registry.motions.get(throwing_potion).position =
-			registry.motions.get(player).position;
+			registry.motions.get(player).position + vec2(0,-45);//redundant 
 	}
 
 	if (is_aiming)
 	{
+		int facing = get_facing_direction(last_mouse_pos);
+		if (facing >= 0)
+		registry.players.get(player).facing = facing;
+
 		resolve_throw_target();
 
 		if (has_valid_throwing_target)
@@ -400,8 +417,23 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		}
 	}
 
-	/* Tutorial Practice Check */
+	/* Player Animation */
+	Player &p = registry.players.get(player);
+	bool moving = registry.motions.get(player).velocity != vec2(0,0);
+	if (moving) {
+		p.anim_timer_ms += elapsed_ms_since_last_update;
+		//animation pattern
+		const int anim_pattern[] = {0, 1, 2, 1};
+	if (p.anim_timer_ms > 200.f) {
+		p.anim_timer_ms = 0.f;
+		p.anim_index = (p.anim_index + 1) % 4;//4 frames of
+		p.anim_frame = anim_pattern[p.anim_index];
+	}
+	} else {
+		p.anim_frame = 1;  // or whichever row is your idle pose
+	}
 
+	/* Tutorial Practice Check */
 	if (tutorial.is_practicing()){
 		switch(tutorial.current_step_index()){
 			case 0 : {
@@ -443,7 +475,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			default :
 				break;
 		}
-	}
+
 
 	return true;
 }
@@ -504,6 +536,19 @@ void WorldSystem::restart_game()
 		setup_game_world();
 	}
 
+		/* Put each soil tile into lookup map*/
+	grass_tile_lookup.clear();
+	grass_tile_lookup.reserve(registry.grassTiles.components.size());
+
+	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1;
+		 i >= 0; --i)
+	{
+		const GrassTile &tile = registry.grassTiles.components[i];
+		const int key = tile.row * garden_columns + tile.column;
+
+		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
+	}
+
     /* M1 : Create a potion for testing potion trajectory calculation */
     throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 
@@ -519,6 +564,34 @@ void WorldSystem::setup_game_world()
     /* Set up the map and entities for game world */
     createGarden();
 
+	/* Initaite map with random rock position */
+	int rock_num = 16;
+	int seed_num = 12;
+	for (int i = 0; i < rock_num; i++)
+	{
+		int row = 1 + rand() % (garden_rows - 2);
+		int column = 1 + rand() % (garden_columns - 2);
+		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+		if (i < seed_num)
+		{
+			Entity seed = createSeedBag(renderer, pos);
+			RenderRequest& request = registry.renderRequests.get(seed);
+			request.layer = RENDER_LAYER::WORLD;
+
+			if (i < 3) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+			} else if (i < 6) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
+			} else if (i < 9) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
+			} else {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
+			}
+		}
+		createRock(renderer, pos);
+	}
+
     // create a new Player
     player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
 
@@ -526,10 +599,10 @@ void WorldSystem::setup_game_world()
     int column = 22;
     vec2 position = vec2(column, row) * ground_tile_size;
 
-    createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
-    createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
-    createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-    createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
+    // createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
+    // createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
+    // createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
+    // createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
     createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
 
     /* Initaite map with random rock position*/
@@ -643,25 +716,16 @@ bool WorldSystem::is_over() const
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
 {
-	// crafting menu: C near the table opens it, E or Esc closes it
+	// crafting menu: Esc closes it
 	if (crafting_open)
 	{
-		if ((action == GLFW_PRESS && key == GLFW_KEY_C) ||
-			(action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE))
+		if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
+		{
 			close_crafting();
+		}
 		return; // ignore every other key while the menu is open
 	}
-	if (action == GLFW_PRESS && key == GLFW_KEY_C && !is_holding_object)
-	{
-		for (Entity table : registry.craftingTables.entities)
-		{
-			if (physics_system->isWithinInteractionRange(player, table))
-			{
-				open_crafting();
-				return; // don't also run the pickup code
-			}
-		}
-	}
+
 	// commented out all of this code to change player movement as the current method causes the restart movement bug
 
 	// Motion &player_motion = registry.motions.get(player);
@@ -715,6 +779,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		glfwSetWindowShouldClose(window, GLFW_TRUE);
 	}
 
+	//f for fps
+	if (action == GLFW_RELEASE && key == GLFW_KEY_F)
+	{
+		renderer->show_fps = !renderer->show_fps;
+		printf("FPS counter %s\n", renderer->show_fps ? "on" : "off");
+	}
+
 	// Debugging
 	if (key == GLFW_KEY_T)
 	{
@@ -756,6 +827,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	{
 		close_ring();
 	}
+
+	if (action == GLFW_PRESS && key == GLFW_KEY_X && !ring.open)
+	{
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
+	}
 }
 
 void WorldSystem::on_mouse_move(vec2 mouse_position)
@@ -788,17 +865,27 @@ void WorldSystem::snap_to_soil_tile(const glm::vec2 &mouse_world_pos)
 		int col = static_cast<int>(local_x / ground_tile_size);
 		int row = static_cast<int>(local_y / ground_tile_size);
 
-		for (int i = (int)registry.grassTiles.components.size() - 1; i >= 0; --i)
+		const int key = row * garden_columns + col;
+		const auto it = grass_tile_lookup.find(key);
+
+		if (it != grass_tile_lookup.end())
 		{
-			GrassTile &tile = registry.grassTiles.components[i];
-			if (tile.column == col && tile.row == row)
-			{
-				throwing_target_soil = registry.grassTiles.entities[i];
-				has_valid_throwing_target = true;
-				mouse_aiming_pos = registry.motions.get(throwing_target_soil).position;
-				break;
-			}
+			throwing_target_soil = it->second;
+			has_valid_throwing_target = true;
+			mouse_aiming_pos = registry.motions.get(throwing_target_soil).position;
 		}
+
+		// for (int i = (int)registry.grassTiles.components.size() - 1; i >= 0; --i)
+		// {
+		// 	GrassTile &tile = registry.grassTiles.components[i];
+		// 	if (tile.column == col && tile.row == row)
+		// 	{
+		// 		throwing_target_soil = registry.grassTiles.entities[i];
+		// 		has_valid_throwing_target = true;
+		// 		mouse_aiming_pos = registry.motions.get(throwing_target_soil).position;
+		// 		break;
+		// 	}
+		// }
 
 		// mouse_aiming_pos.x = soil_origin.x + (col + 0.5f) * ground_tile_size;
 		// mouse_aiming_pos.y = soil_origin.y + (row + 0.5f) * ground_tile_size;
@@ -921,6 +1008,16 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 	if (!is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
+		// open the crafting menu if the player is close to a crafting table
+		for (Entity table : registry.craftingTables.entities)
+		{
+			if (physics_system->isWithinInteractionRange(player, table))
+			{
+				open_crafting();
+				return; // this click is used up, don't also shoo or pick something up
+			}
+		}
+
 		if (shooCreature())
 		{
 			return;
@@ -1081,8 +1178,8 @@ bool WorldSystem::pickUpObject()
 			return true;
 		}
 	}
-	
-	for (Entity flower: registry.flowers.entities)
+
+	for (Entity flower : registry.flowers.entities)
 	{
 		Motion &flower_motion = registry.motions.get(flower);
 		if (is_in_garden && flower_motion.position == mouse_aiming_pos && physics_system->isWithinInteractionRange(player, flower))
@@ -1194,19 +1291,43 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	else if (registry.flowers.has(held_object) || registry.seedBags.has(held_object))
 	{
 		// Flowers and seeds need an empty, plantable tile near the player.
-		for (Entity grass : registry.grassTiles.entities)
-		{
-			if (registry.motions.get(grass).position != position)
-			{
-				continue;
-			}
-			if (!registry.grassTiles.get(grass).plantable || !physics_system->isWithinInteractionRange(player, grass))
-			{
-				return;
-			}
+		const vec2 local = position - world_bounds.min;
 
-			break;
+		if (!(local.x >= 0 && local.x < garden_columns * ground_tile_size &&
+			  local.y >= 0 && local.y < garden_rows * ground_tile_size))
+		{
+			return;
 		}
+
+		const int col = static_cast<int>(local.x / ground_tile_size);
+		const int row = static_cast<int>(local.y / ground_tile_size);
+
+		const auto it = grass_tile_lookup.find(row * garden_columns + col);
+		if (it == grass_tile_lookup.end())
+		{
+			return;
+		}
+
+		const Entity grass = it->second;
+
+		if (!registry.grassTiles.get(grass).plantable ||
+			!physics_system->isWithinInteractionRange(player, grass))
+		{
+			return;
+		}
+		// for (Entity grass : registry.grassTiles.entities)
+		// {
+		// 	if (registry.motions.get(grass).position != position)
+		// 	{
+		// 		continue;
+		// 	}
+		// 	if (!registry.grassTiles.get(grass).plantable || !physics_system->isWithinInteractionRange(player, grass))
+		// 	{
+		// 		return;
+		// 	}
+
+		// 	break;
+		// }
 
 		for (Entity flower : registry.flowers.entities)
 		{
@@ -1291,7 +1412,6 @@ void WorldSystem::consumeHeldSeed(vec2 position)
 	use_held_item();
 
 	createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
-	
 
 	if (holding_usable(true))
 	{
@@ -1308,7 +1428,7 @@ void WorldSystem::update_Holding_Object_Position()
 {
 	if (is_holding_object)
 	{
-		registry.motions.get(held_object).position = registry.motions.get(player).position;
+		registry.motions.get(held_object).position = registry.motions.get(player).position + vec2(0,-35);
 	}
 }
 
@@ -1339,7 +1459,7 @@ void WorldSystem::rebuild_crafting_menu()
 	for (int i = 0; i < NUM_RECIPES; i++)
 		can_craft[i] = ring.slots[i].count >= SEEDS_PER_POTION; // seed slots are 0-3
 
-	createCraftingMenu(renderer, registry.motions.get(player).position, can_craft);
+	createCraftingMenu(renderer, renderer->getCameraPosition(), can_craft);
 }
 
 // turn 3 seeds into 1 potion of the matching type
@@ -1384,13 +1504,27 @@ int WorldSystem::get_ring_sector(vec2 mouse)
 	return (int)(angle / slice);
 }
 
+int WorldSystem::get_facing_direction(vec2 mouse)//adapted from get ring sector
+{
+	const float FACING_DEADZONE = 10.f;
+	vec2 d = renderer->screenToWorld(mouse) - registry.motions.get(player).position;
+	if (length(d) < FACING_DEADZONE)
+		return -1;
+
+	const float slice = 2.f * M_PI / 8.f;
+	float angle = atan2(d.y, d.x);	   // -pi..pi, y points down
+	angle += M_PI / 2.f + slice / 2.f; // direction 0 (north) centred at the top, going clockwise
+	angle = fmod(angle + 2.f * M_PI, 2.f * M_PI);
+	return (int)(angle / slice) % 8;
+}
+
 // what happens when the player opens the ring
 void WorldSystem::open_ring()
 {
 	if (ring.open)
 		return; // never build a second ring
 	ring.open = true;
-	ring.hovered = -1;
+	ring.hovered = NO_ITEM_EQUIPPED;
 	// cancel_throw();  // hook in once the potion throw state exists
 
 	vec2 player_pos = registry.motions.get(player).position;
@@ -1430,30 +1564,33 @@ void WorldSystem::open_ring()
 	}
 }
 
+// helper to make player be able to hold nothing in their hands
+void WorldSystem::empty_hands()
+{
+	if (is_holding_object && registry.seedBags.has(held_object))
+	{
+		registry.remove_all_components_of(held_object);
+		is_holding_object = false;
+	}
+	else if (is_holding_object && registry.potions.has(held_object))
+	{
+		registry.potions.get(held_object).is_visible = false;
+		is_holding_object = false;
+	}
+}
+
 // what happens when you close the ring
 void WorldSystem::close_ring()
 {
 	if (!ring.open)
 		return;
 
-	if (ring.hovered != -1)
+	if (ring.hovered != NO_ITEM_EQUIPPED)
 	{
 		ring.held = ring.hovered;
 		InventorySlot &slot = ring.slots[ring.held];
 
-		// Put away the old seed bag without consuming any.
-		if (is_holding_object && registry.seedBags.has(held_object))
-		{
-			// Remove holding seed bag and reset empty hand
-			registry.remove_all_components_of(held_object);
-			is_holding_object = false;
-		}
-		else if (is_holding_object && registry.potions.has(held_object))
-		{
-			// Hide the potion
-			registry.potions.get(held_object).is_visible = false;
-			is_holding_object = false;
-		}
+		empty_hands();
 
 		// Equip the selected seed bag if hands are free and have seeds remain.
 		if (!is_holding_object && holding_usable(true))
@@ -1488,6 +1625,10 @@ void WorldSystem::close_ring()
 // use one of the held item; seed planting / potion throwing will hook in here later
 void WorldSystem::use_held_item()
 {
+	if (ring.held == NO_ITEM_EQUIPPED)
+	{
+		return;
+	}
 	InventorySlot &slot = ring.slots[ring.held];
 	const char *name = get_item_def(slot.type).name;
 	if (slot.count <= 0)
@@ -1502,6 +1643,10 @@ void WorldSystem::use_held_item()
 // true if the ring's held item is the right kind (seed or potion) and has some left
 bool WorldSystem::holding_usable(bool want_seed)
 {
+	if (ring.held == NO_ITEM_EQUIPPED)
+	{
+		return false;
+	}
 	InventorySlot &slot = ring.slots[ring.held];
 	bool is_seed = slot.type <= ItemType::SEED_4; // seeds come first in the enum
 	return is_seed == want_seed && slot.count > 0;
