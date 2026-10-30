@@ -13,12 +13,12 @@
 namespace
 {
 	/* Navigation */
-	
+
 	constexpr float DIAG = 1.41421356f;
 	constexpr int DX[8] = {1, -1, 0, 0, 1, 1, -1, -1};
 	constexpr int DY[8] = {0, 0, 1, -1, 1, -1, 1, -1};
 
-	// Plant eater tuning 
+	// Plant eater tuning
 	constexpr float EATER_SPEED = 60.f; // px/s (player is 100)
 	constexpr float FLEE_SPEED = 120.f; // faster than the player
 	constexpr float EAT_TIME_MS = 3000.f;
@@ -29,16 +29,16 @@ namespace
 	const vec2 OFFMAP_POS = {600.f, -1000.f};
 
 	// Obstacle creator tuning
-	constexpr float CREATOR_SPEED = 25.f;       // px/s, slower than the eater
+	constexpr float CREATOR_SPEED = 25.f; // px/s, slower than the eater
 	constexpr float CREATOR_SLEEP_MS = 60000.f;
 	constexpr float DIG_TIME_MS = 2000.f;
 	constexpr float IDLE_MIN_MS = 1500.f;
 	constexpr float IDLE_MAX_MS = 4000.f;
-	constexpr float DIG_CHANCE = 0.25f;          // rolled each time an idle pause ends
-	constexpr int DIG_REACH_TILES = 2;          // rock lands within this many tiles of the creature
+	constexpr float DIG_CHANCE = 0.25f; // rolled each time an idle pause ends
+	constexpr int DIG_REACH_TILES = 2;	// rock lands within this many tiles of the creature
 	constexpr float WANDER_MAX_COST = 5.f;
 	constexpr size_t MAX_ROCKS = 60;
-	constexpr int PLAYER_CLEARANCE_TILES = 1;   // keep rocks this far from the player
+	constexpr int PLAYER_CLEARANCE_TILES = 1; // keep rocks this far from the player
 	// constexpr float FLOOD_UNBOUNDED = 1e9f;
 
 	std::mt19937 rng{std::random_device{}()};
@@ -62,7 +62,7 @@ namespace
 	bool boxes_overlap(vec2 ca, vec2 sa, vec2 cb, vec2 sb, float margin)
 	{
 		return std::abs(ca.x - cb.x) < (sa.x + sb.x) * 0.5f + margin &&
-			std::abs(ca.y - cb.y) < (sa.y + sb.y) * 0.5f + margin;
+			   std::abs(ca.y - cb.y) < (sa.y + sb.y) * 0.5f + margin;
 	}
 }
 
@@ -122,11 +122,11 @@ void AISystem::rebuild_nav()
 
 	nav_.cost.assign(w * h, 1.f); // TODO: unwalkable terrain later
 
-	// Block every tile overlapped by a solid rock's collider box.
-	for (Entity e : registry.rocks.entities)
+	// Block every tile overlapped by a solid rock and crafting table collider box.
+	auto block_tiles_under = [&](Entity e)
 	{
 		if (!registry.solids.has(e) || !registry.motions.has(e) || !registry.colliders.has(e))
-			continue;
+			return; // a held rock has no Solid and doesn't block
 		const Motion &m = registry.motions.get(e);
 		const Collider &c = registry.colliders.get(e);
 
@@ -138,7 +138,12 @@ void AISystem::rebuild_nav()
 		for (int ty = std::max(lo.y, 0); ty <= std::min(hi.y, h - 1); ty++)
 			for (int tx = std::max(lo.x, 0); tx <= std::min(hi.x, w - 1); tx++)
 				nav_.cost[ty * w + tx] = 0.f;
-	}
+	};
+
+	for (Entity e : registry.rocks.entities)
+		block_tiles_under(e);
+	for (Entity e : registry.craftingTables.entities)
+		block_tiles_under(e);
 
 	nav_dirty_ = false;
 }
@@ -306,7 +311,11 @@ std::vector<ivec2> AISystem::path_to(ivec2 t) const
 void AISystem::step(float elapsed_ms)
 {
 	static bool once = false;
-	if (!once) { printf("[ai] step running, eaters: %d\n", (int)registry.plantEaters.size()); once = true; }
+	if (!once)
+	{
+		printf("[ai] step running, eaters: %d\n", (int)registry.plantEaters.size());
+		once = true;
+	}
 
 	float dt = std::min(elapsed_ms, 100.f);
 
