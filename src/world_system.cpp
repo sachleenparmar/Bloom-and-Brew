@@ -466,14 +466,10 @@ void WorldSystem::restart_game()
 	int column = 22;
 	vec2 position = vec2(column, row) * ground_tile_size;
 
-	// createFlower(renderer, {250.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_BLUE);
-	// createFlower(renderer, {350.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_RED);
-	// createFlower(renderer, {450.f, 550.f}, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-
-	createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
-	createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
-	createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-	createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
+	// createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
+	// createFlower(renderer, position + vec2(5.5, 5.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
+	// createFlower(renderer, position + vec2(5.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
+	// createFlower(renderer, position + vec2(0.5, 5.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
 	createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
 
 	/* M1 : Create a potion for testing potion trajectory calculation */
@@ -493,19 +489,29 @@ void WorldSystem::restart_game()
 	// createPotion(renderer, {1050.f, 200.f}, TEXTURE_ASSET_ID::POTION_YELLOW);
 
 	/*Initaite map with random rock position*/
-	int rock_num = 8;
-	int seed_num = 5;
+	int rock_num = 16;
+	int seed_num = 12;
 	for (int i = 0; i < rock_num; i++)
 	{
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-		if (seed_num > 0)
+		if (i < seed_num)
 		{
-			Entity e = createSeedBag(renderer, pos);
-			registry.renderRequests.get(e).layer = RENDER_LAYER::WORLD;
-			seed_num--;
+			Entity seed = createSeedBag(renderer, pos);
+			RenderRequest& request = registry.renderRequests.get(seed);
+			request.layer = RENDER_LAYER::WORLD;
+
+			if (i < 3) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+			} else if (i < 6) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
+			} else if (i < 9) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
+			} else {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
+			}
 		}
 		createRock(renderer, pos);
 	}
