@@ -556,6 +556,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 				}
 				break;
 			}
+
+			case 11: {
+				complete_tutorial_step();
+				return true;
+			}
 			
 			default :
 				break;
@@ -1121,16 +1126,19 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 							break;
 						case 4 :
 							tutorial_seed_plant = false;
+							break;
 						case 8 :
 							tutorial_harvested = false;
+							break;
 						case 9 :
 							tutorial_crafted = false;
+							break;
 						case 10 : {
 							tutorial_shoo_eater = false;
 							tutorial_sleep_digger = false;
+							break;
 						}
 							
-
 						default :
 							break;
 					}
@@ -1939,6 +1947,14 @@ void WorldSystem::show_tutorial_ui()
         GEOMETRY_BUFFER_ID::SPRITE,
         RENDER_LAYER::TUTORIAL_BUTTON
     });
+
+	if (tutorial.current_step_index() == 11) {
+    registry.renderRequests.get(tutorial_next_btn).used_texture = TEXTURE_ASSET_ID::TUTORIAL_END_BTN;
+
+    if (registry.renderRequests.has(tutorial_skip_btn)) {
+        registry.renderRequests.remove(tutorial_skip_btn);
+    }
+}
 }
 
 bool WorldSystem::is_tutorial_active()

@@ -41,7 +41,7 @@ class TutorialSystem{
             TEXTURE_ASSET_ID::TUTORIAL_HARVESTING,
             TEXTURE_ASSET_ID::TUTORIAL_CRAFTING_POTION,
             TEXTURE_ASSET_ID::TUTORIAL_ENEMIES,
-            TEXTURE_ASSET_ID::TUTORIAL_MOVE,
+            TEXTURE_ASSET_ID::TUTORIAL_GOAL,
         };
 
         bool active = false;
