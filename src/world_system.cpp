@@ -830,8 +830,6 @@ void WorldSystem::setup_game_world()
 	createPlantEater(renderer, {6.f, 10.f});
 	createPlantEater(renderer, {5.f, 10.f});
 	createPlantEater(renderer, {4.f, 10.f});
-	createPlantEater(renderer, {3.f, 10.f});
-	createPlantEater(renderer, {2.f, 10.f});
     createObstacleCreator(renderer, {1000.f, 900.f});
 	createObstacleCreator(renderer, {100.f, 500.f});
 	createObstacleCreator(renderer, {400.f, 100.f});

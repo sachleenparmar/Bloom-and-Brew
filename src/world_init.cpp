@@ -24,7 +24,7 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos)
 	
 	anim.segments.push_back({
 		{1,0,1,2},
-		120.f,
+		140.f,
 		true
 	});
 
