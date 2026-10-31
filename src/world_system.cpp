@@ -1028,13 +1028,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		glfwSetWindowShouldClose(window, GLFW_TRUE);
 	}
 
-	// Debugging
-	// 	if (key == GLFW_KEY_D) {
-	// 		if (action == GLFW_RELEASE)
-	// 			debugging.in_debug_mode = false;
-	// 		else
-	// 			debugging.in_debug_mode = true;
-	// 	}
+	// Debugging for testing: give 10 each item type
+	if (key == GLFW_KEY_0) {
+		for(InventorySlot& slot: ring.slots) {
+			slot.count = 10;
+		}
+	}
 
 	// ring hotbar stuff
 	if (action == GLFW_PRESS && key == GLFW_KEY_Q)
