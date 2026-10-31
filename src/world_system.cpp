@@ -187,7 +187,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update)
 {
-	if (world_mode == WorldMode::GAME && !results_open)
+	if (world_mode == WorldMode::GAME && !results_open && !session_over)
 	{
 		time_left_ms -= elapsed_ms_since_last_update;
 		if (time_left_ms <= 0.f)
@@ -729,6 +729,7 @@ void WorldSystem::restart_game()
 	crafting_open = false; // don't automatically open the crafting ui
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
+	session_over = false;
 	renderer->results_lines.clear();
 	is_aiming = false;
 	is_in_garden = false;
@@ -1255,7 +1256,11 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				vec2 half = m.scale / 2.f;
 				if (abs(click.x - m.position.x) <= half.x && abs(click.y - m.position.y) <= half.y)
 				{
-					restart_game();
+					// continue playing
+					while (registry.craftingMenus.entities.size() > 0)
+						registry.remove_all_components_of(registry.craftingMenus.entities.back());
+					renderer->results_lines.clear();
+					results_open = false;
 					return;
 				}
 			}
@@ -1851,6 +1856,7 @@ void WorldSystem::open_results()
 	int score = flowers * elements;
 
 	results_open = true;
+	session_over = true;
 	createResultsMenu(renderer->getCameraPosition());
 	renderer->results_lines = {
 		"Score: " + std::to_string(score),
