@@ -25,6 +25,7 @@ const float OBSTACLE_CREATOR_BB_WIDTH = 72.0f;
 const float OBSTACLE_CREATOR_BB_HEIGHT = 72.0f;
 const int NUM_RECIPES = 4;      // for now
 const int SEEDS_PER_POTION = 3; // for now, playtest this
+const float SESSION_LENGTH_MS = 2.f * 5.f * 1000.f; // two minutes
 
 // the player
 Entity createPlayer(RenderSystem *renderer, vec2 pos);
@@ -39,6 +40,8 @@ Entity createRock(RenderSystem *renderer, vec2 pos);
 Entity createCraftingTable(RenderSystem *renderer, vec2 pos);
 
 Entity createCraftingMenu(vec2 center);
+
+Entity createResultsMenu(vec2 center);
 
 // the seed bag
 Entity createSeedBag(RenderSystem *renderer, vec2 pos);

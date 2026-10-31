@@ -169,6 +169,12 @@ private:
 
 	// crafting menu
 	bool crafting_open = false;
+
+	float time_left_ms = SESSION_LENGTH_MS;
+	bool results_open = false;
+	
+	void open_results();
+
 	void open_crafting();
 	void close_crafting();
 
