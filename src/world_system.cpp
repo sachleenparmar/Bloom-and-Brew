@@ -218,8 +218,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS)
 			dir.x += 1.f;
 
+
+		vec2 move = (dir != vec2(0.f)) ? glm::normalize(dir) : dir;
+
 		// can't move if crafting table is open
-		registry.motions.get(player).velocity = (crafting_open || results_open) ? vec2(0.f) : dir * PLAYER_SPEED;
+		registry.motions.get(player).velocity = (crafting_open || results_open) ? vec2(0.f) : move * PLAYER_SPEED;
 
 		//face walk directoin
 		static const int DIR_TO_FACING[9] = {
@@ -853,8 +856,12 @@ void WorldSystem::setup_game_world()
     createObstacleCreator(renderer, {1000.f, 900.f});
 	createObstacleCreator(renderer, {100.f, 500.f});
 	createObstacleCreator(renderer, {400.f, 100.f});
-	createObstacleCreator(renderer, {800.f, 100.f});
-	createObstacleCreator(renderer, {700.f, 850.f});
+	createObstacleCreator(renderer, {2000.f, 100.f});
+	createObstacleCreator(renderer, {700.f, 2000.f});
+	createObstacleCreator(renderer, {800.f, 1500.f});
+	createObstacleCreator(renderer, {1500.f, 850.f});
+	createObstacleCreator(renderer, {1500.f, 1500.f});
+	createObstacleCreator(renderer, {2000.f, 1800.f});
 }
 
 void WorldSystem::setup_tutorial_world()
