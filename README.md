@@ -346,7 +346,7 @@ The test plan document for milestone 1 is available here:
 ### FPS Counter
 
 - **Implementation:** Added an FPS counter that tracks the number of frames rendered by `draw()`. Using `glfwGetTime()`, the system measures the actual elapsed time between updates and calculates average FPS by dividing the number of rendered frames by the elapsed time in seconds. The counter updates approximately every half-second and displays the rounded FPS value using `renderText()` on every frame.
-- **Usage:** The FPS counter appears in the top-left corner of the screen and can be toggled on or off by pressing the **T** key.
+- **Usage:** The FPS counter appears in the top-left corner of the screen and can be toggled on or off by pressing the **F** key.
 
 ## Milestone Creative Features
 
@@ -411,6 +411,6 @@ The test plan document for milestone 1 is available here:
 
 ## Test Plan
 
-The test plan document for milestone 1 is available here:
+The test plan document for milestone 2 is available here:
 
 [View Test Plan](./doc/m2-test-plan.pdf)
