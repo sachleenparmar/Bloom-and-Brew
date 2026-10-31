@@ -87,6 +87,20 @@ class RenderSystem
 		textures_path("tutorials/tutorial_enemies.png"),
 		textures_path("tutorials/tutorial_goal.png"),
 		textures_path("tutorials/tutorial_btn_final.png"),
+
+		textures_path("tutorials/tutorial_goal_move.png"),
+		textures_path("tutorials/tutorial_goal_rock.png"),
+		textures_path("tutorials/tutorial_goal_seed_reveal.png"),
+		textures_path("tutorials/tutorial_goal_inventory.png"),
+		textures_path("tutorials/tutorial_goal_seed_plant.png"),
+		textures_path("tutorials/tutorial_goal_element_matching.png"),
+		textures_path("tutorials/tutorial_goal_potion_throwing.png"),
+		textures_path("tutorials/tutorial_goal_growth_stage.png"),
+		textures_path("tutorials/tutorial_goal_harvesting.png"),
+		textures_path("tutorials/tutorial_goal_crafting_potion.png"),
+		textures_path("tutorials/tutorial_goal_enemies.png"),
+		textures_path("tutorials/tutorial_goal_start.png"),
+
 		textures_path("mushroom.png")
 	};
 

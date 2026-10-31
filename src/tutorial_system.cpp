@@ -50,6 +50,11 @@ TEXTURE_ASSET_ID TutorialSystem::current_texture() const
     return tutorial_textures[current_step_index()];
 }
 
+TEXTURE_ASSET_ID TutorialSystem::current_goal_texture() const
+{
+    return tutorial_goal_textures[current_step_index()];
+}
+
 void TutorialSystem::begin_practice()
 {
     phase = TutorialPhase::PRACTICE;
