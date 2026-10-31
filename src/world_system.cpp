@@ -217,6 +217,26 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		
 		
 	}
+	
+	for (Entity e : registry.animations.entities)
+	{
+    	if (registry.players.has(e))
+        	continue;
+
+		Motion &motion = registry.motions.get(e);
+		Animation &anim = registry.animations.get(e);
+
+		vec2 dir = motion.velocity;
+
+		if (dir != vec2(0.f, 0.f))
+		{
+			if (abs(dir.x) > abs(dir.y))
+				anim.direction = dir.x > 0.f ? 1 : 3; // E / W
+			else
+				anim.direction = dir.y > 0.f ? 2 : 0; // S / N
+		}
+	}
+
 
 	//
 	if (ring.open)
@@ -331,10 +351,18 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	update_Holding_Object_Position();
 
 	update_rain();
+
+	Entity target;
+	bool has_target = find_click_target(target);
+
 	for (Entity e : registry.pulses.entities)
 	{
 		Pulse &p = registry.pulses.get(e);
 		Motion &m = registry.motions.get(e);
+
+		if (has_target && e == target)
+			p.active = true;
+
 		if (p.active)
 		{
 			p.counter_ms += elapsed_ms_since_last_update;
@@ -417,19 +445,17 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		}
 	}
 
-	Player &p = registry.players.get(player);
+	Animation &anim = registry.animations.get(player);
+
 	bool moving = registry.motions.get(player).velocity != vec2(0,0);
+
 	if (moving) {
-		p.anim_timer_ms += elapsed_ms_since_last_update;
-		//animation pattern
-		const int anim_pattern[] = {0, 1, 2, 1};
-	if (p.anim_timer_ms > 200.f) {
-		p.anim_timer_ms = 0.f;
-		p.anim_index = (p.anim_index + 1) % 4;//4 frames of
-		p.anim_frame = anim_pattern[p.anim_index];
-	}
+		anim.play = true;
 	} else {
-		p.anim_frame = 1;  // or whichever row is your idle pose
+		anim.play = false;
+		anim.row = 1; //row of idle pose
+		anim.frame_index = 0 ;//reset animation index
+		anim.timer_ms = 0.f;  
 	}
 
 	return true;
@@ -570,18 +596,7 @@ void WorldSystem::handle_collisions()
 	{
 		// The entity and its collider
 		Entity entity = collisionsRegistry.entities[i];
-		Entity entity_other = collisionsRegistry.components[i].other;
-
-		// for now, we are only interested in collisions that involve the salmon
-		if (registry.players.has(entity))
-		{
-			// Player& player = registry.players.get(entity);
-
-			if (registry.pulses.has(entity_other))
-			{
-				registry.pulses.get(entity_other).active = true;
-			}
-		}
+		Entity entity_other = collisionsRegistry.components[i].other;	
 	}
 
 	// Remove all collisions from this simulation step
@@ -926,11 +941,7 @@ bool WorldSystem::shooCreature()
 
 	for (Entity creature : registry.shooables.entities)
 	{
-		Motion &creature_motion = registry.motions.get(creature);
-		vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - creature_motion.position);
-		vec2 half_size = glm::abs(creature_motion.scale) / 2.f;
-		if (distance.x <= half_size.x && distance.y <= half_size.y)
-		{
+		if (is_mouse_over(creature)){
 			if (physics_system->isWithinInteractionRange(player, creature))
 			{
 				registry.shooables.get(creature).shooed = true;
@@ -970,14 +981,10 @@ bool WorldSystem::pickUpObject()
 	{
 		return false;
 	}
-
+	
 	for (Entity rock : registry.rocks.entities)
 	{
-		Motion &rock_motion = registry.motions.get(rock);
-		vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - rock_motion.position);
-		vec2 half_size = vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT) / 2.f;
-		if (is_in_garden && distance.x <= half_size.x && distance.y <= half_size.y)
-		{
+		if (is_in_garden && is_mouse_over(rock)){
 			if (physics_system->isWithinInteractionRange(player, rock))
 			{
 				holdObject(rock);
@@ -989,11 +996,7 @@ bool WorldSystem::pickUpObject()
 
 	for (Entity seed : registry.seedBags.entities)
 	{
-		Motion &seed_motion = registry.motions.get(seed);
-		vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - seed_motion.position);
-		vec2 half_size = glm::abs(seed_motion.scale) / 2.f;
-		if (distance.x <= half_size.x && distance.y <= half_size.y)
-		{
+		if (is_mouse_over(seed)){
 			if (physics_system->isWithinInteractionRange(player, seed))
 			{
 				// Add the seed to the matching seed in the inventory
@@ -1014,8 +1017,7 @@ bool WorldSystem::pickUpObject()
 
 	for (Entity flower : registry.flowers.entities)
 	{
-		Motion &flower_motion = registry.motions.get(flower);
-		if (is_in_garden && flower_motion.position == mouse_aiming_pos && physics_system->isWithinInteractionRange(player, flower))
+		if (is_mouse_over(flower) && physics_system->isWithinInteractionRange(player, flower))
 		{
 			holdObject(flower);
 			is_aiming = false;
@@ -1502,3 +1504,36 @@ Element WorldSystem::get_potion_element(ItemType type)
 	}
 	return Element::NEUTRAL;
 }
+
+bool WorldSystem::is_mouse_over(Entity e)
+{
+	const Motion &m = registry.motions.get(e);
+
+	if (registry.rocks.has(e))
+    {
+        vec2 d = glm::abs(renderer->screenToWorld(mouse_pos) - m.position);
+        return d.x <= ROCK_BB_WIDTH / 2.f && d.y <= ROCK_BB_HEIGHT / 2.f;
+    }
+
+   	if (registry.flowers.has(e))
+        return is_in_garden && m.position == mouse_aiming_pos;
+	
+    vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - m.position);
+    vec2 half_size = glm::abs(m.scale) / 2.f;
+    return distance.x <= half_size.x && distance.y <= half_size.y;
+}
+
+bool WorldSystem::find_click_target(Entity &out)
+{
+    // same order as the click handlers: creatures, rocks, seeds, flowers
+    for (Entity e : registry.shooables.entities)
+        if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
+    for (Entity e : registry.rocks.entities)
+        if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
+    for (Entity e : registry.seedBags.entities)
+        if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
+    for (Entity e : registry.flowers.entities)
+        if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
+    return false;
+}
+

@@ -511,6 +511,7 @@ bool AISystem::plant_valid(unsigned int plant_id) const
 // Plants it finishes eating are added to to_destroy and removed after the loop.
 void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 {
+	Animation &anim = registry.animations.get(e);
 	PlantEater &eater = registry.plantEaters.get(e);
 	Motion &motion = registry.motions.get(e);
 	Path &path = registry.paths.get(e);
@@ -567,6 +568,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 
 	// Short pause, then picks a plant by score. Leaves if it is full or nothing is worth eating.
 	case EaterState::EVALUATING:
+		anim.play = false;
 		motion.velocity = {0.f, 0.f};
 		eater.timer_ms -= dt;
 		if (eater.timer_ms > 0.f)
@@ -580,6 +582,8 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 
 	// Walks the path to the target. Re-evaluates if the plant disappears or a rock blocks the path.
 	case EaterState::MOVING:
+		anim.current_segment = 0; 
+   		anim.play = true;
 		if (!plant_valid(eater.plant_id) || !path_clear(path))
 		{
 			motion.velocity = {0.f, 0.f};
@@ -626,6 +630,8 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 
 	// Calmly walks to the exit, then retreats. Re-routes if a rock blocks the way.
 	case EaterState::LEAVING:
+		anim.current_segment = 0; 
+   		anim.play = true;
 		if (!path_clear(path))
 		{
 			start_leaving(motion, eater, path); // re-route; falls back to retreat if cut off
@@ -644,6 +650,8 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 
 	// Runs to the exit at FLEE_SPEED after being shooed. Re-routes if a rock blocks the way.
 	case EaterState::FLEEING:
+		anim.current_segment = 1; 
+   		anim.play = true;
 		if (!path_clear(path))
 		{
 			start_fleeing(motion, eater, path);
@@ -918,6 +926,7 @@ void AISystem::add_shoo_memory(ivec2 t)
 // -> IDLE (repeat). Being fed sends it to SLEEPING for CREATOR_SLEEP_MS, after which it wanders again.
 void AISystem::update_creator(Entity e, float dt)
 {
+	Animation &anim = registry.animations.get(e);
 	ObstacleCreator &creator = registry.obstacleCreators.get(e);
 	Motion &motion = registry.motions.get(e);
 	Path &path = registry.paths.get(e);
@@ -944,6 +953,7 @@ void AISystem::update_creator(Entity e, float dt)
 
 	// Stands still. When the pause ends it either digs (DIG_CHANCE) or wanders somewhere close.
 	case CreatorState::IDLE:
+		anim.play = false;
 		motion.velocity = {0.f, 0.f};
 		creator.timer_ms -= dt;
 		if (creator.timer_ms > 0.f)
@@ -961,6 +971,8 @@ void AISystem::update_creator(Entity e, float dt)
 
 	// Walks to a random nearby tile, then idles. Gives up and idles if a rock blocks the path.
 	case CreatorState::WANDERING:
+		anim.current_segment = 0; // Wandering anim
+   		anim.play = true;
 		if (!path_clear(path))
 		{
 			enter_idle(motion, creator); // a rock got in the way, pick again later
@@ -984,6 +996,8 @@ void AISystem::update_creator(Entity e, float dt)
 
 	// Sleeps after being fed, then wakes up and wanders.
 	case CreatorState::SLEEPING:
+		anim.current_segment = 1; // Wandering anim
+   		anim.play = true;
 		motion.velocity = {0.f, 0.f};
 		creator.timer_ms -= dt;
 		if (creator.timer_ms > 0.f)

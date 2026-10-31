@@ -8,9 +8,6 @@
 struct Player
 {
 	int facing = 4;//going to use for sprite directions, 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW 
-	int anim_frame = 0; //is 0,1 or 2
-	float anim_timer_ms = 0;
-	int anim_index = 0;
 };
 const int PLAYER_SHEET_FRAMES = 8;
 const int PLAYER_SHEET_ROWS = 3;
@@ -327,7 +324,8 @@ enum class TEXTURE_ASSET_ID
 	FLOWER_WHITE_BUD = FLOWER_YELLOW_BUD + 1,
 	FLOWER_WHITE = FLOWER_WHITE_BUD + 1,
 	CRAFTING_TABLE = FLOWER_WHITE + 1,
-	TEXTURE_COUNT = CRAFTING_TABLE + 1,
+	MUSHROOM = CRAFTING_TABLE + 1,
+	TEXTURE_COUNT = MUSHROOM + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -407,3 +405,39 @@ struct PreviewDot
 {
 	float time_fraction = 0;
 };
+
+struct AnimationSegment
+{
+    std::vector<int> frames;
+    float frame_duration_ms = 200.f;
+    bool loop = true;
+	int column_offset = 0;
+};
+
+struct Animation
+{
+	//spritesheet position
+    int row = 0;
+
+	//direction
+	int direction = 0;
+
+	//playback
+    float timer_ms = 0.f;
+    int frame_index = 0;
+
+	//spritesheet dimensions
+    int columns = 1;
+    int rows = 1;
+
+	//animations availavle
+    std::vector<AnimationSegment> segments;
+
+	//current animation
+	int current_segment = 0;
+
+	bool play = false;
+};
+
+struct Selectable {};
+

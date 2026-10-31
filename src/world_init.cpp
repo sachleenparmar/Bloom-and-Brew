@@ -17,6 +17,17 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos)
 	motion.velocity = {0.f, 0.f};
 	motion.scale = {PLAYER_BB_WIDTH, PLAYER_BB_HEIGHT};
 
+	// setting animation values
+	Animation &anim = registry.animations.emplace(entity);
+	anim.columns = PLAYER_SHEET_FRAMES;
+	anim.rows = PLAYER_SHEET_ROWS;
+	
+	anim.segments.push_back({
+		{1,0,1,2},
+		200.f,
+		true
+	});
+
 	// create an empty Player component for our character
 	registry.players.emplace(entity);
 	registry.renderRequests.insert(
@@ -87,6 +98,8 @@ Entity createSeedBag(RenderSystem *renderer, vec2 pos)
 {
 	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, RENDER_LAYER::OVERLAY);
 	registry.seedBags.emplace(entity);
+	registry.pulses.emplace(entity);
+	registry.pulses.get(entity).default_scale = {36.f, 42.f};
 	return entity;
 }
 
@@ -340,15 +353,56 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 	registry.plantEaters.emplace(e);
 	registry.paths.emplace(e);
 	registry.shooables.emplace(e);
+	Animation &anim = registry.animations.emplace(e);
+
+	anim.columns = 8;
+	anim.rows = 2;
+
+	// Walking: 3 frames, columns 0–3
+	anim.segments.push_back({
+		{0, 1},
+		200.f,
+		true,
+		0
+	});
+
+	// Sleeping: 2 frames, columns 4–7
+	anim.segments.push_back({
+		{0, 1},
+		400.f,
+		true,
+		4
+	});
 	return e;
 }
 
 Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
 {
 	// Placeholder art
-	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::SLIME, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM, RENDER_LAYER::WORLD);
 	registry.obstacleCreators.emplace(e);
 	registry.paths.emplace(e);
 	registry.feedables.emplace(e);
+	Animation &anim = registry.animations.emplace(e);
+
+	anim.columns = 8;
+	anim.rows = 3;
+
+	// Walking: 3 frames, columns 0–3
+	anim.segments.push_back({
+		{0, 1, 2},
+		200.f,
+		true,
+		0
+	});
+
+	// Sleeping: 2 frames, columns 4–7
+	anim.segments.push_back({
+		{0, 1},
+		400.f,
+		true,
+		4
+	});
+
 	return e;
 }

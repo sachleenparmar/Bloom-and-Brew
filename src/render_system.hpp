@@ -70,6 +70,7 @@ class RenderSystem
 		textures_path("White_Flower_Bud.png"),
 		textures_path("flower_white.png"),
 		textures_path("crafting.png"),
+		textures_path("mushroom.png")
 	};
 
 	std::array<GLuint, effect_count> effects;

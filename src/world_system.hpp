@@ -44,6 +44,10 @@ public:
 
 	// Should the game be over ?
 	bool is_over() const;
+	
+	bool is_mouse_over(Entity e);
+
+	bool find_click_target(Entity &out);
 
 private:
 	// Input callback functions

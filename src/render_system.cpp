@@ -72,11 +72,31 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		{
 			vec2 uv_scale = {1.f, 1.f};//default
 			vec2 uv_offset = {0.f, 0.f};
-			if (registry.players.has(entity))
+			if (registry.animations.has(entity))
 			{
-				const Player &p = registry.players.get(entity);
-				uv_scale  = vec2(1.f / PLAYER_SHEET_FRAMES, 1.f / PLAYER_SHEET_ROWS);
-    			uv_offset = vec2(p.facing * uv_scale.x, p.anim_frame * uv_scale.y);
+				const Animation &anim = registry.animations.get(entity);
+
+				uv_scale  = vec2(
+					1.f / anim.columns, //size of frame
+					1.f / anim.rows
+				);
+
+				int column = 0;
+
+				if (registry.players.has(entity))
+				{
+					column = registry.players.get(entity).facing;
+				}
+				else if (!anim.segments.empty())
+				{
+					const AnimationSegment &seg = anim.segments[anim.current_segment];
+					column = seg.column_offset + anim.direction;
+				}
+
+    			uv_offset = vec2(
+					column * uv_scale.x,
+					anim.row * uv_scale.y
+				);
 			}
 			glUniform2f(glGetUniformLocation(program, "uv_scale"), uv_scale.x, uv_scale.y);
 			glUniform2f(glGetUniformLocation(program, "uv_offset"), uv_offset.x, uv_offset.y);

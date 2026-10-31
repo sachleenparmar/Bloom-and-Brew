@@ -12,6 +12,7 @@
 #include "potion_system.hpp"
 #include "ai_system.hpp"
 #include "flower_system.hpp"
+#include "animation_system.hpp"
 
 using Clock = std::chrono::high_resolution_clock;
 
@@ -25,6 +26,7 @@ int main()
 	PhysicsSystem physics;
 	PotionSystem potion;
 	FlowerSystem flower_system;
+	AnimationSystem animation_system;
 
 	// Initializing window
 	GLFWwindow* window = world.create_window();
@@ -65,6 +67,8 @@ int main()
 		double after_flowers = glfwGetTime();
 		ai.step(elapsed_ms);
 		double after_ai = glfwGetTime();
+		animation_system.step(elapsed_ms);
+		double after_animation = glfwGetTime();
 		physics.step(elapsed_ms);
 		double after_physics = glfwGetTime();
 		potion.step(elapsed_ms);
@@ -77,11 +81,12 @@ int main()
 
 		// Print one frame's timings each second, in milliseconds.
 		if (after_render - last_print_time >= 1.0) {
-			printf("ms | World %.2f | Flowers %.2f | AI %.2f | Physics %.2f | Potions %.2f | Collisions %.2f | Render %.2f | FPS %.2f\n",
+			printf("ms | World %.2f | Flowers %.2f | AI %.2f | Animation %.2f | Physics %.2f | Potions %.2f | Collisions %.2f | Render %.2f | FPS %.2f\n",
 				(after_world - start) * 1000.0,
 				(after_flowers - after_world) * 1000.0,
 				(after_ai - after_flowers) * 1000.0,
-				(after_physics - after_ai) * 1000.0,
+				(after_animation - after_ai) * 1000.0,
+				(after_physics - after_animation) * 1000.0,
 				(after_potions - after_physics) * 1000.0,
 				(after_collisions - after_potions) * 1000.0,
 				(after_render - after_collisions) * 1000.0,
