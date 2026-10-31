@@ -155,6 +155,8 @@ private:
 	void show_tutorial_goal();
 	void hide_tutorial_goal();
 
+	void initialize_inventory();
+
 	// Tile Lookup
 	std::unordered_map<int, Entity> grass_tile_lookup;
 
