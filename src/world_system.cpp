@@ -1278,7 +1278,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		// open the crafting menu if the player is close to a crafting table
 		for (Entity table : registry.craftingTables.entities)
 		{
-			if (physics_system->isWithinInteractionRange(player, table))
+			Motion& table_motion = registry.motions.get(table);
+			vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - table_motion.position);
+			vec2 half_size = glm::abs(table_motion.scale) / 2.f;
+			if (physics_system->isWithinInteractionRange(player, table) && distance.x <= half_size.x && distance.y <= half_size.y)
 			{
 				open_crafting();
 				return; // this click is used up, don't also shoo or pick something up
@@ -1315,7 +1318,6 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && is_in_garden)
 		{
-
 			placeHoldingObject(mouse_aiming_pos);
 		}
 		return;
@@ -1561,6 +1563,29 @@ void WorldSystem::placeHoldingObject(vec2 position)
 				return;
 			}
 		}
+
+		for (Entity ai : registry.plantEaters.entities)
+		{
+			Motion& ai_motion = registry.motions.get(ai);
+			vec2 distance = glm::abs(ai_motion.position - position);
+			vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
+			if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
+			{
+				return;
+			}
+		}
+
+		for (Entity ai : registry.obstacleCreators.entities)
+		{
+			Motion& ai_motion = registry.motions.get(ai);
+			vec2 distance = glm::abs(ai_motion.position - position);
+			vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
+			if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
+			{
+				return;
+			}
+		}
+		
 		registry.solids.emplace(held_object);
 	}
 	else if (registry.flowers.has(held_object) || registry.seedBags.has(held_object))
@@ -1852,6 +1877,11 @@ int WorldSystem::get_facing_direction(vec2 mouse)//adapted from get ring sector
 // what happens when the player opens the ring
 void WorldSystem::open_ring()
 {
+	if (tutorial.is_active() &&
+		(tutorial.current_step_index() < 3 || tutorial.is_showing_instruction())){
+		return;
+	}
+
 	if (ring.open)
 		return; // never build a second ring
 	ring.open = true;
