@@ -733,7 +733,7 @@ void WorldSystem::restart_game()
 	is_aiming = false;
 	is_in_garden = false;
 	has_valid_throwing_target = false;
-	ring = RingState();	   // reset the ring and inventory counts to their starting values
+	initialize_inventory();	   // reset the ring and inventory counts to their starting values
 	tutorial_planted_seed = Entity{0};
 
 	if (world_mode == WorldMode::TUTORIAL){
@@ -1028,13 +1028,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		glfwSetWindowShouldClose(window, GLFW_TRUE);
 	}
 
-	// Debugging
-	// 	if (key == GLFW_KEY_D) {
-	// 		if (action == GLFW_RELEASE)
-	// 			debugging.in_debug_mode = false;
-	// 		else
-	// 			debugging.in_debug_mode = true;
-	// 	}
+	// Debugging for testing: give 10 each item type
+	if (key == GLFW_KEY_0) {
+		for(InventorySlot& slot: ring.slots) {
+			slot.count = 10;
+		}
+	}
 
 	// ring hotbar stuff
 	if (action == GLFW_PRESS && key == GLFW_KEY_Q)
@@ -2125,6 +2124,19 @@ void WorldSystem::hide_tutorial_goal()
 {
     if (registry.renderRequests.has(tutorial_goal)) {
         registry.renderRequests.remove(tutorial_goal);
+    }
+}
+
+void WorldSystem::initialize_inventory()
+{
+	ring = RingState();
+
+    if (world_mode != WorldMode::TUTORIAL) {
+        return;
+    }
+
+    for (InventorySlot& slot : ring.slots) {
+        slot.count = (slot.type == ItemType::POTION_1) ? 10 : 0;
     }
 }
 
