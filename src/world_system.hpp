@@ -16,12 +16,20 @@
 #include "render_system.hpp"
 #include "potion_system.hpp"
 #include "physics_system.hpp"
+#include "tutorial_system.hpp"
 #include "world_init.hpp"
 
 const int NO_ITEM_EQUIPPED = -1;
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
+
+/* Seperate tutorial world and game world */
+enum class WorldMode {
+	TUTORIAL,
+	GAME
+};
+
 class WorldSystem
 {
 public:
@@ -37,9 +45,13 @@ public:
 	~WorldSystem();
 
 	// Steps the game ahead by ms milliseconds
-	bool step(float elapsed_ms);
+    bool step(float elapsed_ms);
 
-	// Check for collisions
+    void complete_tutorial_step();
+
+    
+
+    // Check for collisions
 	void handle_collisions();
 
 	// Should the game be over ?
@@ -49,6 +61,12 @@ public:
 
 	bool find_click_target(Entity &out);
 
+	// Check the tutorial's active state
+	bool is_tutorial_active();
+
+	// Check tutorial's phase
+	bool is_tutorial_instruction_showing();
+
 private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
@@ -56,9 +74,11 @@ private:
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
 	bool is_within_throw_range();
 	void resolve_throw_target();
-	void on_mouse_button(int button, int action, int mod);
+    void on_mouse_button(int button, int action, int mod);
 
-	// Keep Mouse Position
+    void hide_tutorial_ui();
+
+    // Keep Mouse Position
 	vec2 mouse_pos;
 	vec2 mouse_aiming_pos;
 
@@ -77,9 +97,17 @@ private:
 	bool pickUpObject();
 
 	// restart level
-	void restart_game();
+    void restart_game();
 
-	// rain stuff
+	/* World Setup */
+	// Game World Setup
+    void setup_game_world();
+
+	// Tutorial World Setup
+	void setup_tutorial_world();
+	void spawn_tutorial_crafting_table();
+
+    // rain stuff
 	void update_rain();
 	void spawn_rain_drop(float y);
 	bool is_raining = true;
@@ -104,6 +132,25 @@ private:
 	Entity throwing_target_soil;
 	bool has_valid_throwing_target = false;
 	Element get_potion_element(ItemType type);
+
+	// Tutorial
+	TutorialSystem tutorial;
+	Entity tutorial_panel;
+	Entity tutorial_next_btn;
+	Entity tutorial_skip_btn;
+	WorldMode world_mode = WorldMode::TUTORIAL;
+	vec2 tutorial_practice_start_position = {0.f, 0.f};
+	bool tutorial_rock_picked_up = false;
+	int tutorial_initial_seed_count = 0;
+	bool tutorial_open_inventory = false;
+	bool tutorial_seed_plant = false;
+	Entity tutorial_planted_seed{0};
+	bool tutorial_harvested = false;
+	bool tutorial_crafted = false;
+	bool tutorial_shoo_eater = false;
+	bool tutorial_sleep_digger = false;
+
+	void show_tutorial_ui();
 
 	// Tile Lookup
 	std::unordered_map<int, Entity> grass_tile_lookup;

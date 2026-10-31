@@ -61,6 +61,7 @@ class RenderSystem
 		textures_path("yellow_flower_seed_bag.png"),
 		textures_path("white_flower_seed_bag.png"),
 		textures_path("slime.png"),
+		
 		textures_path("Blue_Flower_Bud.png"),
 		textures_path("red_flower_sprouts.png"),
 		textures_path("yellow_flower_sprouts.png"),
@@ -70,6 +71,22 @@ class RenderSystem
 		textures_path("White_Flower_Bud.png"),
 		textures_path("flower_white.png"),
 		textures_path("crafting.png"),
+
+		textures_path("tutorials/tutorial_btn_next.png"),
+		textures_path("tutorials/tutorial_btn_skip.png"),
+		textures_path("tutorials/tutorial_move.png"),
+		textures_path("tutorials/tutorial_rock.png"),
+		textures_path("tutorials/tutorial_seed_reveal.png"),
+		textures_path("tutorials/tutorial_inventory.png"),
+		textures_path("tutorials/tutorial_seed_plant.png"),
+		textures_path("tutorials/tutorial_element_matching.png"),
+		textures_path("tutorials/tutorial_potion_throwing.png"),
+		textures_path("tutorials/tutorial_growth_stage.png"),
+		textures_path("tutorials/tutorial_harvesting.png"),
+		textures_path("tutorials/tutorial_crafting_potion.png"),
+		textures_path("tutorials/tutorial_enemies.png"),
+		textures_path("tutorials/tutorial_goal.png"),
+		textures_path("tutorials/tutorial_btn_final.png"),
 		textures_path("mushroom.png")
 	};
 

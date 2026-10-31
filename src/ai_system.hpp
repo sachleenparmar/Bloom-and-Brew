@@ -85,7 +85,8 @@ private:
 	void start_fleeing(Motion &motion, PlantEater &eater, Path &path);
 	void update_perception(PlantEater &eater, const Motion &motion, float dt_ms);
 	bool player_tile_pos(vec2 &out) const; // player position in fractional tile coordinates
-	ivec2 find_exit_tile() const;
+	ivec2 random_edge_tile() const;               // random walkable tile on the map border (spawn point)
+	ivec2 nearest_edge_tile(ivec2 from) const;    // closest walkable border tile (exit point)
 
 	// ---- Obstacle creator ----
 	void update_creator(Entity e, float dt_ms);

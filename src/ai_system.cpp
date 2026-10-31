@@ -23,15 +23,15 @@ namespace
 	constexpr int DX[8] = {1, -1, 0, 0, 1, 1, -1, -1};
 	constexpr int DY[8] = {0, 0, 1, -1, 1, -1, 1, -1};
 	// Max distance plant eaters can see plants
-	constexpr float EATER_MAX_WALKING_COST = 25.f;
+	constexpr float EATER_MAX_WALKING_COST = 30.f;
 	// Max distance obstacle creators will wander
 	constexpr float WANDER_MAX_COST = 5.f;
 
 	/* Plant eater tuning */
 
 	// movement
-	constexpr float EATER_SPEED = 60.f; // px/s (player is 100)
-	constexpr float FLEE_SPEED = 120.f; // faster than the player when fleeing
+	constexpr float EATER_SPEED = 90.f; // px/s (player is 100)
+	constexpr float FLEE_SPEED = 150.f; // faster than the player when fleeing
 	constexpr float EAT_TIME_MS = 3000.f; // time to eat a plant
 	constexpr float EVAL_PAUSE_MS = 500.f; // thinking time between each decision
 	constexpr float COOLDOWN_MS = 5000.f; // time off map before respawning
@@ -42,11 +42,11 @@ namespace
 	constexpr float FULL_HUNGER = 0.1f; // at or below this it's full and leaves
 	constexpr float HUNGER_RATE = 0.015f; // passive hunger increase per second while in garden
 	// scoring rewards
-	constexpr float W_GROWTH = 0.4f; // weight of growth stage (more mature, higher score)
+	constexpr float W_GROWTH = 0.5f; // weight of growth stage (more mature, higher score)
 	constexpr float W_CLUSTER = 0.2f; // weight of how many neighbours (more is better)
 	constexpr float W_TYPE = 0.2f; // weight of preferred plant (the more it eats that type, the more it likes it)
 	// scoring penalties
-	constexpr float W_PATH = 0.4f; // weight of distance (longer distance is worse)
+	constexpr float W_PATH = 0.3f; // weight of distance (longer distance is worse)
 	constexpr float W_SHOO = 0.4f; // weight of shoo zone memory (remembers where it got shooed)
 	constexpr float W_PROX = 0.2f; // weight of distance to last known player position (avoids the player)
 	// growth stage score values
@@ -90,13 +90,13 @@ namespace
 	{
 		static const char *names[] = {"SPAWNING", "EVALUATING", "MOVING", "EATING",
 									  "LEAVING", "FLEEING", "RETREATING", "REPELLED"};
-		// printf("[eater] %s -> %s\n", names[(int)eater.state], names[(int)s]);
+		printf("[eater] %s -> %s\n", names[(int)eater.state], names[(int)s]);
 		eater.state = s;
 	}
 	void set_state(ObstacleCreator &c, CreatorState s)
 	{
 		static const char *names[] = {"SPAWNING", "IDLE", "WANDERING", "DIGGING", "SLEEPING"};
-		// printf("[creator] %s -> %s\n", names[(int)c.state], names[(int)s]);
+		printf("[creator] %s -> %s\n", names[(int)c.state], names[(int)s]);
 		c.state = s;
 	}
 
@@ -253,16 +253,61 @@ void AISystem::rebuild_nav()
 	nav_dirty_ = false;
 }
 
-// Finds the tile in the leftmost column nearest the middle row that is not blocked by a rock.
-// Used as the entry point when spawning and the exit point when leaving or fleeing.
-ivec2 AISystem::find_exit_tile() const
+// Picks a random walkable tile on the outer ring of the map. Used as the spawn point.
+// Falls back to the middle of the left edge if every border tile is blocked.
+ivec2 AISystem::random_edge_tile() const
 {
-	int mid = nav_.height / 2;
-	for (int d = 0; d < nav_.height; d++)
-		for (int s : {-1, 1})
-			if (nav_.walkable(0, mid + s * d))
-				return ivec2(0, mid + s * d);
-	return ivec2(0, mid);
+	const int w = nav_.width, h = nav_.height;
+	std::vector<ivec2> edge;
+	for (int x = 0; x < w; x++)
+	{
+		if (nav_.walkable(x, 0))
+			edge.push_back(ivec2(x, 0));
+		if (nav_.walkable(x, h - 1))
+			edge.push_back(ivec2(x, h - 1));
+	}
+	for (int y = 1; y < h - 1; y++) // corners already covered above
+	{
+		if (nav_.walkable(0, y))
+			edge.push_back(ivec2(0, y));
+		if (nav_.walkable(w - 1, y))
+			edge.push_back(ivec2(w - 1, y));
+	}
+	if (edge.empty())
+		return ivec2(0, h / 2);
+	return edge[rng() % edge.size()];
+}
+
+// Closest walkable tile on the outer ring of the map to a given tile. Used as the exit point
+// when leaving or fleeing, so the eater heads for the nearest edge instead of crossing the map.
+ivec2 AISystem::nearest_edge_tile(ivec2 from) const
+{
+	const int w = nav_.width, h = nav_.height;
+	ivec2 best(0, h / 2);
+	int best_d2 = std::numeric_limits<int>::max();
+	auto consider = [&](int x, int y)
+	{
+		if (!nav_.walkable(x, y))
+			return;
+		int dx = x - from.x, dy = y - from.y;
+		int d2 = dx * dx + dy * dy;
+		if (d2 < best_d2)
+		{
+			best_d2 = d2;
+			best = ivec2(x, y);
+		}
+	};
+	for (int x = 0; x < w; x++)
+	{
+		consider(x, 0);
+		consider(x, h - 1);
+	}
+	for (int y = 1; y < h - 1; y++)
+	{
+		consider(0, y);
+		consider(w - 1, y);
+	}
+	return best;
 }
 
 // ---- Searches ----
@@ -558,7 +603,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 	{
 	// Appears at the exit tile with fresh hunger and no memory of the player (fear carries over)
 	case EaterState::SPAWNING:
-		motion.position = tile_center(find_exit_tile());
+		motion.position = tile_center(random_edge_tile());
 		motion.velocity = {0.f, 0.f};
 		eater.hunger = START_HUNGER;
 		eater.confidence = 0.f;
@@ -852,7 +897,7 @@ void AISystem::release_target(PlantEater &eater)
 // Starts the calm walk to the exit. Vanishes immediately if the exit can't be reached.
 void AISystem::start_leaving(Motion &motion, PlantEater &eater, Path &path)
 {
-	path.tiles = find_path(world_to_tile(motion.position), find_exit_tile());
+	path.tiles = find_path(world_to_tile(motion.position), nearest_edge_tile(motion.position));
 	path.index = path.tiles.size() > 1 ? 1 : 0;
 	if (path.tiles.empty())
 		begin_retreat(motion, eater); // cut off or standing in a rock: just vanish
@@ -863,7 +908,7 @@ void AISystem::start_leaving(Motion &motion, PlantEater &eater, Path &path)
 // Starts the fast run to the exit after a shoo. Also used to re-route while already fleeing.
 void AISystem::start_fleeing(Motion &motion, PlantEater &eater, Path &path)
 {
-	path.tiles = find_path(world_to_tile(motion.position), find_exit_tile());
+	path.tiles = find_path(world_to_tile(motion.position), nearest_edge_tile(motion.position));
 	path.index = path.tiles.size() > 1 ? 1 : 0;
 	if (path.tiles.empty())
 		begin_retreat(motion, eater); // cut off: just vanish
