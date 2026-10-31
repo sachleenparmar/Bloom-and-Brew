@@ -597,7 +597,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 void WorldSystem::complete_tutorial_step()
 {
-    tutorial.next();
+	hide_tutorial_goal();
+	tutorial.next();
 
 	if (tutorial.is_active()){
 		tutorial.show_instruction();
@@ -726,6 +727,24 @@ void WorldSystem::restart_game()
 		tutorial_panel = tuto_ui.panel;
 		tutorial_next_btn = tuto_ui.next_btn;
 		tutorial_skip_btn = tuto_ui.skip_btn;
+		tutorial_goal = tuto_ui.goal;
+
+		const Motion& goal_motion = registry.motions.get(tutorial_goal);
+		const Motion& panel_motion = registry.motions.get(tutorial_panel);
+
+		vec2 top_left = goal_motion.position - glm::abs(goal_motion.scale) * 0.5f;
+
+		vec2 panel_screen_position = top_left + glm::abs(panel_motion.scale) * 0.5f;
+
+		const vec2 half_screen = vec2(window_width_px, window_height_px) * 0.5f;
+
+		const vec2 camera_position = glm::clamp(
+			registry.motions.get(player).position,
+			world_bounds.min + half_screen,
+			world_bounds.max - half_screen
+		);
+
+		positionTutorialUI(tuto_ui, camera_position - half_screen + panel_screen_position);
 		
 		tutorial.start();
 		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" <<  std::endl;
@@ -733,7 +752,7 @@ void WorldSystem::restart_game()
 		setup_game_world();
 	}
 
-		/* Put each soil tile into lookup map*/
+	/* Put each soil tile into lookup map*/
 	grass_tile_lookup.clear();
 	grass_tile_lookup.reserve(registry.grassTiles.components.size());
 
@@ -1162,6 +1181,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					std::cout << "[Tutorial] Practice step " << tutorial.current_step_index() + 1 << std::endl;
 					// registry.renderRequests.get(tutorial_panel).used_texture = tutorial.current_texture();
                     hide_tutorial_ui();
+					show_tutorial_goal();
 
                     // std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << std::endl;
 					return;
@@ -1923,12 +1943,15 @@ void WorldSystem::hide_tutorial_ui()
 
 void WorldSystem::show_tutorial_ui()
 {
+	const Motion& goal_motion = registry.motions.get(tutorial_goal);
+	const Motion& panel_motion = registry.motions.get(tutorial_panel);
 
-	vec2 position = registry.motions.get(player).position
-    + vec2(-350.f, -200.f);
+	vec2 top_left = goal_motion.position - glm::abs(goal_motion.scale) * 0.5f;
+	vec2 panel_screen_position = top_left + glm::abs(panel_motion.scale) * 0.5f;
+	vec2 position = renderer->screenToWorld(panel_screen_position);
 
 	positionTutorialUI(
-		{tutorial_panel, tutorial_next_btn, tutorial_skip_btn},
+		{tutorial_panel, tutorial_next_btn, tutorial_skip_btn, tutorial_goal},
 		position
 	);
 	
@@ -1954,12 +1977,35 @@ void WorldSystem::show_tutorial_ui()
     });
 
 	if (tutorial.current_step_index() == 11) {
-    registry.renderRequests.get(tutorial_next_btn).used_texture = TEXTURE_ASSET_ID::TUTORIAL_END_BTN;
+		registry.renderRequests.get(tutorial_next_btn).used_texture = TEXTURE_ASSET_ID::TUTORIAL_END_BTN;
 
-    if (registry.renderRequests.has(tutorial_skip_btn)) {
-        registry.renderRequests.remove(tutorial_skip_btn);
-    }
+		if (registry.renderRequests.has(tutorial_skip_btn)) {
+			registry.renderRequests.remove(tutorial_skip_btn);
+		}
+	}
 }
+
+void WorldSystem::show_tutorial_goal()
+{
+    hide_tutorial_goal();
+
+    if (!tutorial.is_practicing()) {
+        return;
+    }
+
+    registry.renderRequests.insert(tutorial_goal, {
+        tutorial.current_goal_texture(),
+        EFFECT_ASSET_ID::TEXTURED,
+        GEOMETRY_BUFFER_ID::SPRITE,
+        RENDER_LAYER::TUTORIAL_PANEL
+    });
+}
+
+void WorldSystem::hide_tutorial_goal()
+{
+    if (registry.renderRequests.has(tutorial_goal)) {
+        registry.renderRequests.remove(tutorial_goal);
+    }
 }
 
 bool WorldSystem::is_tutorial_active()

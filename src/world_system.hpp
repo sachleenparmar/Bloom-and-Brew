@@ -138,6 +138,7 @@ private:
 	Entity tutorial_panel;
 	Entity tutorial_next_btn;
 	Entity tutorial_skip_btn;
+	Entity tutorial_goal;
 	WorldMode world_mode = WorldMode::TUTORIAL;
 	vec2 tutorial_practice_start_position = {0.f, 0.f};
 	bool tutorial_rock_picked_up = false;
@@ -151,6 +152,8 @@ private:
 	bool tutorial_sleep_digger = false;
 
 	void show_tutorial_ui();
+	void show_tutorial_goal();
+	void hide_tutorial_goal();
 
 	// Tile Lookup
 	std::unordered_map<int, Entity> grass_tile_lookup;

@@ -262,6 +262,12 @@ void RenderSystem::draw()
 							  // and alpha blending, one would have to sort
 							  // sprites back to front
 	mat3 projection_2D = createProjectionMatrix();
+	const mat3 projection_ui = {
+		{2.f / window_width_px, 0.f, 0.f},
+		{0.f, -2.f / window_height_px, 0.f},
+		{-1.f, 1.f, 1.f}
+	};
+
 	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
 	// Draw all textured meshes that have a position and size component by layer
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
@@ -293,7 +299,10 @@ void RenderSystem::draw()
 			}
 			// Note, its not very efficient to access elements indirectly via the entity
 			// albeit iterating through all Sprites in sequence. A good point to optimize
-			drawTexturedMesh(entity, requests.components[i], registry.motions.get(entity), projection_2D);
+			const bool screen_space = registry.screenSpaceUIs.has(entity);
+
+			drawTexturedMesh(entity, requests.components[i], registry.motions.get(entity),
+				screen_space ? projection_ui : projection_2D);
 		}
 	}
 	// Truely render to the screen

@@ -424,6 +424,7 @@ TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos)
 	vec2 tutorial_size = {TUTORIAL_PANEL_WIDTH/TUTORIAL_RATIO, TUTORIAL_PANEL_HEIGHT/TUTORIAL_RATIO};
 	vec2 next_size = {TUTORIAL_NEXT_WIDTH/TUTORIAL_RATIO, TUTORIAL_NEXT_HEIGHT/TUTORIAL_RATIO};
 	vec2 skip_size = {TUTORIAL_SKIP_WIDTH/TUTORIAL_RATIO, TUTORIAL_SKIP_HEIGHT/TUTORIAL_RATIO};
+	vec2 goal_size = {TUTORIAL_PANEL_WIDTH/TUTORIAL_RATIO, TUTORIAL_PANEL_HEIGHT/TUTORIAL_RATIO};
 
 	Entity panel = createSprite(renderer, pos, tutorial_size,
 		TEXTURE_ASSET_ID::TUTORIAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL);
@@ -434,11 +435,20 @@ TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos)
 	Entity skip_btn = createSprite(renderer, pos, skip_size,
 		TEXTURE_ASSET_ID::TUTORIAL_SKIP, RENDER_LAYER::TUTORIAL_BUTTON);
 
-	TutorialUI ui = {panel, next_btn, skip_btn};
+	vec2 goal_position = vec2(20.f, 20.f) + goal_size * 0.5f;
+
+	Entity goal = createSprite( renderer, goal_position, goal_size,
+		TEXTURE_ASSET_ID::TUTORIAL_GOAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL
+	);
+
+	registry.screenSpaceUIs.emplace(goal);
+	registry.renderRequests.remove(goal);
+
+	TutorialUI ui = {panel, next_btn, skip_btn, goal};
 
 	positionTutorialUI(ui, pos);
 
-    return {panel, next_btn, skip_btn};
+    return ui;
 }
 
 /* Helper function to calculate tutorial UI position */

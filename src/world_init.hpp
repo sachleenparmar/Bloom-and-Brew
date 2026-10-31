@@ -91,6 +91,7 @@ struct TutorialUI
 	Entity panel;
 	Entity next_btn;
 	Entity skip_btn;
+    Entity goal;
 };
 
 TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos);
