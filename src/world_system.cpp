@@ -1028,13 +1028,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		glfwSetWindowShouldClose(window, GLFW_TRUE);
 	}
 
-	// Debugging
-	// 	if (key == GLFW_KEY_D) {
-	// 		if (action == GLFW_RELEASE)
-	// 			debugging.in_debug_mode = false;
-	// 		else
-	// 			debugging.in_debug_mode = true;
-	// 	}
+	// Debugging for testing: give 10 each item type and 60 minutes.
+	if (action == GLFW_PRESS && key == GLFW_KEY_0) {
+		for(InventorySlot& slot: ring.slots) {
+			slot.count = 10;
+		}
+		time_left_ms = 60.f * 60.f * 1000.f;
+	}
 
 	// ring hotbar stuff
 	if (action == GLFW_PRESS && key == GLFW_KEY_Q)
@@ -1604,6 +1604,17 @@ void WorldSystem::placeHoldingObject(vec2 position)
 			}
 		}
 		
+		for (Entity table : registry.craftingTables.entities)
+		{
+			Motion& table_motion = registry.motions.get(table);
+			vec2 distance = glm::abs(table_motion.position - position);
+			vec2 combined_half_size = rock_half_size + glm::abs(table_motion.scale) / 2.f;
+			if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
+			{
+				return;
+			}
+		}
+
 		registry.solids.emplace(held_object);
 	}
 	else if (registry.flowers.has(held_object) || registry.seedBags.has(held_object))
