@@ -261,11 +261,6 @@ The test plan document for milestone 1 is available here:
 
 ### Current Limitations
 
-- Flower growth and seed production currently use fixed two-second timers that may need adjusting for gameplay balance.
-- Flowers remain at their current stage when their needs are unmet rather than withering.
-- Dropped seed bags appear beside flowers without searching for an empty position, so they may overlap nearby objects.
-- There is no way to remove obstacles from the garden, so it is not considered in the final score.
-
 ### Scoring and Results Screen
 
 - **Score Calculation:** The final score is calculated by multiplying the total number of mature flowers by the number of distinct elements represented among them. The four possible elements are Water, Fire, Lightning, and Ice.
