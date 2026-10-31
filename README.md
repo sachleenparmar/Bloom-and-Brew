@@ -267,8 +267,8 @@ The test plan document for milestone 1 is available here:
 - **Results Screen:** When the game ends, a results screen displays the final score, total number of mature flowers, number of different elements, and the number of mature flowers for each element.
 - **Debris Statistics:** The results screen also displays the number of rocks in the garden, although debris does not currently contribute to the score.
 
-- ### Current Limitations
-- **Game values, including growth times, seed rewards, and crafting costs, may need further adjustments to improve gameplay balance.
+### Current Limitations
+- Game values, including growth times, seed rewards, and crafting costs, may need further adjustments to improve gameplay balance.
 
 ## Milestone Required Elements
 
