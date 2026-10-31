@@ -4,6 +4,8 @@
 
 #include "tiny_ecs_registry.hpp"
 
+const float PERSPECTIVE = 0.6f;
+
 void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 									Motion &motion, const mat3 &projection)
 {
@@ -36,6 +38,10 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 	// Setting shaders
 	glUseProgram(program);
+
+	// menus and UI stay flat, everything else gets the perspective
+	float persp = (render_request.layer >= RENDER_LAYER::MENU_BG|| registry.rainDrops.has(entity)) ? 0.f : PERSPECTIVE;
+	glUniform1f(glGetUniformLocation(program, "persp"), persp);
 
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
@@ -72,31 +78,19 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		{
 			vec2 uv_scale = {1.f, 1.f};//default
 			vec2 uv_offset = {0.f, 0.f};
-			if (registry.animations.has(entity))
+			if (registry.players.has(entity))
 			{
+				const Player &p = registry.players.get(entity);
 				const Animation &anim = registry.animations.get(entity);
-
-				uv_scale  = vec2(
-					1.f / anim.columns, //size of frame
-					1.f / anim.rows
-				);
-
-				int column = 0;
-
-				if (registry.players.has(entity))
+				uv_scale  = vec2(1.f / PLAYER_SHEET_FRAMES, 1.f / PLAYER_SHEET_ROWS);
+    			uv_offset = vec2(p.facing * uv_scale.x, anim.frame_index * uv_scale.y);
+			}else if (registry.animations.has(entity) && !registry.animations.get(entity).segments.empty())
 				{
-					column = registry.players.get(entity).facing;
-				}
-				else if (!anim.segments.empty())
-				{
+					const Animation &anim = registry.animations.get(entity);
 					const AnimationSegment &seg = anim.segments[anim.current_segment];
-					column = seg.column_offset + anim.direction;
-				}
-
-    			uv_offset = vec2(
-					column * uv_scale.x,
-					anim.row * uv_scale.y
-				);
+					int column = seg.column_offset + anim.direction;
+					uv_scale  = vec2(1.f / anim.columns, 1.f / anim.rows);
+					uv_offset = vec2(column * uv_scale.x, anim.row * uv_scale.y);
 			}
 			glUniform2f(glGetUniformLocation(program, "uv_scale"), uv_scale.x, uv_scale.y);
 			glUniform2f(glGetUniformLocation(program, "uv_offset"), uv_offset.x, uv_offset.y);
@@ -358,9 +352,16 @@ mat3 RenderSystem::createProjectionMatrix()
 }
 
 // switch from screen coordinates to world coordinates, where the camera is centered on the player
-vec2 RenderSystem::screenToWorld(vec2 screen_position) const
+vec2 RenderSystem::screenToWorld(vec2 s) const
 {
-	return camera_position + screen_position - vec2(window_width_px / 2.f, window_height_px / 2.f);
+	float k = PERSPECTIVE;
+	float dp = 1.f - s.y / window_height_px;      // warped height, 0 bottom, 1 top
+	float d = dp / (1.f + k - k * dp);            // original height
+	float w = 1.f + k * d;
+	float clip_x = (s.x / window_width_px) * 2.f - 1.f;
+	s.x = (clip_x * w / (1.f + k) + 1.f) * 0.5f * window_width_px;
+	s.y = (1.f - d) * window_height_px;
+	return camera_position + s - vec2(window_width_px / 2.f, window_height_px / 2.f);
 }
 
 void RenderSystem::renderText(const std::string &text, float x, float y, float scale, const glm::vec3 &color)

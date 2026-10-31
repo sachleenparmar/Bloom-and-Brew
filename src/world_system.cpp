@@ -788,10 +788,14 @@ void WorldSystem::setup_game_world()
     int column = 22;
     vec2 position = vec2(column, row) * ground_tile_size;
 
-    // createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
-    // createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
-    // createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-    // createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
+    createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
+    createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
+    createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
+    createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
+	createFlower(renderer, position + vec2(4.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
+    createFlower(renderer, position + vec2(5.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
+    createFlower(renderer, position + vec2(6.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
+    createFlower(renderer, position + vec2(7.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
     createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
 
 	/* Initaite map with random rock position */
