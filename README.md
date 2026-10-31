@@ -259,8 +259,6 @@ The test plan document for milestone 1 is available here:
 - **Plant Eater:** Players have to shoo away plant eaters to prevent them from eating the player’s plants.
 - **Obstacle Creators:** Players have to feed obstacle creators any seed to make them fall asleep, preventing them from digging up rocks.
 
-### Current Limitations
-
 ### Scoring and Results Screen
 
 - **Score Calculation:** The final score is calculated by multiplying the total number of mature flowers by the number of distinct elements represented among them. The four possible elements are Water, Fire, Lightning, and Ice.
@@ -268,6 +266,9 @@ The test plan document for milestone 1 is available here:
 - **Element Diversity:** Having mature flowers of more different elements increases the score multiplier.
 - **Results Screen:** When the game ends, a results screen displays the final score, total number of mature flowers, number of different elements, and the number of mature flowers for each element.
 - **Debris Statistics:** The results screen also displays the number of rocks in the garden, although debris does not currently contribute to the score.
+
+- ### Current Limitations
+- **Game values, including growth times, seed rewards, and crafting costs, may need further adjustments to improve gameplay balance.
 
 ## Milestone Required Elements
 
