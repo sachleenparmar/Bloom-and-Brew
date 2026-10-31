@@ -322,6 +322,21 @@ void RenderSystem::draw()
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
 	//  flicker-free display with a double buffer
+
+	// countdown top right like fps counter
+	if (!timer_text.empty())
+		renderText(timer_text, window_width_px - 140.f, window_height_px - 40.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+
+	// result screen txt
+	float line_y = 600.f;
+	for (const std::string &line : results_lines)
+	{
+		renderText(line, 140.f, line_y, 1.f, glm::vec3(0.1f, 0.1f, 0.1f));
+		line_y -= 55.f;
+	}
+	if (!results_lines.empty())
+		renderText("Restart", 575.f, 170.f, 1.f, glm::vec3(0.f, 0.f, 0.f));
+
 	glfwSwapBuffers(window);
 	gl_has_errors();
 }

@@ -187,10 +187,27 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update)
 {
+	if (world_mode == WorldMode::GAME && !results_open)
+	{
+		time_left_ms -= elapsed_ms_since_last_update;
+		if (time_left_ms <= 0.f)
+		{
+			time_left_ms = 0.f;
+			open_results();
+		}
+	}
+	if (world_mode == WorldMode::GAME)
+	{
+		int secs = (int)((time_left_ms + 999.f) / 1000.f); 
+		renderer->timer_text = std::to_string(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + std::to_string(secs % 60);
+	}
+	else
+		renderer->timer_text = "";
+
 	// set velocity from keys currently held down
 	if (registry.motions.has(player))
 	{
-		const float PLAYER_SPEED = 100.f;
+		const float PLAYER_SPEED = 170.f;
 		vec2 dir = {0.f, 0.f};
 		if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
 			dir.y -= 1.f;
@@ -202,7 +219,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			dir.x += 1.f;
 
 		// can't move if crafting table is open
-		registry.motions.get(player).velocity = crafting_open ? vec2(0.f) : dir * PLAYER_SPEED;
+		registry.motions.get(player).velocity = (crafting_open || results_open) ? vec2(0.f) : dir * PLAYER_SPEED;
 
 		//face walk directoin
 		static const int DIR_TO_FACING[9] = {
@@ -710,6 +727,9 @@ void WorldSystem::restart_game()
 	/* Reset the flags & Inventory */
 	is_holding_object = false;
 	crafting_open = false; // don't automatically open the crafting ui
+	time_left_ms = SESSION_LENGTH_MS;
+	results_open = false;
+	renderer->results_lines.clear();
 	is_aiming = false;
 	is_in_garden = false;
 	has_valid_throwing_target = false;
@@ -823,7 +843,19 @@ void WorldSystem::setup_game_world()
 
     /* AI */
     createPlantEater(renderer, {10.f, 10.f});
+	createPlantEater(renderer, {9.f, 10.f});
+	createPlantEater(renderer, {8.f, 10.f});
+	createPlantEater(renderer, {7.f, 10.f});
+	createPlantEater(renderer, {6.f, 10.f});
+	createPlantEater(renderer, {5.f, 10.f});
+	createPlantEater(renderer, {4.f, 10.f});
+	createPlantEater(renderer, {3.f, 10.f});
+	createPlantEater(renderer, {2.f, 10.f});
     createObstacleCreator(renderer, {1000.f, 900.f});
+	createObstacleCreator(renderer, {100.f, 500.f});
+	createObstacleCreator(renderer, {400.f, 100.f});
+	createObstacleCreator(renderer, {800.f, 100.f});
+	createObstacleCreator(renderer, {700.f, 850.f});
 }
 
 void WorldSystem::setup_tutorial_world()
@@ -901,7 +933,10 @@ bool WorldSystem::is_over() const
 
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
-{
+{	
+	if (results_open)
+		return;
+
 	// crafting menu: Esc closes it
 	if (crafting_open)
 	{
@@ -1211,6 +1246,25 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
+	if (results_open)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+		{
+			vec2 click = renderer->screenToWorld(mouse_pos);
+			for (Entity b : registry.craftingButtons.entities)
+			{
+				const Motion &m = registry.motions.get(b);
+				vec2 half = m.scale / 2.f;
+				if (abs(click.x - m.position.x) <= half.x && abs(click.y - m.position.y) <= half.y)
+				{
+					restart_game();
+					return;
+				}
+			}
+		}
+		return;
+	}
+
 	// while the crafting menu is open, clicks only go to its buttons
 	if (crafting_open)
 	{
@@ -1244,7 +1298,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		// open the crafting menu if the player is close to a crafting table
 		for (Entity table : registry.craftingTables.entities)
 		{
-			if (physics_system->isWithinInteractionRange(player, table))
+			Motion& table_motion = registry.motions.get(table);
+			vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - table_motion.position);
+			vec2 half_size = glm::abs(table_motion.scale) / 2.f;
+			if (physics_system->isWithinInteractionRange(player, table) && distance.x <= half_size.x && distance.y <= half_size.y)
 			{
 				open_crafting();
 				return; // this click is used up, don't also shoo or pick something up
@@ -1526,6 +1583,29 @@ void WorldSystem::placeHoldingObject(vec2 position)
 				return;
 			}
 		}
+
+		for (Entity ai : registry.plantEaters.entities)
+		{
+			Motion& ai_motion = registry.motions.get(ai);
+			vec2 distance = glm::abs(ai_motion.position - position);
+			vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
+			if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
+			{
+				return;
+			}
+		}
+
+		for (Entity ai : registry.obstacleCreators.entities)
+		{
+			Motion& ai_motion = registry.motions.get(ai);
+			vec2 distance = glm::abs(ai_motion.position - position);
+			vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
+			if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
+			{
+				return;
+			}
+		}
+		
 		registry.solids.emplace(held_object);
 	}
 	else if (registry.flowers.has(held_object) || registry.seedBags.has(held_object))
@@ -1731,6 +1811,48 @@ void WorldSystem::craft(int recipe)
 	}
 
 	rebuild_crafting_menu();
+}
+
+void WorldSystem::open_results()
+{
+	close_crafting(); 
+	if (ring.open)
+		close_ring();
+
+	int blue = 0, red = 0, yellow = 0, white = 0;
+	for (Entity f : registry.flowers.entities)
+	{
+		const Flower &fl = registry.flowers.get(f);
+		if (fl.stage != GrowthStage::MATURE)
+			continue; // only fully grown flowers score
+		if (is_holding_object && f == held_object)
+			continue; // held 
+		switch (fl.required_element)
+		{
+		case Element::WATER:blue++;break;
+		case Element::FIRE:red++;break;
+		case Element::LIGHTNING:yellow++;break;
+		case Element::ICE:white++;break;
+		default: break;
+		}
+	}
+	int flowers = blue + red + yellow + white;
+	int elements = (blue > 0) + (red > 0) + (yellow > 0) + (white > 0);
+	int debris = (int)registry.rocks.size();//MAYBE CAN USE LATER BUT RIGHT NOW IGNORED
+	int score = flowers * elements;
+
+	results_open = true;
+	createResultsMenu(renderer->getCameraPosition());
+	renderer->results_lines = {
+		"Score: " + std::to_string(score),
+		"Flowers: " + std::to_string(flowers),
+		"Different elements: " + std::to_string(elements),
+		"Plants (per color):",
+		"Blue: " + std::to_string(blue) +
+			"  Red: " + std::to_string(red) +
+			"  Yellow: " + std::to_string(yellow) +
+			"  White: " + std::to_string(white),
+		"Debris: " + std::to_string(debris)};
 }
 
 void WorldSystem::close_crafting()

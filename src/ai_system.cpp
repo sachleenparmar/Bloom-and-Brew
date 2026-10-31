@@ -897,7 +897,7 @@ void AISystem::release_target(PlantEater &eater)
 // Starts the calm walk to the exit. Vanishes immediately if the exit can't be reached.
 void AISystem::start_leaving(Motion &motion, PlantEater &eater, Path &path)
 {
-	path.tiles = find_path(world_to_tile(motion.position), nearest_edge_tile(motion.position));
+	path.tiles = find_path(world_to_tile(motion.position), nearest_edge_tile(world_to_tile(motion.position)));
 	path.index = path.tiles.size() > 1 ? 1 : 0;
 	if (path.tiles.empty())
 		begin_retreat(motion, eater); // cut off or standing in a rock: just vanish
@@ -908,7 +908,7 @@ void AISystem::start_leaving(Motion &motion, PlantEater &eater, Path &path)
 // Starts the fast run to the exit after a shoo. Also used to re-route while already fleeing.
 void AISystem::start_fleeing(Motion &motion, PlantEater &eater, Path &path)
 {
-	path.tiles = find_path(world_to_tile(motion.position), nearest_edge_tile(motion.position));
+	path.tiles = find_path(world_to_tile(motion.position), nearest_edge_tile(world_to_tile(motion.position)));
 	path.index = path.tiles.size() > 1 ? 1 : 0;
 	if (path.tiles.empty())
 		begin_retreat(motion, eater); // cut off: just vanish
