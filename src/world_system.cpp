@@ -1261,7 +1261,6 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && is_in_garden)
 		{
-
 			placeHoldingObject(mouse_aiming_pos);
 		}
 		return;
@@ -1756,6 +1755,11 @@ int WorldSystem::get_facing_direction(vec2 mouse)//adapted from get ring sector
 // what happens when the player opens the ring
 void WorldSystem::open_ring()
 {
+	if (tutorial.is_active() &&
+		(tutorial.current_step_index() < 3 || tutorial.is_showing_instruction())){
+		return;
+	}
+
 	if (ring.open)
 		return; // never build a second ring
 	ring.open = true;
