@@ -4,6 +4,8 @@
 
 #include "tiny_ecs_registry.hpp"
 
+const float PERSPECTIVE = 0.6f;
+
 void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 									Motion &motion, const mat3 &projection)
 {
@@ -36,6 +38,10 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 	// Setting shaders
 	glUseProgram(program);
+
+	// menus and UI stay flat, everything else gets the perspective
+	float persp = (render_request.layer >= RENDER_LAYER::FLAT_START|| registry.rainDrops.has(entity)) ? 0.f : PERSPECTIVE;
+	glUniform1f(glGetUniformLocation(program, "persp"), persp);
 
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
@@ -307,6 +313,7 @@ void RenderSystem::draw()
 	}
 	// Truely render to the screen
 	drawToScreen();
+	
 	// FPS
 	fps_frame_count++;
 	double now = glfwGetTime();
@@ -367,7 +374,20 @@ mat3 RenderSystem::createProjectionMatrix()
 }
 
 // switch from screen coordinates to world coordinates, where the camera is centered on the player
-vec2 RenderSystem::screenToWorld(vec2 screen_position) const
+vec2 RenderSystem::screenToWorld(vec2 s) const
+{
+	float k = PERSPECTIVE;
+	float dp = 1.f - s.y / window_height_px;      // warped height, 0 bottom, 1 top
+	float d = dp / (1.f + k - k * dp);            // original height
+	float w = 1.f + k * d;
+	float clip_x = (s.x / window_width_px) * 2.f - 1.f;
+	s.x = (clip_x * w / (1.f + k) + 1.f) * 0.5f * window_width_px;
+	s.y = (1.f - d) * window_height_px;
+	return camera_position + s - vec2(window_width_px / 2.f, window_height_px / 2.f);
+}
+
+// no perspective, for the menus (they use the flat layers)
+vec2 RenderSystem::screenToWorldFlat(vec2 screen_position) const
 {
 	return camera_position + screen_position - vec2(window_width_px / 2.f, window_height_px / 2.f);
 }
