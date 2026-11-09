@@ -234,8 +234,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			int f = DIR_TO_FACING[((int)dir.y + 1) * 3 + ((int)dir.x + 1)];
    			if (f >= 0) registry.players.get(player).facing = f;
 		}
-		
-		
 	}
 	
 	for (Entity e : registry.animations.entities)
@@ -400,6 +398,33 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			m.scale = p.default_scale;
 		}
 		p.active = false;
+	}
+
+	bool show_preview = is_holding_object && is_in_garden && registry.rocks.has(held_object);
+
+	if (show_preview)
+	{
+		vec2 position = mouse_aiming_pos;
+		calculateRockPlacementPosition(position);
+
+		bool can_place = canPlaceRock(position);
+
+		// Create if there's no preview
+		if (!placement_preview.has_value())
+		{
+			placement_preview = createPreviewEntity(held_object, position);
+		}
+
+		Entity preview = placement_preview.value();
+
+		// If preview entity already exist, update the values only
+		registry.motions.get(preview).position = position;
+		registry.previewPlacement.get(preview).can_place = can_place;
+	}
+	else if (placement_preview.has_value())
+	{
+		registry.remove_all_components_of(placement_preview.value());
+		placement_preview.reset();
 	}
 
 	/* Aim Automatically while a usable potion is selected */

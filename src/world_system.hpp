@@ -18,6 +18,7 @@
 #include "physics_system.hpp"
 #include "tutorial_system.hpp"
 #include "world_init.hpp"
+#include <optional>
 
 const int NO_ITEM_EQUIPPED = -1;
 
@@ -133,6 +134,9 @@ private:
 	Entity throwing_target_soil;
 	bool has_valid_throwing_target = false;
 	Element get_potion_element(ItemType type);
+
+	// Preview State
+	std::optional<Entity> placement_preview;
 
 	// Tutorial
 	TutorialSystem tutorial;

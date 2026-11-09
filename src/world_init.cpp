@@ -338,7 +338,7 @@ Entity createPreviewDot(vec2 dot_scale, float time_fraction)
 
 	Motion &motion = registry.motions.emplace(entity);
 	motion.scale = dot_scale;
-	PreviewDot &preview_dot = registry.previewDots.emplace(entity);
+	ThrowingDotPreview &preview_dot = registry.previewDots.emplace(entity);
 	preview_dot.time_fraction = time_fraction;
 	registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
 
@@ -488,4 +488,22 @@ Entity createResultsMenu(vec2 center)
 	Entity button = addMenuRect({center.x, center.y + 200.f}, {240.f, 50.f}, {0.3f, 0.8f, 0.3f});
 	registry.craftingButtons.emplace(button, CraftingButton{-1});
 	return button;
+}
+
+Entity createPreviewEntity(Entity source, vec2 position)
+{
+    Motion motion = registry.motions.get(source);
+    RenderRequest render_request = registry.renderRequests.get(source);
+
+    motion.position = position;
+    motion.velocity = vec2(0.f);
+    render_request.layer = RENDER_LAYER::WORLD;
+
+    Entity preview_entity;
+
+    registry.motions.insert(preview_entity, motion);
+    registry.renderRequests.insert(preview_entity, render_request);
+    registry.previewPlacement.emplace(preview_entity);
+
+    return preview_entity;
 }

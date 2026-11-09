@@ -178,7 +178,18 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 	// Getting uniform locations for glUniform* calls
 	GLint color_uloc = glGetUniformLocation(program, "fcolor");
-	const vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1);
+	vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1);
+
+	// Placement Preview Color Change
+	if (registry.previewPlacement.has(entity))
+	{
+		bool can_place = registry.previewPlacement.get(entity).can_place;
+
+		color = can_place
+			? vec3(0.2f, 1.f, 0.2f)   // Able : Green
+			: vec3(1.f, 0.2f, 0.2f);  // No able : Red
+	}
+
 	glUniform3fv(color_uloc, 1, (float *)&color);
 
 	// Get number of indices from index buffer, which has elements uint16_t

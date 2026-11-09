@@ -100,4 +100,6 @@ struct TutorialUI
 TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos);
 void positionTutorialUI(const TutorialUI& ui, vec2 panel_pos);
 
+Entity createPreviewEntity(Entity source, vec2 position);
+
 
