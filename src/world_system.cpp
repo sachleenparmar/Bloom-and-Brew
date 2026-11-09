@@ -1179,6 +1179,18 @@ bool WorldSystem::is_within_throw_range()
 	return false;
 }
 
+vec2 WorldSystem::clampTargetToRange(vec2 origin, vec2 target, float max_range)
+{
+    vec2 offset = target - origin;
+    float distance = glm::length(offset);
+
+    if (distance > max_range && distance > 0.f){
+        return origin + (offset / distance) * max_range;
+    }
+
+    return target;
+}
+
 void WorldSystem::resolve_throw_target()
 {
 	if (!has_valid_throwing_target)
@@ -1186,14 +1198,13 @@ void WorldSystem::resolve_throw_target()
 	if (is_within_throw_range())
 		return;
 
-	const glm::vec2 &player_pos = registry.motions.get(player).position;
-	const glm::vec2 &tile_pos = registry.motions.get(throwing_target_soil).position;
+	const vec2 player_pos = registry.motions.get(player).position;
+    const vec2 tile_pos =
+        registry.motions.get(throwing_target_soil).position;
 
-	glm::vec2 clamped_world_pos = glm::normalize(tile_pos - player_pos) *		   // Normalized Direction vector from player to target
-									  (MAX_THROW_RANGE_TILES * ground_tile_size) + // Find max distance
-								  player_pos;
+    vec2 clamped_pos = clampTargetToRange(player_pos, tile_pos, MAX_THROW_RANGE_TILES * ground_tile_size);
 
-	snap_to_soil_tile(clamped_world_pos);
+	snap_to_soil_tile(clamped_pos);
 }
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
@@ -1572,7 +1583,10 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	if (registry.rocks.has(held_object))
 	{
         calculateRockPlacementPosition(position);
-        canPlaceRock(position);
+		
+        if (!canPlaceRock(position)){
+			return;
+		}
 
         registry.solids.emplace(held_object);
 	}
@@ -1676,6 +1690,24 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
 {
 	vec2 rock_half_size = vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT) / 2.f;
 
+	// Should be within the world
+    if (position.x - rock_half_size.x < world_bounds.min.x ||
+        position.x + rock_half_size.x > world_bounds.max.x ||
+        position.y - rock_half_size.y < world_bounds.min.y ||
+        position.y + rock_half_size.y > world_bounds.max.y){
+        return false;
+    }
+
+	// Should not be placed where player is at
+    const Motion& player_motion = registry.motions.get(player);
+    const vec2 player_half_size = glm::abs(player_motion.scale) / 2.f;
+    const vec2 player_distance = glm::abs(player_motion.position - position);
+    const vec2 combined_half_size = rock_half_size + player_half_size;
+
+    if (player_distance.x < combined_half_size.x && player_distance.y < combined_half_size.y){
+        return false;
+    }
+
     for (int i = -1; i <= 1; i++)
     {
         for (int j = -1; j <= 1; j++)
@@ -1763,18 +1795,16 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
 
 void WorldSystem::calculateRockPlacementPosition(glm::vec2 &position)
 {
-	vec2 rock_half_size = vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT) / 2.f;
+    const vec2 player_pos = registry.motions.get(player).position;
+    const vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
-    vec2 player_position = registry.motions.get(player).position;
-    float direction = mouse_aiming_pos.x < player_position.x ? -1.f : 1.f;
+    float max_placement_range = 3.0f * ground_tile_size;
 
-    position = player_position + vec2(direction * 100.f, 0.f);
-    vec2 tile = (position - world_bounds.min) / ground_tile_size - vec2(0.5f);
-    // Round away from the player to snap it far away player
-    tile.x = direction > 0.f ? glm::ceil(tile.x) : glm::floor(tile.x);
-    tile.y = glm::round(tile.y);
+    vec2 clamped_pos = clampTargetToRange(player_pos, mouse_world_pos, max_placement_range);
+
+    vec2 tile = glm::floor((clamped_pos - world_bounds.min) / ground_tile_size);
+
     position = world_bounds.min + (tile + vec2(0.5f)) * ground_tile_size;
-    position = glm::clamp(position, world_bounds.min + rock_half_size, world_bounds.max - rock_half_size);
 }
 
 // Plant seed after the planting position has been checked.

@@ -72,6 +72,7 @@ private:
 	void on_mouse_move(vec2 pos);
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
 	bool is_within_throw_range();
+	vec2 clampTargetToRange(vec2 origin, vec2 target, float max_range);
 	void resolve_throw_target();
     void on_mouse_button(int button, int action, int mod);
 
