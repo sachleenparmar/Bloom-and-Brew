@@ -177,6 +177,7 @@ private:
 
 	float time_left_ms = SESSION_LENGTH_MS;
 	bool results_open = false;
+	bool session_over = false;
 	
 	void open_results();
 

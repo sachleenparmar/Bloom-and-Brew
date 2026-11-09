@@ -39,12 +39,12 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
                 potion.height = 0.f;
                 potion.is_visible = false;
 
-                if (registry.grassTiles.has(potion.target_soil)){
-                    GrassTile& tile = registry.grassTiles.get(potion.target_soil);
-                    tile.element = potion.target_element;
-                }
+                //if (registry.grassTiles.has(potion.target_soil)){
+                //    GrassTile& tile = registry.grassTiles.get(potion.target_soil);
+                //    tile.element = potion.target_element;
+                //}
 
-                /*if (registry.grassTiles.has(potion.target_soil))
+                if (registry.grassTiles.has(potion.target_soil))
                 {
                     const GrassTile& target = registry.grassTiles.get(potion.target_soil);
 
@@ -60,7 +60,7 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
                             tile.element = potion.target_element;
                         }
                     }
-                }*/ //FOR SPLASH
+                } //FOR SPLASH
 
                 /* Debug log: Print landing position, height, and flight status */
                 std::cout << "Potion Landed: { Ground Position: (" << motion.position.x << ", " << motion.position.y

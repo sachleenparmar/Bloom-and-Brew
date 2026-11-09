@@ -13,39 +13,43 @@ Team 10 - co-C
 - Sachleen Parmar: 19850262
 - Nolé Farmer: 13896725
 
-### Concept
+### Concept:
 
-- **Bloom & Brew** is a cozy gardening game where players grow elemental flowers by changing soil elements with potions.
-- **Core Gameplay Loop:** Explore the garden → Remove obstacles (rocks and weeds) → Plant a seed → Throw potions to change the soil's element → Guide the plant through four growth stages → Harvest to obtain seeds → Repeat.
+- **Bloom & Brew** is a cozy, 2D gardening game where players grow elemental flowers, collect seeds, and craft potions while managing resources and dealing with garden creatures.
+- **Core Gameplay Loop:** Explore the garden → Remove obstacles (rocks) → Discover seeds → Plant a seed → Throw potions to change the soil's element → Grow the plant through sprout, bud, and mature → Harvest to obtain seeds → Repeat.
 - **M1 Scope:** The prototype currently supports player movement, rock removal, planting and relocating flowers, and aiming and throwing potions. Soil element changes, the full four-stage growth system, and seed rewards are planned for future milestones.
+- **M2 Scope:** The game supports four flower types, elemental grass tiles, flower growth and seed production, inventory selection, potion crafting, and object interactions. Players can shoo away plant eaters and feed obstacle creators to protect their garden.
 
-### Setting
+### Setting:
 
 - **World:** The game takes place in an enchanted garden that has lost its former vitality.
-- **Layout:** The garden is divided into square soil tiles where players can plant and grow flowers.
-- **Elemental Soil:** Potions change the elemental properties of soil to support plant growth. Specific element types and their visual designs are still being refined.
-- **Player Role:** Players restore the garden by clearing obstacles, cultivating flowers, and collecting seeds to continue planting.
+- **Layout:** A 50 × 50 grass-tile map provides space for planting and exploration, with rocks hiding seeds and a cauldron serving as the crafting station.
+- **Elemental Terrain:** Potions change the elemental properties of soil to support plant growth.  Each flower needs its matching element to grow, and the tile returns to neutral when that element is consumed.
+- **Player Role:** Players bring life back to the garden by growing flowers, moving obstacles, collecting seeds, and managing creatures that eat plants or create new rocks.
 
 ### Controls
 
 - **WASD / Arrow keys:** Move the player.
-- **Mouse movement:** Aim at a tile or point to an object.
-- **Q (hold):** Open the radial inventory and move the mouse to highlight an item. Release Q to equip it.
-- **X:** Unequip the selected item.
-- **Left mouse button:**
-  - **Holding a seed:** Click and release on nearby empty ground to plant it.
-  - **Holding a potion:** Aim with the mouse and click to throw. A preview shows the target.
-  - **Empty-handed:** Click nearby rocks or dropped seed bags to collect them.
-  - **Holding a rock or flower:** Click a valid nearby location to place it.
-  - **Crafting:** Click the nearby cauldron while empty-handed to open the crafting menu, then click a recipe to exchange three seeds for one matching potion.
-  - **Plant Eater:** Click it while nearby and empty-handed to shoo it away.
-  - **Obstacle Creator:** Click it while nearby and holding a seed to feed it and put it to sleep.
-- **R:** Restart during gameplay.
-- **Escape:** Close the crafting menu when it is open; otherwise, exit during gameplay.
-- **F:** Toggle the on-screen FPS counter.
-- **T (hold):** Display collision outlines for debugging.
-- **Y:** Toggle rain on or off.
-- **Tutorial / Results:** Click the on-screen buttons to advance or skip the tutorial, start the game, or restart from the results screen.
+- **Mouse movement:** Aim and select items in the inventory ring.
+- **Hold Q:** Open the inventory ring.
+- **Release Q:** Equip the selected item and close the inventory.
+- **X:** Unequip the currently selected inventory item.
+- **Left mouse button:** Interact, plant seeds, or throw potions, depending on context.
+- **Click a nearby rock or flower with empty hands:** Pick up the object.
+- **Click a valid location while carrying an object:** Put down the object.
+- **Click a nearby dropped seed bag with empty hands:** Collect seeds.
+- **Click the crafting station while nearby and empty-handed:** Open the crafting UI.
+- **Click a potion in the crafting UI:** Craft it if enough seeds are available.
+- **Esc in the crafting UI:** Close the crafting UI.
+- **Esc outside the crafting UI:** Close the game.
+- **Click a nearby Plant Eater with empty hands:** Shoo it away.
+- **Click a nearby Obstacle Creator while holding a seed:** Feed it.
+- **R:** Restart the current game mode.
+- **Y:** Toggle rain.
+- **F:** Toggle the FPS counter.
+- **T (hold):** Display collider outlines for inspection.
+- **Tutorial Next / Start / Skip buttons:** Begin practice / Start the main game / Skip the tutorial
+- **0 (testing):** Set all inventory counts to 10 and the remaining game time to 60 minutes.
 
 # Proposal
 
@@ -222,7 +226,7 @@ The test plan document for milestone 1 is available here:
 
 ### Seed Production and Resource Management
 
-- Blooming flowers produce two batches of five matching seeds before disappearing.
+- Mature flowers produce two batches of five matching seeds before disappearing.
 - The first batch is produced after two seconds without another potion. The second requires the correct element for two seconds.
 - Players collect dropped seeds for planting or potion crafting.
 - Planting consumes one seed and automatically equips another seed bag if that type remains in inventory.
@@ -242,17 +246,18 @@ The test plan document for milestone 1 is available here:
 - **Active gardening:** Players actively choose and apply potions to grow flowers rather than simply waiting.
 - **Resource decisions:** Seeds can be planted to grow flowers and earn score, or used to craft potions needed for growth. Players must balance both uses to keep progressing.
 
+### Potion Splash and Element Changing
+
+- **Potion Throwing:** The target position snaps to the garden grid, and throwing range is limited to 3 tiles.
+- **Element Selection:** Potions carry a target element that determines which element will be applied when they land. The available elements are Water (blue), Fire (red), Lightning (yellow), and Ice (white).
+- **Splash Effect:** When a potion lands, it affects the targeted tile and its four cardinal neighbours (up, down, left, and right). This creates a cross-shaped splash area with a Manhattan distance of 1 from the impact tile.
+- **Element Changing:** Every existing grass tile within the splash area has its element changed to the potion's target element.
+- **Visual Feedback:** Changed tiles display the colour associated with their new element, allowing the player to see the effect of each potion.
+
 ### AI and Player Decisions
 
 - **Plant Eater:** Players have to shoo away plant eaters to prevent them from eating the player’s plants.
 - **Obstacle Creators:** Players have to feed obstacle creators any seed to make them fall asleep, preventing them from digging up rocks.
-
-### Current Limitations
-
-- Flower growth and seed production currently use fixed two-second timers that may need adjusting for gameplay balance.
-- Flowers remain at their current stage when their needs are unmet rather than withering.
-- Dropped seed bags appear beside flowers without searching for an empty position, so they may overlap nearby objects.
-- There is no way to remove obstacles from the garden, so it is not considered in the final score.
 
 ### Scoring and Results Screen
 
@@ -262,9 +267,13 @@ The test plan document for milestone 1 is available here:
 - **Results Screen:** When the game ends, a results screen displays the final score, total number of mature flowers, number of different elements, and the number of mature flowers for each element.
 - **Debris Statistics:** The results screen also displays the number of rocks in the garden, although debris does not currently contribute to the score.
 
+### Current Limitations
+- Game values, including growth times, seed rewards, and crafting costs, may need further adjustments to improve gameplay balance.
+
 ## Milestone Required Elements
 
 ### Game AI
+
 - **Behaviour:**
     - Plant Eater: Moves from plant to plant, eating them until it is full or sees no suitable plants. Afterwards, it leaves the garden and the cycle repeats.
     - Obstacle Creator: Wanders around the garden randomly, occasionally digging up a rock to block the player’s path.
@@ -318,11 +327,12 @@ The test plan document for milestone 1 is available here:
 
 ### Animation
 
-- **Reusable Animation System:** Introduced a dedicated `AnimationSystem` that updates sprite animations independently of rendering.
+- **Reusable Animation System:** Introduced a dedicated `AnimationSystem` that updates sprite animations independently of rendering. Shared by both player and enemies.
 - **Configurable Spritesheets:** Animation components store spritesheet dimensions, allowing entities to use spritesheets with different row and column layouts.
 - **Animation Segments:** Each animation segment defines a sequence of frames, frame duration, looping behaviour, and column offset. This allows different animation sequences and directional sprite variations to be configured.
 - **Animation Playback:** The system advances frames according to elapsed time, supports looping and non-looping animations, and holds the final frame when a non-looping animation finishes.
 - **Player Animation:** Player movement and aiming determine the appropriate facing direction, while movement controls whether the walking animation plays or returns to idle.
+- **Enemy Animation:** Enemy velocity determines their facing direction. The states for each enemy dictates which animation to play: for example mushroom enemies switch to a 2 frame sleep animation when their state changes to sleep.
 
 ### Assets
 
@@ -357,45 +367,50 @@ The test plan document for milestone 1 is available here:
 
 ### Flower Growth and Elemental Grass
 
-<!-- Add a screenshot showing different flower stages and elemental grass. -->
+<img src="doc/images/Planting.png" alt="Flower growth stages" width="600">
 
+<img src="doc/images/colour_tile.png" alt="Elemental grass tiles" width="600">
 
-- **Description:** Flowers now grow through sprout, bud, and bloom stages using their required elements. Coloured grass shows the elements applied by potions.
+- **Description:** Flowers now grow through sprout, bud, and mature stages using their required elements. Coloured grass shows the elements applied by potions.
 
 ### Seed Production and Collection
 
-<!-- Add a screenshot showing a blooming flower and its dropped seed bag. -->
+<img src="doc/images/seed_production.png" alt="Seed production and collection" width="600">
 
-<img src="doc/images/m2_elemental_grass.png" alt="Elemental Grass" width="400">
-<img src="doc/images/m2_flower_growth.png" alt="Flower Growth" width="600">
-
-- **Description:** Blooming flowers produce matching seeds that players can collect for planting or crafting. Each flower produces two batches before disappearing.
+- **Description:** Mature flowers produce matching seeds that players can collect for planting or crafting. Each flower produces two batches before disappearing.
 
 ### Hotbar and Radial Selector
 
-<!-- Add a screenshot showing the Q ring selector. -->
-<img src="doc/images/m2_radial_selector.png" alt="Radial Selector" width="400">
+<img src="doc/images/hotbar.png" alt="Hotbar and radial selector" width="600">
 
 - **Description:** The Q ring selector displays the available seeds and potions with their inventory counts and allows the player to switch items.
 
 ### Crafting Table
 
-<!-- Add a screenshot showing the crafting menu. -->
-
-<img src="doc/images/m2_crafting_table.png" alt="Crafting Table" width="600">
+<img src="doc/images/crafting_table.png" alt="Crafting table" width="600">
 
 - **Description:** Players use the crafting station to turn three seeds of one type into a matching potion.
 
 ### Mesh-Based Rock Collision
 
-<!-- Add a screenshot showing the player beside the rock’s collision outline. -->
-
-<img src="doc/images/m2_mesh_based_collision.png" alt="Mesh-based Collision" width="600">
+<img src="doc/images/mesh-based-collision.png" alt="Mesh-based rock collision" width="600">
 
 - **Description:** Collision follows the rock’s shape, allowing the player to move close to its visible edges.
 
 ### Potion Throwing Preview
 
-<img src="doc/images/m2_potion_throwing_preview.png" alt="Potion Throwing Preview" width="400">
+<img src="doc/images/potion_throwing_preview.png" alt="Potion throwing preview" width="600">
 
 - **Description:** The potion throw preview appears while the player is holding a potion.
+
+### AI Creatures
+
+<img src="doc/images/NPC.png" alt="AI creatures in the garden" width="600">
+
+- **Description:** Players can shoo Plant Eaters away to protect flowers and feed Obstacle Creators seeds to put them to sleep.
+
+## Test Plan
+
+The test plan document for milestone 2 is available here:
+
+[View Test Plan](./doc/m2-test-plan.pdf)

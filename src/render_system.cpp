@@ -335,7 +335,7 @@ void RenderSystem::draw()
 		line_y -= 55.f;
 	}
 	if (!results_lines.empty())
-		renderText("Restart", 575.f, 170.f, 1.f, glm::vec3(0.f, 0.f, 0.f));
+		renderText("Continue :)", 535.f, 170.f, 1.f, glm::vec3(0.f, 0.f, 0.f));
 
 	glfwSwapBuffers(window);
 	gl_has_errors();

@@ -187,7 +187,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update)
 {
-	if (world_mode == WorldMode::GAME && !results_open)
+	if (world_mode == WorldMode::GAME && !results_open && !session_over)
 	{
 		time_left_ms -= elapsed_ms_since_last_update;
 		if (time_left_ms <= 0.f)
@@ -218,8 +218,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS)
 			dir.x += 1.f;
 
+
+		vec2 move = (dir != vec2(0.f)) ? glm::normalize(dir) : dir;
+
 		// can't move if crafting table is open
-		registry.motions.get(player).velocity = (crafting_open || results_open) ? vec2(0.f) : dir * PLAYER_SPEED;
+		registry.motions.get(player).velocity = (crafting_open || results_open) ? vec2(0.f) : move * PLAYER_SPEED;
 
 		//face walk directoin
 		static const int DIR_TO_FACING[9] = {
@@ -729,6 +732,7 @@ void WorldSystem::restart_game()
 	crafting_open = false; // don't automatically open the crafting ui
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
+	session_over = false;
 	renderer->results_lines.clear();
 	is_aiming = false;
 	is_in_garden = false;
@@ -852,8 +856,12 @@ void WorldSystem::setup_game_world()
     createObstacleCreator(renderer, {1000.f, 900.f});
 	createObstacleCreator(renderer, {100.f, 500.f});
 	createObstacleCreator(renderer, {400.f, 100.f});
-	createObstacleCreator(renderer, {800.f, 100.f});
-	createObstacleCreator(renderer, {700.f, 850.f});
+	createObstacleCreator(renderer, {2000.f, 100.f});
+	createObstacleCreator(renderer, {700.f, 2000.f});
+	createObstacleCreator(renderer, {800.f, 1500.f});
+	createObstacleCreator(renderer, {1500.f, 850.f});
+	createObstacleCreator(renderer, {1500.f, 1500.f});
+	createObstacleCreator(renderer, {2000.f, 1800.f});
 }
 
 void WorldSystem::setup_tutorial_world()
@@ -1255,7 +1263,11 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				vec2 half = m.scale / 2.f;
 				if (abs(click.x - m.position.x) <= half.x && abs(click.y - m.position.y) <= half.y)
 				{
-					restart_game();
+					// continue playing
+					while (registry.craftingMenus.entities.size() > 0)
+						registry.remove_all_components_of(registry.craftingMenus.entities.back());
+					renderer->results_lines.clear();
+					results_open = false;
 					return;
 				}
 			}
@@ -1851,6 +1863,7 @@ void WorldSystem::open_results()
 	int score = flowers * elements;
 
 	results_open = true;
+	session_over = true;
 	createResultsMenu(renderer->getCameraPosition());
 	renderer->results_lines = {
 		"Score: " + std::to_string(score),
