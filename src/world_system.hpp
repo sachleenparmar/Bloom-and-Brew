@@ -49,8 +49,6 @@ public:
 
     void complete_tutorial_step();
 
-    
-
     // Check for collisions
 	void handle_collisions();
 
@@ -88,8 +86,11 @@ private:
 	Entity held_object;
 
 	void holdObject(Entity object);
-	void placeHoldingObject(vec2 position);
-	void update_Holding_Object_Position();
+    void placeHoldingObject(vec2 position);
+    bool canPlantAt(glm::vec2 &position);
+    bool canPlaceRock(glm::vec2 &position);
+    void calculateRockPlacementPosition(glm::vec2 &position);
+    void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);
 	bool shooCreature();

@@ -453,7 +453,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 			for (Entity e : registry.previewDots.entities)
 			{
-				PreviewDot &preview_dot = registry.previewDots.get(e);
+				ThrowingDotPreview &preview_dot = registry.previewDots.get(e);
 				Motion &motion = registry.motions.get(e);
 				motion.scale = vec2(5.f, 5.f);
 				float sample_time = preview_dot.time_fraction * PotionSystem::FLIGHT_DURATION_SECONDS;
@@ -464,7 +464,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(throwing_target_soil));
 
             for (Entity e : targets){
-                PreviewThrowing& preview =  registry.previewThrowing.emplace(e);
+                ThrowingElementPreview& preview =  registry.previewThrowing.emplace(e);
 				Potion& potion = registry.potions.get(held_object);
 				preview.element = potion.target_element;
             }
@@ -1544,171 +1544,20 @@ void WorldSystem::placeHoldingObject(vec2 position)
 		return;
 	}
 
-	vec2 rock_half_size = vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT) / 2.f;
-
 	if (registry.rocks.has(held_object))
 	{
-		vec2 player_position = registry.motions.get(player).position;
-		float direction = mouse_aiming_pos.x < player_position.x ? -1.f : 1.f;
+        calculateRockPlacementPosition(position);
+        canPlaceRock(position);
 
-		position = player_position + vec2(direction * 100.f, 0.f);
-		vec2 tile = (position - world_bounds.min) / ground_tile_size - vec2(0.5f);
-		// Round away from the player to snap it far away player
-		tile.x = direction > 0.f ? glm::ceil(tile.x) : glm::floor(tile.x);
-		tile.y = glm::round(tile.y);
-		position = world_bounds.min + (tile + vec2(0.5f)) * ground_tile_size;
-		position = glm::clamp(position, world_bounds.min + rock_half_size, world_bounds.max - rock_half_size);
-
-		for (int i = -1; i <= 1; i++)
-		{
-			for (int j = -1; j <= 1; j++)
-			{
-				vec2 check_position = position + vec2(i, j) * ground_tile_size;
-
-				for (Entity grass : registry.grassTiles.entities)
-				{
-					if (registry.motions.get(grass).position != check_position)
-					{
-						continue;
-					}
-					if (!registry.grassTiles.get(grass).plantable)
-					{
-						return;
-					}
-					break;
-				}
-
-				for (Entity flower : registry.flowers.entities)
-				{
-					if (registry.motions.get(flower).position == check_position)
-					{
-						return;
-					}
-				}
-
-				for (Entity seed : registry.seedBags.entities)
-				{
-					if (registry.motions.get(seed).position == check_position)
-					{
-						return;
-					}
-				}
-			}
-		}
-		for (Entity rock : registry.rocks.entities)
-		{
-			if (rock == held_object)
-			{
-				continue;
-			}
-			vec2 distance = glm::abs(registry.motions.get(rock).position - position);
-			if (distance.x < ROCK_BB_WIDTH && distance.y < ROCK_BB_HEIGHT)
-			{
-				return;
-			}
-		}
-
-		for (Entity ai : registry.plantEaters.entities)
-		{
-			Motion& ai_motion = registry.motions.get(ai);
-			vec2 distance = glm::abs(ai_motion.position - position);
-			vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
-			if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
-			{
-				return;
-			}
-		}
-
-		for (Entity ai : registry.obstacleCreators.entities)
-		{
-			Motion& ai_motion = registry.motions.get(ai);
-			vec2 distance = glm::abs(ai_motion.position - position);
-			vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
-			if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
-			{
-				return;
-			}
-		}
-		
-		for (Entity table : registry.craftingTables.entities)
-		{
-			Motion& table_motion = registry.motions.get(table);
-			vec2 distance = glm::abs(table_motion.position - position);
-			vec2 combined_half_size = rock_half_size + glm::abs(table_motion.scale) / 2.f;
-			if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
-			{
-				return;
-			}
-		}
-
-		registry.solids.emplace(held_object);
+        registry.solids.emplace(held_object);
 	}
 	else if (registry.flowers.has(held_object) || registry.seedBags.has(held_object))
 	{
-		// Flowers and seeds need an empty, plantable tile near the player.
-		const vec2 local = position - world_bounds.min;
-
-		if (!(local.x >= 0 && local.x < garden_columns * ground_tile_size &&
-			  local.y >= 0 && local.y < garden_rows * ground_tile_size))
-		{
+        if (!canPlantAt(position)) {
 			return;
 		}
 
-		const int col = static_cast<int>(local.x / ground_tile_size);
-		const int row = static_cast<int>(local.y / ground_tile_size);
-
-		const auto it = grass_tile_lookup.find(row * garden_columns + col);
-		if (it == grass_tile_lookup.end())
-		{
-			return;
-		}
-
-		const Entity grass = it->second;
-
-		if (!registry.grassTiles.get(grass).plantable ||
-			!physics_system->isWithinInteractionRange(player, grass))
-		{
-			return;
-		}
-		// for (Entity grass : registry.grassTiles.entities)
-		// {
-		// 	if (registry.motions.get(grass).position != position)
-		// 	{
-		// 		continue;
-		// 	}
-		// 	if (!registry.grassTiles.get(grass).plantable || !physics_system->isWithinInteractionRange(player, grass))
-		// 	{
-		// 		return;
-		// 	}
-
-		// 	break;
-		// }
-
-		for (Entity flower : registry.flowers.entities)
-		{
-			if (flower != held_object && registry.motions.get(flower).position == position)
-			{
-				return;
-			}
-		}
-		for (Entity rock : registry.rocks.entities)
-		{
-			vec2 rock_position = registry.motions.get(rock).position;
-			for (int i = -1; i <= 1; i++)
-			{
-				for (int j = -1; j <= 1; j++)
-				{
-					vec2 check_position = rock_position + vec2(i, j) * ground_tile_size;
-
-					if (position == check_position)
-					{
-						return;
-					}
-				}
-			}
-		}
-
-		if (registry.seedBags.has(held_object))
+        if (registry.seedBags.has(held_object))
 		{
 			plantSeed(position);
 			return;
@@ -1728,6 +1577,179 @@ void WorldSystem::placeHoldingObject(vec2 position)
 		registry.flowers.get(held_object).growth_paused = false;
 	}
 	is_holding_object = false;
+}
+
+bool WorldSystem::canPlantAt(glm::vec2 &position)
+{
+    // Flowers and seeds need an empty, plantable tile near the player.
+    const vec2 local = position - world_bounds.min;
+
+    if (!(local.x >= 0 && local.x < garden_columns * ground_tile_size &&
+          local.y >= 0 && local.y < garden_rows * ground_tile_size))
+    {
+        return false;
+    }
+
+    const int col = static_cast<int>(local.x / ground_tile_size);
+    const int row = static_cast<int>(local.y / ground_tile_size);
+
+    const auto it = grass_tile_lookup.find(row * garden_columns + col);
+    if (it == grass_tile_lookup.end())
+    {
+        return false;
+    }
+
+    const Entity grass = it->second;
+
+    if (!registry.grassTiles.get(grass).plantable ||
+        !physics_system->isWithinInteractionRange(player, grass))
+    {
+        return false;
+    }
+    // for (Entity grass : registry.grassTiles.entities)
+    // {
+    // 	if (registry.motions.get(grass).position != position)
+    // 	{
+    // 		continue;
+    // 	}
+    // 	if (!registry.grassTiles.get(grass).plantable || !physics_system->isWithinInteractionRange(player, grass))
+    // 	{
+    // 		return;
+    // 	}
+
+    // 	break;
+    // }
+
+    for (Entity flower : registry.flowers.entities)
+    {
+        if (flower != held_object && registry.motions.get(flower).position == position)
+        {
+            return false;
+        }
+    }
+    for (Entity rock : registry.rocks.entities)
+    {
+        vec2 rock_position = registry.motions.get(rock).position;
+        for (int i = -1; i <= 1; i++)
+        {
+            for (int j = -1; j <= 1; j++)
+            {
+                vec2 check_position = rock_position + vec2(i, j) * ground_tile_size;
+
+                if (position == check_position)
+                {
+                    return false;
+                }
+            }
+        }
+    }
+	
+	return true;
+}
+
+bool WorldSystem::canPlaceRock(glm::vec2 &position)
+{
+	vec2 rock_half_size = vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT) / 2.f;
+
+    for (int i = -1; i <= 1; i++)
+    {
+        for (int j = -1; j <= 1; j++)
+        {
+            vec2 check_position = position + vec2(i, j) * ground_tile_size;
+
+            for (Entity grass : registry.grassTiles.entities)
+            {
+                if (registry.motions.get(grass).position != check_position)
+                {
+                    continue;
+                }
+                if (!registry.grassTiles.get(grass).plantable)
+                {
+                    return false;
+                }
+                break;
+            }
+
+            for (Entity flower : registry.flowers.entities)
+            {
+                if (registry.motions.get(flower).position == check_position)
+                {
+                    return false;
+                }
+            }
+
+            for (Entity seed : registry.seedBags.entities)
+            {
+                if (registry.motions.get(seed).position == check_position)
+                {
+                    return false;
+                }
+            }
+        }
+    }
+    for (Entity rock : registry.rocks.entities)
+    {
+        if (rock == held_object)
+        {
+            continue;
+        }
+        vec2 distance = glm::abs(registry.motions.get(rock).position - position);
+        if (distance.x < ROCK_BB_WIDTH && distance.y < ROCK_BB_HEIGHT)
+        {
+            return false;
+        }
+    }
+
+    for (Entity ai : registry.plantEaters.entities)
+    {
+        Motion &ai_motion = registry.motions.get(ai);
+        vec2 distance = glm::abs(ai_motion.position - position);
+        vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
+        if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
+        {
+            return false;
+        }
+    }
+
+    for (Entity ai : registry.obstacleCreators.entities)
+    {
+        Motion &ai_motion = registry.motions.get(ai);
+        vec2 distance = glm::abs(ai_motion.position - position);
+        vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
+        if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
+        {
+            return false;
+        }
+    }
+
+    for (Entity table : registry.craftingTables.entities)
+    {
+        Motion &table_motion = registry.motions.get(table);
+        vec2 distance = glm::abs(table_motion.position - position);
+        vec2 combined_half_size = rock_half_size + glm::abs(table_motion.scale) / 2.f;
+        if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
+        {
+            return false;
+        }
+    }
+
+	return true;
+}
+
+void WorldSystem::calculateRockPlacementPosition(glm::vec2 &position)
+{
+	vec2 rock_half_size = vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT) / 2.f;
+
+    vec2 player_position = registry.motions.get(player).position;
+    float direction = mouse_aiming_pos.x < player_position.x ? -1.f : 1.f;
+
+    position = player_position + vec2(direction * 100.f, 0.f);
+    vec2 tile = (position - world_bounds.min) / ground_tile_size - vec2(0.5f);
+    // Round away from the player to snap it far away player
+    tile.x = direction > 0.f ? glm::ceil(tile.x) : glm::floor(tile.x);
+    tile.y = glm::round(tile.y);
+    position = world_bounds.min + (tile + vec2(0.5f)) * ground_tile_size;
+    position = glm::clamp(position, world_bounds.min + rock_half_size, world_bounds.max - rock_half_size);
 }
 
 // Plant seed after the planting position has been checked.
