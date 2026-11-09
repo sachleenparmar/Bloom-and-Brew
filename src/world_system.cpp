@@ -207,7 +207,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	// set velocity from keys currently held down
 	if (registry.motions.has(player))
 	{
-		const float PLAYER_SPEED = 170.f;
+		const float PLAYER_SPEED = 200.f;
 		vec2 dir = {0.f, 0.f};
 		if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
 			dir.y -= 1.f;
@@ -1161,7 +1161,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
 	if (tutorial.is_showing_instruction()){
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE){
-			vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
+			vec2 mouse_world_pos = renderer->screenToWorldFlat(mouse_pos);
 			
 			Motion& next_btn_motion = registry.motions.get(tutorial_next_btn);
 			
@@ -1256,7 +1256,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 		{
-			vec2 click = renderer->screenToWorld(mouse_pos);
+			vec2 click = renderer->screenToWorldFlat(mouse_pos);
 			for (Entity b : registry.craftingButtons.entities)
 			{
 				const Motion &m = registry.motions.get(b);
@@ -1280,7 +1280,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 		{
-			vec2 click = renderer->screenToWorld(mouse_pos);
+			vec2 click = renderer->screenToWorldFlat(mouse_pos);
 			int clicked = -1;
 			for (Entity b : registry.craftingButtons.entities)
 			{
@@ -2092,7 +2092,7 @@ void WorldSystem::show_tutorial_ui()
 
 	vec2 top_left = goal_motion.position - glm::abs(goal_motion.scale) * 0.5f;
 	vec2 panel_screen_position = top_left + glm::abs(panel_motion.scale) * 0.5f;
-	vec2 position = renderer->screenToWorld(panel_screen_position);
+	vec2 position = renderer->screenToWorldFlat(panel_screen_position);
 
 	positionTutorialUI(
 		{tutorial_panel, tutorial_next_btn, tutorial_skip_btn, tutorial_goal},

@@ -10,6 +10,7 @@ out vec2 texcoord;
 // Application data
 uniform mat3 transform;
 uniform mat3 projection;
+uniform float persp;
 
 //for spritesheets (chooses sub rectangle in sprite sheet) standars is uv_offset(0,0) and uv_scale(1,1) for single sprites
 uniform vec2 uv_offset;
@@ -17,6 +18,11 @@ uniform vec2 uv_scale;
 void main()
 {
 	texcoord = in_texcoord * uv_scale + uv_offset;
-	vec3 pos = projection * transform * vec3(in_position.xy, 1.0);
-	gl_Position = vec4(pos.xy, in_position.z, 1.0);
+	vec2 centre = (projection * transform * vec3(0.0, 0.0, 1.0)).xy;
+	vec2 p = (projection * transform * vec3(in_position.xy, 1.0)).xy;
+	float d = max(centre.y * 0.5 + 0.5, -0.5);
+	float w = 1.0 + persp * d;
+	float s = (1.0 + persp) / w;// how much closer this depth is
+	vec2 warped_centre = vec2(centre.x * s, (d * s) * 2.0 - 1.0);
+	gl_Position = vec4(warped_centre + (p - centre) * s, in_position.z, 1.0);
 }

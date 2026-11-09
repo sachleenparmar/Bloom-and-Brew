@@ -151,6 +151,7 @@ public:
 	mat3 createProjectionMatrix();
 
 	vec2 screenToWorld(vec2 screen_position) const;
+	vec2 screenToWorldFlat(vec2 screen_position) const; //no perspective for menus
 
 	vec2 getCameraPosition() const { return camera_position; }
 
