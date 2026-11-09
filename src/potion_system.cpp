@@ -48,17 +48,11 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
                 {
                     const GrassTile& target = registry.grassTiles.get(potion.target_soil);
 
-                    for (Entity e : registry.grassTiles.entities)
-                    {
+                    std::vector<Entity> targets = find_target_soils(target);
+
+                    for (Entity e : targets){
                         GrassTile& tile = registry.grassTiles.get(e);
-
-                        int row_distance = abs(tile.row - target.row);
-                        int col_distance = abs(tile.column - target.column);
-
-                        if (row_distance + col_distance <= 1)
-                        {
-                            tile.element = potion.target_element;
-                        }
+                        tile.element = potion.target_element;
                     }
                 } //FOR SPLASH
 
@@ -69,6 +63,26 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
             }
         }
     }
+}
+
+std::vector<Entity> PotionSystem::find_target_soils(const GrassTile &target)
+{
+    std::vector<Entity> targets;
+
+    for (Entity e : registry.grassTiles.entities)
+    {
+        GrassTile &tile = registry.grassTiles.get(e);
+
+        int row_distance = abs(tile.row - target.row);
+        int col_distance = abs(tile.column - target.column);
+
+        if (row_distance + col_distance <= 1)
+        {
+            targets.push_back(e);
+        }
+    }
+
+    return targets;
 }
 
 PotionSystem::TrajectoryPoint PotionSystem::calculate_trajectory_point(glm::vec2 start_pos, glm::vec2 initial_velocity, float elapsed_seconds)

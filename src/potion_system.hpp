@@ -8,6 +8,8 @@ public:
     /* Update flying potions' positions and handle landing */
     void step(float elapsed_ms_since_last_update);
 
+    static std::vector<Entity> find_target_soils(const GrassTile &target);
+
     struct TrajectoryPoint{
         vec2 position;
         float height;
