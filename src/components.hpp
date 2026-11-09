@@ -444,14 +444,19 @@ struct Potion
 	Element target_element;
 };
 
-struct PreviewDot
+/* Preivews */
+struct ThrowingDotPreview
 {
 	float time_fraction = 0;
 };
 
-struct PreviewThrowing
+struct ThrowingElementPreview
 {
 	Element element;
+};
+
+struct PlacementPreview {
+    bool can_place = false;
 };
 
 struct AnimationSegment

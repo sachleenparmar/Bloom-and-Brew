@@ -46,8 +46,9 @@ public:
 	ComponentContainer<Path> paths;
 	ComponentContainer<Shooable> shooables;
 	ComponentContainer<Feedable> feedables;
-	ComponentContainer<PreviewDot> previewDots;
-	ComponentContainer<PreviewThrowing> previewThrowing;
+	ComponentContainer<ThrowingDotPreview> previewDots;
+	ComponentContainer<ThrowingElementPreview> previewThrowing;
+	ComponentContainer<PlacementPreview> previewPlacement;
 	ComponentContainer<CollisionMesh> collisionMeshes;
 	ComponentContainer<Animation> animations;
 	ComponentContainer<Selectable> selectables;
@@ -95,6 +96,7 @@ public:
 		registry_list.push_back(&feedables);
 		registry_list.push_back(&previewDots);
 		registry_list.push_back(&previewThrowing);
+		registry_list.push_back(&previewPlacement);
 		registry_list.push_back(&collisionMeshes);
 		registry_list.push_back(&animations);
 		registry_list.push_back(&selectables);
