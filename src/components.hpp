@@ -449,6 +449,11 @@ struct PreviewDot
 	float time_fraction = 0;
 };
 
+struct PreviewThrowing
+{
+	Element element;
+};
+
 struct AnimationSegment
 {
     std::vector<int> frames;

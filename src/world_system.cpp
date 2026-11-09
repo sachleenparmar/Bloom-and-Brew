@@ -429,7 +429,12 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 		registry.motions.get(throwing_potion).position =
 			registry.motions.get(player).position + vec2(0,-45);//redundant 
+
+		registry.potions.get(throwing_potion).target_element = get_potion_element(slot.type);
 	}
+
+	// Remove Previous Preview Entities when player is not aiming
+	registry.previewThrowing.clear();
 
 	if (is_aiming)
 	{
@@ -439,6 +444,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 		resolve_throw_target();
 
+		// KNX : Potion Throwing Preview Drawing
 		if (has_valid_throwing_target)
 		{
 			vec2 &target_pos = registry.motions.get(throwing_target_soil).position;
@@ -454,6 +460,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 				PotionSystem::TrajectoryPoint point = potion_system->calculate_trajectory_point(start_pos, initial_velocity, sample_time);
 				motion.position = point.position - vec2(0.f, point.height);
 			}
+
+			std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(throwing_target_soil));
+
+            for (Entity e : targets){
+                PreviewThrowing& preview =  registry.previewThrowing.emplace(e);
+				Potion& potion = registry.potions.get(held_object);
+				preview.element = potion.target_element;
+            }
 		}
 	}
 	else

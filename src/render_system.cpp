@@ -112,11 +112,17 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		{
 			GrassTile &tile = registry.grassTiles.get(entity);
 
+			Element display_element = tile.element;
+
+			if (registry.previewThrowing.has(entity)) {
+				display_element = registry.previewThrowing.get(entity).element;
+			}
+
 			vec3 element_colour = {1.f, 1.f, 1.f};
 
 			float tint_opacity = 0.6f;
 
-			switch (tile.element)
+			switch (display_element)
 			{
 			case Element::FIRE:
 				element_colour = {1.f, 0.0f, 0.0f};
