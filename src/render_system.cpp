@@ -113,14 +113,14 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 			GrassTile &tile = registry.grassTiles.get(entity);
 
 			Element display_element = tile.element;
+			float tint_opacity = 0.7f;
 
 			if (registry.previewThrowing.has(entity)) {
 				display_element = registry.previewThrowing.get(entity).element;
+				tint_opacity = 0.35f;
 			}
 
 			vec3 element_colour = {1.f, 1.f, 1.f};
-
-			float tint_opacity = 0.6f;
 
 			switch (display_element)
 			{
