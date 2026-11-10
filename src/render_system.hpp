@@ -2,10 +2,23 @@
 
 #include <array>
 #include <utility>
+#include <map>
 
 #include "common.hpp"
 #include "components.hpp"
 #include "tiny_ecs.hpp"
+#include <ft2build.h>
+#include FT_FREETYPE_H
+
+// font character structure
+struct Character
+{
+	unsigned int TextureID; // ID handle of the glyph texture
+	glm::ivec2 Size;		// Size of glyph
+	glm::ivec2 Bearing;		// Offset from baseline to left/top of glyph
+	unsigned int Advance;	// Offset to advance to next glyph
+	char character;
+};
 
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
@@ -33,16 +46,62 @@ class RenderSystem
 	const std::array<std::string, texture_count> texture_paths = {
 		textures_path("person.png"),
 		textures_path("grass.png"),
-		textures_path("soil.png"),
+		// textures_path("soil.png"),
 		textures_path("flower_blue.png"),
-		textures_path("flower_orange.png"),
+		textures_path("flower_red.png"),
 		textures_path("flower_yellow.png"),
 		textures_path("potion_blue.png"),
-		textures_path("potion_orange.png"),
+		textures_path("potion_red.png"),
 		textures_path("potion_yellow.png"),
+		textures_path("potion_green.png"),
 		textures_path("rock.png"),
 		textures_path("blue_flower_seed_bag.png"),
 		textures_path("blue_flower_sprouts.png"),
+		textures_path("red_flower_seed_bag.png"),
+		textures_path("yellow_flower_seed_bag.png"),
+		textures_path("white_flower_seed_bag.png"),
+		textures_path("slime.png"),
+		
+		textures_path("Blue_Flower_Bud.png"),
+		textures_path("red_flower_sprouts.png"),
+		textures_path("yellow_flower_sprouts.png"),
+		textures_path("white_flower_sprouts.png"),
+		textures_path("Red_Flower_Bud.png"),
+		textures_path("Yellow_Flower_Bud.png"),
+		textures_path("White_Flower_Bud.png"),
+		textures_path("flower_white.png"),
+		textures_path("crafting.png"),
+
+		textures_path("tutorials/tutorial_btn_next.png"),
+		textures_path("tutorials/tutorial_btn_skip.png"),
+		textures_path("tutorials/tutorial_move.png"),
+		textures_path("tutorials/tutorial_rock.png"),
+		textures_path("tutorials/tutorial_seed_reveal.png"),
+		textures_path("tutorials/tutorial_inventory.png"),
+		textures_path("tutorials/tutorial_seed_plant.png"),
+		textures_path("tutorials/tutorial_element_matching.png"),
+		textures_path("tutorials/tutorial_potion_throwing.png"),
+		textures_path("tutorials/tutorial_growth_stage.png"),
+		textures_path("tutorials/tutorial_harvesting.png"),
+		textures_path("tutorials/tutorial_crafting_potion.png"),
+		textures_path("tutorials/tutorial_enemies.png"),
+		textures_path("tutorials/tutorial_goal.png"),
+		textures_path("tutorials/tutorial_btn_final.png"),
+
+		textures_path("tutorials/tutorial_goal_move.png"),
+		textures_path("tutorials/tutorial_goal_rock.png"),
+		textures_path("tutorials/tutorial_goal_seed_reveal.png"),
+		textures_path("tutorials/tutorial_goal_inventory.png"),
+		textures_path("tutorials/tutorial_goal_seed_plant.png"),
+		textures_path("tutorials/tutorial_goal_element_matching.png"),
+		textures_path("tutorials/tutorial_goal_potion_throwing.png"),
+		textures_path("tutorials/tutorial_goal_growth_stage.png"),
+		textures_path("tutorials/tutorial_goal_harvesting.png"),
+		textures_path("tutorials/tutorial_goal_crafting_potion.png"),
+		textures_path("tutorials/tutorial_goal_enemies.png"),
+		textures_path("tutorials/tutorial_goal_start.png"),
+
+		textures_path("mushroom.png")
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -52,8 +111,9 @@ class RenderSystem
 		shader_path("egg"),
 		shader_path("salmon"),
 		shader_path("textured"),
-		shader_path("soil"),
-		shader_path("water") };
+		// shader_path("soil"),
+		shader_path("grass"),
+		shader_path("water")};
 
 	std::array<GLuint, geometry_count> vertex_buffers;
 	std::array<GLuint, geometry_count> index_buffers;
@@ -69,6 +129,9 @@ public:
 	void initializeGlTextures();
 
 	void initializeGlEffects();
+
+	bool fontInit(const std::string &font_filename, unsigned int font_default_size);
+	void renderText(const std::string &text, float x, float y, float scale, const glm::vec3 &color);
 
 	void initializeGlMeshes();
 	Mesh &getMesh(GEOMETRY_BUFFER_ID id) { return meshes[(int)id]; };
@@ -89,13 +152,32 @@ public:
 
 	vec2 screenToWorld(vec2 screen_position) const;
 
+	vec2 getCameraPosition() const { return camera_position; }
+
+	bool show_fps = false;
+
+	std::string timer_text;					
+	std::vector<std::string> results_lines; //empty = hidden
+
 private:
 	// Internal drawing functions for each entity type
-	void drawTexturedMesh(Entity entity, const mat3 &projection);
+	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
+						  Motion &motion, const mat3 &projection);
 	void drawToScreen();
 
 	// Window handle
 	GLFWwindow *window;
+
+	// font members
+	std::map<char, Character> m_ftCharacters;
+	GLuint m_font_shaderProgram;
+	GLuint m_font_VAO;
+	GLuint m_font_VBO;
+	GLuint default_vao;
+
+	double fps_last_time = 0.0;
+	int fps_frame_count = 0;
+	int fps_display = 0;
 
 	// Screen texture handles
 	GLuint frame_buffer;

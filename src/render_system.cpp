@@ -4,28 +4,31 @@
 
 #include "tiny_ecs_registry.hpp"
 
-void RenderSystem::drawTexturedMesh(Entity entity,
-									const mat3 &projection)
+void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
+									Motion &motion, const mat3 &projection)
 {
-	Motion &motion = registry.motions.get(entity);
 	// Transformation code, see Rendering and Transformation in the template
 	// specification for more info Incrementally updates transformation matrix,
 	// thus ORDER IS IMPORTANT
 	Transform transform;
 
 	/* Offset the potion sprite upward by its height without changing its ground position */
-	if(registry.potions.has(entity)){
+	if (registry.potions.has(entity))
+	{
 		Potion &potion = registry.potions.get(entity);
 		transform.translate(motion.position - glm::vec2(0, potion.height));
-	} else {
+	}
+	else if (registry.flowers.has(entity))
+	{
+		// Offset the flower sprite to stays at its tile centre.
+		transform.translate(motion.position - vec2(0.f, registry.flowers.get(entity).sprite_offset_y));
+	}
+	else
+	{
 		transform.translate(motion.position);
 	}
+	transform.rotate(motion.angle); // used by the angled debug lines of collision meshes
 	transform.scale(motion.scale);
-	// !!! TODO A1: add rotation to the chain of transformations, mind the order
-	// of transformations
-
-	assert(registry.renderRequests.has(entity));
-	const RenderRequest &render_request = registry.renderRequests.get(entity);
 
 	const GLuint used_effect_enum = (GLuint)render_request.used_effect;
 	assert(used_effect_enum != (GLuint)EFFECT_ASSET_ID::EFFECT_COUNT);
@@ -33,7 +36,6 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 
 	// Setting shaders
 	glUseProgram(program);
-	gl_has_errors();
 
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
@@ -42,21 +44,17 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	// Setting vertex and index buffers
 	glBindBuffer(GL_ARRAY_BUFFER, vbo);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-	gl_has_errors();
 
 	// Input data location as in the vertex buffer
-	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED
-	    || render_request.used_effect == EFFECT_ASSET_ID::SOIL)
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED || render_request.used_effect == EFFECT_ASSET_ID::GRASS)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
 		GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
-		gl_has_errors();
 		assert(in_texcoord_loc >= 0);
 
 		glEnableVertexAttribArray(in_position_loc);
 		glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
 							  sizeof(TexturedVertex), (void *)0);
-		gl_has_errors();
 
 		glEnableVertexAttribArray(in_texcoord_loc);
 		glVertexAttribPointer(
@@ -66,68 +64,90 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 
 		// Enabling and binding texture to slot 0
 		glActiveTexture(GL_TEXTURE0);
-		gl_has_errors();
 
-		assert(registry.renderRequests.has(entity));
-		GLuint texture_id =
-			texture_gl_handles[(GLuint)registry.renderRequests.get(entity).used_texture];
-
+		GLuint texture_id = texture_gl_handles[(GLuint)render_request.used_texture];
 		glBindTexture(GL_TEXTURE_2D, texture_id);
-		gl_has_errors();
+		
+		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
+		{
+			vec2 uv_scale = {1.f, 1.f};//default
+			vec2 uv_offset = {0.f, 0.f};
+			if (registry.animations.has(entity))
+			{
+				const Animation &anim = registry.animations.get(entity);
 
-        if (render_request.used_effect == EFFECT_ASSET_ID::SOIL)
-        {
-            SoilTile& tile = registry.soilTiles.get(entity);
+				uv_scale  = vec2(
+					1.f / anim.columns, //size of frame
+					1.f / anim.rows
+				);
 
-            vec3 element_colour = {1.f, 1.f, 1.f};
+				int column = 0;
 
-            float tint_opacity = 0.25f;
+				if (registry.players.has(entity))
+				{
+					column = registry.players.get(entity).facing;
+				}
+				else if (!anim.segments.empty())
+				{
+					const AnimationSegment &seg = anim.segments[anim.current_segment];
+					column = seg.column_offset + anim.direction;
+				}
 
-            switch (tile.element)
-            {
-            case Element::FIRE:
-                element_colour = {1.f, 0.3f, 0.2f};
-                break;
-            case Element::ICE:
-                element_colour = {0.6f, 0.9f, 1.f};
-                break;
-            case Element::WATER:
-                element_colour = {0.2f, 0.4f, 1.f};
-                break;
-            case Element::LIGHTNING:
-                element_colour = {1.f, 0.9f, 0.2f};
-                break;
-            case Element::NEUTRAL:
-                tint_opacity = 0.f;
-                break;
-            }
+    			uv_offset = vec2(
+					column * uv_scale.x,
+					anim.row * uv_scale.y
+				);
+			}
+			glUniform2f(glGetUniformLocation(program, "uv_scale"), uv_scale.x, uv_scale.y);
+			glUniform2f(glGetUniformLocation(program, "uv_offset"), uv_offset.x, uv_offset.y);
+		}
 
-            GLint element_colour_uloc = glGetUniformLocation(program, "element_colour");
-            glUniform3f(element_colour_uloc, element_colour.x, element_colour.y, element_colour.z);
+		if (render_request.used_effect == EFFECT_ASSET_ID::GRASS)
+		{
+			GrassTile &tile = registry.grassTiles.get(entity);
 
+			vec3 element_colour = {1.f, 1.f, 1.f};
 
-            GLint tint_opacity_uloc = glGetUniformLocation(program, "tint_opacity");
-            glUniform1f(tint_opacity_uloc, tint_opacity);
+			float tint_opacity = 0.6f;
 
-            gl_has_errors();
-        }
+			switch (tile.element)
+			{
+			case Element::FIRE:
+				element_colour = {1.f, 0.0f, 0.0f};
+				break;
+			case Element::ICE:
+				element_colour = {0.6f, 0.9f, 1.f};
+				break;
+			case Element::WATER:
+				element_colour = {0.2f, 0.4f, 1.f};
+				break;
+			case Element::LIGHTNING:
+				element_colour = {1.f, 0.9f, 0.2f};
+				break;
+			case Element::NEUTRAL:
+				tint_opacity = 0.f;
+				break;
+			}
 
+			GLint element_colour_uloc = glGetUniformLocation(program, "element_colour");
+			glUniform3f(element_colour_uloc, element_colour.x, element_colour.y, element_colour.z);
+
+			GLint tint_opacity_uloc = glGetUniformLocation(program, "tint_opacity");
+			glUniform1f(tint_opacity_uloc, tint_opacity);
+		}
 	}
 	else if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER || render_request.used_effect == EFFECT_ASSET_ID::EGG)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
 		GLint in_color_loc = glGetAttribLocation(program, "in_color");
-		gl_has_errors();
 
 		glEnableVertexAttribArray(in_position_loc);
 		glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
 							  sizeof(ColoredVertex), (void *)0);
-		gl_has_errors();
 
 		glEnableVertexAttribArray(in_color_loc);
 		glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE,
 							  sizeof(ColoredVertex), (void *)sizeof(vec3));
-		gl_has_errors();
 
 		if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER)
 		{
@@ -137,7 +157,6 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 
 			// !!! TODO A1: set the light_up shader variable using glUniform1i,
 			// similar to the glUniform1f call below. The 1f or 1i specified the type, here a single int.
-			gl_has_errors();
 		}
 	}
 	else
@@ -149,27 +168,25 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	GLint color_uloc = glGetUniformLocation(program, "fcolor");
 	const vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1);
 	glUniform3fv(color_uloc, 1, (float *)&color);
-	gl_has_errors();
 
 	// Get number of indices from index buffer, which has elements uint16_t
-	GLint size = 0;
-	glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &size);
-	gl_has_errors();
-
-	GLsizei num_indices = size / sizeof(uint16_t);
-	// GLsizei num_triangles = num_indices / 3;
-
-	GLint currProgram;
-	glGetIntegerv(GL_CURRENT_PROGRAM, &currProgram);
+	// index count per geometry looked up once now
+	static GLsizei index_counts[(int)GEOMETRY_BUFFER_ID::GEOMETRY_COUNT] = {}; // 0 = unknown
+	GLsizei &cached = index_counts[(GLuint)render_request.used_geometry];
+	if (cached == 0)
+	{
+		GLint size = 0;
+		glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &size);
+		cached = size / sizeof(uint16_t);
+	}
+	GLsizei num_indices = cached;
 	// Setting uniform values to the currently bound program
-	GLuint transform_loc = glGetUniformLocation(currProgram, "transform");
+	GLuint transform_loc = glGetUniformLocation(program, "transform");
 	glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
-	GLuint projection_loc = glGetUniformLocation(currProgram, "projection");
+	GLuint projection_loc = glGetUniformLocation(program, "projection");
 	glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&projection);
-	gl_has_errors();
 	// Drawing of num_indices/3 triangles specified in the index buffer
 	glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
-	gl_has_errors();
 }
 
 // draw the intermediate texture to the screen, with some distortion to simulate
@@ -179,7 +196,6 @@ void RenderSystem::drawToScreen()
 	// Setting shaders
 	// get the water texture, sprite mesh, and program
 	glUseProgram(effects[(GLuint)EFFECT_ASSET_ID::WATER]);
-	gl_has_errors();
 	// Clearing backbuffer
 	int w, h;
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
@@ -189,7 +205,6 @@ void RenderSystem::drawToScreen()
 	glClearColor(1.f, 0, 0, 1.0);
 	glClearDepth(1.f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-	gl_has_errors();
 	// Enabling alpha channel for textures
 	glDisable(GL_BLEND);
 	// glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -201,7 +216,6 @@ void RenderSystem::drawToScreen()
 		GL_ELEMENT_ARRAY_BUFFER,
 		index_buffers[(GLuint)GEOMETRY_BUFFER_ID::SCREEN_TRIANGLE]); // Note, GL_ELEMENT_ARRAY_BUFFER associates
 																	 // indices to the bound GL_ARRAY_BUFFER
-	gl_has_errors();
 	const GLuint water_program = effects[(GLuint)EFFECT_ASSET_ID::WATER];
 	// Set clock
 	GLuint time_uloc = glGetUniformLocation(water_program, "time");
@@ -209,25 +223,21 @@ void RenderSystem::drawToScreen()
 	glUniform1f(time_uloc, (float)(glfwGetTime() * 10.0f));
 	ScreenState &screen = registry.screenStates.get(screen_state_entity);
 	glUniform1f(dead_timer_uloc, screen.darken_screen_factor);
-	gl_has_errors();
 	// Set the vertex position and vertex texture coordinates (both stored in the
 	// same VBO)
 	GLint in_position_loc = glGetAttribLocation(water_program, "in_position");
 	glEnableVertexAttribArray(in_position_loc);
 	glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE, sizeof(vec3), (void *)0);
-	gl_has_errors();
 
 	// Bind our texture in Texture Unit 0
 	glActiveTexture(GL_TEXTURE0);
 
 	glBindTexture(GL_TEXTURE_2D, off_screen_render_buffer_color);
-	gl_has_errors();
 	// Draw
 	glDrawElements(
 		GL_TRIANGLES, 3, GL_UNSIGNED_SHORT,
 		nullptr); // one triangle = 3 vertices; nullptr indicates that there is
 				  // no offset from the bound index buffer
-	gl_has_errors();
 }
 
 // Render our game world
@@ -240,7 +250,6 @@ void RenderSystem::draw()
 
 	// First render to the custom framebuffer
 	glBindFramebuffer(GL_FRAMEBUFFER, frame_buffer);
-	gl_has_errors();
 	// Clearing backbuffer
 	glViewport(0, 0, w, h);
 	glDepthRange(0.00001, 10);
@@ -252,47 +261,103 @@ void RenderSystem::draw()
 	glDisable(GL_DEPTH_TEST); // native OpenGL does not work with a depth buffer
 							  // and alpha blending, one would have to sort
 							  // sprites back to front
-	gl_has_errors();
 	mat3 projection_2D = createProjectionMatrix();
+	const mat3 projection_ui = {
+		{2.f / window_width_px, 0.f, 0.f},
+		{0.f, -2.f / window_height_px, 0.f},
+		{-1.f, 1.f, 1.f}
+	};
 
+	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
 	// Draw all textured meshes that have a position and size component by layer
-	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer) {
-		for (Entity entity : registry.renderRequests.entities) {
-			if (static_cast<int>(registry.renderRequests.get(entity).layer) != layer)
+	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
+	{
+		auto &requests = registry.renderRequests;
+		for (size_t i = 0; i < requests.entities.size(); ++i)
+		{
+			if (static_cast<int>(requests.components[i].layer) != layer)
 				continue;
+			Entity entity = requests.entities[i];
 			if (!registry.motions.has(entity))
 				continue;
-			if (registry.potions.has(entity)){
-				Potion& potion = registry.potions.get(entity);
-				if (!potion.is_flying)
+			if (registry.grassTiles.has(entity) || registry.rocks.has(entity) || registry.flowers.has(entity))
+			{
+				Motion &motion = registry.motions.get(entity);
+				vec2 distance = glm::abs(motion.position - camera_position);
+				vec2 half_size = glm::abs(motion.scale) / 2.f;
+				if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
+				{
+					continue;
+				}
+			}
+
+			if (registry.potions.has(entity))
+			{
+				Potion &potion = registry.potions.get(entity);
+				if (!potion.is_visible)
 					continue;
 			}
 			// Note, its not very efficient to access elements indirectly via the entity
 			// albeit iterating through all Sprites in sequence. A good point to optimize
-			drawTexturedMesh(entity, projection_2D);
+			const bool screen_space = registry.screenSpaceUIs.has(entity);
+
+			drawTexturedMesh(entity, requests.components[i], registry.motions.get(entity),
+				screen_space ? projection_ui : projection_2D);
 		}
 	}
-
 	// Truely render to the screen
 	drawToScreen();
+	// FPS
+	fps_frame_count++;
+	double now = glfwGetTime();
+	if (now - fps_last_time >= 0.5)
+	{
+		fps_display = (int)(fps_frame_count / (now - fps_last_time) + 0.5); // avg frames in this half of a second
+		fps_frame_count = 0;												// reset
+		fps_last_time = now;												// moves frame
+	}
+	if (show_fps) {
+		renderText("FPS: "+ std::to_string(fps_display), 20.f, window_height_px -40.f, 1.f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
+	}
+	// fonts text test
+	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+	//  flicker-free display with a double buffer
 
-	// flicker-free display with a double buffer
+	// countdown top right like fps counter
+	if (!timer_text.empty())
+		renderText(timer_text, window_width_px - 140.f, window_height_px - 40.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+
+	// result screen txt
+	float line_y = 600.f;
+	for (const std::string &line : results_lines)
+	{
+		renderText(line, 140.f, line_y, 1.f, glm::vec3(0.1f, 0.1f, 0.1f));
+		line_y -= 55.f;
+	}
+	if (!results_lines.empty())
+		renderText("Continue :)", 535.f, 170.f, 1.f, glm::vec3(0.f, 0.f, 0.f));
+
 	glfwSwapBuffers(window);
 	gl_has_errors();
 }
 
 mat3 RenderSystem::createProjectionMatrix()
 {
-	if (registry.players.entities.size() > 0) {
+	if (registry.players.entities.size() > 0)
+	{
 		Entity player = registry.players.entities[0];
 		camera_position = registry.motions.get(player).position;
 	}
 
+	// Keep the camera inside the garden so the area outside the grass is never shown.
+	vec2 half_screen = vec2(window_width_px, window_height_px) / 2.f;
+	camera_position = clamp(camera_position, world_bounds.min + half_screen, world_bounds.max - half_screen);
+
 	// Fake projection matrix, scales with respect to window coordinates
 	float left = camera_position.x - window_width_px / 2.f;
-    float right = camera_position.x + window_width_px / 2.f;
-    float top = camera_position.y - window_height_px / 2.f;
-    float bottom = camera_position.y + window_height_px / 2.f;
+	float right = camera_position.x + window_width_px / 2.f;
+	float top = camera_position.y - window_height_px / 2.f;
+	float bottom = camera_position.y + window_height_px / 2.f;
 
 	float sx = 2.f / (right - left);
 	float sy = 2.f / (top - bottom);
@@ -302,8 +367,74 @@ mat3 RenderSystem::createProjectionMatrix()
 }
 
 // switch from screen coordinates to world coordinates, where the camera is centered on the player
-vec2 RenderSystem::screenToWorld(vec2 screen_position) const 
+vec2 RenderSystem::screenToWorld(vec2 screen_position) const
 {
-	return camera_position + screen_position 
-		- vec2(window_width_px / 2.f, window_height_px / 2.f);
+	return camera_position + screen_position - vec2(window_width_px / 2.f, window_height_px / 2.f);
+}
+
+void RenderSystem::renderText(const std::string &text, float x, float y, float scale, const glm::vec3 &color)
+{
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	// TODO: use program
+	glUseProgram(m_font_shaderProgram);
+
+	// TODO: load shader variables
+	GLint textColor_location = glGetUniformLocation(m_font_shaderProgram, "textColor");
+	assert(textColor_location > -1);
+	// std::cout << "textColor_location: " << textColor_location << std::endl;
+	glUniform3f(textColor_location, color.x, color.y, color.z);
+
+	glm::mat4 trans(1.0f);
+
+	auto transformLoc = glGetUniformLocation(m_font_shaderProgram, "transform");
+	// std::cout << "transformLoc: " << transformLoc << std::endl;
+	assert(transformLoc > -1);
+	glUniformMatrix4fv(transformLoc, 1, GL_FALSE, glm::value_ptr(trans));
+
+	// TODO: bind to VAO
+	glBindVertexArray(m_font_VAO);
+
+	// iterate through characters of the text string
+	std::string::const_iterator c;
+	for (c = text.begin(); c != text.end(); c++)
+	{
+		Character ch = m_ftCharacters[*c];
+
+		float xpos = x + ch.Bearing.x * scale;
+		float ypos = y - (ch.Size.y - ch.Bearing.y) * scale;
+
+		float w = ch.Size.x * scale;
+		float h = ch.Size.y * scale;
+
+		// update VBO for each character
+		float vertices[6][4] = {
+			{xpos, ypos + h, 0.0f, 0.0f},
+			{xpos, ypos, 0.0f, 1.0f},
+			{xpos + w, ypos, 1.0f, 1.0f},
+
+			{xpos, ypos + h, 0.0f, 0.0f},
+			{xpos + w, ypos, 1.0f, 1.0f},
+			{xpos + w, ypos + h, 1.0f, 0.0f}};
+
+		// render glyph texture over quad
+
+		// bind current char texture
+		glBindTexture(GL_TEXTURE_2D, ch.TextureID);
+		// std::cout << "binding texture: " << ch.character << " = " << ch.TextureID << std::endl;
+
+		// update content of VBO memory
+		glBindBuffer(GL_ARRAY_BUFFER, m_font_VBO);
+		glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+		// render quad
+		glDrawArrays(GL_TRIANGLES, 0, 6);
+
+		// advance position for next glyph (note that advance is number of 1/64 pixels)
+		x += (ch.Advance >> 6) * scale; // bitshift by 6 to get value in pixels (2^6 = 64)
+	}
+	glBindVertexArray(default_vao);
+	glBindTexture(GL_TEXTURE_2D, 0);
 }

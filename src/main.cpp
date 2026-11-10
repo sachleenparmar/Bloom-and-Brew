@@ -10,6 +10,9 @@
 #include "render_system.hpp"
 #include "world_system.hpp"
 #include "potion_system.hpp"
+#include "ai_system.hpp"
+#include "flower_system.hpp"
+#include "animation_system.hpp"
 
 using Clock = std::chrono::high_resolution_clock;
 
@@ -18,9 +21,12 @@ int main()
 {
 	// Global systems
 	WorldSystem world;
+	AISystem ai;
 	RenderSystem renderer;
 	PhysicsSystem physics;
 	PotionSystem potion;
+	FlowerSystem flower_system;
+	AnimationSystem animation_system;
 
 	// Initializing window
 	GLFWwindow* window = world.create_window();
@@ -34,9 +40,15 @@ int main()
 	// initialize the main systems
 	renderer.init(window);
 	world.init(&renderer, &potion, &physics);
+	flower_system.init(&renderer);
+	ai.init(&renderer);
 
 	// variable timestep loop
 	auto t = Clock::now();
+
+	// Debug: print 1 per second
+	double last_print_time = glfwGetTime();
+
 	while (!world.is_over()) {
 		// Processes system messages, if this wasn't present the window would become unresponsive
 		glfwPollEvents();
@@ -47,12 +59,48 @@ int main()
 			(float)(std::chrono::duration_cast<std::chrono::microseconds>(now - t)).count() / 1000;
 		t = now;
 
-		world.step(elapsed_ms);
-		physics.step(elapsed_ms);
-		potion.step(elapsed_ms);
-		world.handle_collisions();
+		double start = 0.f;
+		double after_world = 0.f;
+		double after_flowers = 0.f;
+		double after_ai = 0.f;
+		double after_physics = 0.f;
+		double after_potions = 0.f;
+		double after_collisions = 0.f;
+		if(!world.is_tutorial_instruction_showing()){
+		// double start = glfwGetTime();
+			world.step(elapsed_ms);
+			// double after_world = glfwGetTime();
+			flower_system.step(elapsed_ms);
+			// double after_flowers = glfwGetTime();
+			ai.step(elapsed_ms);
+			// double after_ai = glfwGetTime();
+			animation_system.step(elapsed_ms);
+			// double after_animation = glfwGetTime();
+			physics.step(elapsed_ms);
+			// double after_physics = glfwGetTime();
+			potion.step(elapsed_ms);
+			// double after_potions = glfwGetTime();
+			world.handle_collisions();
+			// double after_collisions = glfwGetTime();
+		}
 
 		renderer.draw();
+		double after_render = glfwGetTime();
+
+		// // Print one frame's timings each second, in milliseconds.
+		// if (after_render - last_print_time >= 1.0) {
+		// 	printf("ms | World %.2f | Flowers %.2f | AI %.2f | Physics %.2f | Potions %.2f | Collisions %.2f | Render %.2f | FPS %.2f\n",
+		// 		(after_world - start) * 1000.0,
+		// 		(after_flowers - after_world) * 1000.0,
+		// 		(after_ai - after_flowers) * 1000.0,
+		// 		(after_animation - after_ai) * 1000.0,
+		//		(after_physics - after_animation) * 1000.0,
+		// 		(after_potions - after_physics) * 1000.0,
+		// 		(after_collisions - after_potions) * 1000.0,
+		// 		(after_render - after_collisions) * 1000.0,
+		// 		1000.0 / elapsed_ms);
+		// 	last_print_time = after_render;
+		// }
 	}
 
 	return EXIT_SUCCESS;

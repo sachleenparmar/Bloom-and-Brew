@@ -26,7 +26,7 @@ public:
 
 	/* Added for Bloom & Brew */
 	ComponentContainer<GrassTile> grassTiles;
-	ComponentContainer<SoilTile> soilTiles;
+	// ComponentContainer<SoilTile> soilTiles;
 	ComponentContainer<Potion> potions;
 	ComponentContainer<Flower> flowers;
 	ComponentContainer<Rock> rocks;
@@ -35,6 +35,22 @@ public:
 	ComponentContainer<Pulse> pulses;
 	ComponentContainer<SeedBag> seedBags;
 	ComponentContainer<RainDrop> rainDrops;
+	ComponentContainer<CraftingTable> craftingTables;
+	ComponentContainer<CraftingMenu> craftingMenus;
+	ComponentContainer<CraftingButton> craftingButtons;
+	ComponentContainer<RadialSlot> radialSlots;
+	ComponentContainer<RingDot> ringDots;
+	ComponentContainer<PlantEater> plantEaters;
+	ComponentContainer<PlantClaim> plantClaims;
+	ComponentContainer<ObstacleCreator> obstacleCreators;
+	ComponentContainer<Path> paths;
+	ComponentContainer<Shooable> shooables;
+	ComponentContainer<Feedable> feedables;
+	ComponentContainer<PreviewDot> previewDots;
+	ComponentContainer<CollisionMesh> collisionMeshes;
+	ComponentContainer<Animation> animations;
+	ComponentContainer<Selectable> selectables;
+	ComponentContainer<ScreenSpaceUI> screenSpaceUIs;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -52,10 +68,11 @@ public:
 		registry_list.push_back(&deadlys);
 		registry_list.push_back(&debugComponents);
 		registry_list.push_back(&colors);
+		
 
 		/* Added for Bloom & Brew */
 		registry_list.push_back(&grassTiles);
-		registry_list.push_back(&soilTiles);
+		// registry_list.push_back(&soilTiles);
 		registry_list.push_back(&potions);
 		registry_list.push_back(&flowers);
 		registry_list.push_back(&rocks);
@@ -64,6 +81,22 @@ public:
 		registry_list.push_back(&pulses);
 		registry_list.push_back(&seedBags);
 		registry_list.push_back(&rainDrops);
+		registry_list.push_back(&craftingTables);
+		registry_list.push_back(&craftingMenus);
+		registry_list.push_back(&craftingButtons);
+		registry_list.push_back(&radialSlots);
+		registry_list.push_back(&ringDots);
+		registry_list.push_back(&plantEaters);
+		registry_list.push_back(&plantClaims);
+		registry_list.push_back(&obstacleCreators);
+		registry_list.push_back(&paths);
+		registry_list.push_back(&shooables);
+		registry_list.push_back(&feedables);
+		registry_list.push_back(&previewDots);
+		registry_list.push_back(&collisionMeshes);
+		registry_list.push_back(&animations);
+		registry_list.push_back(&selectables);
+		registry_list.push_back(&screenSpaceUIs);
 	}
 
 	void clear_all_components()

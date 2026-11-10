@@ -7,7 +7,10 @@
 // Player component
 struct Player
 {
+	int facing = 4;//going to use for sprite directions, 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW 
 };
+const int PLAYER_SHEET_FRAMES = 8;
+const int PLAYER_SHEET_ROWS = 3;
 
 // anything that is deadly to the player
 struct Deadly
@@ -19,12 +22,81 @@ struct Eatable
 {
 };
 
+// anything the player can shoo
+struct Shooable
+{
+	bool shooed = false;
+};
+
+// anything the player can feed
+struct Feedable
+{
+	bool fed = false;
+};
+
+enum class EaterState
+{
+	SPAWNING,
+	EVALUATING,
+	MOVING,
+	EATING,
+	LEAVING,
+	FLEEING,
+	RETREATING // cooldown, off-map
+};
+
+enum class CreatorState
+{
+	SPAWNING,
+	IDLE,
+	WANDERING,
+	DIGGING,
+	SLEEPING
+};
+
+struct PlantEater
+{
+	// state
+	EaterState state = EaterState::SPAWNING;
+	float timer_ms = 0.f;
+	// drives
+	float hunger = 0.5f, fear = 0.f;
+	// target
+	unsigned int plant_id = 0;
+	ivec2 target_tile = {-1, -1};
+	float commitment_ms = 0.f, reeval_timer_ms = 0.f;
+	// awareness
+	float detection_radius = 5.f;
+	vec2 last_known_player_tile = {-1.f, -1.f};
+	float confidence = 0.f;
+};
+
+struct ObstacleCreator
+{
+	CreatorState state = CreatorState::SPAWNING;
+	float timer_ms = 0.f; // idle wait / dig time left / sleep time left
+};
+
+// On plants, so eaters can reserve them
+struct PlantClaim
+{
+	unsigned int claimed_by = 0; // 0 = unclaimed
+};
+
+struct Path
+{
+	std::vector<ivec2> tiles;
+	size_t index = 0;
+};
+
 struct Rock
 {
 };
 
 struct SeedBag
 {
+	int amount = 1;
+	Entity source_flower{0};
 };
 
 struct RainDrop
@@ -35,6 +107,13 @@ struct Collider
 {
 	vec2 size = {0, 0};
 	vec2 offset = {0, 0};
+};
+
+// triangle mesh used for the rock
+struct CollisionMesh
+{
+	std::vector<vec2> vertices;
+	std::vector<uint16_t> indices;
 };
 
 struct Solid
@@ -98,14 +177,16 @@ struct TexturedVertex
 	vec2 texcoord;
 };
 
-struct WorldBoundaries {
-	vec2 min = {0,0};
-	vec2 max = {1280,720};
+struct WorldBoundaries
+{
+	vec2 min = {0, 0};
+	vec2 max = {garden_columns * ground_tile_size, garden_rows * ground_tile_size};
 };
-extern WorldBoundaries world_bounds;//similar to the debug thing it makes one variable for the bounds 
+extern WorldBoundaries world_bounds; // similar to the debug thing it makes one variable for the bounds
 
-struct Pulse {
-	vec2 default_scale = {1,1};
+struct Pulse
+{
+	vec2 default_scale = {1, 1};
 	float counter_ms = 0.f;
 	float duration_ms = 500.f;
 	float intensity = 0.2f;
@@ -121,15 +202,25 @@ struct Mesh
 	std::vector<uint16_t> vertex_indices;
 };
 
-/* Potion System Components */
-struct Potion
+// the crafting station in the world
+struct CraftingTable
 {
-	bool is_flying = false;
+};
 
-	// Properties for trajectory calculation
-	vec2 start_pos = { 0 , 0 };		// Where the potion start its launching
-	float elapsed_seconds = 0.f;	// Flight elapsed time in seconds
-	float height = 0.f; 			// Height of potion while flying
+// the crafting menu panel
+struct CraftingMenu
+{
+};
+
+// allows player to click and craft
+struct CraftingButton
+{
+	int recipe;
+};
+
+/* Tutorial */
+struct ScreenSpaceUI{
+
 };
 
 /**
@@ -165,11 +256,32 @@ enum class Element
 	LIGHTNING
 };
 
-struct GrassTile
+// used placeholder names for the potions, change once decide on types of potions
+enum class ItemType
 {
+	SEED_1,
+	SEED_2,
+	SEED_3,
+	SEED_4,
+	POTION_1,
+	POTION_2,
+	POTION_3,
+	POTION_4
 };
 
-struct SoilTile
+struct RadialSlot
+{
+	int index;
+	vec2 offset;
+};
+
+// draws the ring outline
+struct RingDot
+{
+	vec2 offset;
+};
+
+struct GrassTile
 {
 	int row = 0;
 	int column = 0;
@@ -179,29 +291,81 @@ struct SoilTile
 
 enum class RENDER_LAYER
 {
-    BACKGROUND,
-    GROUND,
-    WORLD,
+	BACKGROUND,
+	GROUND,
+	WORLD,
 	PLAYER,
-    OVERLAY, //For later added objects
-    COUNT
+	OVERLAY, // For later added objects
+	TUTORIAL_PANEL,
+	TUTORIAL_BUTTON,
+	MENU_BG, // menu backgrounds
+	UI,		 // menu content
+	
+	COUNT
 };
 
 enum class TEXTURE_ASSET_ID
 {
 	PLAYER = 0,
 	GRASS = PLAYER + 1,
-	SOIL = GRASS + 1,
-	FLOWER_BLUE = SOIL + 1,
-	FLOWER_ORANGE = FLOWER_BLUE + 1,
-	FLOWER_YELLOW = FLOWER_ORANGE + 1,
+	// SOIL = GRASS + 1,
+	// FLOWER_BLUE = SOIL + 1,
+	FLOWER_BLUE = GRASS + 1,
+	FLOWER_RED = FLOWER_BLUE + 1,
+	FLOWER_YELLOW = FLOWER_RED + 1,
 	POTION_BLUE = FLOWER_YELLOW + 1,
-	POTION_ORANGE = POTION_BLUE + 1,
-	POTION_YELLOW = POTION_ORANGE + 1,
-	ROCK = POTION_YELLOW + 1,
-	SEED_BAG = ROCK + 1,
-	FLOWER_BLUE_SPROUTS = SEED_BAG + 1,
-	TEXTURE_COUNT = FLOWER_BLUE_SPROUTS + 1
+	POTION_RED = POTION_BLUE + 1,
+	POTION_YELLOW = POTION_RED + 1,
+	POTION_GREEN = POTION_YELLOW + 1,
+	ROCK = POTION_GREEN + 1,
+	SEED_BAG_BLUE = ROCK + 1,
+	FLOWER_BLUE_SPROUTS = SEED_BAG_BLUE + 1,
+	SEED_BAG_RED = FLOWER_BLUE_SPROUTS + 1,
+	SEED_BAG_YELLOW = SEED_BAG_RED + 1,
+	SEED_BAG_WHITE = SEED_BAG_YELLOW + 1,
+	SLIME = SEED_BAG_WHITE+ 1,
+	
+	FLOWER_BLUE_BUD = SLIME + 1,
+	FLOWER_RED_SPROUTS = FLOWER_BLUE_BUD + 1,
+	FLOWER_YELLOW_SPROUTS = FLOWER_RED_SPROUTS + 1,
+	FLOWER_WHITE_SPROUTS = FLOWER_YELLOW_SPROUTS + 1,
+	FLOWER_RED_BUD = FLOWER_WHITE_SPROUTS + 1,
+	FLOWER_YELLOW_BUD = FLOWER_RED_BUD + 1,
+	FLOWER_WHITE_BUD = FLOWER_YELLOW_BUD + 1,
+	FLOWER_WHITE = FLOWER_WHITE_BUD + 1,
+	CRAFTING_TABLE = FLOWER_WHITE + 1,
+
+	TUTORIAL_NEXT = CRAFTING_TABLE + 1,
+	TUTORIAL_SKIP = TUTORIAL_NEXT + 1,
+	TUTORIAL_MOVE = TUTORIAL_SKIP + 1,
+	TUTORIAL_ROCK = TUTORIAL_MOVE + 1,
+	TUTORIAL_SEED_REVEAL = TUTORIAL_ROCK + 1,
+	TUTORIAL_INVENTORY = TUTORIAL_SEED_REVEAL + 1,
+	TUTORIAL_SEED_PLANT = TUTORIAL_INVENTORY + 1,
+	TUTORIAL_ELEMENT_MATCHING = TUTORIAL_SEED_PLANT + 1,
+	TUTORIAL_POTION_THROWING = TUTORIAL_ELEMENT_MATCHING + 1,
+	TUTORIAL_GROWTH_STAGE = TUTORIAL_POTION_THROWING + 1,
+	TUTORIAL_HARVESTING = TUTORIAL_GROWTH_STAGE + 1,
+	TUTORIAL_CRAFTING_POTION = TUTORIAL_HARVESTING + 1,
+	TUTORIAL_ENEMIES = TUTORIAL_CRAFTING_POTION + 1,
+	TUTORIAL_GOAL = TUTORIAL_ENEMIES + 1,
+	TUTORIAL_END_BTN = TUTORIAL_GOAL + 1,
+
+	TUTORIAL_GOAL_MOVE = TUTORIAL_END_BTN + 1,
+	TUTORIAL_GOAL_ROCK,
+	TUTORIAL_GOAL_SEED_REVEAL,
+	TUTORIAL_GOAL_INVENTORY,
+	TUTORIAL_GOAL_SEED_PLANT,
+	TUTORIAL_GOAL_ELEMENT_MATCHING,
+	TUTORIAL_GOAL_POTION_THROWING,
+	TUTORIAL_GOAL_GROWTH_STAGE,
+	TUTORIAL_GOAL_HARVESTING,
+	TUTORIAL_GOAL_CRAFTING_POTION,
+	TUTORIAL_GOAL_ENEMIES,
+	TUTORIAL_GOAL_START,
+
+	MUSHROOM = TUTORIAL_GOAL_START + 1,
+	TEXTURE_COUNT = MUSHROOM + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -212,8 +376,10 @@ enum class EFFECT_ASSET_ID
 	EGG = COLOURED + 1,
 	PLAYER = EGG + 1,
 	TEXTURED = PLAYER + 1,
-	SOIL = TEXTURED + 1,
-	WATER = SOIL + 1,
+	// SOIL = TEXTURED + 1,
+	// WATER = SOIL + 1,
+	GRASS = TEXTURED + 1,
+	WATER = GRASS + 1,
 	EFFECT_COUNT = WATER + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
@@ -238,8 +404,80 @@ struct RenderRequest
 	RENDER_LAYER layer = RENDER_LAYER::WORLD;
 };
 
-struct Flower {
-	// flower advanced after 2 seconds
+enum class GrowthStage
+{
+	SPROUT,
+	BUD,
+	MATURE
+};
+
+struct Flower
+{
+	bool growth_paused = false;
+	GrowthStage stage = GrowthStage::MATURE;
+	Element required_element = Element::WATER;
+
+	float seed_spawn_timer_ms = 0.f;
 	float growth_timer_ms = 0.f;
+	float sprite_offset_y = 0.f;
+	int seed_cycle = 2;
+	TEXTURE_ASSET_ID sprout_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
+	TEXTURE_ASSET_ID bud_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_BUD;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
 };
+
+/* Potion System Components */
+struct Potion
+{
+	bool is_flying = false;
+	bool is_visible = false;
+
+	// Properties for trajectory calculation
+	vec2 start_pos = {0, 0};	 // Where the potion start its launching
+	float elapsed_seconds = 0.f; // Flight elapsed time in seconds
+	float height = 0.f;			 // Height of potion while flying
+
+	Entity target_soil;
+	Element target_element;
+};
+
+struct PreviewDot
+{
+	float time_fraction = 0;
+};
+
+struct AnimationSegment
+{
+    std::vector<int> frames;
+    float frame_duration_ms = 200.f;
+    bool loop = true;
+	int column_offset = 0;
+};
+
+struct Animation
+{
+	//spritesheet position
+    int row = 0;
+
+	//direction
+	int direction = 0;
+
+	//playback
+    float timer_ms = 0.f;
+    int frame_index = 0;
+
+	//spritesheet dimensions
+    int columns = 1;
+    int rows = 1;
+
+	//animations availavle
+    std::vector<AnimationSegment> segments;
+
+	//current animation
+	int current_segment = 0;
+
+	bool play = false;
+};
+
+struct Selectable {};
+

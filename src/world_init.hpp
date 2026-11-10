@@ -7,46 +7,97 @@
 // These are hardcoded to the dimensions of the entity texture
 // BB = bounding box
 const float PLAYER_BB_WIDTH = 70.f;
-const float PLAYER_BB_HEIGHT = 220.f;
-const float FLOWER_BB_WIDTH = 46.f;
-const float FLOWER_BB_HEIGHT = 75.f;
-const float POTION_BB_WIDTH = 44.f;
+const float PLAYER_BB_HEIGHT = 72.f;
+const float FLOWER_BB_WIDTH = 1.4f * ground_tile_size;
+const float FLOWER_BB_HEIGHT = 1.5f * ground_tile_size;
+const float FLOWER_DRAW_OFFSET_Y = 17.f;
+const float FLOWER_GROWTH_TIME_MS = 2000.f;
+const float SEED_SPAWN_TIME_MS = 2000.f;
+const int SEED_CYCLE = 2;
+const int NUM_SEED_SPAWN = 5;
+const float POTION_BB_WIDTH = 64.f;
 const float POTION_BB_HEIGHT = 64.f;
-const float ROCK_BB_WIDTH = 110.f;
-const float ROCK_BB_HEIGHT = 120.f;
+const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
+const float ROCK_BB_HEIGHT = 2.f * ground_tile_size;
+const float PLANT_EATER_BB_HEIGHT = 48.0f;
+const float PLANT_EATER_BB_WIDTH = 48.0f;
+const float OBSTACLE_CREATOR_BB_WIDTH = 72.0f;
+const float OBSTACLE_CREATOR_BB_HEIGHT = 72.0f;
+const int NUM_RECIPES = 4;      // for now
+const int SEEDS_PER_POTION = 3; // for now, playtest this
+const float SESSION_LENGTH_MS = 2.f * 60.f * 1000.f; // two minutes
 
 // the player
 Entity createPlayer(RenderSystem *renderer, vec2 pos);
 
 // the flowers
-Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
-
-// the sprouts
-Entity createSprout(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID sprout_texture, TEXTURE_ASSET_ID mature_texture);
+Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage = GrowthStage::MATURE);
 
 // the rocks
 Entity createRock(RenderSystem *renderer, vec2 pos);
 
+// the crafting table
+Entity createCraftingTable(RenderSystem *renderer, vec2 pos);
+
+Entity createCraftingMenu(vec2 center);
+
+Entity createResultsMenu(vec2 center);
+
 // the seed bag
 Entity createSeedBag(RenderSystem *renderer, vec2 pos);
+
+Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture, RENDER_LAYER layer);
 
 // a red line for debugging purposes
 Entity createLine(vec2 position, vec2 size);
 
 Entity createRainDrop(vec2 pos, vec2 velocity, vec2 size);
 
-// how big the garden (plantable area)
-const int garden_rows = 10;
-const int garden_columns = 10;
-const float ground_tile_size = 48.f;
-
 // create a grass tile
-Entity createGrassTile(vec2 position);
+Entity createGrassTile(vec2 position, int row, int column);
 
-// create a soil tile
-Entity createSoilTile(vec2 position, int row, int column);
+//// create a soil tile
+// Entity createSoilTile(vec2 position, int row, int column);
 void createGarden();
 
 /* Potion System */
 // Create a potion
 Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture);
+Entity createPreviewDot(vec2 dot_scale, float time_fraction);
+
+struct Recipe
+{
+    vec3 seed_tint;
+    TEXTURE_ASSET_ID seed_texture;
+    TEXTURE_ASSET_ID potion_texture;
+    vec3 potion_tint;
+};
+
+// placeholder looks, same tints as the ring hotbar, will be after I make sure it actually works
+const Recipe RECIPES[NUM_RECIPES] = {
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}},
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_RED, TEXTURE_ASSET_ID::POTION_RED, {1.f, 1.f, 1.f}},
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}},
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_WHITE, TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}}};
+
+Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES]);
+
+/* AI System */
+// Create a Plant Eater
+Entity createPlantEater(RenderSystem *renderer, vec2 pos);
+Entity createObstacleCreator(RenderSystem *renderer, vec2 pos);
+
+/* Tutorial */
+// Create Tutorial UI
+struct TutorialUI
+{
+	Entity panel;
+	Entity next_btn;
+	Entity skip_btn;
+    Entity goal;
+};
+
+TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos);
+void positionTutorialUI(const TutorialUI& ui, vec2 panel_pos);
+
+

@@ -11,12 +11,25 @@
 #include <SDL.h>
 #include <SDL_mixer.h>
 
+#include <unordered_map>
+
 #include "render_system.hpp"
 #include "potion_system.hpp"
 #include "physics_system.hpp"
+#include "tutorial_system.hpp"
+#include "world_init.hpp"
+
+const int NO_ITEM_EQUIPPED = -1;
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
+
+/* Seperate tutorial world and game world */
+enum class WorldMode {
+	TUTORIAL,
+	GAME
+};
+
 class WorldSystem
 {
 public:
@@ -26,43 +39,75 @@ public:
 	GLFWwindow *create_window();
 
 	// starts the game
-	void init(RenderSystem* renderer_arg, PotionSystem* potion_arg, PhysicsSystem* physics_arg);
+	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
 
 	// Steps the game ahead by ms milliseconds
-	bool step(float elapsed_ms);
+    bool step(float elapsed_ms);
 
-	// Check for collisions
+    void complete_tutorial_step();
+
+    
+
+    // Check for collisions
 	void handle_collisions();
 
 	// Should the game be over ?
 	bool is_over() const;
+	
+	bool is_mouse_over(Entity e);
+
+	bool find_click_target(Entity &out);
+
+	// Check the tutorial's active state
+	bool is_tutorial_active();
+
+	// Check tutorial's phase
+	bool is_tutorial_instruction_showing();
 
 private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
 	void on_mouse_move(vec2 pos);
-	void on_mouse_button(int button, int action, int mod);
+	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
+	bool is_within_throw_range();
+	void resolve_throw_target();
+    void on_mouse_button(int button, int action, int mod);
 
-	// Keep Mouse Position
+    void hide_tutorial_ui();
+
+    // Keep Mouse Position
 	vec2 mouse_pos;
 	vec2 mouse_aiming_pos;
 
 	// Holding state
-	PhysicsSystem* physics_system;
+	PhysicsSystem *physics_system;
 	bool is_holding_object = false;
 	Entity held_object;
 
 	void holdObject(Entity object);
 	void placeHoldingObject(vec2 position);
 	void update_Holding_Object_Position();
+	void plantSeed(vec2 position);
+	void consumeHeldSeed(vec2 position);
+	bool shooCreature();
+	bool feedCreature(int button, int action);
+	bool pickUpObject();
 
 	// restart level
-	void restart_game();
+    void restart_game();
 
-	// rain stuff
+	/* World Setup */
+	// Game World Setup
+    void setup_game_world();
+
+	// Tutorial World Setup
+	void setup_tutorial_world();
+	void spawn_tutorial_crafting_table();
+
+    // rain stuff
 	void update_rain();
 	void spawn_rain_drop(float y);
 	bool is_raining = true;
@@ -74,16 +119,46 @@ private:
 	// unsigned int points;
 
 	// Game state
-	RenderSystem* renderer;
+	RenderSystem *renderer;
 	// Entity player_salmon;
 	// float current_speed;
 	Entity player;
 
 	// Potion State
-	PotionSystem* potion_system;
-	Entity test_potion;
+	PotionSystem *potion_system;
+	Entity throwing_potion;
 	bool is_aiming = false;
 	bool is_in_garden = false;
+	Entity throwing_target_soil;
+	bool has_valid_throwing_target = false;
+	Element get_potion_element(ItemType type);
+
+	// Tutorial
+	TutorialSystem tutorial;
+	Entity tutorial_panel;
+	Entity tutorial_next_btn;
+	Entity tutorial_skip_btn;
+	Entity tutorial_goal;
+	WorldMode world_mode = WorldMode::TUTORIAL;
+	vec2 tutorial_practice_start_position = {0.f, 0.f};
+	bool tutorial_rock_picked_up = false;
+	int tutorial_initial_seed_count = 0;
+	bool tutorial_open_inventory = false;
+	bool tutorial_seed_plant = false;
+	Entity tutorial_planted_seed{0};
+	bool tutorial_harvested = false;
+	bool tutorial_crafted = false;
+	bool tutorial_shoo_eater = false;
+	bool tutorial_sleep_digger = false;
+
+	void show_tutorial_ui();
+	void show_tutorial_goal();
+	void hide_tutorial_goal();
+
+	void initialize_inventory();
+
+	// Tile Lookup
+	std::unordered_map<int, Entity> grass_tile_lookup;
 
 	// music references
 	Mix_Music *background_music = nullptr;
@@ -93,7 +168,49 @@ private:
 	// C++ random number generator
 	std::default_random_engine rng;
 	std::uniform_real_distribution<float> uniform_dist; // number between 0..1
-	
-	//Debug helper flower size: 
+
+	// Debug helper flower size:
 	void printFlowersNumber(std::string action, int flowers_before);
+
+	// crafting menu
+	bool crafting_open = false;
+
+	float time_left_ms = SESSION_LENGTH_MS;
+	bool results_open = false;
+	bool session_over = false;
+	
+	void open_results();
+
+	void open_crafting();
+	void close_crafting();
+
+	void craft(int recipe);
+	void rebuild_crafting_menu();
+
+	// one slot in the players inventory
+	struct InventorySlot
+	{
+		ItemType type;
+		int count;
+	};
+
+	// Ring hotbar stuff, for now on world system but can be moved to inventory component once made
+	struct RingState
+	{
+		bool open = false;
+		int hovered = NO_ITEM_EQUIPPED;
+		int held = NO_ITEM_EQUIPPED;
+		// slots 0-3 seeds, 4-7 potions, with starting counts
+		std::vector<InventorySlot> slots = {
+			{ItemType::SEED_1, 0}, {ItemType::SEED_2, 0}, {ItemType::SEED_3, 0}, {ItemType::SEED_4, 0}, {ItemType::POTION_1, 2}, {ItemType::POTION_2, 2}, {ItemType::POTION_3, 2}, {ItemType::POTION_4, 2}};
+	} ring;
+	vec2 last_mouse_pos = {0.f, 0.f};
+
+	void open_ring();
+	void use_held_item();
+	bool holding_usable(bool want_seed);
+	void empty_hands();
+	void close_ring();
+	int get_ring_sector(vec2 mouse);
+	int get_facing_direction(vec2 mouse);
 };
