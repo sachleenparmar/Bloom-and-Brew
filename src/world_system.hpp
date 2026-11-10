@@ -92,6 +92,7 @@ private:
     bool canPlantAt(glm::vec2 &position);
     bool canPlaceRock(glm::vec2 &position);
     void calculateRockPlacementPosition(glm::vec2 &position);
+	void calculateSeedPlacementPosition(glm::vec2 &position);
     void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);

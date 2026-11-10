@@ -400,14 +400,22 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		p.active = false;
 	}
 
-	bool show_preview = is_holding_object && is_in_garden && registry.rocks.has(held_object);
+	bool show_preview = is_holding_object && is_in_garden
+		&& (registry.rocks.has(held_object) || registry.seedBags.has(held_object));
 
 	if (show_preview)
 	{
+		bool can_place = false;
 		vec2 position = mouse_aiming_pos;
-		calculateRockPlacementPosition(position);
-
-		bool can_place = canPlaceRock(position);
+		if (registry.rocks.has(held_object)){
+			calculateRockPlacementPosition(position);
+			can_place = canPlaceRock(position);
+		}
+		
+		if (registry.seedBags.has(held_object)){
+			calculateSeedPlacementPosition(position);
+			can_place = canPlantAt(position);
+		}
 
 		// Create if there's no preview
 		if (!placement_preview.has_value())
@@ -1592,12 +1600,14 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	}
 	else if (registry.flowers.has(held_object) || registry.seedBags.has(held_object))
 	{
+
         if (!canPlantAt(position)) {
 			return;
 		}
 
         if (registry.seedBags.has(held_object))
 		{
+			calculateSeedPlacementPosition(position);
 			plantSeed(position);
 			return;
 		}
@@ -1640,24 +1650,10 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
 
     const Entity grass = it->second;
 
-    if (!registry.grassTiles.get(grass).plantable ||
-        !physics_system->isWithinInteractionRange(player, grass))
+    if (!registry.grassTiles.get(grass).plantable)
     {
         return false;
     }
-    // for (Entity grass : registry.grassTiles.entities)
-    // {
-    // 	if (registry.motions.get(grass).position != position)
-    // 	{
-    // 		continue;
-    // 	}
-    // 	if (!registry.grassTiles.get(grass).plantable || !physics_system->isWithinInteractionRange(player, grass))
-    // 	{
-    // 		return;
-    // 	}
-
-    // 	break;
-    // }
 
     for (Entity flower : registry.flowers.entities)
     {
@@ -1799,6 +1795,20 @@ void WorldSystem::calculateRockPlacementPosition(glm::vec2 &position)
     const vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
     float max_placement_range = 3.0f * ground_tile_size;
+
+    vec2 clamped_pos = clampTargetToRange(player_pos, mouse_world_pos, max_placement_range);
+
+    vec2 tile = glm::floor((clamped_pos - world_bounds.min) / ground_tile_size);
+
+    position = world_bounds.min + (tile + vec2(0.5f)) * ground_tile_size;
+}
+
+void WorldSystem::calculateSeedPlacementPosition(glm::vec2 &position)
+{
+    const vec2 player_pos = registry.motions.get(player).position;
+    const vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
+
+    float max_placement_range = 1.0f * ground_tile_size;
 
     vec2 clamped_pos = clampTargetToRange(player_pos, mouse_world_pos, max_placement_range);
 
