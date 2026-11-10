@@ -178,11 +178,12 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 	// Getting uniform locations for glUniform* calls
 	GLint color_uloc = glGetUniformLocation(program, "fcolor");
-	vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1);
+	vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1.f);
 
 	// Placement Preview Color Change
-	if (registry.previewPlacement.has(entity))
-	{
+	bool is_placement_preview = registry.previewPlacement.has(entity);
+
+	if (is_placement_preview){
 		bool can_place = registry.previewPlacement.get(entity).can_place;
 
 		color = can_place
@@ -191,6 +192,9 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	}
 
 	glUniform3fv(color_uloc, 1, (float *)&color);
+
+	GLint preview_uloc = glGetUniformLocation(program, "is_placement_preview");
+	glUniform1i(preview_uloc, is_placement_preview ? 1 : 0);
 
 	// Get number of indices from index buffer, which has elements uint16_t
 	// index count per geometry looked up once now
