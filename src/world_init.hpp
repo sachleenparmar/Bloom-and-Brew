@@ -44,7 +44,7 @@ Entity createCraftingMenu(vec2 center);
 Entity createResultsMenu(vec2 center);
 
 // the seed bag
-Entity createSeedBag(RenderSystem *renderer, vec2 pos);
+Entity createSeed(RenderSystem *renderer, vec2 pos);
 
 Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture, RENDER_LAYER layer);
 

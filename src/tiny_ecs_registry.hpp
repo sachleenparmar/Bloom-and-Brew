@@ -33,7 +33,7 @@ public:
 	ComponentContainer<Collider> colliders;
 	ComponentContainer<Solid> solids;
 	ComponentContainer<Pulse> pulses;
-	ComponentContainer<SeedBag> seedBags;
+	ComponentContainer<Seed> seeds;
 	ComponentContainer<RainDrop> rainDrops;
 	ComponentContainer<CraftingTable> craftingTables;
 	ComponentContainer<CraftingMenu> craftingMenus;
@@ -81,7 +81,7 @@ public:
 		registry_list.push_back(&colliders);
 		registry_list.push_back(&solids);
 		registry_list.push_back(&pulses);
-		registry_list.push_back(&seedBags);
+		registry_list.push_back(&seeds);
 		registry_list.push_back(&rainDrops);
 		registry_list.push_back(&craftingTables);
 		registry_list.push_back(&craftingMenus);

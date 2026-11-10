@@ -155,16 +155,16 @@ void FlowerSystem::produceSeed(Entity entity, int cycle)
 	float direction = cycle == 2 ? 1.f : -1.f;
 	// Positive x is right; negative y is up.
 	vec2 position = registry.motions.get(entity).position + vec2(direction * ground_tile_size / 3.f, -ground_tile_size / 3.f);
-	Entity seed = createSeedBag(renderer, position);
+	Entity seed = createSeed(renderer, position);
 
-	SeedBag& seed_bag = registry.seedBags.get(seed);
+	Seed& seed_bag = registry.seeds.get(seed);
 	seed_bag.source_flower = entity;
 
 	Motion& seed_motion = registry.motions.get(seed);
 	vec2 half_size = glm::abs(seed_motion.scale) / 2.f;
 	seed_motion.position = glm::clamp(seed_motion.position, half_size, world_bounds.max - half_size);
 
-	registry.seedBags.get(seed).amount = NUM_SEED_SPAWN;
+	registry.seeds.get(seed).amount = NUM_SEED_SPAWN;
 	registry.renderRequests.get(seed).used_texture = seed_texture;
 	registry.renderRequests.get(seed).layer = RENDER_LAYER::WORLD;
 

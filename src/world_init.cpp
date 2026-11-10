@@ -94,10 +94,10 @@ Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, 
 }
 
 /* Create a seed bag */
-Entity createSeedBag(RenderSystem *renderer, vec2 pos)
+Entity createSeed(RenderSystem *renderer, vec2 pos)
 {
 	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, RENDER_LAYER::OVERLAY);
-	registry.seedBags.emplace(entity);
+	registry.seeds.emplace(entity);
 	registry.pulses.emplace(entity);
 	registry.pulses.get(entity).default_scale = {36.f, 42.f};
 	return entity;

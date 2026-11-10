@@ -99,6 +99,7 @@ private:
 	bool shooCreature();
 	bool feedCreature(int button, int action);
 	bool pickUpObject();
+	void collectSeed(float elapsed_ms);
 
 	// restart level
     void restart_game();
