@@ -433,6 +433,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		// If preview entity already exist, update the values only
 		registry.motions.get(preview).position = position;
 		registry.previewPlacement.get(preview).can_place = can_place;
+
+		// Update the seed texture when held seed changed
+		const auto seed_texture = registry.renderRequests.get(held_object).used_texture;
+		registry.renderRequests.get(preview).used_texture = getSproutTexture(seed_texture);
 	}
 	else if (placement_preview.has_value())
 	{

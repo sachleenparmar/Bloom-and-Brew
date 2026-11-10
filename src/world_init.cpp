@@ -502,31 +502,7 @@ Entity createPreviewEntity(Entity source, vec2 position)
 	if (registry.seedBags.has(source)) {
         motion.scale = vec2(42.f, 42.f);
 
-        switch (render_request.used_texture)
-        {
-        case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
-            render_request.used_texture =
-                TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
-            break;
-
-        case TEXTURE_ASSET_ID::SEED_BAG_RED:
-            render_request.used_texture =
-                TEXTURE_ASSET_ID::FLOWER_RED_SPROUTS;
-            break;
-
-        case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
-            render_request.used_texture =
-                TEXTURE_ASSET_ID::FLOWER_YELLOW_SPROUTS;
-            break;
-
-        case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
-            render_request.used_texture =
-                TEXTURE_ASSET_ID::FLOWER_WHITE_SPROUTS;
-            break;
-
-        default:
-            break;
-        }
+        render_request.used_texture = getSproutTexture(render_request.used_texture);
     }
 
     Entity preview_entity;
@@ -536,4 +512,22 @@ Entity createPreviewEntity(Entity source, vec2 position)
     registry.previewPlacement.emplace(preview_entity);
 
     return preview_entity;
+}
+
+TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture){
+	switch(seed_bag_texture){
+		case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
+            return TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
+
+        case TEXTURE_ASSET_ID::SEED_BAG_RED:
+            return TEXTURE_ASSET_ID::FLOWER_RED_SPROUTS;
+
+        case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
+            return TEXTURE_ASSET_ID::FLOWER_YELLOW_SPROUTS;
+
+        case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
+            return TEXTURE_ASSET_ID::FLOWER_WHITE_SPROUTS;
+        default:
+            return seed_bag_texture;
+	}
 }
