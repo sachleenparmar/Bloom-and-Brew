@@ -35,6 +35,7 @@ class WorldSystem
 {
 public:
 	WorldSystem();
+	const std::unordered_map<int, Entity>& getGrassTileLookup() const { return grass_tile_lookup; }
 
 	// Creates a window
 	GLFWwindow *create_window();
