@@ -184,15 +184,22 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	bool use_preview_tint = false;
 	bool action_allowed = false;
 
-	if (registry.previewPlacement.has(entity)){
+	if (registry.previewFeed.has(entity))
+	{
+		use_preview_tint = true;
+		action_allowed = registry.previewFeed.get(entity).can_feed;
+	}
+	else if (registry.previewPlacement.has(entity))
+	{
 		use_preview_tint = true;
 		action_allowed = registry.previewPlacement.get(entity).can_place;
 	}
-	else if (registry.previewPickup.has(entity)){
+	else if (registry.previewPickup.has(entity))
+	{
 		use_preview_tint = true;
 		action_allowed = registry.previewPickup.get(entity).can_pick_up;
 	}
-
+	
 	if (use_preview_tint){
 		color = action_allowed
 			? vec3(0.2f, 1.f, 0.2f)		// Green

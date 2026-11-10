@@ -468,6 +468,22 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		}
 	}
 
+	/* Feed Preview Update */
+	registry.previewFeed.clear();
+
+	if (is_holding_object && registry.seedBags.has(held_object)){
+		Entity target;
+
+		if (findFeedTarget(target))
+		{
+			FeedPreview& preview = registry.previewFeed.emplace(target);
+
+			preview.can_feed =
+				holding_usable(true) &&
+				physics_system->isWithinInteractionRange(player, target);
+		}
+	}
+
 	/* Aim Automatically while a usable potion is selected */
 	Potion &potion = registry.potions.get(throwing_potion);
 

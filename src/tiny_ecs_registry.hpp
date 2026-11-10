@@ -50,6 +50,7 @@ public:
 	ComponentContainer<ThrowingElementPreview> previewThrowing;
 	ComponentContainer<PlacementPreview> previewPlacement;
 	ComponentContainer<PickupPreview> previewPickup;
+	ComponentContainer<FeedPreview> previewFeed;
 	ComponentContainer<CollisionMesh> collisionMeshes;
 	ComponentContainer<Animation> animations;
 	ComponentContainer<Selectable> selectables;
@@ -99,6 +100,7 @@ public:
 		registry_list.push_back(&previewThrowing);
 		registry_list.push_back(&previewPlacement);
 		registry_list.push_back(&previewPickup);
+		registry_list.push_back(&previewFeed);
 		registry_list.push_back(&collisionMeshes);
 		registry_list.push_back(&animations);
 		registry_list.push_back(&selectables);
