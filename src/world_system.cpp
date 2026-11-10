@@ -18,6 +18,8 @@ const vec2 RING_ICON_SIZE = {36.f, 42.f};
 const int MAX_PIPS = 10;
 const int POTION_PREVIEW_DOT_COUNT = 15;
 const int MAX_THROW_RANGE_TILES = 3;
+const int MAX_ROCK_PLACEMENT_RANGE_TILES = 3;
+const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -189,6 +191,9 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update)
 {
+	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
+	snap_to_soil_tile(world_mouse_pos);
+
 	if (world_mode == WorldMode::GAME && !results_open && !session_over)
 	{
 		time_left_ms -= elapsed_ms_since_last_update;
@@ -402,14 +407,33 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		p.active = false;
 	}
 
-	bool show_preview = is_holding_object && is_in_garden && registry.rocks.has(held_object);
+	/* Put Down Previews Update */
+	bool show_preview = is_holding_object && is_in_garden &&
+		(registry.rocks.has(held_object) ||
+		(registry.seedBags.has(held_object) && holding_usable(true)));
+
+	// If mouse is on the feedable creature, disable planting preview
+	if (show_preview && registry.seedBags.has(held_object)){
+		Entity feed_target;
+
+		if (findFeedTarget(feed_target)){
+			show_preview = false;
+		}
+	}
 
 	if (show_preview)
 	{
+		bool can_place = false;
 		vec2 position = mouse_aiming_pos;
-		calculateRockPlacementPosition(position);
-
-		bool can_place = canPlaceRock(position);
+		if (registry.rocks.has(held_object)){
+			calculatePlacementPosition(position, MAX_ROCK_PLACEMENT_RANGE_TILES);
+			can_place = canPlaceRock(position);
+		}
+		
+		if (registry.seedBags.has(held_object)){
+			calculatePlacementPosition(position, MAX_SEED_PLACEMENT_RANGE_TILES);
+			can_place = canPlantAt(position);
+		}
 
 		// Create if there's no preview
 		if (!placement_preview.has_value())
@@ -422,11 +446,44 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		// If preview entity already exist, update the values only
 		registry.motions.get(preview).position = position;
 		registry.previewPlacement.get(preview).can_place = can_place;
+
+		// Update the seed texture when held seed changed
+		const auto seed_texture = registry.renderRequests.get(held_object).used_texture;
+		registry.renderRequests.get(preview).used_texture = getSproutTexture(seed_texture);
 	}
 	else if (placement_preview.has_value())
 	{
 		registry.remove_all_components_of(placement_preview.value());
 		placement_preview.reset();
+	}
+
+	/* Pick Up Previews Update */
+	registry.previewPickup.clear();
+
+	if (!is_holding_object && is_in_garden){
+		Entity target;
+
+		if (findPickupTarget(target))
+		{
+			auto& preview = registry.previewPickup.emplace(target);
+			preview.can_pick_up = physics_system->isWithinInteractionRange(player, target);
+		}
+	}
+
+	/* Feed Preview Update */
+	registry.previewFeed.clear();
+
+	if (is_holding_object && registry.seedBags.has(held_object)){
+		Entity target;
+
+		if (findFeedTarget(target))
+		{
+			FeedPreview& preview = registry.previewFeed.emplace(target);
+
+			preview.can_feed =
+				holding_usable(true) &&
+				physics_system->isWithinInteractionRange(player, target);
+		}
 	}
 
 	/* Aim Automatically while a usable potion is selected */
@@ -439,8 +496,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	is_aiming = holding_usable(false) && !ring.open && is_holding_object && registry.potions.has(held_object);
 	potion.is_visible = potion.is_flying || (is_holding_object && registry.potions.has(held_object));
-	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
-	snap_to_soil_tile(world_mouse_pos);
 
 	if (is_aiming && !potion.is_flying)
 	{
@@ -462,6 +517,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	// Remove Previous Preview Entities when player is not aiming
 	registry.previewThrowing.clear();
+
+	for (Entity e : registry.previewDots.entities) {
+		registry.motions.get(e).scale = vec2(0.f);
+	}
 
 	if (is_aiming)
 	{
@@ -495,14 +554,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 				Potion& potion = registry.potions.get(held_object);
 				preview.element = potion.target_element;
             }
-		}
-	}
-	else
-	{
-		for (Entity e : registry.previewDots.entities)
-		{
-			Motion &motion = registry.motions.get(e);
-			motion.scale = vec2(0.f);
 		}
 	}
 
@@ -1181,16 +1232,20 @@ bool WorldSystem::is_within_throw_range()
 	return false;
 }
 
-vec2 WorldSystem::clampTargetToRange(vec2 origin, vec2 target, float max_range)
+vec2 WorldSystem::clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles)
 {
-    vec2 offset = target - origin;
-    float distance = glm::length(offset);
+    const vec2 origin_tile = glm::floor((origin - world_bounds.min) / ground_tile_size);
 
-    if (distance > max_range && distance > 0.f){
-        return origin + (offset / distance) * max_range;
-    }
+    const vec2 target_tile = glm::floor((target - world_bounds.min) / ground_tile_size);
 
-    return target;
+    const vec2 extent = vec2(static_cast<float>(range_tiles));
+
+    const vec2 clamped_tile = glm::clamp(
+        target_tile,
+        origin_tile - extent,
+        origin_tile + extent);
+
+    return world_bounds.min + (clamped_tile + vec2(0.5f)) * ground_tile_size;
 }
 
 void WorldSystem::resolve_throw_target()
@@ -1204,7 +1259,7 @@ void WorldSystem::resolve_throw_target()
     const vec2 tile_pos =
         registry.motions.get(throwing_target_soil).position;
 
-    vec2 clamped_pos = clampTargetToRange(player_pos, tile_pos, MAX_THROW_RANGE_TILES * ground_tile_size);
+    vec2 clamped_pos = clampTargetToTileRange(player_pos, tile_pos, MAX_THROW_RANGE_TILES);
 
 	snap_to_soil_tile(clamped_pos);
 }
@@ -1380,8 +1435,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		}
 	}
 
-	// Put down the held rock or replant the flower.
-	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && (registry.flowers.has(held_object) || registry.rocks.has(held_object)))
+	// Put down the held rock.
+	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && registry.rocks.has(held_object))
 	{
 		placeHoldingObject(mouse_aiming_pos);
 		return;
@@ -1465,28 +1520,42 @@ bool WorldSystem::shooCreature()
 
 bool WorldSystem::feedCreature(int button, int action)
 {
-	for (Entity creature : registry.feedables.entities)
-	{
-		Motion &creature_motion = registry.motions.get(creature);
-		vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - creature_motion.position);
-		vec2 half_size = glm::abs(creature_motion.scale) / 2.f;
-		if (distance.x <= half_size.x && distance.y <= half_size.y)
-		{
-			if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
-				physics_system->isWithinInteractionRange(player, creature) && holding_usable(true))
-			{
-				registry.feedables.get(creature).fed = true;
-				use_held_item();
+	Entity target;
+    if (!findFeedTarget(target))
+        return false;
 
-				if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
-					!tutorial_sleep_digger){
-					tutorial_sleep_digger = true;
-				}
-			}
-			return true;
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
+		physics_system->isWithinInteractionRange(player, target) && holding_usable(true))
+	{
+		registry.feedables.get(target).fed = true;
+		use_held_item();
+
+		if (!holding_usable(true)){
+			empty_hands();
+		}
+
+		if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
+			!tutorial_sleep_digger){
+			tutorial_sleep_digger = true;
 		}
 	}
 	return false;
+}
+
+bool WorldSystem::findFeedTarget(Entity& target)
+{
+    for (Entity creature : registry.feedables.entities)
+    {
+        Motion &creature_motion = registry.motions.get(creature);
+        vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - creature_motion.position);
+        vec2 half_size = glm::abs(creature_motion.scale) / 2.f;
+        if (distance.x <= half_size.x && distance.y <= half_size.y)
+        {
+			target = creature;
+            return true;
+        }
+    }
+    return false;
 }
 
 /*Pick up an object, rock first, then flower, then seed*/
@@ -1539,17 +1608,36 @@ bool WorldSystem::pickUpObject()
 		}
 	}
 
-	for (Entity flower : registry.flowers.entities)
-	{
-		if (is_mouse_over(flower) && physics_system->isWithinInteractionRange(player, flower))
-		{
-			holdObject(flower);
-			is_aiming = false;
-			return true;
-		}
-	}
+	// for (Entity flower : registry.flowers.entities)
+	// {
+	// 	if (is_mouse_over(flower) && physics_system->isWithinInteractionRange(player, flower))
+	// 	{
+	// 		holdObject(flower);
+	// 		is_aiming = false;
+	// 		return true;
+	// 	}
+	// }
 
 	return false;
+}
+
+bool WorldSystem::findPickupTarget(Entity &out)
+{
+    for (Entity rock : registry.rocks.entities){
+        if (is_mouse_over(rock)){
+            out = rock;
+            return true;
+        }
+    }
+
+    for (Entity seed : registry.seedBags.entities){
+        if (is_mouse_over(seed)){
+            out = seed;
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /* */
@@ -1563,13 +1651,13 @@ void WorldSystem::holdObject(Entity object)
 	held_object = object;
 	is_holding_object = true;
 	registry.solids.remove(object);
-
-	// Stop growing the flower
 	registry.renderRequests.get(object).layer = RENDER_LAYER::OVERLAY;
-	if (registry.flowers.has(object))
-	{
-		registry.flowers.get(object).growth_paused = true;
-	}
+
+	// // Stop growing the flower
+	// if (registry.flowers.has(object))
+	// {
+	// 	registry.flowers.get(object).growth_paused = true;
+	// }
 
 	// std::cout << "Holding objec? " << is_holding_object << std::endl;
 }
@@ -1584,7 +1672,7 @@ void WorldSystem::placeHoldingObject(vec2 position)
 
 	if (registry.rocks.has(held_object))
 	{
-        calculateRockPlacementPosition(position);
+        calculatePlacementPosition(position, MAX_ROCK_PLACEMENT_RANGE_TILES);
 		
         if (!canPlaceRock(position)){
 			return;
@@ -1592,17 +1680,16 @@ void WorldSystem::placeHoldingObject(vec2 position)
 
         registry.solids.emplace(held_object);
 	}
-	else if (registry.flowers.has(held_object) || registry.seedBags.has(held_object))
+	else if (registry.seedBags.has(held_object))
 	{
+		calculatePlacementPosition(position, MAX_SEED_PLACEMENT_RANGE_TILES);
+
         if (!canPlantAt(position)) {
 			return;
 		}
 
-        if (registry.seedBags.has(held_object))
-		{
-			plantSeed(position);
-			return;
-		}
+        plantSeed(position);
+		return;
 	}
 	else
 	{
@@ -1613,10 +1700,10 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	registry.renderRequests.get(held_object).layer = RENDER_LAYER::WORLD;
 
 	// Resume growing the flower
-	if (registry.flowers.has(held_object))
-	{
-		registry.flowers.get(held_object).growth_paused = false;
-	}
+	// if (registry.flowers.has(held_object))
+	// {
+	// 	registry.flowers.get(held_object).growth_paused = false;
+	// }
 	is_holding_object = false;
 }
 
@@ -1625,8 +1712,10 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
     // Flowers and seeds need an empty, plantable tile near the player.
     const vec2 local = position - world_bounds.min;
 
-    if (!(local.x >= 0 && local.x < garden_columns * ground_tile_size &&
-          local.y >= 0 && local.y < garden_rows * ground_tile_size))
+    if (!(local.x >= 0 &&
+          local.x < garden_columns * ground_tile_size &&
+          local.y >= 0 &&
+          local.y < garden_rows * ground_tile_size))
     {
         return false;
     }
@@ -1640,27 +1729,15 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
         return false;
     }
 
+	// Plantable Check
     const Entity grass = it->second;
 
-    if (!registry.grassTiles.get(grass).plantable ||
-        !physics_system->isWithinInteractionRange(player, grass))
+    if (!registry.grassTiles.get(grass).plantable)
     {
         return false;
     }
-    // for (Entity grass : registry.grassTiles.entities)
-    // {
-    // 	if (registry.motions.get(grass).position != position)
-    // 	{
-    // 		continue;
-    // 	}
-    // 	if (!registry.grassTiles.get(grass).plantable || !physics_system->isWithinInteractionRange(player, grass))
-    // 	{
-    // 		return;
-    // 	}
 
-    // 	break;
-    // }
-
+	// If flower already exists
     for (Entity flower : registry.flowers.entities)
     {
         if (flower != held_object && registry.motions.get(flower).position == position)
@@ -1668,20 +1745,36 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
             return false;
         }
     }
+
+	// Colliders check
+	const vec2 seed_half_size = vec2(ground_tile_size / 2.f);
+
+    auto overlaps_seed_tile = [&](Entity obstacle) -> bool
+    {
+        const Motion& motion = registry.motions.get(obstacle);
+        const auto& collider = registry.colliders.get(obstacle);
+
+        const vec2 obstacle_center = motion.position + collider.offset;
+        const vec2 distance = glm::abs(position - obstacle_center);
+        const vec2 combined_half_size = seed_half_size + collider.size / 2.f;
+
+        return distance.x < combined_half_size.x &&
+               distance.y < combined_half_size.y;
+    };
+
     for (Entity rock : registry.rocks.entities)
     {
-        vec2 rock_position = registry.motions.get(rock).position;
-        for (int i = -1; i <= 1; i++)
+        if (overlaps_seed_tile(rock))
         {
-            for (int j = -1; j <= 1; j++)
-            {
-                vec2 check_position = rock_position + vec2(i, j) * ground_tile_size;
+            return false;
+        }
+    }
 
-                if (position == check_position)
-                {
-                    return false;
-                }
-            }
+	for (Entity table : registry.craftingTables.entities)
+    {
+        if (overlaps_seed_tile(table))
+        {
+            return false;
         }
     }
 	
@@ -1795,18 +1888,16 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
 	return true;
 }
 
-void WorldSystem::calculateRockPlacementPosition(glm::vec2 &position)
+void WorldSystem::calculatePlacementPosition(glm::vec2 &position, int range_tiles)
 {
-    const vec2 player_pos = registry.motions.get(player).position;
+    const Motion& player_motion = registry.motions.get(player);
+
+	vec2 player_feet_pos = player_motion.position;
+	player_feet_pos.y += glm::abs(player_motion.scale.y) / 2.f;
+
     const vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
-    float max_placement_range = 3.0f * ground_tile_size;
-
-    vec2 clamped_pos = clampTargetToRange(player_pos, mouse_world_pos, max_placement_range);
-
-    vec2 tile = glm::floor((clamped_pos - world_bounds.min) / ground_tile_size);
-
-    position = world_bounds.min + (tile + vec2(0.5f)) * ground_tile_size;
+    position = clampTargetToTileRange(player_feet_pos, mouse_world_pos, range_tiles);
 }
 
 // Plant seed after the planting position has been checked.
@@ -2298,8 +2389,8 @@ bool WorldSystem::find_click_target(Entity &out)
         if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
     for (Entity e : registry.seedBags.entities)
         if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
-    for (Entity e : registry.flowers.entities)
-        if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
+    // for (Entity e : registry.flowers.entities)
+    //     if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
     return false;
 }
 
