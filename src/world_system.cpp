@@ -189,6 +189,9 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update)
 {
+	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
+	snap_to_soil_tile(world_mouse_pos);
+
 	if (world_mode == WorldMode::GAME && !results_open && !session_over)
 	{
 		time_left_ms -= elapsed_ms_since_last_update;
@@ -447,8 +450,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	is_aiming = holding_usable(false) && !ring.open && is_holding_object && registry.potions.has(held_object);
 	potion.is_visible = potion.is_flying || (is_holding_object && registry.potions.has(held_object));
-	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
-	snap_to_soil_tile(world_mouse_pos);
 
 	if (is_aiming && !potion.is_flying)
 	{
@@ -1636,8 +1637,10 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
     // Flowers and seeds need an empty, plantable tile near the player.
     const vec2 local = position - world_bounds.min;
 
-    if (!(local.x >= 0 && local.x < garden_columns * ground_tile_size &&
-          local.y >= 0 && local.y < garden_rows * ground_tile_size))
+    if (!(local.x >= 0 &&
+          local.x < garden_columns * ground_tile_size &&
+          local.y >= 0 &&
+          local.y < garden_rows * ground_tile_size))
     {
         return false;
     }
@@ -1651,6 +1654,7 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
         return false;
     }
 
+	// Plantable Check
     const Entity grass = it->second;
 
     if (!registry.grassTiles.get(grass).plantable)
@@ -1658,6 +1662,7 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
         return false;
     }
 
+	// If flower already exists
     for (Entity flower : registry.flowers.entities)
     {
         if (flower != held_object && registry.motions.get(flower).position == position)
@@ -1665,20 +1670,36 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
             return false;
         }
     }
+
+	// Colliders check
+	const vec2 seed_half_size = vec2(ground_tile_size / 2.f);
+
+    auto overlaps_seed_tile = [&](Entity obstacle) -> bool
+    {
+        const Motion& motion = registry.motions.get(obstacle);
+        const auto& collider = registry.colliders.get(obstacle);
+
+        const vec2 obstacle_center = motion.position + collider.offset;
+        const vec2 distance = glm::abs(position - obstacle_center);
+        const vec2 combined_half_size = seed_half_size + collider.size / 2.f;
+
+        return distance.x < combined_half_size.x &&
+               distance.y < combined_half_size.y;
+    };
+
     for (Entity rock : registry.rocks.entities)
     {
-        vec2 rock_position = registry.motions.get(rock).position;
-        for (int i = -1; i <= 1; i++)
+        if (overlaps_seed_tile(rock))
         {
-            for (int j = -1; j <= 1; j++)
-            {
-                vec2 check_position = rock_position + vec2(i, j) * ground_tile_size;
+            return false;
+        }
+    }
 
-                if (position == check_position)
-                {
-                    return false;
-                }
-            }
+	for (Entity table : registry.craftingTables.entities)
+    {
+        if (overlaps_seed_tile(table))
+        {
+            return false;
         }
     }
 	
