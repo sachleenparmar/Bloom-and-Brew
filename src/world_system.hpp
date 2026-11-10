@@ -72,7 +72,7 @@ private:
 	void on_mouse_move(vec2 pos);
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
 	bool is_within_throw_range();
-	vec2 clampTargetToRange(vec2 origin, vec2 target, float max_range);
+	vec2 clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles);
 	void resolve_throw_target();
     void on_mouse_button(int button, int action, int mod);
 
@@ -91,8 +91,7 @@ private:
     void placeHoldingObject(vec2 position);
     bool canPlantAt(glm::vec2 &position);
     bool canPlaceRock(glm::vec2 &position);
-    void calculateRockPlacementPosition(glm::vec2 &position);
-	void calculateSeedPlacementPosition(glm::vec2 &position);
+    void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
     void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);

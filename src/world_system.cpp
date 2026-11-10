@@ -18,6 +18,8 @@ const vec2 RING_ICON_SIZE = {36.f, 42.f};
 const int MAX_PIPS = 10;
 const int POTION_PREVIEW_DOT_COUNT = 15;
 const int MAX_THROW_RANGE_TILES = 3;
+const int MAX_ROCK_PLACEMENT_RANGE_TILES = 3;
+const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -408,12 +410,12 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		bool can_place = false;
 		vec2 position = mouse_aiming_pos;
 		if (registry.rocks.has(held_object)){
-			calculateRockPlacementPosition(position);
+			calculatePlacementPosition(position, MAX_ROCK_PLACEMENT_RANGE_TILES);
 			can_place = canPlaceRock(position);
 		}
 		
 		if (registry.seedBags.has(held_object)){
-			calculateSeedPlacementPosition(position);
+			calculatePlacementPosition(position, MAX_SEED_PLACEMENT_RANGE_TILES);
 			can_place = canPlantAt(position);
 		}
 
@@ -1187,16 +1189,20 @@ bool WorldSystem::is_within_throw_range()
 	return false;
 }
 
-vec2 WorldSystem::clampTargetToRange(vec2 origin, vec2 target, float max_range)
+vec2 WorldSystem::clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles)
 {
-    vec2 offset = target - origin;
-    float distance = glm::length(offset);
+    const vec2 origin_tile = glm::floor((origin - world_bounds.min) / ground_tile_size);
 
-    if (distance > max_range && distance > 0.f){
-        return origin + (offset / distance) * max_range;
-    }
+    const vec2 target_tile = glm::floor((target - world_bounds.min) / ground_tile_size);
 
-    return target;
+    const vec2 extent = vec2(static_cast<float>(range_tiles));
+
+    const vec2 clamped_tile = glm::clamp(
+        target_tile,
+        origin_tile - extent,
+        origin_tile + extent);
+
+    return world_bounds.min + (clamped_tile + vec2(0.5f)) * ground_tile_size;
 }
 
 void WorldSystem::resolve_throw_target()
@@ -1210,7 +1216,7 @@ void WorldSystem::resolve_throw_target()
     const vec2 tile_pos =
         registry.motions.get(throwing_target_soil).position;
 
-    vec2 clamped_pos = clampTargetToRange(player_pos, tile_pos, MAX_THROW_RANGE_TILES * ground_tile_size);
+    vec2 clamped_pos = clampTargetToTileRange(player_pos, tile_pos, MAX_THROW_RANGE_TILES);
 
 	snap_to_soil_tile(clamped_pos);
 }
@@ -1590,7 +1596,7 @@ void WorldSystem::placeHoldingObject(vec2 position)
 
 	if (registry.rocks.has(held_object))
 	{
-        calculateRockPlacementPosition(position);
+        calculatePlacementPosition(position, MAX_ROCK_PLACEMENT_RANGE_TILES);
 		
         if (!canPlaceRock(position)){
 			return;
@@ -1600,7 +1606,7 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	}
 	else if (registry.seedBags.has(held_object))
 	{
-		calculateSeedPlacementPosition(position);
+		calculatePlacementPosition(position, MAX_SEED_PLACEMENT_RANGE_TILES);
 
         if (!canPlantAt(position)) {
 			return;
@@ -1786,32 +1792,16 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
 	return true;
 }
 
-void WorldSystem::calculateRockPlacementPosition(glm::vec2 &position)
+void WorldSystem::calculatePlacementPosition(glm::vec2 &position, int range_tiles)
 {
-    const vec2 player_pos = registry.motions.get(player).position;
+    const Motion& player_motion = registry.motions.get(player);
+
+	vec2 player_feet_pos = player_motion.position;
+	player_feet_pos.y += glm::abs(player_motion.scale.y) / 2.f;
+
     const vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
-    float max_placement_range = 3.0f * ground_tile_size;
-
-    vec2 clamped_pos = clampTargetToRange(player_pos, mouse_world_pos, max_placement_range);
-
-    vec2 tile = glm::floor((clamped_pos - world_bounds.min) / ground_tile_size);
-
-    position = world_bounds.min + (tile + vec2(0.5f)) * ground_tile_size;
-}
-
-void WorldSystem::calculateSeedPlacementPosition(glm::vec2 &position)
-{
-    const vec2 player_pos = registry.motions.get(player).position;
-    const vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
-
-    float max_placement_range = 1.0f * ground_tile_size;
-
-    vec2 clamped_pos = clampTargetToRange(player_pos, mouse_world_pos, max_placement_range);
-
-    vec2 tile = glm::floor((clamped_pos - world_bounds.min) / ground_tile_size);
-
-    position = world_bounds.min + (tile + vec2(0.5f)) * ground_tile_size;
+    position = clampTargetToTileRange(player_feet_pos, mouse_world_pos, range_tiles);
 }
 
 // Plant seed after the planting position has been checked.
