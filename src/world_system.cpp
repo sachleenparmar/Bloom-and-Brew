@@ -782,6 +782,20 @@ void WorldSystem::restart_game()
 	initialize_inventory();	   // reset the ring and inventory counts to their starting values
 	tutorial_planted_seed = Entity{0};
 
+	createGarden();
+	/*Put each soil tile into the lookup map*/
+	grass_tile_lookup.clear();
+	grass_tile_lookup.reserve(registry.grassTiles.components.size());
+
+	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1;
+		 i >= 0; --i)
+	{
+		const GrassTile &tile = registry.grassTiles.components[i];
+		const int key = tile.row * garden_columns + tile.column;
+
+		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
+	}
+
 	if (world_mode == WorldMode::TUTORIAL){
 		setup_tutorial_world();
 
@@ -818,19 +832,6 @@ void WorldSystem::restart_game()
 		setup_game_world();
 	}
 
-	/* Put each soil tile into lookup map*/
-	grass_tile_lookup.clear();
-	grass_tile_lookup.reserve(registry.grassTiles.components.size());
-
-	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1;
-		 i >= 0; --i)
-	{
-		const GrassTile &tile = registry.grassTiles.components[i];
-		const int key = tile.row * garden_columns + tile.column;
-
-		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
-	}
-
     /* M1 : Create a potion for testing potion trajectory calculation */
     throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 
@@ -843,9 +844,6 @@ void WorldSystem::restart_game()
 
 void WorldSystem::setup_game_world()
 {
-    /* Set up the map and entities for game world */
-    createGarden();
-
     // create a new Player
     player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
 
@@ -858,34 +856,6 @@ void WorldSystem::setup_game_world()
     // createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
     // createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
     createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
-
-	/* Initaite map with random rock position */
-	int rock_num = 16;
-	int seed_num = 12;
-	for (int i = 0; i < rock_num; i++)
-	{
-		int row = 1 + rand() % (garden_rows - 2);
-		int column = 1 + rand() % (garden_columns - 2);
-		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
-
-		if (i < seed_num)
-		{
-			Entity seed = createSeed(renderer, pos);
-			RenderRequest& request = registry.renderRequests.get(seed);
-			request.layer = RENDER_LAYER::WORLD;
-
-			if (i < 3) {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
-			} else if (i < 6) {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
-			} else if (i < 9) {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
-			} else {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
-			}
-		}
-		createRock(renderer, pos);
-	}
 
     /* AI */
     createPlantEater(renderer, {10.f, 10.f});
@@ -904,20 +874,52 @@ void WorldSystem::setup_game_world()
 	createObstacleCreator(renderer, {1500.f, 850.f});
 	createObstacleCreator(renderer, {1500.f, 1500.f});
 	createObstacleCreator(renderer, {2000.f, 1800.f});
+
+	/* Initaite map with random rock position */
+	int rock_num = 16;
+	int seed_num = 12;
+	const int max_spawn_attempts = rock_num * 10;
+	int i = 0;
+	for (int attempt = 0; attempt < max_spawn_attempts && i < rock_num; attempt++)
+	{
+		int row = 1 + rand() % (garden_rows - 2);
+		int column = 1 + rand() % (garden_columns - 2);
+		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+		if (!canPlaceRock(pos)) {
+			continue;
+		}
+
+		if (i < seed_num)
+		{
+			Entity seed = createSeed(renderer, pos);
+			RenderRequest& request = registry.renderRequests.get(seed);
+			request.layer = RENDER_LAYER::WORLD;
+
+			if (i < 3) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+			} else if (i < 6) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
+			} else if (i < 9) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
+			} else {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
+			}
+		}
+		createRock(renderer, pos);
+		i++;
+	}
 }
 
 void WorldSystem::setup_tutorial_world()
 {
-	/* Set up the map and entities for tutorial */
-	createGarden();
-
-	// create a new Player
-    player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
-
 	// create a rock near player
 	int row = 21;
     int column = 25;
-    vec2 position = vec2(column, row) * ground_tile_size;
+    vec2 position = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+	// create a new Player
+    player = createPlayer(renderer, position + vec2(0.f, 2.5f) * ground_tile_size);
 
 	// hide seedbag underneath a rock
 	Entity seedBag = createSeed(renderer, position);
@@ -1758,23 +1760,27 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
         return false;
     }
 
+    const vec2 local = position;
+    const int center_column = static_cast<int>(local.x / ground_tile_size);
+    const int center_row = static_cast<int>(local.y / ground_tile_size);
+
     for (int i = -1; i <= 1; i++)
     {
         for (int j = -1; j <= 1; j++)
         {
             vec2 check_position = position + vec2(i, j) * ground_tile_size;
 
-            for (Entity grass : registry.grassTiles.entities)
+            const int column = center_column + i;
+            const int row = center_row + j;
+            if (column < 0 || column >= garden_columns || row < 0 || row >= garden_rows)
             {
-                if (registry.motions.get(grass).position != check_position)
-                {
-                    continue;
-                }
-                if (!registry.grassTiles.get(grass).plantable)
-                {
-                    return false;
-                }
-                break;
+                return false;
+            }
+
+            const auto tile = grass_tile_lookup.find(row * garden_columns + column);
+            if (tile == grass_tile_lookup.end() || !registry.grassTiles.get(tile->second).plantable)
+            {
+                return false;
             }
 
             for (Entity flower : registry.flowers.entities)
