@@ -405,6 +405,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		p.active = false;
 	}
 
+	/* Put Down Previews Update */
 	bool show_preview = is_holding_object && is_in_garden
 		&& (registry.rocks.has(held_object) || registry.seedBags.has(held_object));
 
@@ -442,6 +443,19 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	{
 		registry.remove_all_components_of(placement_preview.value());
 		placement_preview.reset();
+	}
+
+	/* Pick Up Previews Update */
+	registry.previewPickup.clear();
+
+	if (!is_holding_object && is_in_garden){
+		Entity target;
+
+		if (findPickupTarget(target))
+		{
+			auto& preview = registry.previewPickup.emplace(target);
+			preview.can_pick_up = physics_system->isWithinInteractionRange(player, target);
+		}
 	}
 
 	/* Aim Automatically while a usable potion is selected */
@@ -1567,6 +1581,25 @@ bool WorldSystem::pickUpObject()
 	// }
 
 	return false;
+}
+
+bool WorldSystem::findPickupTarget(Entity &out)
+{
+    for (Entity rock : registry.rocks.entities){
+        if (is_mouse_over(rock)){
+            out = rock;
+            return true;
+        }
+    }
+
+    for (Entity seed : registry.seedBags.entities){
+        if (is_mouse_over(seed)){
+            out = seed;
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /* */

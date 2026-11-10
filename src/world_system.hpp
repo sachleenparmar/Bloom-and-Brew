@@ -98,6 +98,7 @@ private:
 	bool shooCreature();
 	bool feedCreature(int button, int action);
 	bool pickUpObject();
+	bool findPickupTarget(Entity& out);
 
 	// restart level
     void restart_game();

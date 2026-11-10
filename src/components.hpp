@@ -459,6 +459,11 @@ struct PlacementPreview {
     bool can_place = false;
 };
 
+struct PickupPreview
+{
+    bool can_pick_up = false;
+};
+
 struct AnimationSegment
 {
     std::vector<int> frames;

@@ -180,21 +180,29 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	GLint color_uloc = glGetUniformLocation(program, "fcolor");
 	vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1.f);
 
-	// Placement Preview Color Change
-	bool is_placement_preview = registry.previewPlacement.has(entity);
+	/* Preview Color Change */
+	bool use_preview_tint = false;
+	bool action_allowed = false;
 
-	if (is_placement_preview){
-		bool can_place = registry.previewPlacement.get(entity).can_place;
+	if (registry.previewPlacement.has(entity)){
+		use_preview_tint = true;
+		action_allowed = registry.previewPlacement.get(entity).can_place;
+	}
+	else if (registry.previewPickup.has(entity)){
+		use_preview_tint = true;
+		action_allowed = registry.previewPickup.get(entity).can_pick_up;
+	}
 
-		color = can_place
-			? vec3(0.2f, 1.f, 0.2f)   // Able : Green
-			: vec3(1.f, 0.2f, 0.2f);  // No able : Red
+	if (use_preview_tint){
+		color = action_allowed
+			? vec3(0.2f, 1.f, 0.2f)		// Green
+			: vec3(1.f, 0.2f, 0.2f);	// Red
 	}
 
 	glUniform3fv(color_uloc, 1, (float *)&color);
 
-	GLint preview_uloc = glGetUniformLocation(program, "is_placement_preview");
-	glUniform1i(preview_uloc, is_placement_preview ? 1 : 0);
+	GLint preview_uloc = glGetUniformLocation(program, "use_preview_tint");
+	glUniform1i(preview_uloc, use_preview_tint ? 1 : 0);
 
 	// Get number of indices from index buffer, which has elements uint16_t
 	// index count per geometry looked up once now
