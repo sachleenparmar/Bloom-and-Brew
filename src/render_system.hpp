@@ -55,6 +55,7 @@ class RenderSystem
 		textures_path("potion_yellow.png"),
 		textures_path("potion_white.png"),
 		textures_path("potion_green.png"),
+		textures_path("slime.png"), // Placeholder
 		textures_path("rock.png"),
 		textures_path("blue_flower_seed_bag.png"),
 		textures_path("blue_flower_sprouts.png"),

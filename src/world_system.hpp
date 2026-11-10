@@ -216,7 +216,8 @@ private:
 			{ItemType::POTION_2, 2}, 
 			{ItemType::POTION_3, 2}, 
 			{ItemType::POTION_4, 2}, 
-			{ItemType::POTION_5, 2}};
+			{ItemType::POTION_5, 2},
+			{ItemType::POTION_6, 2}};
 	} ring;
 	vec2 last_mouse_pos = {0.f, 0.f};
 

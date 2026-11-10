@@ -30,6 +30,7 @@ public:
 	ComponentContainer<Potion> potions;
 	ComponentContainer<Flower> flowers;
 	ComponentContainer<Rock> rocks;
+	ComponentContainer<Breakable> breakables;
 	ComponentContainer<Collider> colliders;
 	ComponentContainer<Solid> solids;
 	ComponentContainer<Pulse> pulses;
@@ -49,6 +50,7 @@ public:
 	ComponentContainer<ThrowingDotPreview> previewDots;
 	ComponentContainer<ThrowingElementPreview> previewThrowing;
 	ComponentContainer<PlacementPreview> previewPlacement;
+	ComponentContainer<BreakablePreview> breakablePreviews;
 	ComponentContainer<CollisionMesh> collisionMeshes;
 	ComponentContainer<Animation> animations;
 	ComponentContainer<Selectable> selectables;
@@ -78,6 +80,7 @@ public:
 		registry_list.push_back(&potions);
 		registry_list.push_back(&flowers);
 		registry_list.push_back(&rocks);
+		registry_list.push_back(&breakables);
 		registry_list.push_back(&colliders);
 		registry_list.push_back(&solids);
 		registry_list.push_back(&pulses);
@@ -97,6 +100,7 @@ public:
 		registry_list.push_back(&previewDots);
 		registry_list.push_back(&previewThrowing);
 		registry_list.push_back(&previewPlacement);
+		registry_list.push_back(&breakablePreviews);
 		registry_list.push_back(&collisionMeshes);
 		registry_list.push_back(&animations);
 		registry_list.push_back(&selectables);

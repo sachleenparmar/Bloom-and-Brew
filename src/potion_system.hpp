@@ -9,6 +9,7 @@ public:
     bool step(float elapsed_ms_since_last_update); // true if landing changed repellent coverage
 
     static std::vector<Entity> find_target_soils(const GrassTile &target);
+    static std::vector<Entity> find_breakable_targets(const std::vector<Entity> &tiles);
 
     struct TrajectoryPoint{
         vec2 position;

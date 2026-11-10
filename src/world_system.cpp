@@ -49,6 +49,8 @@ static ItemDef get_item_def(ItemType type)
 		return {"Potion 4", TEXTURE_ASSET_ID::POTION_WHITE, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_5:
 		return {"Potion 5", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
+	case ItemType::POTION_6:
+		return {"Potion 6", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -458,10 +460,12 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			registry.motions.get(player).position + vec2(0,-45);//redundant 
 
 		registry.potions.get(throwing_potion).target_element = get_potion_element(slot.type);
+		registry.potions.get(throwing_potion).destroys_obstacles = slot.type == ItemType::POTION_6;
 	}
 
 	// Remove Previous Preview Entities when player is not aiming
 	registry.previewThrowing.clear();
+	registry.breakablePreviews.clear();
 
 	if (is_aiming)
 	{
@@ -490,11 +494,20 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 			std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(throwing_target_soil));
 
-            for (Entity e : targets){
-                ThrowingElementPreview& preview =  registry.previewThrowing.emplace(e);
-				Potion& potion = registry.potions.get(held_object);
-				preview.element = potion.target_element;
-            }
+			Potion &potion = registry.potions.get(held_object);
+			if (potion.destroys_obstacles)
+			{
+				for (Entity obstacle : PotionSystem::find_breakable_targets(targets))
+					registry.breakablePreviews.emplace(obstacle);
+			}
+			else
+			{
+				for (Entity e : targets)
+				{
+					ThrowingElementPreview &preview = registry.previewThrowing.emplace(e);
+					preview.element = potion.target_element;
+				}
+			}
 		}
 	}
 	else
@@ -1424,6 +1437,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		const InventorySlot &slot = ring.slots[ring.held];
 
 		potion.target_element = get_potion_element(slot.type);
+		potion.destroys_obstacles = slot.type == ItemType::POTION_6;
 		potion.target_soil = throwing_target_soil;
 		potion_system->launchPotion(throwing_potion, mouse_aiming_pos);
 		is_holding_object = false;
@@ -2302,4 +2316,3 @@ bool WorldSystem::find_click_target(Entity &out)
         if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
     return false;
 }
-

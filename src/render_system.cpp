@@ -192,6 +192,10 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 			? vec3(0.2f, 1.f, 0.2f)   // Able : Green
 			: vec3(1.f, 0.2f, 0.2f);  // No able : Red
 	}
+	else if (registry.breakablePreviews.has(entity))
+	{
+		color = vec3(1.f, 0.2f, 0.2f);
+	}
 
 	glUniform3fv(color_uloc, 1, (float *)&color);
 

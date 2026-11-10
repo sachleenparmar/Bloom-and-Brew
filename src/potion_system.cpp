@@ -1,5 +1,6 @@
 #include "tiny_ecs_registry.hpp"
 #include "potion_system.hpp"
+#include <cmath>
 #include <iostream>
 
 bool PotionSystem::step(float elapsed_ms_since_last_update)
@@ -51,11 +52,23 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
 
                     std::vector<Entity> targets = find_target_soils(target);
 
-                    for (Entity e : targets){
-                        GrassTile& tile = registry.grassTiles.get(e);
-                        nav_changed |= (tile.element == Element::REPELLANT) !=
-                                       (potion.target_element == Element::REPELLANT);
-                        tile.element = potion.target_element;
+                    // Destroy obstacles if the potion has the destroys_obstacles property set to true
+                    if (potion.destroys_obstacles)
+                    {
+                        std::vector<Entity> obstacles_to_destroy = find_breakable_targets(targets);
+                        for (Entity obstacle : obstacles_to_destroy)
+                            registry.remove_all_components_of(obstacle);
+                        nav_changed |= !obstacles_to_destroy.empty();
+                    }
+                    else
+                    {
+                        for (Entity e : targets)
+                        {
+                            GrassTile& tile = registry.grassTiles.get(e);
+                            nav_changed |= (tile.element == Element::REPELLANT) !=
+                                           (potion.target_element == Element::REPELLANT);
+                            tile.element = potion.target_element;
+                        }
                     }
                 } //FOR SPLASH
 
@@ -86,6 +99,39 @@ std::vector<Entity> PotionSystem::find_target_soils(const GrassTile &target)
         }
     }
 
+    return targets;
+}
+
+std::vector<Entity> PotionSystem::find_breakable_targets(const std::vector<Entity> &tiles)
+{
+    std::vector<Entity> targets;
+    for (Entity obstacle : registry.breakables.entities)
+    {
+        if (!registry.motions.has(obstacle) || !registry.colliders.has(obstacle))
+            continue;
+
+        const Motion &obstacle_motion = registry.motions.get(obstacle);
+        const Collider &collider = registry.colliders.get(obstacle);
+        const vec2 obstacle_center = obstacle_motion.position + collider.offset;
+        const vec2 obstacle_half_size = collider.size * 0.5f;
+
+        for (Entity tile_entity : tiles)
+        {
+            if (!registry.motions.has(tile_entity))
+                continue;
+
+            const vec2 tile_center = registry.motions.get(tile_entity).position;
+            const vec2 tile_half_size = vec2(ground_tile_size * 0.5f);
+            if (std::abs(obstacle_center.x - tile_center.x) <
+                    obstacle_half_size.x + tile_half_size.x &&
+                std::abs(obstacle_center.y - tile_center.y) <
+                    obstacle_half_size.y + tile_half_size.y)
+            {
+                targets.push_back(obstacle);
+                break;
+            }
+        }
+    }
     return targets;
 }
 

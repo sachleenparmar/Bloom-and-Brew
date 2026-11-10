@@ -140,6 +140,7 @@ Entity createRock(RenderSystem *renderer, vec2 pos)
 	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
 	registry.collisionMeshes.insert(e, makeRockMesh());
+	registry.breakables.emplace(e);
 
 	return e;
 }
