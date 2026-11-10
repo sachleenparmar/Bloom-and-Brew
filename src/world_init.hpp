@@ -78,7 +78,7 @@ const Recipe RECIPES[NUM_RECIPES] = {
     {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}},
     {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_RED, TEXTURE_ASSET_ID::POTION_RED, {1.f, 1.f, 1.f}},
     {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}},
-    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_WHITE, TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}}};
+    {{1.f, 1.f, 1.f}, TEXTURE_ASSET_ID::SEED_BAG_WHITE, TEXTURE_ASSET_ID::POTION_WHITE, {1.f, 1.f, 1.f}}};
 
 Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES]);
 

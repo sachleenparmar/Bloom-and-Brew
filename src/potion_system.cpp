@@ -2,9 +2,10 @@
 #include "potion_system.hpp"
 #include <iostream>
 
-void PotionSystem::step(float elapsed_ms_since_last_update)
+bool PotionSystem::step(float elapsed_ms_since_last_update)
 {
     auto& potions_registry = registry.potions;
+    bool nav_changed = false;
 
     for (int i = (int) potions_registry.components.size()-1; i>=0; --i){
         Potion& potion = potions_registry.components[i];
@@ -52,6 +53,8 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
 
                     for (Entity e : targets){
                         GrassTile& tile = registry.grassTiles.get(e);
+                        nav_changed |= (tile.element == Element::REPELLANT) !=
+                                       (potion.target_element == Element::REPELLANT);
                         tile.element = potion.target_element;
                     }
                 } //FOR SPLASH
@@ -63,6 +66,7 @@ void PotionSystem::step(float elapsed_ms_since_last_update)
             }
         }
     }
+    return nav_changed;
 }
 
 std::vector<Entity> PotionSystem::find_target_soils(const GrassTile &target)

@@ -46,7 +46,9 @@ static ItemDef get_item_def(ItemType type)
 	case ItemType::POTION_3:
 		return {"Potion 3", TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_4:
-		return {"Potion 4", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
+		return {"Potion 4", TEXTURE_ASSET_ID::POTION_WHITE, {1.f, 1.f, 1.f}};
+	case ItemType::POTION_5:
+		return {"Potion 5", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -2162,6 +2164,8 @@ Element WorldSystem::get_potion_element(ItemType type)
 		return Element::LIGHTNING;
 	case ItemType::POTION_4:
 		return Element::ICE;
+	case ItemType::POTION_5:
+		return Element::REPELLANT;
 	default:
 		break;
 	}

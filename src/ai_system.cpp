@@ -183,8 +183,7 @@ vec2 AISystem::tile_center(ivec2 t) const
 
 // ---- Nav grid ----
 
-// Hashes the positions of all solid rocks. If the hash changes, a rock was added,
-// removed, moved, picked up or put down, and the nav grid needs rebuilding.
+// Hashes solid rocks so changes to them rebuild the nav grid.
 size_t AISystem::compute_nav_signature() const
 {
 	size_t h = 1469598103934665603ull;
@@ -200,8 +199,8 @@ size_t AISystem::compute_nav_signature() const
 }
 
 // Rebuilds the flat walkability grid from the world: every tile is walkable (cost 1)
-// except tiles covered by a solid rock (cost 0). Also (re)sizes the search arrays
-// and shoo zones, but only when the grid dimensions change.
+// except tiles covered by a solid rock or repellent (cost 0). Also (re)sizes the search
+// arrays and shoo zones, but only when the grid dimensions change.
 void AISystem::rebuild_nav()
 {
 	const float ts = ground_tile_size;
@@ -249,6 +248,14 @@ void AISystem::rebuild_nav()
 		block_tiles_under(e);
 	for (Entity e : registry.craftingTables.entities)
 		block_tiles_under(e);
+	for (Entity e : registry.grassTiles.entities)
+	{
+		if (registry.grassTiles.get(e).element != Element::REPELLANT || !registry.motions.has(e))
+			continue;
+		ivec2 tile = world_to_tile(registry.motions.get(e).position);
+		if (nav_.in_bounds(tile.x, tile.y))
+			nav_.cost[tile.y * w + tile.x] = 0.f;
+	}
 
 	nav_dirty_ = false;
 }

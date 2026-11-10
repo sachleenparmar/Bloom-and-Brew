@@ -253,7 +253,8 @@ enum class Element
 	FIRE,
 	ICE,
 	WATER,
-	LIGHTNING
+	LIGHTNING,
+	REPELLANT
 };
 
 // used placeholder names for the potions, change once decide on types of potions
@@ -266,7 +267,8 @@ enum class ItemType
 	POTION_1,
 	POTION_2,
 	POTION_3,
-	POTION_4
+	POTION_4,
+	POTION_5
 };
 
 struct RadialSlot
@@ -319,7 +321,8 @@ enum class TEXTURE_ASSET_ID
 	POTION_BLUE = FLOWER_YELLOW + 1,
 	POTION_RED = POTION_BLUE + 1,
 	POTION_YELLOW = POTION_RED + 1,
-	POTION_GREEN = POTION_YELLOW + 1,
+	POTION_WHITE = POTION_YELLOW + 1,
+	POTION_GREEN = POTION_WHITE + 1,
 	ROCK = POTION_GREEN + 1,
 	SEED_BAG_BLUE = ROCK + 1,
 	FLOWER_BLUE_SPROUTS = SEED_BAG_BLUE + 1,

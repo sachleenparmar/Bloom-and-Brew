@@ -136,6 +136,9 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 			case Element::LIGHTNING:
 				element_colour = {1.f, 0.9f, 0.2f};
 				break;
+			case Element::REPELLANT:
+				element_colour = {0.5f, 0.5f, 0.5f};
+				break;
 			case Element::NEUTRAL:
 				tint_opacity = 0.f;
 				break;
