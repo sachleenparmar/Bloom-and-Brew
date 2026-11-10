@@ -18,6 +18,8 @@ const vec2 RING_ICON_SIZE = {36.f, 42.f};
 const int MAX_PIPS = 10;
 const int POTION_PREVIEW_DOT_COUNT = 15;
 const int MAX_THROW_RANGE_TILES = 3;
+const float DAY_NIGHT_SWITCH_MS = 30000.f;
+const float NIGHT_DARKEN_FACTOR = 0.5f;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -367,6 +369,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
+
+	update_day_night(elapsed_ms_since_last_update);
 
 	update_rain();
 
@@ -776,6 +780,8 @@ void WorldSystem::restart_game()
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
 	session_over = false;
+	day_night_timer_ms = 0.f;
+	is_night = false;
 	renderer->results_lines.clear();
 	is_aiming = false;
 	is_in_garden = false;
@@ -964,6 +970,30 @@ void WorldSystem::update_rain()
 		while (registry.rainDrops.size() < MAX_RAIN_DROPS)
 			spawn_rain_drop(-uniform_dist(rng) * window_height_px);
 	}
+}
+
+// switch between day and night cycle void WorldSystem::update_day_night(float elapsed_ms)
+void WorldSystem::update_day_night(float elapsed_ms)
+{
+	ScreenState &screen = registry.screenStates.components[0];
+
+	// only cycle during a running session so the tutorial and results stay readable
+	if (world_mode != WorldMode::GAME || results_open || session_over)
+	{
+		day_night_timer_ms = 0.f;
+		is_night = false;
+		screen.darken_screen_factor = 0.f;
+		return;
+	}
+
+	day_night_timer_ms += elapsed_ms;
+	if (day_night_timer_ms >= DAY_NIGHT_SWITCH_MS)
+	{
+		day_night_timer_ms -= DAY_NIGHT_SWITCH_MS;
+		is_night = !is_night;
+	}
+
+	screen.darken_screen_factor = is_night ? NIGHT_DARKEN_FACTOR : 0.f;
 }
 
 // Compute collisions between entities

@@ -25,7 +25,8 @@ const int NO_ITEM_EQUIPPED = -1;
 // deferred to the relative update() methods
 
 /* Seperate tutorial world and game world */
-enum class WorldMode {
+enum class WorldMode
+{
 	TUTORIAL,
 	GAME
 };
@@ -45,18 +46,16 @@ public:
 	~WorldSystem();
 
 	// Steps the game ahead by ms milliseconds
-    bool step(float elapsed_ms);
+	bool step(float elapsed_ms);
 
-    void complete_tutorial_step();
+	void complete_tutorial_step();
 
-    
-
-    // Check for collisions
+	// Check for collisions
 	void handle_collisions();
 
 	// Should the game be over ?
 	bool is_over() const;
-	
+
 	bool is_mouse_over(Entity e);
 
 	bool find_click_target(Entity &out);
@@ -74,11 +73,11 @@ private:
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
 	bool is_within_throw_range();
 	void resolve_throw_target();
-    void on_mouse_button(int button, int action, int mod);
+	void on_mouse_button(int button, int action, int mod);
 
-    void hide_tutorial_ui();
+	void hide_tutorial_ui();
 
-    // Keep Mouse Position
+	// Keep Mouse Position
 	vec2 mouse_pos;
 	vec2 mouse_aiming_pos;
 
@@ -97,20 +96,25 @@ private:
 	bool pickUpObject();
 
 	// restart level
-    void restart_game();
+	void restart_game();
 
 	/* World Setup */
 	// Game World Setup
-    void setup_game_world();
+	void setup_game_world();
 
 	// Tutorial World Setup
 	void setup_tutorial_world();
 	void spawn_tutorial_crafting_table();
 
-    // rain stuff
+	// rain stuff
 	void update_rain();
 	void spawn_rain_drop(float y);
 	bool is_raining = true;
+
+	// day/night cycle
+	void update_day_night(float elapsed_ms);
+	float day_night_timer_ms = 0.f;
+	bool is_night = false;
 
 	// OpenGL window handle
 	GLFWwindow *window;
@@ -178,7 +182,7 @@ private:
 	float time_left_ms = SESSION_LENGTH_MS;
 	bool results_open = false;
 	bool session_over = false;
-	
+
 	void open_results();
 
 	void open_crafting();

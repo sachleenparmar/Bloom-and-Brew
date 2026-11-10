@@ -4,6 +4,15 @@
 
 #include "tiny_ecs_registry.hpp"
 
+// things drawn after the night darkening, so they stay at full brightness
+static bool stays_bright_at_night(Entity entity, RENDER_LAYER layer)
+{
+	return registry.craftingMenus.has(entity) ||
+		   registry.radialSlots.has(entity) ||
+		   registry.ringDots.has(entity) ||
+		   layer >= RENDER_LAYER::TUTORIAL_PANEL;
+}
+
 void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 									Motion &motion, const mat3 &projection)
 {
@@ -67,19 +76,18 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 		GLuint texture_id = texture_gl_handles[(GLuint)render_request.used_texture];
 		glBindTexture(GL_TEXTURE_2D, texture_id);
-		
+
 		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
 		{
-			vec2 uv_scale = {1.f, 1.f};//default
+			vec2 uv_scale = {1.f, 1.f}; // default
 			vec2 uv_offset = {0.f, 0.f};
 			if (registry.animations.has(entity))
 			{
 				const Animation &anim = registry.animations.get(entity);
 
-				uv_scale  = vec2(
-					1.f / anim.columns, //size of frame
-					1.f / anim.rows
-				);
+				uv_scale = vec2(
+					1.f / anim.columns, // size of frame
+					1.f / anim.rows);
 
 				int column = 0;
 
@@ -93,10 +101,9 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 					column = seg.column_offset + anim.direction;
 				}
 
-    			uv_offset = vec2(
+				uv_offset = vec2(
 					column * uv_scale.x,
-					anim.row * uv_scale.y
-				);
+					anim.row * uv_scale.y);
 			}
 			glUniform2f(glGetUniformLocation(program, "uv_scale"), uv_scale.x, uv_scale.y);
 			glUniform2f(glGetUniformLocation(program, "uv_offset"), uv_offset.x, uv_offset.y);
@@ -265,48 +272,61 @@ void RenderSystem::draw()
 	const mat3 projection_ui = {
 		{2.f / window_width_px, 0.f, 0.f},
 		{0.f, -2.f / window_height_px, 0.f},
-		{-1.f, 1.f, 1.f}
-	};
+		{-1.f, 1.f, 1.f}};
 
 	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
-	// Draw all textured meshes that have a position and size component by layer
-	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
+
+	// Draw all textured meshes that have a position and size component by layer.
+	auto draw_entities = [&](bool bright_pass)
 	{
-		auto &requests = registry.renderRequests;
-		for (size_t i = 0; i < requests.entities.size(); ++i)
+		for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
 		{
-			if (static_cast<int>(requests.components[i].layer) != layer)
-				continue;
-			Entity entity = requests.entities[i];
-			if (!registry.motions.has(entity))
-				continue;
-			if (registry.grassTiles.has(entity) || registry.rocks.has(entity) || registry.flowers.has(entity))
+			auto &requests = registry.renderRequests;
+			for (size_t i = 0; i < requests.entities.size(); ++i)
 			{
-				Motion &motion = registry.motions.get(entity);
-				vec2 distance = glm::abs(motion.position - camera_position);
-				vec2 half_size = glm::abs(motion.scale) / 2.f;
-				if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
+				if (static_cast<int>(requests.components[i].layer) != layer)
+					continue;
+				Entity entity = requests.entities[i];
+				if (!registry.motions.has(entity))
+					continue;
+				if (stays_bright_at_night(entity, requests.components[i].layer) != bright_pass)
+					continue;
+				if (registry.grassTiles.has(entity) || registry.rocks.has(entity) || registry.flowers.has(entity))
 				{
-					continue;
+					Motion &motion = registry.motions.get(entity);
+					vec2 distance = glm::abs(motion.position - camera_position);
+					vec2 half_size = glm::abs(motion.scale) / 2.f;
+					if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
+					{
+						continue;
+					}
 				}
-			}
 
-			if (registry.potions.has(entity))
-			{
-				Potion &potion = registry.potions.get(entity);
-				if (!potion.is_visible)
-					continue;
-			}
-			// Note, its not very efficient to access elements indirectly via the entity
-			// albeit iterating through all Sprites in sequence. A good point to optimize
-			const bool screen_space = registry.screenSpaceUIs.has(entity);
+				if (registry.potions.has(entity))
+				{
+					Potion &potion = registry.potions.get(entity);
+					if (!potion.is_visible)
+						continue;
+				}
+				// not very efficient to access elements indirectly via the entity
+				// TODO: optimize
+				const bool screen_space = registry.screenSpaceUIs.has(entity);
 
-			drawTexturedMesh(entity, requests.components[i], registry.motions.get(entity),
-				screen_space ? projection_ui : projection_2D);
+				drawTexturedMesh(entity, requests.components[i], registry.motions.get(entity),
+								 screen_space ? projection_ui : projection_2D);
+			}
 		}
-	}
-	// Truely render to the screen
+	};
+
+	// World goes to the off-screen buffer, then to the window with the night darkening
+	draw_entities(false);
 	drawToScreen();
+
+	// Menus go straight onto the window. drawToScreen turns blending off, so turn it back on.
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	draw_entities(true);
+
 	// FPS
 	fps_frame_count++;
 	double now = glfwGetTime();
@@ -316,8 +336,9 @@ void RenderSystem::draw()
 		fps_frame_count = 0;												// reset
 		fps_last_time = now;												// moves frame
 	}
-	if (show_fps) {
-		renderText("FPS: "+ std::to_string(fps_display), 20.f, window_height_px -40.f, 1.f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
+	if (show_fps)
+	{
+		renderText("FPS: " + std::to_string(fps_display), 20.f, window_height_px - 40.f, 1.f, glm::vec3(1.f, 1.f, 0.f)); // format is (string,x pos, y pos, size, color)
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
