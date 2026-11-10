@@ -499,6 +499,36 @@ Entity createPreviewEntity(Entity source, vec2 position)
     motion.velocity = vec2(0.f);
     render_request.layer = RENDER_LAYER::WORLD;
 
+	if (registry.seedBags.has(source)) {
+        motion.scale = vec2(42.f, 42.f);
+
+        switch (render_request.used_texture)
+        {
+        case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
+            render_request.used_texture =
+                TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
+            break;
+
+        case TEXTURE_ASSET_ID::SEED_BAG_RED:
+            render_request.used_texture =
+                TEXTURE_ASSET_ID::FLOWER_RED_SPROUTS;
+            break;
+
+        case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
+            render_request.used_texture =
+                TEXTURE_ASSET_ID::FLOWER_YELLOW_SPROUTS;
+            break;
+
+        case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
+            render_request.used_texture =
+                TEXTURE_ASSET_ID::FLOWER_WHITE_SPROUTS;
+            break;
+
+        default:
+            break;
+        }
+    }
+
     Entity preview_entity;
 
     registry.motions.insert(preview_entity, motion);
