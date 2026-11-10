@@ -1386,8 +1386,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		}
 	}
 
-	// Put down the held rock or replant the flower.
-	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && (registry.flowers.has(held_object) || registry.rocks.has(held_object)))
+	// Put down the held rock.
+	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && registry.rocks.has(held_object))
 	{
 		placeHoldingObject(mouse_aiming_pos);
 		return;
@@ -1545,15 +1545,15 @@ bool WorldSystem::pickUpObject()
 		}
 	}
 
-	for (Entity flower : registry.flowers.entities)
-	{
-		if (is_mouse_over(flower) && physics_system->isWithinInteractionRange(player, flower))
-		{
-			holdObject(flower);
-			is_aiming = false;
-			return true;
-		}
-	}
+	// for (Entity flower : registry.flowers.entities)
+	// {
+	// 	if (is_mouse_over(flower) && physics_system->isWithinInteractionRange(player, flower))
+	// 	{
+	// 		holdObject(flower);
+	// 		is_aiming = false;
+	// 		return true;
+	// 	}
+	// }
 
 	return false;
 }
@@ -1569,13 +1569,13 @@ void WorldSystem::holdObject(Entity object)
 	held_object = object;
 	is_holding_object = true;
 	registry.solids.remove(object);
-
-	// Stop growing the flower
 	registry.renderRequests.get(object).layer = RENDER_LAYER::OVERLAY;
-	if (registry.flowers.has(object))
-	{
-		registry.flowers.get(object).growth_paused = true;
-	}
+
+	// // Stop growing the flower
+	// if (registry.flowers.has(object))
+	// {
+	// 	registry.flowers.get(object).growth_paused = true;
+	// }
 
 	// std::cout << "Holding objec? " << is_holding_object << std::endl;
 }
@@ -1598,19 +1598,16 @@ void WorldSystem::placeHoldingObject(vec2 position)
 
         registry.solids.emplace(held_object);
 	}
-	else if (registry.flowers.has(held_object) || registry.seedBags.has(held_object))
+	else if (registry.seedBags.has(held_object))
 	{
+		calculateSeedPlacementPosition(position);
 
         if (!canPlantAt(position)) {
 			return;
 		}
 
-        if (registry.seedBags.has(held_object))
-		{
-			calculateSeedPlacementPosition(position);
-			plantSeed(position);
-			return;
-		}
+        plantSeed(position);
+		return;
 	}
 	else
 	{
@@ -1621,10 +1618,10 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	registry.renderRequests.get(held_object).layer = RENDER_LAYER::WORLD;
 
 	// Resume growing the flower
-	if (registry.flowers.has(held_object))
-	{
-		registry.flowers.get(held_object).growth_paused = false;
-	}
+	// if (registry.flowers.has(held_object))
+	// {
+	// 	registry.flowers.get(held_object).growth_paused = false;
+	// }
 	is_holding_object = false;
 }
 
@@ -2304,8 +2301,8 @@ bool WorldSystem::find_click_target(Entity &out)
         if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
     for (Entity e : registry.seedBags.entities)
         if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
-    for (Entity e : registry.flowers.entities)
-        if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
+    // for (Entity e : registry.flowers.entities)
+    //     if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
     return false;
 }
 
