@@ -40,7 +40,7 @@ int main()
 	// initialize the main systems
 	renderer.init(window);
 	world.init(&renderer, &potion, &physics);
-	flower_system.init(&renderer);
+	flower_system.init(&renderer, &world);
 	ai.init(&renderer);
 
 	// variable timestep loop

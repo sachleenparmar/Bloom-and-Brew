@@ -35,6 +35,7 @@ class WorldSystem
 {
 public:
 	WorldSystem();
+	const std::unordered_map<int, Entity>& getGrassTileLookup() const { return grass_tile_lookup; }
 
 	// Creates a window
 	GLFWwindow *create_window();
@@ -100,6 +101,7 @@ private:
     bool findFeedTarget(Entity& target);
     bool pickUpObject();
 	bool findPickupTarget(Entity& out);
+	void collectSeed(float elapsed_ms);
 
 	// restart level
     void restart_game();

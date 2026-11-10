@@ -97,8 +97,10 @@ struct Breakable
 {
 };
 
-struct SeedBag
+struct Seed
 {
+	float pickup_delay_ms = 500.f;
+	bool collecting = false;
 	int amount = 1;
 	Entity source_flower{0};
 };

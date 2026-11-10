@@ -376,6 +376,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
+	collectSeed(elapsed_ms_since_last_update);
 
 	update_rain();
 
@@ -412,10 +413,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	/* Put Down Previews Update */
 	bool show_preview = is_holding_object && is_in_garden &&
 		(registry.rocks.has(held_object) ||
-		(registry.seedBags.has(held_object) && holding_usable(true)));
+		(registry.seeds.has(held_object) && holding_usable(true)));
 
 	// If mouse is on the feedable creature, disable planting preview
-	if (show_preview && registry.seedBags.has(held_object)){
+	if (show_preview && registry.seeds.has(held_object)){
 		Entity feed_target;
 
 		if (findFeedTarget(feed_target)){
@@ -432,7 +433,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			can_place = canPlaceRock(position);
 		}
 		
-		if (registry.seedBags.has(held_object)){
+		if (registry.seeds.has(held_object)){
 			calculatePlacementPosition(position, MAX_SEED_PLACEMENT_RANGE_TILES);
 			can_place = canPlantAt(position);
 		}
@@ -475,7 +476,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	/* Feed Preview Update */
 	registry.previewFeed.clear();
 
-	if (is_holding_object && registry.seedBags.has(held_object)){
+	if (is_holding_object && registry.seeds.has(held_object)){
 		Entity target;
 
 		if (findFeedTarget(target))
@@ -628,7 +629,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			case 3 : {
 				// Check player open inventory and select blue seed
 				if (tutorial_open_inventory && !ring.open && 
-					is_holding_object && registry.seedBags.has(held_object)){
+					is_holding_object && registry.seeds.has(held_object)){
 					RenderRequest seed = registry.renderRequests.get(held_object);
 					if (seed.used_texture == TEXTURE_ASSET_ID::SEED_BAG_BLUE){
 						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
@@ -779,7 +780,7 @@ void WorldSystem::spawn_tutorial_crafting_table(){
         for (Entity flower : registry.flowers.entities) {
             if (overlaps(flower)) return false;
         }
-        for (Entity seed : registry.seedBags.entities) {
+        for (Entity seed : registry.seeds.entities) {
             if (overlaps(seed)) return false;
         }
         for (Entity table : registry.craftingTables.entities) {
@@ -845,6 +846,20 @@ void WorldSystem::restart_game()
 	initialize_inventory();	   // reset the ring and inventory counts to their starting values
 	tutorial_planted_seed = Entity{0};
 
+	createGarden();
+	/*Put each soil tile into the lookup map*/
+	grass_tile_lookup.clear();
+	grass_tile_lookup.reserve(registry.grassTiles.components.size());
+
+	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1;
+		 i >= 0; --i)
+	{
+		const GrassTile &tile = registry.grassTiles.components[i];
+		const int key = tile.row * garden_columns + tile.column;
+
+		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
+	}
+
 	if (world_mode == WorldMode::TUTORIAL){
 		setup_tutorial_world();
 
@@ -881,19 +896,6 @@ void WorldSystem::restart_game()
 		setup_game_world();
 	}
 
-	/* Put each soil tile into lookup map*/
-	grass_tile_lookup.clear();
-	grass_tile_lookup.reserve(registry.grassTiles.components.size());
-
-	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1;
-		 i >= 0; --i)
-	{
-		const GrassTile &tile = registry.grassTiles.components[i];
-		const int key = tile.row * garden_columns + tile.column;
-
-		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
-	}
-
     /* M1 : Create a potion for testing potion trajectory calculation */
     throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 
@@ -906,9 +908,6 @@ void WorldSystem::restart_game()
 
 void WorldSystem::setup_game_world()
 {
-    /* Set up the map and entities for game world */
-    createGarden();
-
     // create a new Player
     player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
 
@@ -921,34 +920,6 @@ void WorldSystem::setup_game_world()
     // createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
     // createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
     createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
-
-	/* Initaite map with random rock position */
-	int rock_num = 16;
-	int seed_num = 12;
-	for (int i = 0; i < rock_num; i++)
-	{
-		int row = 1 + rand() % (garden_rows - 2);
-		int column = 1 + rand() % (garden_columns - 2);
-		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
-
-		if (i < seed_num)
-		{
-			Entity seed = createSeedBag(renderer, pos);
-			RenderRequest& request = registry.renderRequests.get(seed);
-			request.layer = RENDER_LAYER::WORLD;
-
-			if (i < 3) {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
-			} else if (i < 6) {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
-			} else if (i < 9) {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
-			} else {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
-			}
-		}
-		createRock(renderer, pos);
-	}
 
     /* AI */
     createPlantEater(renderer, {10.f, 10.f});
@@ -967,24 +938,56 @@ void WorldSystem::setup_game_world()
 	createObstacleCreator(renderer, {1500.f, 850.f});
 	createObstacleCreator(renderer, {1500.f, 1500.f});
 	createObstacleCreator(renderer, {2000.f, 1800.f});
+
+	/* Initaite map with random rock position */
+	int rock_num = 16;
+	int seed_num = 12;
+	const int max_spawn_attempts = rock_num * 10;
+	int i = 0;
+	for (int attempt = 0; attempt < max_spawn_attempts && i < rock_num; attempt++)
+	{
+		int row = 1 + rand() % (garden_rows - 2);
+		int column = 1 + rand() % (garden_columns - 2);
+		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+		if (!canPlaceRock(pos)) {
+			continue;
+		}
+
+		if (i < seed_num)
+		{
+			Entity seed = createSeed(renderer, pos);
+			RenderRequest& request = registry.renderRequests.get(seed);
+			request.layer = RENDER_LAYER::WORLD;
+
+			if (i < 3) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+			} else if (i < 6) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
+			} else if (i < 9) {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
+			} else {
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
+			}
+		}
+		createRock(renderer, pos);
+		i++;
+	}
 }
 
 void WorldSystem::setup_tutorial_world()
 {
-	/* Set up the map and entities for tutorial */
-	createGarden();
-
-	// create a new Player
-    player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
-
 	// create a rock near player
 	int row = 21;
     int column = 25;
-    vec2 position = vec2(column, row) * ground_tile_size;
+    vec2 position = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-	// hide seedbag underneath a rock
-	Entity seedBag = createSeedBag(renderer, position);
-	registry.renderRequests.get(seedBag).layer = RENDER_LAYER::WORLD;
+	// create a new Player
+    player = createPlayer(renderer, position + vec2(0.f, 4.f) * ground_tile_size);
+
+	// hide Seed underneath a rock
+	Entity Seed = createSeed(renderer, position);
+	registry.renderRequests.get(Seed).layer = RENDER_LAYER::WORLD;
 	createRock(renderer, position);
 }
 
@@ -1456,7 +1459,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	/* seed planting -> sprouts */
-	if (is_holding_object && registry.seedBags.has(held_object))
+	if (is_holding_object && registry.seeds.has(held_object))
 	{
 		if (feedCreature(button, action))
 		{
@@ -1572,7 +1575,87 @@ bool WorldSystem::findFeedTarget(Entity& target)
     return false;
 }
 
-/*Pick up an object, rock first, then flower, then seed*/
+void WorldSystem::collectSeed(float elapsed_ms)
+{
+	if (tutorial.is_active() && tutorial.current_step_index() < 2) {
+		return;
+	}
+
+	Motion& player_motion = registry.motions.get(player);
+	vec2 player_position = player_motion.position;
+
+	std::vector<Entity> collected_seeds;
+
+	for (Entity seed: registry.seeds.entities)
+	{
+		if (is_holding_object && held_object == seed) {
+			continue;
+		}
+
+		Seed& cur_seed = registry.seeds.get(seed);
+		if (cur_seed.pickup_delay_ms > 0.f) {
+			cur_seed.pickup_delay_ms -= elapsed_ms;
+			continue;
+		}
+
+		Motion& seed_motion = registry.motions.get(seed);
+		vec2 direction = player_position - seed_motion.position;
+		float distance = glm::length(direction);
+
+		// trigger distance
+		if (!cur_seed.collecting) {
+			if (distance > 1.5f * ground_tile_size) {
+				continue;
+			}
+
+			// Check if any rock is covering the seed
+			bool covered_by_rock = false;
+			for (Entity rock : registry.rocks.entities) {
+				if (!registry.solids.has(rock)) {
+					continue;
+				}
+
+				if (registry.motions.get(rock).position == seed_motion.position) {
+					covered_by_rock = true;
+					break;
+				}
+			}
+			if (covered_by_rock) {
+				continue;
+			}
+
+			cur_seed.collecting = true;
+			registry.renderRequests.get(seed).layer = RENDER_LAYER::OVERLAY;
+		}
+
+		// collecting seed movement speed
+		float movement = 300.f * elapsed_ms / 1000.f;
+		if (distance > movement) {
+			seed_motion.position += direction / distance * movement;
+			continue;
+		}
+
+		for (InventorySlot& slot : ring.slots) {
+			if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture) {
+				slot.count += cur_seed.amount;
+
+				// Check the player harvesting successfully in tutorial
+				if (cur_seed.source_flower == tutorial_planted_seed && tutorial.current_step_index() == 8
+					&& tutorial.is_practicing()) {
+					tutorial_harvested = true;
+				}
+				collected_seeds.push_back(seed);
+				break;
+			}
+		}
+	}
+
+	for (Entity seed : collected_seeds) {
+		registry.remove_all_components_of(seed);
+	}
+}
+
+/*Pick up a rock*/
 bool WorldSystem::pickUpObject()
 {
 	if (is_holding_object || !is_in_garden)
@@ -1587,36 +1670,6 @@ bool WorldSystem::pickUpObject()
 			{
 				holdObject(rock);
 				is_aiming = false;
-			}
-			return true;
-		}
-	}
-
-	for (Entity seed : registry.seedBags.entities)
-	{
-		if (is_mouse_over(seed)){
-			if (physics_system->isWithinInteractionRange(player, seed))
-			{
-				SeedBag& seed_bag = registry.seedBags.get(seed);
-
-				// Add the seed to the matching seed in the inventory
-				for (InventorySlot &slot : ring.slots)
-				{
-					if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
-					{
-						slot.count += registry.seedBags.get(seed).amount;	
-
-						// Check the player harvesting successfully in tutorial
-						if (seed_bag.source_flower == tutorial_planted_seed && tutorial.current_step_index() == 8
-							&& tutorial.is_practicing()){
-							tutorial_harvested = true;
-						}
-
-						registry.remove_all_components_of(seed);
-						is_aiming = false;
-						return true;
-					}
-				}
 			}
 			return true;
 		}
@@ -1644,7 +1697,7 @@ bool WorldSystem::findPickupTarget(Entity &out)
         }
     }
 
-    for (Entity seed : registry.seedBags.entities){
+    for (Entity seed : registry.seeds.entities){
         if (is_mouse_over(seed)){
             out = seed;
             return true;
@@ -1694,7 +1747,7 @@ void WorldSystem::placeHoldingObject(vec2 position)
 
         registry.solids.emplace(held_object);
 	}
-	else if (registry.seedBags.has(held_object))
+	else if (registry.seeds.has(held_object))
 	{
 		calculatePlacementPosition(position, MAX_SEED_PLACEMENT_RANGE_TILES);
 
@@ -1817,23 +1870,27 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
         return false;
     }
 
+    const vec2 local = position;
+    const int center_column = static_cast<int>(local.x / ground_tile_size);
+    const int center_row = static_cast<int>(local.y / ground_tile_size);
+
     for (int i = -1; i <= 1; i++)
     {
         for (int j = -1; j <= 1; j++)
         {
             vec2 check_position = position + vec2(i, j) * ground_tile_size;
 
-            for (Entity grass : registry.grassTiles.entities)
+            const int column = center_column + i;
+            const int row = center_row + j;
+            if (column < 0 || column >= garden_columns || row < 0 || row >= garden_rows)
             {
-                if (registry.motions.get(grass).position != check_position)
-                {
-                    continue;
-                }
-                if (!registry.grassTiles.get(grass).plantable)
-                {
-                    return false;
-                }
-                break;
+                return false;
+            }
+
+            const auto tile = grass_tile_lookup.find(row * garden_columns + column);
+            if (tile == grass_tile_lookup.end() || !registry.grassTiles.get(tile->second).plantable)
+            {
+                return false;
             }
 
             for (Entity flower : registry.flowers.entities)
@@ -1844,7 +1901,7 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
                 }
             }
 
-            for (Entity seed : registry.seedBags.entities)
+            for (Entity seed : registry.seeds.entities)
             {
                 if (registry.motions.get(seed).position == check_position)
                 {
@@ -1964,7 +2021,7 @@ void WorldSystem::consumeHeldSeed(vec2 position)
 	if (holding_usable(true))
 	{
 		ItemDef def = get_item_def(ring.slots[ring.held].type);
-		Entity seed_bag = createSeedBag(renderer, registry.motions.get(player).position);
+		Entity seed_bag = createSeed(renderer, registry.motions.get(player).position);
 		registry.renderRequests.get(seed_bag).used_texture = def.texture;
 		registry.colors.insert(seed_bag, def.tint);
 		holdObject(seed_bag);
@@ -2172,7 +2229,7 @@ void WorldSystem::open_ring()
 // helper to make player be able to hold nothing in their hands
 void WorldSystem::empty_hands()
 {
-	if (is_holding_object && registry.seedBags.has(held_object))
+	if (is_holding_object && registry.seeds.has(held_object))
 	{
 		registry.remove_all_components_of(held_object);
 		is_holding_object = false;
@@ -2201,7 +2258,7 @@ void WorldSystem::close_ring()
 		if (!is_holding_object && holding_usable(true))
 		{
 			ItemDef def = get_item_def(slot.type);
-			Entity seed_bag = createSeedBag(renderer, registry.motions.get(player).position);
+			Entity seed_bag = createSeed(renderer, registry.motions.get(player).position);
 
 			// match the selected seed bag
 			registry.renderRequests.get(seed_bag).used_texture = def.texture;
@@ -2401,7 +2458,7 @@ bool WorldSystem::find_click_target(Entity &out)
         if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
     for (Entity e : registry.rocks.entities)
         if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
-    for (Entity e : registry.seedBags.entities)
+    for (Entity e : registry.seeds.entities)
         if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
     // for (Entity e : registry.flowers.entities)
     //     if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
