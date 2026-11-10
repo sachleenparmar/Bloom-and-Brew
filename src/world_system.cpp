@@ -406,8 +406,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	}
 
 	/* Put Down Previews Update */
-	bool show_preview = is_holding_object && is_in_garden
-		&& (registry.rocks.has(held_object) || registry.seedBags.has(held_object));
+	bool show_preview = is_holding_object && is_in_garden &&
+		(registry.rocks.has(held_object) ||
+		(registry.seedBags.has(held_object) && holding_usable(true)));
 
 	if (show_preview)
 	{
@@ -490,6 +491,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	// Remove Previous Preview Entities when player is not aiming
 	registry.previewThrowing.clear();
 
+	for (Entity e : registry.previewDots.entities) {
+		registry.motions.get(e).scale = vec2(0.f);
+	}
+
 	if (is_aiming)
 	{
 		int facing = get_facing_direction(last_mouse_pos);
@@ -522,14 +527,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 				Potion& potion = registry.potions.get(held_object);
 				preview.element = potion.target_element;
             }
-		}
-	}
-	else
-	{
-		for (Entity e : registry.previewDots.entities)
-		{
-			Motion &motion = registry.motions.get(e);
-			motion.scale = vec2(0.f);
 		}
 	}
 
@@ -1508,6 +1505,10 @@ bool WorldSystem::feedCreature(int button, int action)
 			{
 				registry.feedables.get(creature).fed = true;
 				use_held_item();
+
+				if (!holding_usable(true)){
+					empty_hands();
+				}
 
 				if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
 					!tutorial_sleep_digger){
