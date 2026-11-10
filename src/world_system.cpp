@@ -410,6 +410,15 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		(registry.rocks.has(held_object) ||
 		(registry.seedBags.has(held_object) && holding_usable(true)));
 
+	// If mouse is on the feedable creature, disable planting preview
+	if (show_preview && registry.seedBags.has(held_object)){
+		Entity feed_target;
+
+		if (findFeedTarget(feed_target)){
+			show_preview = false;
+		}
+	}
+
 	if (show_preview)
 	{
 		bool can_place = false;
@@ -1493,32 +1502,42 @@ bool WorldSystem::shooCreature()
 
 bool WorldSystem::feedCreature(int button, int action)
 {
-	for (Entity creature : registry.feedables.entities)
+	Entity target;
+    if (!findFeedTarget(target))
+        return false;
+
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
+		physics_system->isWithinInteractionRange(player, target) && holding_usable(true))
 	{
-		Motion &creature_motion = registry.motions.get(creature);
-		vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - creature_motion.position);
-		vec2 half_size = glm::abs(creature_motion.scale) / 2.f;
-		if (distance.x <= half_size.x && distance.y <= half_size.y)
-		{
-			if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
-				physics_system->isWithinInteractionRange(player, creature) && holding_usable(true))
-			{
-				registry.feedables.get(creature).fed = true;
-				use_held_item();
+		registry.feedables.get(target).fed = true;
+		use_held_item();
 
-				if (!holding_usable(true)){
-					empty_hands();
-				}
+		if (!holding_usable(true)){
+			empty_hands();
+		}
 
-				if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
-					!tutorial_sleep_digger){
-					tutorial_sleep_digger = true;
-				}
-			}
-			return true;
+		if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
+			!tutorial_sleep_digger){
+			tutorial_sleep_digger = true;
 		}
 	}
 	return false;
+}
+
+bool WorldSystem::findFeedTarget(Entity& target)
+{
+    for (Entity creature : registry.feedables.entities)
+    {
+        Motion &creature_motion = registry.motions.get(creature);
+        vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - creature_motion.position);
+        vec2 half_size = glm::abs(creature_motion.scale) / 2.f;
+        if (distance.x <= half_size.x && distance.y <= half_size.y)
+        {
+			target = creature;
+            return true;
+        }
+    }
+    return false;
 }
 
 /*Pick up an object, rock first, then flower, then seed*/

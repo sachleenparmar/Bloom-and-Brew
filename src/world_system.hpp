@@ -96,8 +96,9 @@ private:
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);
 	bool shooCreature();
-	bool feedCreature(int button, int action);
-	bool pickUpObject();
+    bool feedCreature(int button, int action);
+    bool findFeedTarget(Entity& target);
+    bool pickUpObject();
 	bool findPickupTarget(Entity& out);
 
 	// restart level
