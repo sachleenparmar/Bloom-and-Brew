@@ -29,7 +29,10 @@ public:
 	// ComponentContainer<SoilTile> soilTiles;
 	ComponentContainer<Potion> potions;
 	ComponentContainer<Flower> flowers;
+	ComponentContainer<Obstacle> obstacles;
 	ComponentContainer<Rock> rocks;
+	ComponentContainer<Mushroom> mushrooms;
+	ComponentContainer<Tree> trees;
 	ComponentContainer<Breakable> breakables;
 	ComponentContainer<Collider> colliders;
 	ComponentContainer<Solid> solids;
@@ -79,7 +82,10 @@ public:
 		// registry_list.push_back(&soilTiles);
 		registry_list.push_back(&potions);
 		registry_list.push_back(&flowers);
+		registry_list.push_back(&obstacles);
 		registry_list.push_back(&rocks);
+		registry_list.push_back(&mushrooms);
+		registry_list.push_back(&trees);
 		registry_list.push_back(&breakables);
 		registry_list.push_back(&colliders);
 		registry_list.push_back(&solids);

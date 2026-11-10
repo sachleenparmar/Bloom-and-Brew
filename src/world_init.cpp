@@ -141,6 +141,34 @@ Entity createRock(RenderSystem *renderer, vec2 pos)
 	registry.solids.emplace(e);
 	registry.collisionMeshes.insert(e, makeRockMesh());
 	registry.breakables.emplace(e);
+	registry.obstacles.emplace(e);
+	registry.obstacles.get(e).can_pickup = true;
+
+	return e;
+}
+
+Entity createMushroom(RenderSystem *renderer, vec2 pos)
+{
+	Entity e = createSprite(renderer, pos, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM, RENDER_LAYER::WORLD);
+	registry.mushrooms.emplace(e);
+	registry.colliders.insert(e, {{MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT}, {0.f, 0.f}});
+	registry.solids.emplace(e);
+	registry.breakables.emplace(e);
+	registry.obstacles.emplace(e);
+	registry.obstacles.get(e).can_pickup = true;
+
+	return e;
+}
+
+Entity createTree(RenderSystem *renderer, vec2 pos)
+{
+	Entity e = createSprite(renderer, pos, {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM, RENDER_LAYER::WORLD);
+	registry.trees.emplace(e);
+	registry.colliders.insert(e, {{TREE_BB_WIDTH, TREE_BB_HEIGHT}, {0.f, 0.f}});
+	registry.solids.emplace(e);
+	registry.obstacles.emplace(e);
+
+	registry.obstacles.get(e).can_pickup = true;
 
 	return e;
 }

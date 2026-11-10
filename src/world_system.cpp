@@ -404,14 +404,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		p.active = false;
 	}
 
-	bool show_preview = is_holding_object && is_in_garden && registry.rocks.has(held_object);
+	bool show_preview = is_holding_object && is_in_garden && registry.obstacles.has(held_object);
 
 	if (show_preview)
 	{
 		vec2 position = mouse_aiming_pos;
-		calculateRockPlacementPosition(position);
+		calculateObstaclePlacementPosition(position);
 
-		bool can_place = canPlaceRock(position);
+		bool can_place = canPlaceObstacle(position);
 
 		// Create if there's no preview
 		if (!placement_preview.has_value())
@@ -897,6 +897,26 @@ void WorldSystem::setup_game_world()
 			}
 		}
 		createRock(renderer, pos);
+	}
+
+	/* Initiate map with random mushroom positions*/
+	int mushroom_num = 8;
+	for (int i = 0; i < mushroom_num; i++)
+	{
+		int row = 1 + rand() % (garden_rows - 2);
+		int column = 1 + rand() % (garden_columns - 2);
+		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+		createMushroom(renderer, pos);
+	}
+
+	/* Initiate map with random tree positions*/
+	int tree_num = 8;
+	for (int i = 0; i < mushroom_num; i++)
+	{
+		int row = 1 + rand() % (garden_rows - 2);
+		int column = 1 + rand() % (garden_columns - 2);
+		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+		createTree(renderer, pos);
 	}
 
     /* AI */
@@ -1394,7 +1414,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	// Put down the held rock or replant the flower.
-	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && (registry.flowers.has(held_object) || registry.rocks.has(held_object)))
+	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && (registry.flowers.has(held_object) || registry.obstacles.has(held_object)))
 	{
 		placeHoldingObject(mouse_aiming_pos);
 		return;
@@ -1511,12 +1531,12 @@ bool WorldSystem::pickUpObject()
 		return false;
 	}
 	
-	for (Entity rock : registry.rocks.entities)
+	for (Entity obstacle : registry.obstacles.entities)
 	{
-		if (is_in_garden && is_mouse_over(rock)){
-			if (physics_system->isWithinInteractionRange(player, rock))
+		if (is_in_garden && is_mouse_over(obstacle) && registry.obstacles.get(obstacle).can_pickup){
+			if (physics_system->isWithinInteractionRange(player, obstacle))
 			{
-				holdObject(rock);
+				holdObject(obstacle);
 				is_aiming = false;
 			}
 			return true;
@@ -1596,11 +1616,11 @@ void WorldSystem::placeHoldingObject(vec2 position)
 		return;
 	}
 
-	if (registry.rocks.has(held_object))
+	if (registry.obstacles.has(held_object))
 	{
-        calculateRockPlacementPosition(position);
+        calculateObstaclePlacementPosition(position);
 		
-        if (!canPlaceRock(position)){
+        if (!canPlaceObstacle(position)){
 			return;
 		}
 
@@ -1702,15 +1722,15 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
 	return true;
 }
 
-bool WorldSystem::canPlaceRock(glm::vec2 &position)
+bool WorldSystem::canPlaceObstacle(glm::vec2 &position)
 {
-	vec2 rock_half_size = vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT) / 2.f;
+	vec2 half_size = registry.colliders.get(held_object).size / 2.f;
 
 	// Should be within the world
-    if (position.x - rock_half_size.x < world_bounds.min.x ||
-        position.x + rock_half_size.x > world_bounds.max.x ||
-        position.y - rock_half_size.y < world_bounds.min.y ||
-        position.y + rock_half_size.y > world_bounds.max.y){
+    if (position.x - half_size.x < world_bounds.min.x ||
+        position.x + half_size.x > world_bounds.max.x ||
+        position.y - half_size.y < world_bounds.min.y ||
+        position.y + half_size.y > world_bounds.max.y){
         return false;
     }
 
@@ -1718,7 +1738,7 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
     const Motion& player_motion = registry.motions.get(player);
     const vec2 player_half_size = glm::abs(player_motion.scale) / 2.f;
     const vec2 player_distance = glm::abs(player_motion.position - position);
-    const vec2 combined_half_size = rock_half_size + player_half_size;
+    const vec2 combined_half_size = half_size + player_half_size;
 
     if (player_distance.x < combined_half_size.x && player_distance.y < combined_half_size.y){
         return false;
@@ -1760,14 +1780,15 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
             }
         }
     }
-    for (Entity rock : registry.rocks.entities)
+    for (Entity obstacle : registry.obstacles.entities)
     {
-        if (rock == held_object)
+        if (obstacle == held_object)
         {
             continue;
         }
-        vec2 distance = glm::abs(registry.motions.get(rock).position - position);
-        if (distance.x < ROCK_BB_WIDTH && distance.y < ROCK_BB_HEIGHT)
+        vec2 distance = glm::abs(registry.motions.get(obstacle).position - position);
+		vec2 size = registry.colliders.get(obstacle).size;
+        if (distance.x < size.x && distance.y < size.y)
         {
             return false;
         }
@@ -1777,7 +1798,7 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
     {
         Motion &ai_motion = registry.motions.get(ai);
         vec2 distance = glm::abs(ai_motion.position - position);
-        vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
+        vec2 combined_half_size = half_size + glm::abs(ai_motion.scale) / 2.f;
         if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
         {
             return false;
@@ -1788,7 +1809,7 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
     {
         Motion &ai_motion = registry.motions.get(ai);
         vec2 distance = glm::abs(ai_motion.position - position);
-        vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
+        vec2 combined_half_size = half_size + glm::abs(ai_motion.scale) / 2.f;
         if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
         {
             return false;
@@ -1799,7 +1820,7 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
     {
         Motion &table_motion = registry.motions.get(table);
         vec2 distance = glm::abs(table_motion.position - position);
-        vec2 combined_half_size = rock_half_size + glm::abs(table_motion.scale) / 2.f;
+        vec2 combined_half_size = half_size + glm::abs(table_motion.scale) / 2.f;
         if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
         {
             return false;
@@ -1809,7 +1830,7 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
 	return true;
 }
 
-void WorldSystem::calculateRockPlacementPosition(glm::vec2 &position)
+void WorldSystem::calculateObstaclePlacementPosition(glm::vec2 &position)
 {
     const vec2 player_pos = registry.motions.get(player).position;
     const vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);

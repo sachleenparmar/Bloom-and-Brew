@@ -89,7 +89,20 @@ struct Path
 	size_t index = 0;
 };
 
+struct Obstacle
+{
+	bool can_pickup = false;
+};
+
 struct Rock
+{
+};
+
+struct Mushroom
+{
+};
+
+struct Tree
 {
 };
 
