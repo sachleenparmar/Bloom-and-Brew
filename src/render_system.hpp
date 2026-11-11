@@ -194,6 +194,7 @@ public:
 
 	/* UI */
 	bool menu_button_hovered = false;
+	bool menu_open = false;
 
 private:
 	// Internal drawing functions for each entity type
@@ -244,6 +245,7 @@ private:
 		FontId font_id,
 		TEXTURE_ASSET_ID texture,
 		NineSliceBorder source_border, NineSliceBorder display_border);
+	void drawMenuPanel();
 };
 
 bool loadEffectFromFile(

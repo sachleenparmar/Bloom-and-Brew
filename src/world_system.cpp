@@ -1299,9 +1299,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
         if (action == GLFW_RELEASE && menu_button_pressed){
             menu_button_pressed = false;
 
-            if (inside)
-            {
+            if (inside){
                 std::cout << "[UI] Menu clicked\n";
+				renderer->menu_open = true;
+				renderer->menu_button_hovered = false;
             }
 
             return;

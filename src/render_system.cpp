@@ -524,11 +524,23 @@ void RenderSystem::drawUI()
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+	// Menu Panel
+	if (menu_open){
+		drawUIRect(
+			glm::vec2(0, 0),
+			glm::vec2(window_width_px, window_height_px),
+			glm::vec4(0.f, 0.f, 0.f, 0.7f)
+		);
+
+        drawMenuPanel();
+        return;
+    }
+
 	// Hover
 	const glm::vec3 menu_text_color = menu_button_hovered ?
 		glm::vec3(1.f, 0.9f, 0.5f) :	// Hovered : Yellow
 		glm::vec3(1.f, 0.9f, 0.9f);		// Normal : White
-
+	
 	// Menu Button
 	const UIRect menu_rect = getMenuButtonRect();
 
@@ -753,4 +765,49 @@ void RenderSystem::drawUIButton(
 
     // Render Text 
     renderText(font_id, text, text_x, text_y, text_scale, text_color);
+}
+
+void RenderSystem::drawMenuPanel()
+{
+	const UIRect panel = getMenuPanelRect();
+
+	drawNineSliceUI(
+        panel.position,
+        panel.size,
+        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+        NineSliceBorder{28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE} 
+    );
+
+	const char* labels[] = {
+        "Resume",
+        "Manual",
+        "Load Game",
+        "Save",
+        "Save & Return to Home"
+    };
+
+	for (int i = 0; i < 5; i++){
+		const UIRect button = getMenuItemRect(i);
+		TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::UI_BTN_PAPER;
+		glm::vec3 text_color(0.4f, 0.3f, 0.2f);
+
+		if (i == 0){
+			// Resume button to green with white text
+			texture = TEXTURE_ASSET_ID::UI_BTN_GREEN;
+			text_color = glm::vec3(1.f, 1.f, 1.f);
+		}
+
+		drawUIButton(
+            button.position,
+            button.size,
+            labels[i],
+            0.4f * MENU_SCALE,
+            text_color,
+            FontId::PressStart2PRegular,
+            texture,
+            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+            NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE}
+        );
+	}
 }
