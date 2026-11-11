@@ -19,6 +19,7 @@
 #include "physics_system.hpp"
 #include "tutorial_system.hpp"
 #include "world_init.hpp"
+#include "save_data.hpp"
 #include <optional>
 
 const int NO_ITEM_EQUIPPED = -1;
@@ -175,6 +176,7 @@ private:
 	/* UI */
 	bool menu_button_pressed = false;
 	int menu_item_pressed = -1;
+	void setMenuOpen(bool open);
 
 	// Tile Lookup
 	std::unordered_map<int, Entity> grass_tile_lookup;
@@ -248,4 +250,8 @@ private:
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
 	int get_facing_direction(vec2 mouse);
+
+	/* Save and Load */
+	GameSaveData captureGameState();
+	void printSaveData(const GameSaveData& data);
 };
