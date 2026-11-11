@@ -302,7 +302,7 @@ void RenderSystem::draw()
 	// Clearing backbuffer
 	glViewport(0, 0, w, h);
 	glDepthRange(0.00001, 10);
-	glClearColor(GLfloat(172 / 255), GLfloat(216 / 255), GLfloat(255 / 255), 1.0);
+	glClearColor(0.09f, 0.16f, 0.10f, 1.f);
 	glClearDepth(10.f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	glEnable(GL_BLEND);
@@ -399,9 +399,11 @@ mat3 RenderSystem::createProjectionMatrix()
 		camera_position = registry.motions.get(player).position;
 	}
 
-	// Keep the camera inside the garden so the area outside the grass is never shown.
-	vec2 half_screen = vec2(window_width_px, window_height_px) / 2.f;
-	camera_position = clamp(camera_position, world_bounds.min + half_screen, world_bounds.max - half_screen);
+	const vec2 half_screen = vec2(window_width_px, window_height_px) / 2.f;
+	const vec2 camera_inset = {410.f, half_screen.y};
+	const vec2 camera_min = world_bounds.min + camera_inset - vec2(0.f, 50.f);
+	const vec2 camera_max = world_bounds.max - camera_inset;
+	camera_position = clamp(camera_position, camera_min, camera_max);
 
 	// Fake projection matrix, scales with respect to window coordinates
 	float left = camera_position.x - window_width_px / 2.f;
