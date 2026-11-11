@@ -134,7 +134,7 @@ class RenderSystem
 		textures_path("ui/ui_9slice_btn_wood.png"),
 
 		textures_path("mushroom.png"),
-		textures_path("eel.png") // Temporary placeholder until torch artwork is added
+		textures_path("torch.png") // Temporary placeholder until torch artwork is added
 	};
 
 	std::array<GLuint, effect_count> effects;
