@@ -196,6 +196,13 @@ public:
 	bool menu_button_hovered = false;
 	bool menu_open = false;
 
+	/*  0 → Resume
+        1 → Manual
+        2 → Load Game
+        3 → Save
+        4 → Save & Return to Home    */
+	int menu_item_hovered = -1;
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,

@@ -789,13 +789,21 @@ void RenderSystem::drawMenuPanel()
 
 	for (int i = 0; i < 5; i++){
 		const UIRect button = getMenuItemRect(i);
-		TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::UI_BTN_PAPER;
-		glm::vec3 text_color(0.4f, 0.3f, 0.2f);
+		const bool is_resume = i == 0;
 
-		if (i == 0){
-			// Resume button to green with white text
-			texture = TEXTURE_ASSET_ID::UI_BTN_GREEN;
-			text_color = glm::vec3(1.f, 1.f, 1.f);
+		const TEXTURE_ASSET_ID texture = is_resume
+            ? TEXTURE_ASSET_ID::UI_BTN_GREEN
+            : TEXTURE_ASSET_ID::UI_BTN_PAPER;
+
+		glm::vec3 text_color = is_resume
+			? glm::vec3(1.f, 0.9f, 0.9f)			// Normal Resume : White
+			: glm::vec3(0.4f, 0.3f, 0.2f);			// Normal Button : Brown
+
+		if (menu_item_hovered == i)
+		{
+			text_color = is_resume
+				? glm::vec3(0.9f, 0.9f, 0.1f)		// Hovered Resume : Yellow
+				: glm::vec3(0.2f, 0.1f, 0.1f);		// Hovered Button : Dark Brown
 		}
 
 		drawUIButton(

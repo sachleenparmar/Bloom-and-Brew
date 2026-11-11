@@ -1185,8 +1185,24 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 		ring.hovered = get_ring_sector(mouse_position);
 	}
 
-	/* UI Button Hovering */
+	/* UI */
+	// Menu button hover check
 	renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_position);
+
+	// Find menu item that is hovered
+	if (renderer->menu_open){
+		renderer->menu_button_hovered = false;
+		renderer->menu_item_hovered = -1;
+
+		for (int index = 0; index < 5; ++index){
+			if (getMenuItemRect(index).contains(mouse_pos)){
+				renderer->menu_item_hovered = index;
+				break;
+			}
+		}
+
+		return;
+	}
 }
 
 void WorldSystem::snap_to_soil_tile(const glm::vec2 &mouse_world_pos)
@@ -1288,6 +1304,45 @@ void WorldSystem::resolve_throw_target()
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
 	/* UI */
+	// Menu Panel Click
+	if (renderer->menu_open){
+		if (button == GLFW_MOUSE_BUTTON_LEFT){
+			int hit_item = -1;
+
+			// Find clicked menu panel button
+			for (int index = 0; index < 5; ++index){
+				if (getMenuItemRect(index).contains(mouse_pos)){
+					hit_item = index;
+					break;
+				}
+			}
+
+			if (action == GLFW_PRESS){
+				menu_item_pressed = hit_item;
+			}
+			else if (action == GLFW_RELEASE){
+				const int pressed_item = menu_item_pressed;
+				menu_item_pressed = -1;
+
+				// Only clicked when relased at the same item
+				if (pressed_item >= 0 && pressed_item == hit_item){
+					if (hit_item == 0) {
+						// Resume
+						renderer->menu_open = false;
+						renderer->menu_item_hovered = -1;
+
+						renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_pos);
+
+						menu_button_pressed = false;
+					}
+				}
+			}
+		}
+
+		return;
+	}
+
+	// Menu Click
 	if (button == GLFW_MOUSE_BUTTON_LEFT){
 		const bool inside = getMenuButtonRect().contains(mouse_pos);
 
@@ -1303,6 +1358,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
                 std::cout << "[UI] Menu clicked\n";
 				renderer->menu_open = true;
 				renderer->menu_button_hovered = false;
+
+				renderer->menu_item_hovered = -1;
+				menu_item_pressed = -1;
             }
 
             return;
