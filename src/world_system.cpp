@@ -1168,21 +1168,33 @@ bool WorldSystem::is_over() const
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
 {	
+	// ESC key to pause the game
+	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
+		if (renderer->menu_open) setMenuOpen(false);
+		else if (crafting_open) close_crafting();
+		else if (!results_open) setMenuOpen(true);
+
+		return;
+	}
+
 	if (renderer->menu_open)
 		return;
 
 	if (results_open)
 		return;
 
-	// crafting menu: Esc closes it
 	if (crafting_open)
-	{
-		if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
-		{
-			close_crafting();
-		}
-		return; // ignore every other key while the menu is open
-	}
+    	return;
+
+	// crafting menu: Esc closes it
+	// if (crafting_open)
+	// {
+	// 	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
+	// 	{
+	// 		close_crafting();
+	// 	}
+	// 	return; // ignore every other key while the menu is open
+	// }
 
 	// commented out all of this code to change player movement as the current method causes the restart movement bug
 
@@ -1229,14 +1241,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		restart_game();
 	}
 
-	// Pressing Escape to exit the game
-	// ESC key to exit
-	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
-	{
-		// printf("INFO: ESC key pressed, close window\n");
-		glfwSetWindowShouldClose(window, GLFW_TRUE);
-	}
-
 	//f for fps
 	if (action == GLFW_RELEASE && key == GLFW_KEY_F)
 	{
@@ -1257,14 +1261,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	{
 		is_raining = !is_raining;
 		printf("Rain %s\n", is_raining ? "on" : "off");
-	}
-
-	// Pressing Escape to exit the game
-	// ESC key to exit
-	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
-	{
-		// printf("INFO: ESC key pressed, close window\n");
-		glfwSetWindowShouldClose(window, GLFW_TRUE);
 	}
 
 	// Debugging for testing: give 10 each item type and 60 minutes.
@@ -1455,18 +1451,17 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				if (pressed_item >= 0 && pressed_item == hit_item){
 					if (hit_item == 0) {
 						// Resume
-						renderer->menu_open = false;
-						renderer->menu_item_hovered = -1;
-
-						renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_pos);
-
-						menu_button_pressed = false;
+						setMenuOpen(false);
 					}
 
 					if (hit_item == 3){
 						// Save
 						const GameSaveData data = captureGameState();
 						printSaveData(data);
+					}
+
+					if (hit_item == 4){
+						glfwSetWindowShouldClose(window, GLFW_TRUE);
 					}
 				}
 			}
@@ -1489,15 +1484,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
             if (inside){
                 std::cout << "[UI] Menu clicked\n";
-
-				// Close the ring when menu clicked
-				if (ring.open) close_ring();
-
-				renderer->menu_open = true;
-				renderer->menu_button_hovered = false;
-
-				renderer->menu_item_hovered = -1;
-				menu_item_pressed = -1;
+				setMenuOpen(true);
             }
 
             return;
@@ -2842,6 +2829,20 @@ bool WorldSystem::find_click_target(Entity &out)
     // for (Entity e : registry.flowers.entities)
     //     if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
     return false;
+}
+
+/* Menu UI Function */
+void WorldSystem::setMenuOpen(bool open)
+{
+	if (open && ring.open) close_ring();
+
+    renderer->menu_open = open;
+
+    menu_button_pressed = false;
+    menu_item_pressed = -1;
+    renderer->menu_item_hovered = -1;
+
+    renderer->menu_button_hovered = !open && getMenuButtonRect().contains(mouse_pos);
 }
 
 /* Save and Load */

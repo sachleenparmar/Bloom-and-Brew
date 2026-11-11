@@ -176,6 +176,7 @@ private:
 	/* UI */
 	bool menu_button_pressed = false;
 	int menu_item_pressed = -1;
+	void setMenuOpen(bool open);
 
 	// Tile Lookup
 	std::unordered_map<int, Entity> grass_tile_lookup;
