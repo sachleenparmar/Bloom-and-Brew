@@ -3,6 +3,7 @@
 #include <SDL.h>
 
 #include "tiny_ecs_registry.hpp"
+#include "ui_layout.hpp"
 
 const float PERSPECTIVE = 0.6f;
 
@@ -523,40 +524,20 @@ void RenderSystem::drawUI()
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    // drawUIRect(
-    //     glm::vec2(100.f, 50.f),          // Position
-    //     glm::vec2(300.f, 120.f),         // Size
-    //     glm::vec4(0.2f, 0.3f, 0.4f, 1.f) // Color
-    // );
-
-	// drawUIImage(
-	// 	glm::vec2(20.f, 20.f),
-	// 	glm::vec2(240.f, 150.f),
-	// 	TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
-	// 	glm::vec2(0.f, 0.f),
-    // 	glm::vec2(1.f, 1.f)
-	// );
-
-	// // Draw UI Panel with  nine slice rendering
-	// drawNineSliceUI(
-	// 	glm::vec2(20.f, 20.f),
-	// 	glm::vec2(500.f, 300.f),
-	// 	TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
-	// 	NineSliceBorder{56.f, 56.f, 56.f, 56.f},
-	// 	NineSliceBorder{28.f, 28.f, 28.f, 28.f}
-	// );
+	// Hover
+	const glm::vec3 menu_text_color = menu_button_hovered ?
+		glm::vec3(1.f, 0.9f, 0.5f) :	// Hovered : Yellow
+		glm::vec3(1.f, 0.9f, 0.9f);		// Normal : White
 
 	// Menu Button
-	const float menu_btn_width = 140.f;
-	const float menu_btn_height = 50.f;
-	const float menu_btn_margin = 20.f;
+	const UIRect menu_rect = getMenuButtonRect();
 
 	drawUIButton(
-		glm::vec2(window_width_px - menu_btn_width - menu_btn_margin, menu_btn_margin),
-		glm::vec2(menu_btn_width, menu_btn_height),
+		menu_rect.position,
+    	menu_rect.size,
 		"MENU",
 		0.3f,
-		glm::vec3(1.f, 1.f, 1.f),
+		menu_text_color,
 		FontId::PressStart2PRegular,
 		TEXTURE_ASSET_ID::UI_BTN_WOOD,
 		NineSliceBorder{24.f, 24.f, 24.f, 32.f},

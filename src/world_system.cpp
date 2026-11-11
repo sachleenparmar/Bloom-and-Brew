@@ -10,6 +10,8 @@
 #include "physics_system.hpp"
 #include <iostream>
 
+#include "ui_layout.hpp"
+
 const size_t MAX_RAIN_DROPS = 250;
 const float RING_RADIUS = 140.f;
 const float RING_DEADZONE = 20.f;
@@ -1182,6 +1184,9 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 	{
 		ring.hovered = get_ring_sector(mouse_position);
 	}
+
+	/* UI Button Hovering */
+	renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_position);
 }
 
 void WorldSystem::snap_to_soil_tile(const glm::vec2 &mouse_world_pos)
@@ -1282,6 +1287,27 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	/* UI */
+	if (button == GLFW_MOUSE_BUTTON_LEFT){
+		const bool inside = getMenuButtonRect().contains(mouse_pos);
+
+		if (action == GLFW_PRESS && inside){
+            menu_button_pressed = true;
+            return;
+        }
+
+        if (action == GLFW_RELEASE && menu_button_pressed){
+            menu_button_pressed = false;
+
+            if (inside)
+            {
+                std::cout << "[UI] Menu clicked\n";
+            }
+
+            return;
+        }
+	}
+	/* Tutorial */
 	if (tutorial.is_showing_instruction()){
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE){
 			vec2 mouse_world_pos = renderer->screenToWorldFlat(mouse_pos);

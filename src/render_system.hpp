@@ -192,6 +192,9 @@ public:
 	std::string timer_text;					
 	std::vector<std::string> results_lines; //empty = hidden
 
+	/* UI */
+	bool menu_button_hovered = false;
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,

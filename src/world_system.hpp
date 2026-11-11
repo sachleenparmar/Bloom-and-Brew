@@ -167,6 +167,9 @@ private:
 
 	void initialize_inventory();
 
+	/* UI */
+	bool menu_button_pressed = false;
+
 	// Tile Lookup
 	std::unordered_map<int, Entity> grass_tile_lookup;
 
