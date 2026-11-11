@@ -20,6 +20,27 @@ struct Character
 	char character;
 };
 
+// Nine Slice UI Drawing
+struct NineSliceBorder
+{
+    float left;
+    float right;
+    float top;
+    float bottom;
+};
+
+enum class FontId
+{
+    PixelifyRegular,
+    PixelifyBold,
+    PressStart2PRegular
+};
+
+struct FontData
+{
+    std::map<char, Character> characters;
+};
+
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem
@@ -103,6 +124,12 @@ class RenderSystem
 		textures_path("tutorials/tutorial_goal_enemies.png"),
 		textures_path("tutorials/tutorial_goal_start.png"),
 
+		textures_path("ui/ui_9slice_panel.png"),
+		textures_path("ui/ui_9slice_btn_green.png"),
+		textures_path("ui/ui_9slice_btn_paper.png"),
+		textures_path("ui/ui_9slice_btn_red.png"),
+		textures_path("ui/ui_9slice_btn_wood.png"),
+
 		textures_path("mushroom.png")
 	};
 
@@ -132,8 +159,11 @@ public:
 
 	void initializeGlEffects();
 
-	bool fontInit(const std::string &font_filename, unsigned int font_default_size);
-	void renderText(const std::string &text, float x, float y, float scale, const glm::vec3 &color);
+	bool fontInit();
+	void renderText(FontId font_id, const std::string &text, float x, float y, float scale, const glm::vec3 &color);
+
+	/* UI Init */
+	void uiInit();
 
 	void initializeGlMeshes();
 	Mesh &getMesh(GEOMETRY_BUFFER_ID id) { return meshes[(int)id]; };
@@ -148,9 +178,9 @@ public:
 	~RenderSystem();
 
 	// Draw all entities
-	void draw();
+    void draw();
 
-	mat3 createProjectionMatrix();
+    mat3 createProjectionMatrix();
 
 	vec2 screenToWorld(vec2 screen_position) const;
 	vec2 screenToWorldFlat(vec2 screen_position) const; //no perspective for menus
@@ -162,6 +192,17 @@ public:
 	std::string timer_text;					
 	std::vector<std::string> results_lines; //empty = hidden
 
+	/* UI */
+	bool menu_button_hovered = false;
+	bool menu_open = false;
+
+	/*  0 → Resume
+        1 → Manual
+        2 → Load Game
+        3 → Save
+        4 → Save & Return to Home    */
+	int menu_item_hovered = -1;
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
@@ -172,11 +213,15 @@ private:
 	GLFWwindow *window;
 
 	// font members
-	std::map<char, Character> m_ftCharacters;
-	GLuint m_font_shaderProgram;
-	GLuint m_font_VAO;
-	GLuint m_font_VBO;
-	GLuint default_vao;
+	std::map<FontId, FontData> m_fonts;
+	// std::map<char, Character> m_ftCharacters;
+	GLuint m_font_shaderProgram = 0;
+	GLuint m_font_VAO = 0;
+	GLuint m_font_VBO = 0;
+	GLuint default_vao = 0;
+
+	bool initFontRendering();
+	bool loadFont(FontId id, const std::string& filename, unsigned int pixel_size);
 
 	double fps_last_time = 0.0;
 	int fps_frame_count = 0;
@@ -190,6 +235,24 @@ private:
 	Entity screen_state_entity;
 
 	vec2 camera_position = {0.f, 0.f};
+
+	// ui members
+	GLuint m_ui_shaderProgram = 0;
+	GLuint m_ui_vao = 0;
+	GLuint m_ui_vbo = 0;
+	void drawUI();
+	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
+	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max);
+	void drawNineSliceUI(
+		glm::vec2 position,glm::vec2 size, TEXTURE_ASSET_ID texture,
+		NineSliceBorder source_border, NineSliceBorder display_border);
+	void drawUIButton(
+		glm::vec2 position, glm::vec2 size,
+		const std::string& text, float text_scale, glm::vec3 text_color,
+		FontId font_id,
+		TEXTURE_ASSET_ID texture,
+		NineSliceBorder source_border, NineSliceBorder display_border);
+	void drawMenuPanel();
 };
 
 bool loadEffectFromFile(

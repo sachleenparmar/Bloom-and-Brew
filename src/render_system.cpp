@@ -3,6 +3,7 @@
 #include <SDL.h>
 
 #include "tiny_ecs_registry.hpp"
+#include "ui_layout.hpp"
 
 const float PERSPECTIVE = 0.6f;
 
@@ -367,7 +368,7 @@ void RenderSystem::draw()
 		fps_last_time = now;												// moves frame
 	}
 	if (show_fps) {
-		renderText("FPS: "+ std::to_string(fps_display), 20.f, window_height_px -40.f, 1.f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
+		renderText(FontId::PressStart2PRegular, "FPS: "+ std::to_string(fps_display), 20.f, window_height_px -55.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
@@ -375,19 +376,23 @@ void RenderSystem::draw()
 
 	// countdown top right like fps counter
 	if (!timer_text.empty())
-		renderText(timer_text, window_width_px - 140.f, window_height_px - 40.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 
 	// result screen txt
 	float line_y = 600.f;
 	for (const std::string &line : results_lines)
 	{
-		renderText(line, 140.f, line_y, 1.f, glm::vec3(0.1f, 0.1f, 0.1f));
+		renderText(FontId::PixelifyRegular, line, 140.f, line_y, 0.4f, glm::vec3(0.1f, 0.1f, 0.1f));
 		line_y -= 55.f;
 	}
 	if (!results_lines.empty())
-		renderText("Continue :)", 535.f, 170.f, 1.f, glm::vec3(0.f, 0.f, 0.f));
+		renderText(FontId::PixelifyRegular, "Continue :)", 535.f, 170.f, 0.4f, glm::vec3(0.f, 0.f, 0.f));
 
-	glfwSwapBuffers(window);
+
+	/* UI Screen */
+    drawUI();
+
+    glfwSwapBuffers(window);
 	gl_has_errors();
 }
 
@@ -437,8 +442,14 @@ vec2 RenderSystem::screenToWorldFlat(vec2 screen_position) const
 	return camera_position + screen_position - vec2(window_width_px / 2.f, window_height_px / 2.f);
 }
 
-void RenderSystem::renderText(const std::string &text, float x, float y, float scale, const glm::vec3 &color)
+void RenderSystem::renderText(FontId font_id, const std::string &text, float x, float y, float scale, const glm::vec3 &color)
 {
+	const auto font_it = m_fonts.find(font_id);
+    if (font_it == m_fonts.end())
+        return;
+
+    const auto& characters = font_it->second.characters;
+
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -465,7 +476,11 @@ void RenderSystem::renderText(const std::string &text, float x, float y, float s
 	std::string::const_iterator c;
 	for (c = text.begin(); c != text.end(); c++)
 	{
-		Character ch = m_ftCharacters[*c];
+		const auto glyph_it = characters.find(*c);
+		if (glyph_it == characters.end())
+			continue;
+
+		const Character& ch = glyph_it->second;
 
 		float xpos = x + ch.Bearing.x * scale;
 		float ypos = y - (ch.Size.y - ch.Bearing.y) * scale;
@@ -502,4 +517,307 @@ void RenderSystem::renderText(const std::string &text, float x, float y, float s
 	}
 	glBindVertexArray(default_vao);
 	glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+/* UI Drawing */
+void RenderSystem::drawUI()
+{
+	glDisable(GL_DEPTH_TEST);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	// Menu Panel
+	if (menu_open){
+		drawUIRect(
+			glm::vec2(0, 0),
+			glm::vec2(window_width_px, window_height_px),
+			glm::vec4(0.f, 0.f, 0.f, 0.7f)
+		);
+
+        drawMenuPanel();
+        return;
+    }
+
+	// Hover
+	const glm::vec3 menu_text_color = menu_button_hovered ?
+		glm::vec3(1.f, 0.9f, 0.5f) :	// Hovered : Yellow
+		glm::vec3(1.f, 0.9f, 0.9f);		// Normal : White
+	
+	// Menu Button
+	const UIRect menu_rect = getMenuButtonRect();
+
+	drawUIButton(
+		menu_rect.position,
+    	menu_rect.size,
+		"MENU",
+		0.3f,
+		menu_text_color,
+		FontId::PressStart2PRegular,
+		TEXTURE_ASSET_ID::UI_BTN_WOOD,
+		NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+		NineSliceBorder{13.f, 13.f, 13.f, 13.f}
+	);
+}
+
+void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)
+{
+	glUseProgram(m_ui_shaderProgram);
+
+	glm::mat4 projection = glm::ortho(0.f, static_cast<float>(window_width_px), static_cast<float>(window_height_px), 0.f);
+
+	GLint projection_loc = glGetUniformLocation(m_ui_shaderProgram, "projection");
+	GLint position_loc = glGetUniformLocation(m_ui_shaderProgram, "position");
+	GLint size_loc = glGetUniformLocation(m_ui_shaderProgram, "size");
+	GLint color_loc = glGetUniformLocation(m_ui_shaderProgram, "fcolor");
+	GLint use_texture_loc = glGetUniformLocation(m_ui_shaderProgram, "use_texture");
+
+	glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
+	glUniform2f(position_loc, position.x, position.y);
+	glUniform2f(size_loc, size.x, size.y);
+	glUniform4f(color_loc, color.r, color.g, color.b, color.a);
+	glUniform1i(use_texture_loc, 0);
+
+	glBindVertexArray(m_ui_vao);
+	glDrawArrays(GL_TRIANGLES, 0, 6);
+	glBindVertexArray(default_vao);
+}
+
+void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max)
+{
+	glUseProgram(m_ui_shaderProgram);
+
+	// Basic Projection, Position, Size and Color
+    GLint projection_loc = glGetUniformLocation(m_ui_shaderProgram, "projection");
+    GLint position_loc = glGetUniformLocation(m_ui_shaderProgram, "position");
+    GLint size_loc = glGetUniformLocation(m_ui_shaderProgram, "size");
+    GLint color_loc = glGetUniformLocation(m_ui_shaderProgram, "fcolor");
+
+	glm::mat4 projection = glm::ortho(0.f, static_cast<float>(window_width_px), static_cast<float>(window_height_px), 0.f);
+   
+    glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
+    glUniform2f(position_loc, position.x, position.y);
+    glUniform2f(size_loc, size.x, size.y);
+    glUniform4f(color_loc, 1.f, 1.f, 1.f, 1.f);
+    
+
+	// Texture
+ 	GLint use_texture_loc = glGetUniformLocation(m_ui_shaderProgram, "use_texture");
+    GLint texture_loc = glGetUniformLocation(m_ui_shaderProgram, "ui_texture");
+	glUniform1i(use_texture_loc, 1);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture_gl_handles[static_cast<size_t>(texture)]);
+    glUniform1i(texture_loc, 0);
+
+	// UV Range Select
+	GLint uv_min_loc = glGetUniformLocation(m_ui_shaderProgram, "uv_min");
+	GLint uv_max_loc = glGetUniformLocation(m_ui_shaderProgram, "uv_max");
+	glUniform2f(uv_min_loc, uv_min.x, uv_min.y);
+	glUniform2f(uv_max_loc, uv_max.x, uv_max.y);
+
+    glBindVertexArray(m_ui_vao);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    glBindVertexArray(default_vao);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
+{
+	/* 9 Slice Reference : https://gamemaker.io/en/blog/slick-interfaces-with-9-slice*/
+
+	// Get Texture Width and Height
+	const size_t texture_index = static_cast<size_t>(texture);
+    if (texture_index >= texture_dimensions.size()) return;
+
+    const glm::ivec2 dimensions = texture_dimensions[texture_index];
+    const float texture_width = static_cast<float>(dimensions.x);
+    const float texture_height = static_cast<float>(dimensions.y);
+
+    if (texture_width <= 0.f || texture_height <= 0.f) return;
+
+	/* Validity Check */
+    const auto valid_border = [](const NineSliceBorder& border)
+    {
+        return border.left >= 0.f &&
+               border.right >= 0.f &&
+               border.top >= 0.f &&
+               border.bottom >= 0.f;
+    };
+
+	// All borders must larger than 0
+    if (!valid_border(source_border) || !valid_border(display_border))
+        return;
+
+    // Check if there's a center area where the content should be go in
+    if (source_border.left + source_border.right >= texture_width ||
+        source_border.top + source_border.bottom >= texture_height)
+        return;
+
+    // Panel should be large enough so that the borders do not overlap
+    if (size.x <= 0.f || size.y <= 0.f ||
+        size.x < display_border.left + display_border.right ||
+        size.y < display_border.top + display_border.bottom)
+        return;
+
+    /* X and Y Range Calculation for each slice */
+	/* x[0] ---------- x[1] ------------------ x[2] --------- x[3]
+			Left Slice			Center Slice 		Right Slice */
+    const float x[4] = {
+        position.x,
+        position.x + display_border.left,
+        position.x + size.x - display_border.right,
+        position.x + size.x
+    };
+
+    const float y[4] = {
+        position.y,
+        position.y + display_border.top,
+        position.y + size.y - display_border.bottom,
+        position.y + size.y
+    };
+
+    /* U and V Range Calculation for each slice */
+    const float u[4] = {
+        0.f,
+        source_border.left / texture_width,
+        1.f - source_border.right / texture_width,
+        1.f
+    };
+
+    const float v[4] = {
+        0.f,
+        source_border.top / texture_height,
+        1.f - source_border.bottom / texture_height,
+        1.f
+    };
+
+	/* Loop 3 x 3 slices and draw each slice using drawUIImage */
+    for (int row = 0; row < 3; ++row)
+    {
+        for (int col = 0; col < 3; ++col)
+        {
+            const glm::vec2 slice_position(x[col], y[row]);
+
+            const glm::vec2 slice_size(
+                x[col + 1] - x[col],
+                y[row + 1] - y[row]
+            );
+
+            if (slice_size.x <= 0.f || slice_size.y <= 0.f)
+                continue;
+
+            drawUIImage(
+                slice_position,
+                slice_size,
+                texture,
+                glm::vec2(u[col], v[row]),
+                glm::vec2(u[col + 1], v[row + 1])
+            );
+        }
+    }
+}
+
+void RenderSystem::drawUIButton(
+	glm::vec2 position, glm::vec2 size,
+	const std::string &text, float text_scale, glm::vec3 text_color, FontId font_id,
+	TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
+{
+	// Background Drawing
+	drawNineSliceUI(position, size, texture, source_border, display_border);
+
+	if (text.empty() || text_scale <= 0.f) return;
+
+	const auto font_it = m_fonts.find(font_id);
+	if (font_it == m_fonts.end())
+		return;
+
+	const auto& characters = font_it->second.characters;
+
+	// Find text width and offset above and below the baseline
+	// to calculate the position of text when center aligned
+	float text_width = 0.f;
+    float ascent = 0.f;
+    float descent = 0.f;
+
+    for (char c : text)
+    {
+        const auto it = characters.find(c);
+		if (it == characters.end())
+            continue;
+
+        const Character& glyph = it->second;
+
+        text_width += static_cast<float>(glyph.Advance >> 6) * text_scale;
+
+        const float glyph_ascent = static_cast<float>(glyph.Bearing.y) * text_scale;
+        const float glyph_descent = static_cast<float>(glyph.Size.y - glyph.Bearing.y) * text_scale;
+
+        if (glyph_ascent > ascent) ascent = glyph_ascent;
+        if (glyph_descent > descent) descent = glyph_descent;
+    }
+
+    // Center align the text
+    const float text_x = position.x + (size.x - text_width) * 0.5f;
+    const float text_height = ascent + descent;
+    const float baseline_from_top = position.y + (size.y - text_height) * 0.5f + ascent;
+
+    // Convert UI's Y which measures from the top to 
+	// renderText's Y which measures from the bottom
+    const float text_y = static_cast<float>(window_height_px) - baseline_from_top;
+
+    // Render Text 
+    renderText(font_id, text, text_x, text_y, text_scale, text_color);
+}
+
+void RenderSystem::drawMenuPanel()
+{
+	const UIRect panel = getMenuPanelRect();
+
+	drawNineSliceUI(
+        panel.position,
+        panel.size,
+        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+        NineSliceBorder{28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE} 
+    );
+
+	const char* labels[] = {
+        "Resume",
+        "Manual",
+        "Load Game",
+        "Save",
+        "Save & Return to Home"
+    };
+
+	for (int i = 0; i < 5; i++){
+		const UIRect button = getMenuItemRect(i);
+		const bool is_resume = i == 0;
+
+		const TEXTURE_ASSET_ID texture = is_resume
+            ? TEXTURE_ASSET_ID::UI_BTN_GREEN
+            : TEXTURE_ASSET_ID::UI_BTN_PAPER;
+
+		glm::vec3 text_color = is_resume
+			? glm::vec3(1.f, 0.9f, 0.9f)			// Normal Resume : White
+			: glm::vec3(0.4f, 0.3f, 0.2f);			// Normal Button : Brown
+
+		if (menu_item_hovered == i)
+		{
+			text_color = is_resume
+				? glm::vec3(0.9f, 0.9f, 0.1f)		// Hovered Resume : Yellow
+				: glm::vec3(0.2f, 0.1f, 0.1f);		// Hovered Button : Dark Brown
+		}
+
+		drawUIButton(
+            button.position,
+            button.size,
+            labels[i],
+            0.4f * MENU_SCALE,
+            text_color,
+            FontId::PressStart2PRegular,
+            texture,
+            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+            NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE}
+        );
+	}
 }

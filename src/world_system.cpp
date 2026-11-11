@@ -10,6 +10,8 @@
 #include "physics_system.hpp"
 #include <iostream>
 
+#include "ui_layout.hpp"
+
 const size_t MAX_RAIN_DROPS = 250;
 const float RING_RADIUS = 140.f;
 const float RING_DEADZONE = 20.f;
@@ -1056,6 +1058,9 @@ bool WorldSystem::is_over() const
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
 {	
+	if (renderer->menu_open)
+		return;
+
 	if (results_open)
 		return;
 
@@ -1189,6 +1194,25 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 	// vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
+	/* UI */
+	// Menu button hover check
+	renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_position);
+
+	// Find menu item that is hovered
+	if (renderer->menu_open){
+		renderer->menu_button_hovered = false;
+		renderer->menu_item_hovered = -1;
+
+		for (int index = 0; index < 5; ++index){
+			if (getMenuItemRect(index).contains(mouse_pos)){
+				renderer->menu_item_hovered = index;
+				break;
+			}
+		}
+
+		return;
+	}
+
 	// ring stuff
 	last_mouse_pos = mouse_position;
 	if (ring.open)
@@ -1295,6 +1319,75 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	/* UI */
+	// Menu Panel Click
+	if (renderer->menu_open){
+		if (button == GLFW_MOUSE_BUTTON_LEFT){
+			int hit_item = -1;
+
+			// Find clicked menu panel button
+			for (int index = 0; index < 5; ++index){
+				if (getMenuItemRect(index).contains(mouse_pos)){
+					hit_item = index;
+					break;
+				}
+			}
+
+			if (action == GLFW_PRESS){
+				menu_item_pressed = hit_item;
+			}
+			else if (action == GLFW_RELEASE){
+				const int pressed_item = menu_item_pressed;
+				menu_item_pressed = -1;
+
+				// Only clicked when relased at the same item
+				if (pressed_item >= 0 && pressed_item == hit_item){
+					if (hit_item == 0) {
+						// Resume
+						renderer->menu_open = false;
+						renderer->menu_item_hovered = -1;
+
+						renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_pos);
+
+						menu_button_pressed = false;
+					}
+				}
+			}
+		}
+
+		return;
+	}
+
+	// Menu Click
+	if (button == GLFW_MOUSE_BUTTON_LEFT){
+		const bool inside = getMenuButtonRect().contains(mouse_pos);
+
+		if (action == GLFW_PRESS && inside){
+            menu_button_pressed = true;
+            return;
+        }
+
+        if (action == GLFW_RELEASE && menu_button_pressed){
+            menu_button_pressed = false;
+
+            if (inside){
+                std::cout << "[UI] Menu clicked\n";
+
+				// Close the ring when menu clicked
+				if (ring.open) close_ring();
+
+				renderer->menu_open = true;
+				renderer->menu_button_hovered = false;
+
+				renderer->menu_item_hovered = -1;
+				menu_item_pressed = -1;
+            }
+
+            return;
+        }
+	}
+
+	/* Tutorial */
 	if (tutorial.is_showing_instruction()){
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE){
 			vec2 mouse_world_pos = renderer->screenToWorldFlat(mouse_pos);
