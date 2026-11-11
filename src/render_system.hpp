@@ -164,6 +164,7 @@ public:
 
 	std::string timer_text;					
 	std::vector<std::string> results_lines; //empty = hidden
+	std::array<int, 3> material_counts = {};
 
 private:
 	// Internal drawing functions for each entity type

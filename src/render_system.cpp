@@ -377,6 +377,11 @@ void RenderSystem::draw()
 	if (!timer_text.empty())
 		renderText(timer_text, window_width_px - 140.f, window_height_px - 40.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
 
+	renderText("Materials", 24.f, 108.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+	renderText("Stone: " + std::to_string(material_counts[0]), 24.f, 80.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+	renderText("Mushroom: " + std::to_string(material_counts[1]), 24.f, 52.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+	renderText("Wood: " + std::to_string(material_counts[2]), 24.f, 24.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+
 	// result screen txt
 	float line_y = 600.f;
 	for (const std::string &line : results_lines)

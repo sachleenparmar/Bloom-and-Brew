@@ -53,12 +53,6 @@ static ItemDef get_item_def(ItemType type)
 		return {"Potion 5", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_6:
 		return {"Potion 6", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
-	case ItemType::STONE:
-		return {"Stone", TEXTURE_ASSET_ID::ROCK, {1.f, 1.f, 1.f}};
-	case ItemType::MUSHROOM:
-		return {"Mushroom", TEXTURE_ASSET_ID::MUSHROOM, {1.f, 1.f, 1.f}};
-	case ItemType::WOOD:
-		return {"Wood", TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -389,6 +383,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	update_Holding_Object_Position();
 	collectSeed(elapsed_ms_since_last_update);
 	collectMaterial(elapsed_ms_since_last_update);
+	renderer->material_counts = material_counts;
 
 	update_rain();
 
@@ -1199,6 +1194,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		for(InventorySlot& slot: ring.slots) {
 			slot.count = 10;
 		}
+		material_counts.fill(10);
 		time_left_ms = 60.f * 60.f * 1000.f;
 	}
 
@@ -1739,29 +1735,8 @@ void WorldSystem::collectMaterial(float elapsed_ms)
 			continue;
 		}
 
-		ItemType item_type = ItemType::STONE;
-		switch (cur_material.type)
-		{
-		case MaterialType::STONE:
-			item_type = ItemType::STONE;
-			break;
-		case MaterialType::MUSHROOM:
-			item_type = ItemType::MUSHROOM;
-			break;
-		case MaterialType::WOOD:
-			item_type = ItemType::WOOD;
-			break;
-		}
-
-		for (InventorySlot& slot : ring.slots)
-		{
-			if (slot.type == item_type)
-			{
-				slot.count += cur_material.amount;
-				collected_materials.push_back(material);
-				break;
-			}
-		}
+		material_counts[static_cast<size_t>(cur_material.type)] += cur_material.amount;
+		collected_materials.push_back(material);
 	}
 
 	for (Entity material : collected_materials)
@@ -2533,6 +2508,8 @@ void WorldSystem::hide_tutorial_goal()
 void WorldSystem::initialize_inventory()
 {
 	ring = RingState();
+	material_counts.fill(0);
+	renderer->material_counts = material_counts;
 
     if (world_mode != WorldMode::TUTORIAL) {
         return;

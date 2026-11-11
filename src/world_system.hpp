@@ -4,6 +4,7 @@
 #include "common.hpp"
 
 // stlib
+#include <array>
 #include <vector>
 #include <random>
 
@@ -212,7 +213,7 @@ private:
 		bool open = false;
 		int hovered = NO_ITEM_EQUIPPED;
 		int held = NO_ITEM_EQUIPPED;
-		// slots 0-3 seeds, 4-9 potions, 10-12 materials
+		// slots 0-3 seeds, 4-9 potions
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 0}, 
 			{ItemType::SEED_2, 0}, 
@@ -223,11 +224,9 @@ private:
 			{ItemType::POTION_3, 2}, 
 			{ItemType::POTION_4, 2}, 
 			{ItemType::POTION_5, 2},
-			{ItemType::POTION_6, 2},
-			{ItemType::STONE, 0},
-			{ItemType::MUSHROOM, 0},
-			{ItemType::WOOD, 0}};
+			{ItemType::POTION_6, 2}};
 	} ring;
+	std::array<int, 3> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();

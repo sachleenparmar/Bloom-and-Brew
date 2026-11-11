@@ -307,10 +307,7 @@ enum class ItemType
 	POTION_3,
 	POTION_4,
 	POTION_5,
-	POTION_6,
-	STONE,	// Temporary location to see material counts
-	MUSHROOM,
-	WOOD
+	POTION_6
 };
 
 struct RadialSlot
