@@ -11,11 +11,14 @@ uniform vec2 size;
 uniform mat4 projection;
 
 // Texture
+uniform vec2 uv_min;
+uniform vec2 uv_max;
+
 out vec2 texcoord;
 
 void main() {
     vec2 screen_position = position + in_position * size;
     gl_Position = projection * vec4(screen_position, 0.0, 1.0);
 
-    texcoord = in_position;
+    texcoord = mix(uv_min, uv_max, in_position);
 }

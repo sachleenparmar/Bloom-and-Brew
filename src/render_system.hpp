@@ -20,6 +20,15 @@ struct Character
 	char character;
 };
 
+// Nine Slice UI Drawing
+struct NineSliceBorder
+{
+    float left;
+    float right;
+    float top;
+    float bottom;
+};
+
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem
@@ -102,6 +111,8 @@ class RenderSystem
 		textures_path("tutorials/tutorial_goal_crafting_potion.png"),
 		textures_path("tutorials/tutorial_goal_enemies.png"),
 		textures_path("tutorials/tutorial_goal_start.png"),
+
+		textures_path("ui/ui_9slice_panel.png"),
 
 		textures_path("mushroom.png")
 	};
@@ -200,7 +211,10 @@ private:
 	GLuint m_ui_vbo = 0;
 	void drawUI();
 	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
-	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture);
+	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max);
+	void drawUIPanel(
+		glm::vec2 position,glm::vec2 size, TEXTURE_ASSET_ID texture,
+		NineSliceBorder source_border, NineSliceBorder display_border);
 };
 
 bool loadEffectFromFile(

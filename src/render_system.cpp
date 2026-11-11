@@ -513,16 +513,27 @@ void RenderSystem::drawUI()
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    drawUIRect(
-        glm::vec2(100.f, 50.f),          // Position
-        glm::vec2(300.f, 120.f),         // Size
-        glm::vec4(0.2f, 0.3f, 0.4f, 1.f) // Color
-    );
+    // drawUIRect(
+    //     glm::vec2(100.f, 50.f),          // Position
+    //     glm::vec2(300.f, 120.f),         // Size
+    //     glm::vec4(0.2f, 0.3f, 0.4f, 1.f) // Color
+    // );
 
-	drawUIImage(
+	// drawUIImage(
+	// 	glm::vec2(20.f, 20.f),
+	// 	glm::vec2(240.f, 150.f),
+	// 	TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+	// 	glm::vec2(0.f, 0.f),
+    // 	glm::vec2(1.f, 1.f)
+	// );
+
+	// Draw UI Panel with 9 Slice
+	drawUIPanel(
 		glm::vec2(20.f, 20.f),
-		glm::vec2(1128.f / 2.5f, 708.f / 2.5f),
-		TEXTURE_ASSET_ID::TUTORIAL_MOVE
+		glm::vec2(500.f, 300.f),
+		TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+		NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+		NineSliceBorder{28.f, 28.f, 28.f, 28.f}
 	);
 }
 
@@ -549,34 +560,137 @@ void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 colo
 	glBindVertexArray(default_vao);
 }
 
-void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture)
+void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max)
 {
 	glUseProgram(m_ui_shaderProgram);
 
-    glm::mat4 projection = glm::ortho(0.f, static_cast<float>(window_width_px), static_cast<float>(window_height_px), 0.f);
-
+	// Basic Projection, Position, Size and Color
     GLint projection_loc = glGetUniformLocation(m_ui_shaderProgram, "projection");
     GLint position_loc = glGetUniformLocation(m_ui_shaderProgram, "position");
     GLint size_loc = glGetUniformLocation(m_ui_shaderProgram, "size");
     GLint color_loc = glGetUniformLocation(m_ui_shaderProgram, "fcolor");
-    GLint use_texture_loc = glGetUniformLocation(m_ui_shaderProgram, "use_texture");
-    GLint texture_loc = glGetUniformLocation(m_ui_shaderProgram, "ui_texture");
 
+	glm::mat4 projection = glm::ortho(0.f, static_cast<float>(window_width_px), static_cast<float>(window_height_px), 0.f);
+   
     glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
     glUniform2f(position_loc, position.x, position.y);
     glUniform2f(size_loc, size.x, size.y);
-
     glUniform4f(color_loc, 1.f, 1.f, 1.f, 1.f);
-    glUniform1i(use_texture_loc, 1);
+    
 
 	// Texture
+ 	GLint use_texture_loc = glGetUniformLocation(m_ui_shaderProgram, "use_texture");
+    GLint texture_loc = glGetUniformLocation(m_ui_shaderProgram, "ui_texture");
+	glUniform1i(use_texture_loc, 1);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture_gl_handles[static_cast<size_t>(texture)]);
     glUniform1i(texture_loc, 0);
+
+	// UV Range Select
+	GLint uv_min_loc = glGetUniformLocation(m_ui_shaderProgram, "uv_min");
+	GLint uv_max_loc = glGetUniformLocation(m_ui_shaderProgram, "uv_max");
+	glUniform2f(uv_min_loc, uv_min.x, uv_min.y);
+	glUniform2f(uv_max_loc, uv_max.x, uv_max.y);
 
     glBindVertexArray(m_ui_vao);
     glDrawArrays(GL_TRIANGLES, 0, 6);
 
     glBindVertexArray(default_vao);
     glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void RenderSystem::drawUIPanel(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
+{
+	/* 9 Slice Reference : https://gamemaker.io/en/blog/slick-interfaces-with-9-slice*/
+
+	// Get Texture Width and Height
+	const size_t texture_index = static_cast<size_t>(texture);
+    if (texture_index >= texture_dimensions.size()) return;
+
+    const glm::ivec2 dimensions = texture_dimensions[texture_index];
+    const float texture_width = static_cast<float>(dimensions.x);
+    const float texture_height = static_cast<float>(dimensions.y);
+
+    if (texture_width <= 0.f || texture_height <= 0.f) return;
+
+	/* Validity Check */
+    const auto valid_border = [](const NineSliceBorder& border)
+    {
+        return border.left >= 0.f &&
+               border.right >= 0.f &&
+               border.top >= 0.f &&
+               border.bottom >= 0.f;
+    };
+
+	// All borders must larger than 0
+    if (!valid_border(source_border) || !valid_border(display_border))
+        return;
+
+    // Check if there's a center area where the content should be go in
+    if (source_border.left + source_border.right >= texture_width ||
+        source_border.top + source_border.bottom >= texture_height)
+        return;
+
+    // Panel should be large enough so that the borders do not overlap
+    if (size.x <= 0.f || size.y <= 0.f ||
+        size.x < display_border.left + display_border.right ||
+        size.y < display_border.top + display_border.bottom)
+        return;
+
+    /* X and Y Range Calculation for each slice */
+	/* x[0] ---------- x[1] ------------------ x[2] --------- x[3]
+			Left Slice			Center Slice 		Right Slice */
+    const float x[4] = {
+        position.x,
+        position.x + display_border.left,
+        position.x + size.x - display_border.right,
+        position.x + size.x
+    };
+
+    const float y[4] = {
+        position.y,
+        position.y + display_border.top,
+        position.y + size.y - display_border.bottom,
+        position.y + size.y
+    };
+
+    /* U and V Range Calculation for each slice */
+    const float u[4] = {
+        0.f,
+        source_border.left / texture_width,
+        1.f - source_border.right / texture_width,
+        1.f
+    };
+
+    const float v[4] = {
+        0.f,
+        source_border.top / texture_height,
+        1.f - source_border.bottom / texture_height,
+        1.f
+    };
+
+	/* Loop 3 x 3 slices and draw each slice using drawUIImage */
+    for (int row = 0; row < 3; ++row)
+    {
+        for (int col = 0; col < 3; ++col)
+        {
+            const glm::vec2 slice_position(x[col], y[row]);
+
+            const glm::vec2 slice_size(
+                x[col + 1] - x[col],
+                y[row + 1] - y[row]
+            );
+
+            if (slice_size.x <= 0.f || slice_size.y <= 0.f)
+                continue;
+
+            drawUIImage(
+                slice_position,
+                slice_size,
+                texture,
+                glm::vec2(u[col], v[row]),
+                glm::vec2(u[col + 1], v[row + 1])
+            );
+        }
+    }
 }
