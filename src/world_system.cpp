@@ -1351,6 +1351,12 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 						menu_button_pressed = false;
 					}
+
+					if (hit_item == 3){
+						// Save
+						const GameSaveData data = captureGameState();
+						printSaveData(data);
+					}
 				}
 			}
 		}
@@ -2599,4 +2605,87 @@ bool WorldSystem::find_click_target(Entity &out)
     // for (Entity e : registry.flowers.entities)
     //     if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
     return false;
+}
+
+/* Save and Load */
+
+GameSaveData WorldSystem::captureGameState()
+{
+	GameSaveData data;
+
+	// Player
+	data.player.position = registry.motions.get(player).position;
+    data.player.facing = registry.players.get(player).facing;
+
+	// Inventory
+	data.inventory.selected_slot = ring.held;
+
+    for (const InventorySlot& slot : ring.slots){
+        data.inventory.slots.push_back(InventorySlotSaveData{slot.type, slot.count});
+    }
+
+	// Held Object
+	if (is_holding_object){
+        if (registry.rocks.has(held_object))
+            data.held_object.kind = HeldObjectKind::Rock;
+        else if (registry.flowers.has(held_object))
+            data.held_object.kind = HeldObjectKind::Flower;
+        else if (registry.seeds.has(held_object))
+            data.held_object.kind = HeldObjectKind::Seed;
+        else if (registry.potions.has(held_object))
+            data.held_object.kind = HeldObjectKind::Potion;
+    }
+
+    return data;
+}
+
+const char* itemTypeName(ItemType type)
+{
+    switch (type){
+		case ItemType::SEED_1:   return "SEED_1";
+		case ItemType::SEED_2:   return "SEED_2";
+		case ItemType::SEED_3:   return "SEED_3";
+		case ItemType::SEED_4:   return "SEED_4";
+		case ItemType::POTION_1: return "POTION_1";
+		case ItemType::POTION_2: return "POTION_2";
+		case ItemType::POTION_3: return "POTION_3";
+		case ItemType::POTION_4: return "POTION_4";
+		case ItemType::POTION_5: return "POTION_5";
+		case ItemType::POTION_6: return "POTION_6";
+    }
+
+    return "UNKNOWN_ITEM_TYPE";
+}
+
+const char* heldObjectKindName(HeldObjectKind kind)
+{
+    switch (kind){
+		case HeldObjectKind::None:   return "None";
+		case HeldObjectKind::Rock:   return "Rock";
+		case HeldObjectKind::Flower: return "Flower";
+		case HeldObjectKind::Seed:   return "Seed";
+		case HeldObjectKind::Potion: return "Potion";
+    }
+
+    return "UNKNOWN_HELD_OBJECT_KIND";
+}
+
+void WorldSystem::printSaveData(const GameSaveData &data)
+{
+	std::cout << "======== Save Data ========" << '\n';
+	std::cout
+		<< "Player Position : "
+		<< data.player.position.x << ", "
+		<< data.player.position.y << '\n';
+
+	for (const auto& slot : data.inventory.slots){
+		std::cout
+			<< "Item: " << itemTypeName(slot.type)
+			<< ", count: " << slot.count << '\n';
+	}
+
+	std::cout
+		<< "Held kind: "
+		<< heldObjectKindName(data.held_object.kind)
+		<< '\n';
 }
