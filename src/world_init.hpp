@@ -59,7 +59,7 @@ Entity createCraftingMenu(vec2 center);
 Entity createResultsMenu(vec2 center);
 
 // the seed bag
-Entity createSeedBag(RenderSystem *renderer, vec2 pos);
+Entity createSeed(RenderSystem *renderer, vec2 pos);
 
 Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture, RENDER_LAYER layer);
 
@@ -116,5 +116,6 @@ TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos);
 void positionTutorialUI(const TutorialUI& ui, vec2 panel_pos);
 
 Entity createPreviewEntity(Entity source, vec2 position);
+TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture);
 
 

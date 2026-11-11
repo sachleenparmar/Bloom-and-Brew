@@ -94,10 +94,10 @@ Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, 
 }
 
 /* Create a seed bag */
-Entity createSeedBag(RenderSystem *renderer, vec2 pos)
+Entity createSeed(RenderSystem *renderer, vec2 pos)
 {
 	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, RENDER_LAYER::OVERLAY);
-	registry.seedBags.emplace(entity);
+	registry.seeds.emplace(entity);
 	registry.pulses.emplace(entity);
 	registry.pulses.get(entity).default_scale = {36.f, 42.f};
 	return entity;
@@ -333,19 +333,6 @@ Entity createGrassTile(vec2 position, int row, int column)
 
 void createGarden()
 {
-	// vec2 soil_origin = {
-	// 	(world_bounds.max.x - garden_columns * ground_tile_size) / 2.f,
-	// 	(world_bounds.max.y - garden_rows * ground_tile_size) / 2.f};
-
-	// for (float y = world_bounds.min.y; y < world_bounds.max.y; y += ground_tile_size)
-	// {
-	// 	for (float x = world_bounds.min.x; x < world_bounds.max.x; x += ground_tile_size)
-	// 	{
-	// 		createGrassTile({x + ground_tile_size / 2.f,
-	// 						 y + ground_tile_size / 2.f});
-	// 	}
-	// }
-
 	for (int row = 0; row < garden_rows; ++row)
 	{
 		for (int column = 0; column < garden_columns; ++column)
@@ -540,6 +527,12 @@ Entity createPreviewEntity(Entity source, vec2 position)
     motion.velocity = vec2(0.f);
     render_request.layer = RENDER_LAYER::WORLD;
 
+	if (registry.seeds.has(source)) {
+        motion.scale = vec2(42.f, 42.f);
+
+        render_request.used_texture = getSproutTexture(render_request.used_texture);
+    }
+
     Entity preview_entity;
 
     registry.motions.insert(preview_entity, motion);
@@ -547,4 +540,22 @@ Entity createPreviewEntity(Entity source, vec2 position)
     registry.previewPlacement.emplace(preview_entity);
 
     return preview_entity;
+}
+
+TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture){
+	switch(seed_bag_texture){
+		case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
+            return TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
+
+        case TEXTURE_ASSET_ID::SEED_BAG_RED:
+            return TEXTURE_ASSET_ID::FLOWER_RED_SPROUTS;
+
+        case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
+            return TEXTURE_ASSET_ID::FLOWER_YELLOW_SPROUTS;
+
+        case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
+            return TEXTURE_ASSET_ID::FLOWER_WHITE_SPROUTS;
+        default:
+            return seed_bag_texture;
+	}
 }

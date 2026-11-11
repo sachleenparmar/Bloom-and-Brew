@@ -35,6 +35,7 @@ class WorldSystem
 {
 public:
 	WorldSystem();
+	const std::unordered_map<int, Entity>& getGrassTileLookup() const { return grass_tile_lookup; }
 
 	// Creates a window
 	GLFWwindow *create_window();
@@ -72,7 +73,7 @@ private:
 	void on_mouse_move(vec2 pos);
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
 	bool is_within_throw_range();
-	vec2 clampTargetToRange(vec2 origin, vec2 target, float max_range);
+	vec2 clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles);
 	void resolve_throw_target();
     void on_mouse_button(int button, int action, int mod);
 
@@ -90,14 +91,18 @@ private:
 	void holdObject(Entity object);
     void placeHoldingObject(vec2 position);
     bool canPlantAt(glm::vec2 &position);
-    bool canPlaceObstacle(glm::vec2 &position);
-    void calculateObstaclePlacementPosition(glm::vec2 &position);
+    bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
+                          std::optional<Entity> ignored_obstacle = std::nullopt);
+    void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
     void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);
 	bool shooCreature();
-	bool feedCreature(int button, int action);
-	bool pickUpObject();
+    bool feedCreature(int button, int action);
+    bool findFeedTarget(Entity& target);
+    bool pickUpObject();
+	bool findPickupTarget(Entity& out);
+	void collectSeed(float elapsed_ms);
 
 	// restart level
     void restart_game();

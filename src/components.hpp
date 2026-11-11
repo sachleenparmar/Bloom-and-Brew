@@ -114,8 +114,10 @@ struct Breakable
 {
 };
 
-struct SeedBag
+struct Seed
 {
+	float pickup_delay_ms = 500.f;
+	bool collecting = false;
 	int amount = 1;
 	Entity source_flower{0};
 };
@@ -491,6 +493,16 @@ struct PlacementPreview {
 
 struct BreakablePreview
 {
+};
+
+struct PickupPreview
+{
+    bool can_pick_up = false;
+};
+
+struct FeedPreview
+{
+    bool can_feed = false;
 };
 
 struct AnimationSegment

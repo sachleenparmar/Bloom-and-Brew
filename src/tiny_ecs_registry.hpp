@@ -38,7 +38,7 @@ public:
 	ComponentContainer<Collider> colliders;
 	ComponentContainer<Solid> solids;
 	ComponentContainer<Pulse> pulses;
-	ComponentContainer<SeedBag> seedBags;
+	ComponentContainer<Seed> seeds;
 	ComponentContainer<RainDrop> rainDrops;
 	ComponentContainer<CraftingTable> craftingTables;
 	ComponentContainer<CraftingMenu> craftingMenus;
@@ -55,6 +55,8 @@ public:
 	ComponentContainer<ThrowingElementPreview> previewThrowing;
 	ComponentContainer<PlacementPreview> previewPlacement;
 	ComponentContainer<BreakablePreview> breakablePreviews;
+	ComponentContainer<PickupPreview> previewPickup;
+	ComponentContainer<FeedPreview> previewFeed;
 	ComponentContainer<CollisionMesh> collisionMeshes;
 	ComponentContainer<Animation> animations;
 	ComponentContainer<Selectable> selectables;
@@ -92,7 +94,7 @@ public:
 		registry_list.push_back(&colliders);
 		registry_list.push_back(&solids);
 		registry_list.push_back(&pulses);
-		registry_list.push_back(&seedBags);
+		registry_list.push_back(&seeds);
 		registry_list.push_back(&rainDrops);
 		registry_list.push_back(&craftingTables);
 		registry_list.push_back(&craftingMenus);
@@ -109,6 +111,8 @@ public:
 		registry_list.push_back(&previewThrowing);
 		registry_list.push_back(&previewPlacement);
 		registry_list.push_back(&breakablePreviews);
+		registry_list.push_back(&previewPickup);
+		registry_list.push_back(&previewFeed);
 		registry_list.push_back(&collisionMeshes);
 		registry_list.push_back(&animations);
 		registry_list.push_back(&selectables);
