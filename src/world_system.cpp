@@ -198,15 +198,7 @@ GLFWwindow *WorldSystem::create_window()
 	glfwWindowHint(GLFW_RESIZABLE, 0);
 
 	// Create the main window (for rendering, keyboard, and mouse input)
-	GLFWmonitor* monitor = glfwGetPrimaryMonitor();
-	const GLFWvidmode* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
-	if (!mode)
-	{
-		fprintf(stderr, "Failed to get the monitor video mode");
-		return nullptr;
-	}
-	glfwWindowHint(GLFW_REFRESH_RATE, mode->refreshRate);
-	window = glfwCreateWindow(mode->width, mode->height, "Bloom & Brew", monitor, nullptr);
+	window = glfwCreateWindow(window_width_px, window_height_px, "Bloom & Brew", nullptr, nullptr);
 	if (window == nullptr)
 	{
 		fprintf(stderr, "Failed to glfwCreateWindow");
@@ -1296,11 +1288,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
-	int width, height;
-	glfwGetWindowSize(window, &width, &height);
-	//scale fullscreen mouse coordinates to the game's view size
-	mouse_position *= vec2((float)window_width_px / width, (float)window_height_px / height);
-
 	mouse_pos = mouse_position;
 
 	// vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
