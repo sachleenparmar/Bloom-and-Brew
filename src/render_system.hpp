@@ -135,6 +135,9 @@ public:
 	bool fontInit(const std::string &font_filename, unsigned int font_default_size);
 	void renderText(const std::string &text, float x, float y, float scale, const glm::vec3 &color);
 
+	/* UI Init */
+	void uiInit();
+
 	void initializeGlMeshes();
 	Mesh &getMesh(GEOMETRY_BUFFER_ID id) { return meshes[(int)id]; };
 
@@ -190,6 +193,12 @@ private:
 	Entity screen_state_entity;
 
 	vec2 camera_position = {0.f, 0.f};
+
+	// ui members
+	GLuint m_ui_shaderProgram = 0;
+	GLuint m_ui_vao = 0;
+	GLuint m_ui_vbo = 0;
+	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
 };
 
 bool loadEffectFromFile(

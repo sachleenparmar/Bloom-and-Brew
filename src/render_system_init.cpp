@@ -59,6 +59,7 @@ bool RenderSystem::init(GLFWwindow *window_arg)
 	initializeGlEffects();
 	initializeGlGeometryBuffers();
 	fontInit(fonts_path("Kenney_Pixel.ttf"), 48);//font chosen
+	uiInit();
 
 	return true;
 }
@@ -120,6 +121,38 @@ void RenderSystem::bindVBOandIBO(GEOMETRY_BUFFER_ID gid, std::vector<T> vertices
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER,
 				 sizeof(indices[0]) * indices.size(), indices.data(), GL_STATIC_DRAW);
 	gl_has_errors();
+}
+
+void RenderSystem::uiInit()
+{
+	bool shader_load = loadEffectFromFile(shader_path("ui.vs.glsl"), shader_path("ui.fs.glsl"), m_ui_shaderProgram);
+	assert(shader_load);
+
+	float panel_vertices[] = {
+		0.f, 0.f,
+		1.f, 0.f,
+		0.f, 1.f,
+
+		1.f, 0.f,
+		1.f, 1.f,
+		0.f, 1.f,
+	};
+
+	glGenVertexArrays(1, &m_ui_vao);
+	glGenBuffers(1, &m_ui_vbo);
+	
+	glBindVertexArray(m_ui_vao);
+	glBindBuffer(GL_ARRAY_BUFFER, m_ui_vbo);
+
+	glBufferData(GL_ARRAY_BUFFER, sizeof(panel_vertices), panel_vertices, GL_STATIC_DRAW);
+
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), 0);
+
+	glUseProgram(m_ui_shaderProgram);
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(default_vao);
 }
 
 void RenderSystem::initializeGlMeshes()
@@ -266,6 +299,11 @@ RenderSystem::~RenderSystem()
 	glDeleteProgram(m_font_shaderProgram);
 	glDeleteBuffers(1, &m_font_VBO);
 	glDeleteVertexArrays(1, &m_font_VAO);
+
+	// ui
+	glDeleteProgram(m_ui_shaderProgram);
+	glDeleteBuffers(1, &m_ui_vbo);
+	glDeleteVertexArrays(1, &m_ui_vao);
 
 	// delete allocated resources
 	glDeleteFramebuffers(1, &frame_buffer);
