@@ -59,14 +59,15 @@ int main()
 			(float)(std::chrono::duration_cast<std::chrono::microseconds>(now - t)).count() / 1000;
 		t = now;
 
-		double start = 0.f;
-		double after_world = 0.f;
-		double after_flowers = 0.f;
-		double after_ai = 0.f;
-		double after_physics = 0.f;
-		double after_potions = 0.f;
-		double after_collisions = 0.f;
-		if(!world.is_tutorial_instruction_showing()){
+		// double start = 0.f;
+		// double after_world = 0.f;
+		// double after_flowers = 0.f;
+		// double after_ai = 0.f;
+		// double after_physics = 0.f;
+		// double after_potions = 0.f;
+		// double after_collisions = 0.f;
+
+		if(!world.is_tutorial_instruction_showing() && !renderer.menu_open){
 		// double start = glfwGetTime();
 			world.step(elapsed_ms);
 			// double after_world = glfwGetTime();
@@ -86,7 +87,7 @@ int main()
 		}
 
 		renderer.draw();
-		double after_render = glfwGetTime();
+		// double after_render = glfwGetTime();
 
 		// // Print one frame's timings each second, in milliseconds.
 		// if (after_render - last_print_time >= 1.0) {

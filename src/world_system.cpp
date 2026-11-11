@@ -1050,6 +1050,9 @@ bool WorldSystem::is_over() const
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
 {	
+	if (renderer->menu_open)
+		return;
+
 	if (results_open)
 		return;
 
@@ -1178,13 +1181,6 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 	// vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
-	// ring stuff
-	last_mouse_pos = mouse_position;
-	if (ring.open)
-	{
-		ring.hovered = get_ring_sector(mouse_position);
-	}
-
 	/* UI */
 	// Menu button hover check
 	renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_position);
@@ -1202,6 +1198,13 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 		}
 
 		return;
+	}
+
+	// ring stuff
+	last_mouse_pos = mouse_position;
+	if (ring.open)
+	{
+		ring.hovered = get_ring_sector(mouse_position);
 	}
 }
 
@@ -1356,6 +1359,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
             if (inside){
                 std::cout << "[UI] Menu clicked\n";
+
+				// Close the ring when menu clicked
+				if (ring.open) close_ring();
+
 				renderer->menu_open = true;
 				renderer->menu_button_hovered = false;
 
@@ -1366,6 +1373,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
             return;
         }
 	}
+
 	/* Tutorial */
 	if (tutorial.is_showing_instruction()){
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE){
