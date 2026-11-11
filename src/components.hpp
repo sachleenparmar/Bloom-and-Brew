@@ -307,7 +307,16 @@ enum class ItemType
 	POTION_3,
 	POTION_4,
 	POTION_5,
-	POTION_6
+	POTION_6,
+	TORCH_FIRE,
+	TORCH_ICE,
+	TORCH_WATER,
+	TORCH_LIGHTNING
+};
+
+struct Torch
+{
+	Element element = Element::NEUTRAL;
 };
 
 struct RadialSlot
@@ -336,6 +345,7 @@ enum class RENDER_LAYER
 	GROUND,
 	WORLD,
 	PLAYER,
+	LIGHT,
 	OVERLAY, // For later added objects
 
 	FLAT_START, //EVERYTHING BELOW THIS RENDERED WITHOUT PERSPECTIVE
@@ -414,7 +424,8 @@ enum class TEXTURE_ASSET_ID
 	TUTORIAL_GOAL_START,
 
 	MUSHROOM_ENEMY = TUTORIAL_GOAL_START + 1,
-	TEXTURE_COUNT = MUSHROOM_ENEMY + 1,
+	TORCH = MUSHROOM_ENEMY + 1,
+	TEXTURE_COUNT = TORCH + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -429,7 +440,8 @@ enum class EFFECT_ASSET_ID
 	// WATER = SOIL + 1,
 	GRASS = TEXTURED + 1,
 	WATER = GRASS + 1,
-	EFFECT_COUNT = WATER + 1
+	TORCH = WATER + 1,
+	EFFECT_COUNT = TORCH + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
 

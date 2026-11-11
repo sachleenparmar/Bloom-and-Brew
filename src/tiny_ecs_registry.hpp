@@ -28,6 +28,7 @@ public:
 	ComponentContainer<GrassTile> grassTiles;
 	// ComponentContainer<SoilTile> soilTiles;
 	ComponentContainer<Potion> potions;
+	ComponentContainer<Torch> torches;
 	ComponentContainer<Flower> flowers;
 	ComponentContainer<Obstacle> obstacles;
 	ComponentContainer<Rock> rocks;
@@ -85,6 +86,7 @@ public:
 		registry_list.push_back(&grassTiles);
 		// registry_list.push_back(&soilTiles);
 		registry_list.push_back(&potions);
+		registry_list.push_back(&torches);
 		registry_list.push_back(&flowers);
 		registry_list.push_back(&obstacles);
 		registry_list.push_back(&rocks);

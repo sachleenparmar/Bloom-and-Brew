@@ -106,7 +106,8 @@ class RenderSystem
 		textures_path("tutorials/tutorial_goal_enemies.png"),
 		textures_path("tutorials/tutorial_goal_start.png"),
 
-		textures_path("mushroom.png")
+		textures_path("mushroom.png"),
+		textures_path("eel.png") // Temporary placeholder until torch artwork is added
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -118,7 +119,8 @@ class RenderSystem
 		shader_path("textured"),
 		// shader_path("soil"),
 		shader_path("grass"),
-		shader_path("water")};
+		shader_path("water"),
+		shader_path("torch")};
 
 	std::array<GLuint, geometry_count> vertex_buffers;
 	std::array<GLuint, geometry_count> index_buffers;

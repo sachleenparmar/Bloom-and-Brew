@@ -53,13 +53,77 @@ static ItemDef get_item_def(ItemType type)
 		return {"Potion 5", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_6:
 		return {"Potion 6", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
+	case ItemType::TORCH_FIRE:
+		return {"Fire Torch", TEXTURE_ASSET_ID::TORCH, {1.f, 0.f, 0.f}};
+	case ItemType::TORCH_ICE:
+		return {"Ice Torch", TEXTURE_ASSET_ID::TORCH, {0.6f, 0.9f, 1.f}};
+	case ItemType::TORCH_WATER:
+		return {"Water Torch", TEXTURE_ASSET_ID::TORCH, {0.2f, 0.4f, 1.f}};
+	case ItemType::TORCH_LIGHTNING:
+		return {"Lightning Torch", TEXTURE_ASSET_ID::TORCH, {1.f, 0.9f, 0.2f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
+}
+
+static bool is_torch_item(ItemType type)
+{
+	return type >= ItemType::TORCH_FIRE && type <= ItemType::TORCH_LIGHTNING;
+}
+
+static Element get_torch_element(ItemType type)
+{
+	switch (type)
+	{
+	case ItemType::TORCH_FIRE:
+		return Element::FIRE;
+	case ItemType::TORCH_ICE:
+		return Element::ICE;
+	case ItemType::TORCH_WATER:
+		return Element::WATER;
+	case ItemType::TORCH_LIGHTNING:
+		return Element::LIGHTNING;
+	default:
+		return Element::NEUTRAL;
+	}
+}
+
+static vec3 get_element_color(Element element)
+{
+	switch (element)
+	{
+	case Element::FIRE:
+		return {1.f, 0.f, 0.f};
+	case Element::ICE:
+		return {0.6f, 0.9f, 1.f};
+	case Element::WATER:
+		return {0.2f, 0.4f, 1.f};
+	case Element::LIGHTNING:
+		return {1.f, 0.9f, 0.2f};
+	default:
+		return {1.f, 1.f, 1.f};
+	}
 }
 
 static bool is_potion_item(ItemType type)
 {
 	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
+}
+
+static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 position, Element element, bool follows_player)
+{
+	const vec3 color = get_element_color(element);
+	const RENDER_LAYER visual_layer = follows_player ? RENDER_LAYER::OVERLAY : RENDER_LAYER::WORLD;
+	Entity torch = createSprite(renderer, position + (follows_player ? vec2(20.f, -8.f) : vec2(0.f)),
+								{24.f, 34.f}, TEXTURE_ASSET_ID::TORCH, visual_layer);
+	registry.colors.insert(torch, color);
+
+	Entity glow = createSprite(renderer, position, {420.f, 420.f},
+							   TEXTURE_ASSET_ID::TORCH, RENDER_LAYER::LIGHT);
+	registry.renderRequests.get(glow).used_effect = EFFECT_ASSET_ID::TORCH;
+
+	registry.torches.emplace(torch, Torch{element});
+	registry.torches.emplace(glow, Torch{element});
+	return {torch, glow};
 }
 
 // a small white square that follows the player (ring outline and counter pips)
@@ -381,6 +445,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
+	update_torches();
 	collectSeed(elapsed_ms_since_last_update);
 	collectMaterial(elapsed_ms_since_last_update);
 	renderer->material_counts = material_counts;
@@ -1472,6 +1537,12 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
+	if (held_torch.has_value() && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+	{
+		place_held_torch(mouse_aiming_pos);
+		return;
+	}
+
 	if (!is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
 		// open the crafting menu if the player is close to a crafting table
@@ -2301,6 +2372,10 @@ void WorldSystem::open_ring()
 		ItemDef def = get_item_def(slot.type);
 
 		Entity e = createSprite(renderer, player_pos + offset, RING_ICON_SIZE, def.texture, RENDER_LAYER::OVERLAY);
+		if (is_torch_item(slot.type))
+		{
+			registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
+		}
 		// dim the icon when the player has none left
 		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
 		registry.radialSlots.emplace(e, RadialSlot{i, offset});
@@ -2334,6 +2409,56 @@ void WorldSystem::empty_hands()
 		registry.potions.get(held_object).is_visible = false;
 		is_holding_object = false;
 	}
+
+	if (held_torch_light.has_value())
+		registry.remove_all_components_of(held_torch_light.value());
+	if (held_torch.has_value())
+		registry.remove_all_components_of(held_torch.value());
+	held_torch.reset();
+	held_torch_light.reset();
+}
+
+void WorldSystem::update_torches()
+{
+	if (!held_torch.has_value() || !held_torch_light.has_value() ||
+		!registry.motions.has(player))
+		return;
+
+	const vec2 player_position = registry.motions.get(player).position;
+	registry.motions.get(held_torch.value()).position = player_position + vec2(20.f, -8.f);
+	registry.motions.get(held_torch_light.value()).position = player_position;
+}
+
+void WorldSystem::place_held_torch(vec2 position)
+{
+	if (!held_torch.has_value() || !is_in_garden || !has_valid_throwing_target)
+		return;
+
+	InventorySlot &slot = ring.slots[ring.held];
+	if (slot.count <= 0)
+		return;
+
+	calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+	if (!canPlaceObstacle(position, {24.f, 34.f}))
+		return;
+
+	for (Entity torch_entity : registry.torches.entities)
+	{
+		if (torch_entity != held_torch.value() &&
+			registry.renderRequests.get(torch_entity).used_effect != EFFECT_ASSET_ID::TORCH &&
+			glm::distance(registry.motions.get(torch_entity).position, position) < ground_tile_size)
+			return;
+	}
+
+	const Element element = registry.torches.get(held_torch.value()).element;
+	create_torch(renderer, position, element, false);
+	--slot.count;
+
+	if (slot.count == 0)
+	{
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
+	}
 }
 
 // what happens when you close the ring
@@ -2349,8 +2474,16 @@ void WorldSystem::close_ring()
 
 		empty_hands();
 
+		if (!is_holding_object && is_torch_item(slot.type) && slot.count > 0)
+		{
+			const std::pair<Entity, Entity> torch = create_torch(
+				renderer, registry.motions.get(player).position,
+				get_torch_element(slot.type), true);
+			held_torch = torch.first;
+			held_torch_light = torch.second;
+		}
 		// Equip the selected seed bag if hands are free and have seeds remain.
-		if (!is_holding_object && holding_usable(true))
+		else if (!is_holding_object && holding_usable(true))
 		{
 			ItemDef def = get_item_def(slot.type);
 			Entity seed_bag = createSeed(renderer, registry.motions.get(player).position);
@@ -2388,6 +2521,8 @@ void WorldSystem::use_held_item()
 		return;
 	}
 	InventorySlot &slot = ring.slots[ring.held];
+	if (is_torch_item(slot.type))
+		return;
 	const char *name = get_item_def(slot.type).name;
 	if (slot.count <= 0)
 	{
@@ -2406,8 +2541,9 @@ bool WorldSystem::holding_usable(bool want_seed)
 		return false;
 	}
 	InventorySlot &slot = ring.slots[ring.held];
-	bool is_seed = slot.type <= ItemType::SEED_4; // seeds come first in the enum
-	return is_seed == want_seed && slot.count > 0;
+	if (want_seed)
+		return slot.type <= ItemType::SEED_4 && slot.count > 0;
+	return is_potion_item(slot.type) && slot.count > 0;
 }
 
 Element WorldSystem::get_potion_element(ItemType type)
@@ -2508,6 +2644,8 @@ void WorldSystem::hide_tutorial_goal()
 void WorldSystem::initialize_inventory()
 {
 	ring = RingState();
+	held_torch.reset();
+	held_torch_light.reset();
 	material_counts.fill(0);
 	renderer->material_counts = material_counts;
 

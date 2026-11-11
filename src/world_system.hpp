@@ -137,6 +137,8 @@ private:
 	// Potion State
 	PotionSystem *potion_system;
 	Entity throwing_potion;
+	std::optional<Entity> held_torch;
+	std::optional<Entity> held_torch_light;
 	bool is_aiming = false;
 	bool is_in_garden = false;
 	Entity throwing_target_soil;
@@ -213,7 +215,7 @@ private:
 		bool open = false;
 		int hovered = NO_ITEM_EQUIPPED;
 		int held = NO_ITEM_EQUIPPED;
-		// slots 0-3 seeds, 4-9 potions
+		// slots 0-3 seeds, 4-9 potions, 10-13 torches
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 0}, 
 			{ItemType::SEED_2, 0}, 
@@ -224,7 +226,11 @@ private:
 			{ItemType::POTION_3, 2}, 
 			{ItemType::POTION_4, 2}, 
 			{ItemType::POTION_5, 2},
-			{ItemType::POTION_6, 2}};
+			{ItemType::POTION_6, 2},
+			{ItemType::TORCH_FIRE, 1},
+			{ItemType::TORCH_ICE, 1},
+			{ItemType::TORCH_WATER, 1},
+			{ItemType::TORCH_LIGHTNING, 1}};
 	} ring;
 	std::array<int, 3> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
@@ -233,6 +239,8 @@ private:
 	void use_held_item();
 	bool holding_usable(bool want_seed);
 	void empty_hands();
+	void update_torches();
+	void place_held_torch(vec2 position);
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
 	int get_facing_direction(vec2 mouse);
