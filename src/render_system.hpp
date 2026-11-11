@@ -113,6 +113,10 @@ class RenderSystem
 		textures_path("tutorials/tutorial_goal_start.png"),
 
 		textures_path("ui/ui_9slice_panel.png"),
+		textures_path("ui/ui_9slice_btn_green.png"),
+		textures_path("ui/ui_9slice_btn_paper.png"),
+		textures_path("ui/ui_9slice_btn_red.png"),
+		textures_path("ui/ui_9slice_btn_wood.png"),
 
 		textures_path("mushroom.png")
 	};
@@ -212,8 +216,13 @@ private:
 	void drawUI();
 	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
 	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max);
-	void drawUIPanel(
+	void drawNineSliceUI(
 		glm::vec2 position,glm::vec2 size, TEXTURE_ASSET_ID texture,
+		NineSliceBorder source_border, NineSliceBorder display_border);
+	void drawUIButton(
+		glm::vec2 position, glm::vec2 size,
+		const std::string& text, float text_scale, glm::vec3 text_color,
+		TEXTURE_ASSET_ID texture,
 		NineSliceBorder source_border, NineSliceBorder display_border);
 };
 

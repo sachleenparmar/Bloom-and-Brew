@@ -527,13 +527,29 @@ void RenderSystem::drawUI()
     // 	glm::vec2(1.f, 1.f)
 	// );
 
-	// Draw UI Panel with 9 Slice
-	drawUIPanel(
-		glm::vec2(20.f, 20.f),
-		glm::vec2(500.f, 300.f),
-		TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
-		NineSliceBorder{56.f, 56.f, 56.f, 56.f},
-		NineSliceBorder{28.f, 28.f, 28.f, 28.f}
+	// // Draw UI Panel with  nine slice rendering
+	// drawNineSliceUI(
+	// 	glm::vec2(20.f, 20.f),
+	// 	glm::vec2(500.f, 300.f),
+	// 	TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+	// 	NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+	// 	NineSliceBorder{28.f, 28.f, 28.f, 28.f}
+	// );
+
+	// Menu Button
+	const float menu_btn_width = 170.f;
+	const float menu_btn_height = 50.f;
+	const float menu_btn_margin = 20.f;
+
+	drawUIButton(
+		glm::vec2(window_width_px - menu_btn_width - menu_btn_margin, menu_btn_margin),
+		glm::vec2(menu_btn_width, menu_btn_height),
+		"MENU",
+		0.7f,
+		glm::vec3(1.f, 0.9f, 0.9f),
+		TEXTURE_ASSET_ID::UI_BTN_WOOD,
+		NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+		NineSliceBorder{13.f, 13.f, 13.f, 13.f}
 	);
 }
 
@@ -599,7 +615,7 @@ void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void RenderSystem::drawUIPanel(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
+void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
 {
 	/* 9 Slice Reference : https://gamemaker.io/en/blog/slick-interfaces-with-9-slice*/
 
@@ -693,4 +709,47 @@ void RenderSystem::drawUIPanel(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET
             );
         }
     }
+}
+
+void RenderSystem::drawUIButton(glm::vec2 position, glm::vec2 size, const std::string &text, float text_scale, glm::vec3 text_color, TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
+{
+	// Background Drawing
+	drawNineSliceUI(position, size, texture, source_border, display_border);
+
+	if (text.empty() || text_scale <= 0.f) return;
+
+	// Find text width and offset above and below the baseline
+	// to calculate the position of text when center aligned
+	float text_width = 0.f;
+    float ascent = 0.f;
+    float descent = 0.f;
+
+    for (char c : text)
+    {
+        const auto it = m_ftCharacters.find(c);
+        if (it == m_ftCharacters.end())
+            continue;
+
+        const Character& glyph = it->second;
+
+        text_width += static_cast<float>(glyph.Advance >> 6) * text_scale;
+
+        const float glyph_ascent = static_cast<float>(glyph.Bearing.y) * text_scale;
+        const float glyph_descent = static_cast<float>(glyph.Size.y - glyph.Bearing.y) * text_scale;
+
+        if (glyph_ascent > ascent) ascent = glyph_ascent;
+        if (glyph_descent > descent) descent = glyph_descent;
+    }
+
+    // Center align the text
+    const float text_x = position.x + (size.x - text_width) * 0.5f;
+    const float text_height = ascent + descent;
+    const float baseline_from_top = position.y + (size.y - text_height) * 0.5f + ascent;
+
+    // Convert UI's Y which measures from the top to 
+	// renderText's Y which measures from the bottom
+    const float text_y = static_cast<float>(window_height_px) - baseline_from_top;
+
+    // Render Text 
+    renderText(text, text_x, text_y, text_scale, text_color);
 }
