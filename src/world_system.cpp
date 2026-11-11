@@ -1606,6 +1606,10 @@ void WorldSystem::collectSeed(float elapsed_ms)
 		}
 
 		Seed& cur_seed = registry.seeds.get(seed);
+		if (cur_seed.source_flower == Entity{0}) {
+			continue;
+		}
+		
 		if (cur_seed.pickup_delay_ms > 0.f) {
 			cur_seed.pickup_delay_ms -= elapsed_ms;
 			continue;
@@ -1683,6 +1687,32 @@ bool WorldSystem::pickUpObject()
 			{
 				holdObject(rock);
 				is_aiming = false;
+			}
+			return true;
+		}
+	}
+
+	for (Entity seed : registry.seeds.entities)
+	{
+		if (registry.seeds.get(seed).source_flower != Entity{0}) {
+			continue;
+		}
+
+		if (is_mouse_over(seed))
+		{
+			if (physics_system->isWithinInteractionRange(player, seed))
+			{
+				// Add the seed to its matching inventory slot.
+				for (InventorySlot& slot : ring.slots)
+				{
+					if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
+					{
+						slot.count += registry.seeds.get(seed).amount;
+						registry.remove_all_components_of(seed);
+						is_aiming = false;
+						return true;
+					}
+				}
 			}
 			return true;
 		}
