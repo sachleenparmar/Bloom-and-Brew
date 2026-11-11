@@ -75,9 +75,12 @@ class RenderSystem
 		textures_path("potion_red.png"),
 		textures_path("potion_yellow.png"),
 		textures_path("potion_white.png"),
-		textures_path("protect.png"),
-		textures_path("rock_break.png"), 
+		textures_path("potion_green.png"), // Placeholder for enemy repellant
+		textures_path("slime.png"), // Placeholder for obstacle destroying potion
 		textures_path("rock.png"),
+		textures_path("red_fish.png"), // Placeholder for mushroom obstacle
+		textures_path("green_fish.png"), // Placeholder for tree obstacle
+		textures_path("puffer_fish.png"), // Placeholder for branch obstacle
 		textures_path("blue_flower_seed_bag.png"),
 		textures_path("blue_flower_sprouts.png"),
 		textures_path("red_flower_seed_bag.png"),
@@ -130,7 +133,8 @@ class RenderSystem
 		textures_path("ui/ui_9slice_btn_red.png"),
 		textures_path("ui/ui_9slice_btn_wood.png"),
 
-		textures_path("mushroom.png")
+		textures_path("mushroom.png"),
+		textures_path("eel.png") // Temporary placeholder until torch artwork is added
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -142,7 +146,8 @@ class RenderSystem
 		shader_path("textured"),
 		// shader_path("soil"),
 		shader_path("grass"),
-		shader_path("water")};
+		shader_path("water"),
+		shader_path("torch")};
 
 	std::array<GLuint, geometry_count> vertex_buffers;
 	std::array<GLuint, geometry_count> index_buffers;
@@ -191,6 +196,7 @@ public:
 
 	std::string timer_text;					
 	std::vector<std::string> results_lines; //empty = hidden
+	std::array<int, 3> material_counts = {};
 
 	/* UI */
 	bool menu_button_hovered = false;

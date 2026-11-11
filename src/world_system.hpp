@@ -4,6 +4,7 @@
 #include "common.hpp"
 
 // stlib
+#include <array>
 #include <vector>
 #include <random>
 
@@ -91,7 +92,8 @@ private:
 	void holdObject(Entity object);
     void placeHoldingObject(vec2 position);
     bool canPlantAt(glm::vec2 &position);
-    bool canPlaceRock(glm::vec2 &position);
+    bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
+                          std::optional<Entity> ignored_obstacle = std::nullopt);
     void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
     void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
@@ -102,6 +104,7 @@ private:
     bool pickUpObject();
 	bool findPickupTarget(Entity& out);
 	void collectSeed(float elapsed_ms);
+	void collectMaterial(float elapsed_ms);
 
 	// restart level
     void restart_game();
@@ -134,6 +137,8 @@ private:
 	// Potion State
 	PotionSystem *potion_system;
 	Entity throwing_potion;
+	std::optional<Entity> held_torch;
+	std::optional<Entity> held_torch_light;
 	bool is_aiming = false;
 	bool is_in_garden = false;
 	Entity throwing_target_soil;
@@ -214,7 +219,7 @@ private:
 		bool open = false;
 		int hovered = NO_ITEM_EQUIPPED;
 		int held = NO_ITEM_EQUIPPED;
-		// slots 0-3 seeds, 4-7 potions, with starting counts
+		// slots 0-3 seeds, 4-9 potions, 10-13 torches
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 0}, 
 			{ItemType::SEED_2, 0}, 
@@ -225,14 +230,21 @@ private:
 			{ItemType::POTION_3, 2}, 
 			{ItemType::POTION_4, 2}, 
 			{ItemType::POTION_5, 2},
-			{ItemType::POTION_6, 2}};
+			{ItemType::POTION_6, 2},
+			{ItemType::TORCH_FIRE, 1},
+			{ItemType::TORCH_ICE, 1},
+			{ItemType::TORCH_WATER, 1},
+			{ItemType::TORCH_LIGHTNING, 1}};
 	} ring;
+	std::array<int, 3> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();
 	void use_held_item();
 	bool holding_usable(bool want_seed);
 	void empty_hands();
+	void update_torches();
+	void place_held_torch(vec2 position);
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
 	int get_facing_direction(vec2 mouse);
