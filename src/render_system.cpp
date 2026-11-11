@@ -367,7 +367,7 @@ void RenderSystem::draw()
 		fps_last_time = now;												// moves frame
 	}
 	if (show_fps) {
-		renderText("FPS: "+ std::to_string(fps_display), 20.f, window_height_px -40.f, 1.f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
+		renderText(FontId::PressStart2PRegular, "FPS: "+ std::to_string(fps_display), 20.f, window_height_px -55.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
@@ -375,17 +375,17 @@ void RenderSystem::draw()
 
 	// countdown top right like fps counter
 	if (!timer_text.empty())
-		renderText(timer_text, window_width_px - 140.f, window_height_px - 40.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 
 	// result screen txt
 	float line_y = 600.f;
 	for (const std::string &line : results_lines)
 	{
-		renderText(line, 140.f, line_y, 1.f, glm::vec3(0.1f, 0.1f, 0.1f));
+		renderText(FontId::PixelifyRegular, line, 140.f, line_y, 0.4f, glm::vec3(0.1f, 0.1f, 0.1f));
 		line_y -= 55.f;
 	}
 	if (!results_lines.empty())
-		renderText("Continue :)", 535.f, 170.f, 1.f, glm::vec3(0.f, 0.f, 0.f));
+		renderText(FontId::PixelifyRegular, "Continue :)", 535.f, 170.f, 0.4f, glm::vec3(0.f, 0.f, 0.f));
 
 
 	/* UI Screen */
@@ -439,8 +439,14 @@ vec2 RenderSystem::screenToWorldFlat(vec2 screen_position) const
 	return camera_position + screen_position - vec2(window_width_px / 2.f, window_height_px / 2.f);
 }
 
-void RenderSystem::renderText(const std::string &text, float x, float y, float scale, const glm::vec3 &color)
+void RenderSystem::renderText(FontId font_id, const std::string &text, float x, float y, float scale, const glm::vec3 &color)
 {
+	const auto font_it = m_fonts.find(font_id);
+    if (font_it == m_fonts.end())
+        return;
+
+    const auto& characters = font_it->second.characters;
+
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -467,7 +473,11 @@ void RenderSystem::renderText(const std::string &text, float x, float y, float s
 	std::string::const_iterator c;
 	for (c = text.begin(); c != text.end(); c++)
 	{
-		Character ch = m_ftCharacters[*c];
+		const auto glyph_it = characters.find(*c);
+		if (glyph_it == characters.end())
+			continue;
+
+		const Character& ch = glyph_it->second;
 
 		float xpos = x + ch.Bearing.x * scale;
 		float ypos = y - (ch.Size.y - ch.Bearing.y) * scale;
@@ -537,7 +547,7 @@ void RenderSystem::drawUI()
 	// );
 
 	// Menu Button
-	const float menu_btn_width = 170.f;
+	const float menu_btn_width = 140.f;
 	const float menu_btn_height = 50.f;
 	const float menu_btn_margin = 20.f;
 
@@ -545,8 +555,9 @@ void RenderSystem::drawUI()
 		glm::vec2(window_width_px - menu_btn_width - menu_btn_margin, menu_btn_margin),
 		glm::vec2(menu_btn_width, menu_btn_height),
 		"MENU",
-		0.7f,
-		glm::vec3(1.f, 0.9f, 0.9f),
+		0.3f,
+		glm::vec3(1.f, 1.f, 1.f),
+		FontId::PressStart2PRegular,
 		TEXTURE_ASSET_ID::UI_BTN_WOOD,
 		NineSliceBorder{24.f, 24.f, 24.f, 32.f},
 		NineSliceBorder{13.f, 13.f, 13.f, 13.f}
@@ -711,12 +722,21 @@ void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_A
     }
 }
 
-void RenderSystem::drawUIButton(glm::vec2 position, glm::vec2 size, const std::string &text, float text_scale, glm::vec3 text_color, TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
+void RenderSystem::drawUIButton(
+	glm::vec2 position, glm::vec2 size,
+	const std::string &text, float text_scale, glm::vec3 text_color, FontId font_id,
+	TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
 {
 	// Background Drawing
 	drawNineSliceUI(position, size, texture, source_border, display_border);
 
 	if (text.empty() || text_scale <= 0.f) return;
+
+	const auto font_it = m_fonts.find(font_id);
+	if (font_it == m_fonts.end())
+		return;
+
+	const auto& characters = font_it->second.characters;
 
 	// Find text width and offset above and below the baseline
 	// to calculate the position of text when center aligned
@@ -726,8 +746,8 @@ void RenderSystem::drawUIButton(glm::vec2 position, glm::vec2 size, const std::s
 
     for (char c : text)
     {
-        const auto it = m_ftCharacters.find(c);
-        if (it == m_ftCharacters.end())
+        const auto it = characters.find(c);
+		if (it == characters.end())
             continue;
 
         const Character& glyph = it->second;
@@ -751,5 +771,5 @@ void RenderSystem::drawUIButton(glm::vec2 position, glm::vec2 size, const std::s
     const float text_y = static_cast<float>(window_height_px) - baseline_from_top;
 
     // Render Text 
-    renderText(text, text_x, text_y, text_scale, text_color);
+    renderText(font_id, text, text_x, text_y, text_scale, text_color);
 }
