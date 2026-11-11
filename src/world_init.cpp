@@ -167,7 +167,7 @@ Entity createTree(RenderSystem *renderer, vec2 pos)
 	registry.colliders.insert(e, {{TREE_BB_WIDTH, TREE_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
 	registry.obstacles.emplace(e);
-	registry.obstacles.get(e).can_pickup = true;
+	registry.obstacles.get(e).can_pickup = false;
 
 	return e;
 }

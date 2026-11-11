@@ -1691,7 +1691,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 	}
 }
 
-/*Pick up a rock*/
+/*Pick up an obstacle*/
 bool WorldSystem::pickUpObject()
 {
 	if (is_holding_object || !is_in_garden)
@@ -1726,9 +1726,9 @@ bool WorldSystem::pickUpObject()
 
 bool WorldSystem::findPickupTarget(Entity &out)
 {
-    for (Entity rock : registry.rocks.entities){
-        if (is_mouse_over(rock)){
-            out = rock;
+    for (Entity obstacle : registry.obstacles.entities){
+        if (is_mouse_over(obstacle) && registry.obstacles.get(obstacle).can_pickup){
+            out = obstacle;
             return true;
         }
     }
@@ -2480,10 +2480,11 @@ bool WorldSystem::is_mouse_over(Entity e)
 {
 	const Motion &m = registry.motions.get(e);
 
-	if (registry.rocks.has(e))
+	if (registry.obstacles.has(e))
     {
         vec2 d = glm::abs(renderer->screenToWorld(mouse_pos) - m.position);
-        return d.x <= ROCK_BB_WIDTH / 2.f && d.y <= ROCK_BB_HEIGHT / 2.f;
+		vec2 o = registry.colliders.get(e).size;
+        return d.x <= o.x / 2.f && d.y <= o.y / 2.f;
     }
 
    	if (registry.flowers.has(e))
