@@ -103,6 +103,32 @@ Entity createSeed(RenderSystem *renderer, vec2 pos)
 	return entity;
 }
 
+Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
+{
+	TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+	switch (type)
+	{
+	case MaterialType::STONE:
+		texture = TEXTURE_ASSET_ID::ROCK;
+		break;
+	case MaterialType::MUSHROOM:
+		texture = TEXTURE_ASSET_ID::MUSHROOM;
+		break;
+	case MaterialType::WOOD:
+		texture = TEXTURE_ASSET_ID::BRANCH;
+		break;
+	default:
+		break;
+	}
+
+	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::OVERLAY);
+	registry.materials.emplace(entity, Material{type});
+	registry.pulses.emplace(entity);
+	registry.pulses.get(entity).default_scale = {36.f, 42.f};
+
+	return entity;
+}
+
 // triangle fan around the rock's outline: centre vertex + rim vertices
 static CollisionMesh makeRockMesh()
 {

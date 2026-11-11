@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common.hpp"
+#include "components.hpp"
 #include "tiny_ecs.hpp"
 #include "render_system.hpp"
 
@@ -60,6 +61,9 @@ Entity createResultsMenu(vec2 center);
 
 // the seed bag
 Entity createSeed(RenderSystem *renderer, vec2 pos);
+
+// the materials
+Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type);
 
 Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture, RENDER_LAYER layer);
 

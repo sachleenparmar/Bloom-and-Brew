@@ -39,6 +39,7 @@ public:
 	ComponentContainer<Solid> solids;
 	ComponentContainer<Pulse> pulses;
 	ComponentContainer<Seed> seeds;
+	ComponentContainer<Material> materials;
 	ComponentContainer<RainDrop> rainDrops;
 	ComponentContainer<CraftingTable> craftingTables;
 	ComponentContainer<CraftingMenu> craftingMenus;
@@ -95,6 +96,7 @@ public:
 		registry_list.push_back(&solids);
 		registry_list.push_back(&pulses);
 		registry_list.push_back(&seeds);
+		registry_list.push_back(&materials);
 		registry_list.push_back(&rainDrops);
 		registry_list.push_back(&craftingTables);
 		registry_list.push_back(&craftingMenus);

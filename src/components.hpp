@@ -122,6 +122,21 @@ struct Seed
 	Entity source_flower{0};
 };
 
+enum class MaterialType
+{
+	STONE,
+	MUSHROOM,
+	WOOD
+};
+
+struct Material
+{
+	MaterialType type = MaterialType::STONE;
+	float pickup_delay_ms = 500.f;
+	bool collecting = false;
+	int amount = 1;
+};
+
 struct RainDrop
 {
 };
@@ -292,7 +307,10 @@ enum class ItemType
 	POTION_3,
 	POTION_4,
 	POTION_5,
-	POTION_6
+	POTION_6,
+	STONE,	// Temporary location to see material counts
+	MUSHROOM,
+	WOOD
 };
 
 struct RadialSlot

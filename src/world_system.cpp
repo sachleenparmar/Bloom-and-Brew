@@ -53,8 +53,19 @@ static ItemDef get_item_def(ItemType type)
 		return {"Potion 5", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_6:
 		return {"Potion 6", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
+	case ItemType::STONE:
+		return {"Stone", TEXTURE_ASSET_ID::ROCK, {1.f, 1.f, 1.f}};
+	case ItemType::MUSHROOM:
+		return {"Mushroom", TEXTURE_ASSET_ID::MUSHROOM, {1.f, 1.f, 1.f}};
+	case ItemType::WOOD:
+		return {"Wood", TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
+}
+
+static bool is_potion_item(ItemType type)
+{
+	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
 }
 
 // a small white square that follows the player (ring outline and counter pips)
@@ -377,6 +388,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
 	collectSeed(elapsed_ms_since_last_update);
+	collectMaterial(elapsed_ms_since_last_update);
 
 	update_rain();
 
@@ -496,7 +508,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	/* Aim Automatically while a usable potion is selected */
 	Potion &potion = registry.potions.get(throwing_potion);
 
-	if (!is_holding_object && !ring.open && holding_usable(false) && !potion.is_flying)
+	if (!is_holding_object && !ring.open &&
+		ring.held != NO_ITEM_EQUIPPED && is_potion_item(ring.slots[ring.held].type) &&
+		holding_usable(false) && !potion.is_flying)
 	{
 		holdObject(throwing_potion);
 	}
@@ -1691,6 +1705,69 @@ void WorldSystem::collectSeed(float elapsed_ms)
 	}
 }
 
+void WorldSystem::collectMaterial(float elapsed_ms)
+{
+	Motion& player_motion = registry.motions.get(player);
+	const vec2 player_position = player_motion.position;
+	std::vector<Entity> collected_materials;
+
+	for (Entity material : registry.materials.entities)
+	{
+		Material& cur_material = registry.materials.get(material);
+		if (cur_material.pickup_delay_ms > 0.f)
+		{
+			cur_material.pickup_delay_ms -= elapsed_ms;
+			continue;
+		}
+
+		Motion& material_motion = registry.motions.get(material);
+		const vec2 direction = player_position - material_motion.position;
+		const float distance = glm::length(direction);
+
+		if (!cur_material.collecting)
+		{
+			if (distance > 1.5f * ground_tile_size)
+				continue;
+
+			cur_material.collecting = true;
+		}
+
+		const float movement = 300.f * elapsed_ms / 1000.f;
+		if (distance > movement)
+		{
+			material_motion.position += direction / distance * movement;
+			continue;
+		}
+
+		ItemType item_type = ItemType::STONE;
+		switch (cur_material.type)
+		{
+		case MaterialType::STONE:
+			item_type = ItemType::STONE;
+			break;
+		case MaterialType::MUSHROOM:
+			item_type = ItemType::MUSHROOM;
+			break;
+		case MaterialType::WOOD:
+			item_type = ItemType::WOOD;
+			break;
+		}
+
+		for (InventorySlot& slot : ring.slots)
+		{
+			if (slot.type == item_type)
+			{
+				slot.count += cur_material.amount;
+				collected_materials.push_back(material);
+				break;
+			}
+		}
+	}
+
+	for (Entity material : collected_materials)
+		registry.remove_all_components_of(material);
+}
+
 /*Pick up an obstacle*/
 bool WorldSystem::pickUpObject()
 {
@@ -2308,7 +2385,8 @@ void WorldSystem::close_ring()
 			registry.colors.insert(seed_bag, def.tint);
 			holdObject(seed_bag);
 		}
-		else if (!is_holding_object && holding_usable(false) && !registry.potions.get(throwing_potion).is_flying)
+		else if (!is_holding_object && is_potion_item(slot.type) &&
+				 holding_usable(false) && !registry.potions.get(throwing_potion).is_flying)
 		{
 			holdObject(throwing_potion);
 		}
