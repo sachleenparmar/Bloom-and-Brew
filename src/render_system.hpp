@@ -54,9 +54,12 @@ class RenderSystem
 		textures_path("potion_red.png"),
 		textures_path("potion_yellow.png"),
 		textures_path("potion_white.png"),
-		textures_path("potion_green.png"),
-		textures_path("slime.png"), // Placeholder
+		textures_path("potion_green.png"), // Placeholder for enemy repellant
+		textures_path("slime.png"), // Placeholder for obstacle destroying potion
 		textures_path("rock.png"),
+		textures_path("red_fish.png"), // Placeholder for mushroom obstacle
+		textures_path("green_fish.png"), // Placeholder for tree obstacle
+		textures_path("puffer_fish.png"), // Placeholder for branch obstacle
 		textures_path("blue_flower_seed_bag.png"),
 		textures_path("blue_flower_sprouts.png"),
 		textures_path("red_flower_seed_bag.png"),

@@ -77,8 +77,12 @@ namespace
 	constexpr float IDLE_MAX_MS = 4000.f;
 	constexpr float DIG_CHANCE = 0.25f;         // chance of digging instead of wandering each idle pause
 	constexpr int DIG_REACH_TILES = 2;          // rock lands within this many tiles of the creature
-	constexpr size_t MAX_ROCKS = 60;			// stops diggin when there are this many rocks
+	constexpr size_t MAX_OBSTACLES = 100;			// stops digging when there are this many obstacles
 	constexpr int PLAYER_CLEARANCE_TILES = 1;   // keep rocks this far from the player
+	// Obstacle weights
+	constexpr float ROCK_WEIGHT = 0.5f;
+	constexpr float MUSHROOM_WEIGHT = 0.25f;
+	constexpr float BRANCH_WEIGHT = 0.25f;
 
 	/* Helpers */
 
@@ -183,14 +187,14 @@ vec2 AISystem::tile_center(ivec2 t) const
 
 // ---- Nav grid ----
 
-// Hashes solid rocks so changes to them rebuild the nav grid.
+// Hashes solid obstacles so changes to them rebuild the nav grid.
 size_t AISystem::compute_nav_signature() const
 {
 	size_t h = 1469598103934665603ull;
-	for (Entity e : registry.rocks.entities)
+	for (Entity e : registry.obstacles.entities)
 	{
 		if (!registry.solids.has(e) || !registry.motions.has(e))
-			continue; // a held rock has no Solid and doesn't block
+			continue; // a held obstacle has no Solid and doesn't block
 		vec2 p = registry.motions.get(e).position;
 		h = (h ^ std::hash<float>()(p.x)) * 1099511628211ull;
 		h = (h ^ std::hash<float>()(p.y)) * 1099511628211ull;
@@ -199,7 +203,7 @@ size_t AISystem::compute_nav_signature() const
 }
 
 // Rebuilds the flat walkability grid from the world: every tile is walkable (cost 1)
-// except tiles covered by a solid rock or repellent (cost 0). Also (re)sizes the search
+// except tiles covered by a solid obstacle or repellent (cost 0). Also (re)sizes the search
 // arrays and shoo zones, but only when the grid dimensions change.
 void AISystem::rebuild_nav()
 {
@@ -226,11 +230,11 @@ void AISystem::rebuild_nav()
 
 	nav_.cost.assign(w * h, 1.f); // TODO: unwalkable terrain later
 
-	// Block every tile overlapped by a solid rock and crafting table collider box.
+	// Block every tile overlapped by a solid obstacle and crafting table collider box.
 	auto block_tiles_under = [&](Entity e)
 	{
 		if (!registry.solids.has(e) || !registry.motions.has(e) || !registry.colliders.has(e))
-			return; // a held rock has no Solid and doesn't block
+			return; // a held obstacle has no Solid and doesn't block
 		const Motion &m = registry.motions.get(e);
 		const Collider &c = registry.colliders.get(e);
 
@@ -244,7 +248,7 @@ void AISystem::rebuild_nav()
 				nav_.cost[ty * w + tx] = 0.f;
 	};
 
-	for (Entity e : registry.rocks.entities)
+	for (Entity e : registry.obstacles.entities)
 		block_tiles_under(e);
 	for (Entity e : registry.craftingTables.entities)
 		block_tiles_under(e);
@@ -1034,15 +1038,15 @@ void AISystem::update_creator(Entity e, float dt)
 			enter_idle(motion, creator);
 		break;
 
-	// Digs for DIG_TIME_MS, then spawns a rock nearby (if a valid spot exists) and idles.
+	// Digs for DIG_TIME_MS, then spawns an obstacle nearby (if a valid spot exists) and idles.
 	case CreatorState::DIGGING:
 		motion.velocity = {0.f, 0.f};
 		creator.timer_ms -= dt;
 		if (creator.timer_ms > 0.f)
 			break;
-		// createRock pushes into the motions container, which can invalidate `motion`,
-		// so pass the position by value and re-fetch the Motion afterwards.
-		try_dig_rock(motion.position);
+		// Creating an obstacle can invalidate `motion`, so pass its position by value
+		// and re-fetch the Motion afterwards.
+		try_dig(motion.position);
 		enter_idle(registry.motions.get(e), creator);
 		break;
 
@@ -1103,12 +1107,11 @@ void AISystem::box_tiles(vec2 center, vec2 size, ivec2 &lo, ivec2 &hi) const
 	hi = world_to_tile(center + half - vec2(0.001f));
 }
 
-// World position for a rock whose footprint is anchored at a tile. Even tile counts put the
-// center on a tile corner (so the footprint is exactly N tiles), odd counts use a tile center.
-vec2 AISystem::rock_center_for(ivec2 anchor) const
+// Align an obstacle's center to its tile footprint; even tile counts are offset by half a tile.
+vec2 AISystem::obstacle_center_for(ivec2 anchor, vec2 size) const
 {
-	int tw = std::max(1, (int)std::round(ROCK_BB_WIDTH / ground_tile_size));
-	int th = std::max(1, (int)std::round(ROCK_BB_HEIGHT / ground_tile_size));
+	int tw = std::max(1, (int)std::round(size.x / ground_tile_size));
+	int th = std::max(1, (int)std::round(size.y / ground_tile_size));
 	vec2 c = tile_center(anchor);
 	if (tw % 2 == 0)
 		c.x -= ground_tile_size * 0.5f;
@@ -1117,9 +1120,8 @@ vec2 AISystem::rock_center_for(ivec2 anchor) const
 	return c;
 }
 
-// True if a rock can be placed here: every tile it covers is walkable and in bounds, and it
-// doesn't overlap (or sit too close to) the player, an eater, a creator or a plant.
-bool AISystem::rock_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const
+// True if an obstacle can be placed here without covering blocked tiles or overlapping entities.
+bool AISystem::obstacle_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const
 {
 	for (int ty = lo.y; ty <= hi.y; ty++)
 		for (int tx = lo.x; tx <= hi.x; tx++)
@@ -1163,12 +1165,41 @@ bool AISystem::rock_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const
 	return true;
 }
 
-// Tries to spawn a rock within DIG_REACH_TILES of the creature, testing spots in random order.
-// Does nothing if MAX_ROCKS is reached or no spot is free. Returns true if a rock was created.
-bool AISystem::try_dig_rock(vec2 creature_pos)
+// Tries to spawn a weighted-random obstacle within DIG_REACH_TILES of the creature.
+// Does nothing if MAX_OBSTACLES is reached or no spot is free. Returns true if an obstacle was created.
+bool AISystem::try_dig(vec2 creature_pos)
 {
-	if (!renderer || registry.rocks.size() >= MAX_ROCKS)
+	if (!renderer || registry.obstacles.size() >= MAX_OBSTACLES)
 		return false;
+
+	const float total_weight = ROCK_WEIGHT + MUSHROOM_WEIGHT + BRANCH_WEIGHT;
+	if (total_weight <= 0.f)
+		return false;
+
+	const float roll = rand_range(0.f, total_weight);
+	vec2 size;
+	enum class ObstacleKind
+	{
+		ROCK,
+		MUSHROOM,
+		BRANCH
+	};
+	ObstacleKind kind;
+	if (roll < ROCK_WEIGHT)
+	{
+		kind = ObstacleKind::ROCK;
+		size = {ROCK_BB_WIDTH, ROCK_BB_HEIGHT};
+	}
+	else if (roll < ROCK_WEIGHT + MUSHROOM_WEIGHT)
+	{
+		kind = ObstacleKind::MUSHROOM;
+		size = {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT};
+	}
+	else
+	{
+		kind = ObstacleKind::BRANCH;
+		size = {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT};
+	}
 
 	ivec2 here = world_to_tile(creature_pos);
 	std::vector<ivec2> candidates;
@@ -1178,21 +1209,31 @@ bool AISystem::try_dig_rock(vec2 creature_pos)
 				candidates.push_back(here + ivec2(dx, dy));
 	std::shuffle(candidates.begin(), candidates.end(), rng);
 
-	const vec2 size = {ROCK_BB_WIDTH, ROCK_BB_HEIGHT};
 	for (ivec2 anchor : candidates)
 	{
-		vec2 center = rock_center_for(anchor);
+		vec2 center = obstacle_center_for(anchor, size);
 		ivec2 lo, hi;
 		box_tiles(center, size, lo, hi);
-		if (!rock_spot_free(center, size, lo, hi))
+		if (!obstacle_spot_free(center, size, lo, hi))
 			continue;
 
-		createRock(renderer, center);
-		rebuild_nav(); // so a second creature this frame sees the new rock
+		switch (kind)
+		{
+		case ObstacleKind::ROCK:
+			createRock(renderer, center);
+			break;
+		case ObstacleKind::MUSHROOM:
+			createMushroom(renderer, center);
+			break;
+		case ObstacleKind::BRANCH:
+			createBranch(renderer, center);
+			break;
+		}
+		rebuild_nav(); // so a second creature this frame sees the new obstacle
 		nav_signature_ = compute_nav_signature();
-		// printf("[creator] dug a rock at tile (%d,%d)\n", anchor.x, anchor.y);
+		// printf("[creator] dug an obstacle at tile (%d,%d)\n", anchor.x, anchor.y);
 		return true;
 	}
-	// printf("[creator] dig found no valid spot\n");
+	// printf("[creator] dig found no valid spot for the selected obstacle\n");
 	return false;
 }

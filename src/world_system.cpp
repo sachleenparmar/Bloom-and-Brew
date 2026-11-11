@@ -910,13 +910,23 @@ void WorldSystem::setup_game_world()
 	}
 
 	/* Initiate map with random tree positions*/
-	int tree_num = 8;
-	for (int i = 0; i < mushroom_num; i++)
+	int tree_num = 5;
+	for (int i = 0; i < tree_num; i++)
 	{
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 		createTree(renderer, pos);
+	}
+
+	/* Initiate map with random branch positions*/
+	int branch_num = 8;
+	for (int i = 0; i < branch_num; i++)
+	{
+		int row = 1 + rand() % (garden_rows - 2);
+		int column = 1 + rand() % (garden_columns - 2);
+		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+		createBranch(renderer, pos);
 	}
 
     /* AI */

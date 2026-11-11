@@ -33,6 +33,7 @@ public:
 	ComponentContainer<Rock> rocks;
 	ComponentContainer<Mushroom> mushrooms;
 	ComponentContainer<Tree> trees;
+	ComponentContainer<Branch> branches;
 	ComponentContainer<Breakable> breakables;
 	ComponentContainer<Collider> colliders;
 	ComponentContainer<Solid> solids;
@@ -86,6 +87,7 @@ public:
 		registry_list.push_back(&rocks);
 		registry_list.push_back(&mushrooms);
 		registry_list.push_back(&trees);
+		registry_list.push_back(&branches);
 		registry_list.push_back(&breakables);
 		registry_list.push_back(&colliders);
 		registry_list.push_back(&solids);

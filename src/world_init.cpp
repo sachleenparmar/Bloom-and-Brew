@@ -162,12 +162,24 @@ Entity createMushroom(RenderSystem *renderer, vec2 pos)
 
 Entity createTree(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos, {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos, {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
 	registry.trees.emplace(e);
 	registry.colliders.insert(e, {{TREE_BB_WIDTH, TREE_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
 	registry.obstacles.emplace(e);
+	registry.obstacles.get(e).can_pickup = true;
 
+	return e;
+}
+
+Entity createBranch(RenderSystem *renderer, vec2 pos)
+{
+	Entity e = createSprite(renderer, pos, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
+	registry.branches.emplace(e);
+	registry.colliders.insert(e, {{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}});
+	registry.solids.emplace(e);
+	registry.breakables.emplace(e);
+	registry.obstacles.emplace(e);
 	registry.obstacles.get(e).can_pickup = true;
 
 	return e;
@@ -408,7 +420,7 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
 {
 	// Placeholder art
-	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM_ENEMY, RENDER_LAYER::WORLD);
 	registry.obstacleCreators.emplace(e);
 	registry.paths.emplace(e);
 	registry.feedables.emplace(e);
