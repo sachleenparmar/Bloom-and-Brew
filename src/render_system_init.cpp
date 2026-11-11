@@ -58,7 +58,8 @@ bool RenderSystem::init(GLFWwindow *window_arg)
 	initializeGlTextures();
 	initializeGlEffects();
 	initializeGlGeometryBuffers();
-	fontInit(fonts_path("Kenney_Pixel.ttf"), 48);//font chosen
+	fontInit();//font chosen
+	uiInit();
 
 	return true;
 }
@@ -120,6 +121,38 @@ void RenderSystem::bindVBOandIBO(GEOMETRY_BUFFER_ID gid, std::vector<T> vertices
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER,
 				 sizeof(indices[0]) * indices.size(), indices.data(), GL_STATIC_DRAW);
 	gl_has_errors();
+}
+
+void RenderSystem::uiInit()
+{
+	bool shader_load = loadEffectFromFile(shader_path("ui.vs.glsl"), shader_path("ui.fs.glsl"), m_ui_shaderProgram);
+	assert(shader_load);
+
+	float panel_vertices[] = {
+		0.f, 0.f,
+		1.f, 0.f,
+		0.f, 1.f,
+
+		1.f, 0.f,
+		1.f, 1.f,
+		0.f, 1.f,
+	};
+
+	glGenVertexArrays(1, &m_ui_vao);
+	glGenBuffers(1, &m_ui_vbo);
+	
+	glBindVertexArray(m_ui_vao);
+	glBindBuffer(GL_ARRAY_BUFFER, m_ui_vbo);
+
+	glBufferData(GL_ARRAY_BUFFER, sizeof(panel_vertices), panel_vertices, GL_STATIC_DRAW);
+
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), 0);
+
+	glUseProgram(m_ui_shaderProgram);
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(default_vao);
 }
 
 void RenderSystem::initializeGlMeshes()
@@ -262,10 +295,19 @@ RenderSystem::~RenderSystem()
 	}
 
 	//fonts 
-	for (auto& kv : m_ftCharacters) glDeleteTextures(1, &kv.second.TextureID);
+	for (auto& font_entry : m_fonts){
+		for (auto& glyph_entry : font_entry.second.characters){
+			glDeleteTextures(1, &glyph_entry.second.TextureID);
+		}
+	}
 	glDeleteProgram(m_font_shaderProgram);
 	glDeleteBuffers(1, &m_font_VBO);
 	glDeleteVertexArrays(1, &m_font_VAO);
+
+	// ui
+	glDeleteProgram(m_ui_shaderProgram);
+	glDeleteBuffers(1, &m_ui_vbo);
+	glDeleteVertexArrays(1, &m_ui_vao);
 
 	// delete allocated resources
 	glDeleteFramebuffers(1, &frame_buffer);
@@ -405,7 +447,27 @@ bool loadEffectFromFile(
 	return true;
 }
 
-bool RenderSystem::fontInit(const std::string& font_filename, unsigned int font_default_size)//FROM CLASS SIMPLEGL 3
+bool RenderSystem::fontInit()//FROM CLASS SIMPLEGL 3
+{
+	if (!initFontRendering())
+		return false;
+
+	if (!loadFont(FontId::PixelifyRegular, fonts_path("PixelifySans-Regular.ttf"), 48)){
+		return false;
+	}
+
+	if (!loadFont(FontId::PixelifyBold, fonts_path("PixelifySans-Bold.ttf"), 48)){
+		return false;
+	}
+
+	if (!loadFont(FontId::PressStart2PRegular, fonts_path("PressStart2P-Regular.ttf"), 48)){
+		return false;
+	}
+
+	return true;
+}
+
+bool RenderSystem::initFontRendering()
 {
 	// uses existing helper instead of the class stuff sorta
 	bool ok = loadEffectFromFile(shader_path("font.vs.glsl"), shader_path("font.fs.glsl"), m_font_shaderProgram);
@@ -423,6 +485,24 @@ bool RenderSystem::fontInit(const std::string& font_filename, unsigned int font_
 	glGenVertexArrays(1, &m_font_VAO);
 	glGenBuffers(1, &m_font_VBO);
 
+	// bind buffers
+	glBindVertexArray(m_font_VAO);
+	glBindBuffer(GL_ARRAY_BUFFER, m_font_VBO);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 6 * 4, NULL, GL_DYNAMIC_DRAW);
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float), 0);
+
+	// release buffers
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(default_vao);
+
+    return true;
+}
+
+bool RenderSystem::loadFont(FontId id, const std::string &filename, unsigned int pixel_size)
+{
+	if (pixel_size == 0 || m_fonts.find(id) != m_fonts.end()) return false;
+
 	// init FreeType fonts
 	FT_Library ft;
 	if (FT_Init_FreeType(&ft))
@@ -432,20 +512,31 @@ bool RenderSystem::fontInit(const std::string& font_filename, unsigned int font_
 	}
 
 	FT_Face face;
-	if (FT_New_Face(ft, font_filename.c_str(), 0, &face))
+	if (FT_New_Face(ft, filename.c_str(), 0, &face))
 	{
-		std::cerr << "ERROR::FREETYPE: Failed to load font: " << font_filename << std::endl;
+		std::cerr << "ERROR::FREETYPE: Failed to load font: " << filename << std::endl;
+		FT_Done_FreeType(ft);
 		return false;
 	}
 
 	// extract a default size
-	FT_Set_Pixel_Sizes(face, 0, font_default_size);
+	if (FT_Set_Pixel_Sizes(face, 0, pixel_size))
+    {
+        FT_Done_Face(face);
+        FT_Done_FreeType(ft);
+        return false;
+    }
+
+	FontData font;
+
+    GLint previous_alignment;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &previous_alignment);
 
 	// disable byte-alignment restriction in OpenGL
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
 	// load each of the chars - note only first 128 ASCII chars
-	for (unsigned char c = (unsigned char)0; c < (unsigned char)128; c++)
+	for (unsigned int c = 0; c < 128; c++)
 	{
 		// load character glyph 
 		if (FT_Load_Char(face, c, FT_LOAD_RENDER))
@@ -480,31 +571,35 @@ bool RenderSystem::fontInit(const std::string& font_filename, unsigned int font_
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
 		// now store character for later use
-		Character character = {
-			texture,
-			glm::ivec2(face->glyph->bitmap.width, face->glyph->bitmap.rows),
-			glm::ivec2(face->glyph->bitmap_left, face->glyph->bitmap_top),
-			static_cast<unsigned int>(face->glyph->advance.x),
-			(char)c
-		};
-		m_ftCharacters.insert(std::pair<char, Character>(c, character));
+		const char code = static_cast<char>(c);
+
+        font.characters.emplace(c, Character{
+            texture,
+            glm::ivec2(face->glyph->bitmap.width, face->glyph->bitmap.rows),
+            glm::ivec2(face->glyph->bitmap_left, face->glyph->bitmap_top),
+            static_cast<unsigned int>(face->glyph->advance.x),
+            code
+        });
+
+		// Character character = {
+		// 	texture,
+		// 	glm::ivec2(face->glyph->bitmap.width, face->glyph->bitmap.rows),
+		// 	glm::ivec2(face->glyph->bitmap_left, face->glyph->bitmap_top),
+		// 	static_cast<unsigned int>(face->glyph->advance.x),
+		// 	(char)c
+		// };
+		// m_ftCharacters.insert(std::pair<char, Character>(c, character));
 	}
+
 	glBindTexture(GL_TEXTURE_2D, 0);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, previous_alignment);
 
 	// clean up
 	FT_Done_Face(face);
 	FT_Done_FreeType(ft);
 
-	// bind buffers
-	glBindVertexArray(m_font_VAO);
-	glBindBuffer(GL_ARRAY_BUFFER, m_font_VBO);
-	glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 6 * 4, NULL, GL_DYNAMIC_DRAW);
-	glEnableVertexAttribArray(0);
-	glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float), 0);
+    if (font.characters.empty()) return false;
 
-	// release buffers
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
-	glBindVertexArray(default_vao);
-
-	return true;
+    m_fonts.emplace(id, std::move(font));
+    return true;
 }
