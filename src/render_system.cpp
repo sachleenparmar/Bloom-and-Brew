@@ -289,34 +289,6 @@ void RenderSystem::drawToScreen()
 				  // no offset from the bound index buffer
 }
 
-void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)
-{
-	glDisable(GL_DEPTH_TEST);
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-	glUseProgram(m_ui_shaderProgram);
-
-	glm::mat4 projection = glm::ortho(0.f, static_cast<float>(window_width_px), static_cast<float>(window_height_px), 0.f);
-
-	GLint projection_loc = glGetUniformLocation(m_ui_shaderProgram, "projection");
-	GLint position_loc = glGetUniformLocation(m_ui_shaderProgram, "position");
-	GLint size_loc = glGetUniformLocation(m_ui_shaderProgram, "size");
-	GLint color_loc = glGetUniformLocation(m_ui_shaderProgram, "fcolor");
-
-	glUniformMatrix4fv(
-		projection_loc, 1, GL_FALSE, glm::value_ptr(projection)
-	);
-
-	glUniform2f(position_loc, position.x, position.y);
-	glUniform2f(size_loc, size.x, size.y);
-	glUniform4f(color_loc, color.r, color.g, color.b, color.a);
-
-	glBindVertexArray(m_ui_vao);
-	glDrawArrays(GL_TRIANGLES, 0, 6);
-	glBindVertexArray(default_vao);
-}
-
 // Render our game world
 // http://www.opengl-tutorial.org/intermediate-tutorials/tutorial-14-render-to-texture/
 void RenderSystem::draw()
@@ -417,13 +389,9 @@ void RenderSystem::draw()
 
 
 	/* UI Screen */
-	drawUIRect(
-        glm::vec2(100.f, 50.f),				// Position
-        glm::vec2(300.f, 120.f),			// Size
-        glm::vec4(0.2f, 0.3f, 0.4f, 1.f)	// Color
-    );
+    drawUI();
 
-	glfwSwapBuffers(window);
+    glfwSwapBuffers(window);
 	gl_has_errors();
 }
 
@@ -536,4 +504,79 @@ void RenderSystem::renderText(const std::string &text, float x, float y, float s
 	}
 	glBindVertexArray(default_vao);
 	glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+/* UI Drawing */
+void RenderSystem::drawUI()
+{
+	glDisable(GL_DEPTH_TEST);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    drawUIRect(
+        glm::vec2(100.f, 50.f),          // Position
+        glm::vec2(300.f, 120.f),         // Size
+        glm::vec4(0.2f, 0.3f, 0.4f, 1.f) // Color
+    );
+
+	drawUIImage(
+		glm::vec2(20.f, 20.f),
+		glm::vec2(1128.f / 2.5f, 708.f / 2.5f),
+		TEXTURE_ASSET_ID::TUTORIAL_MOVE
+	);
+}
+
+void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)
+{
+	glUseProgram(m_ui_shaderProgram);
+
+	glm::mat4 projection = glm::ortho(0.f, static_cast<float>(window_width_px), static_cast<float>(window_height_px), 0.f);
+
+	GLint projection_loc = glGetUniformLocation(m_ui_shaderProgram, "projection");
+	GLint position_loc = glGetUniformLocation(m_ui_shaderProgram, "position");
+	GLint size_loc = glGetUniformLocation(m_ui_shaderProgram, "size");
+	GLint color_loc = glGetUniformLocation(m_ui_shaderProgram, "fcolor");
+	GLint use_texture_loc = glGetUniformLocation(m_ui_shaderProgram, "use_texture");
+
+	glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
+	glUniform2f(position_loc, position.x, position.y);
+	glUniform2f(size_loc, size.x, size.y);
+	glUniform4f(color_loc, color.r, color.g, color.b, color.a);
+	glUniform1i(use_texture_loc, 0);
+
+	glBindVertexArray(m_ui_vao);
+	glDrawArrays(GL_TRIANGLES, 0, 6);
+	glBindVertexArray(default_vao);
+}
+
+void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture)
+{
+	glUseProgram(m_ui_shaderProgram);
+
+    glm::mat4 projection = glm::ortho(0.f, static_cast<float>(window_width_px), static_cast<float>(window_height_px), 0.f);
+
+    GLint projection_loc = glGetUniformLocation(m_ui_shaderProgram, "projection");
+    GLint position_loc = glGetUniformLocation(m_ui_shaderProgram, "position");
+    GLint size_loc = glGetUniformLocation(m_ui_shaderProgram, "size");
+    GLint color_loc = glGetUniformLocation(m_ui_shaderProgram, "fcolor");
+    GLint use_texture_loc = glGetUniformLocation(m_ui_shaderProgram, "use_texture");
+    GLint texture_loc = glGetUniformLocation(m_ui_shaderProgram, "ui_texture");
+
+    glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
+    glUniform2f(position_loc, position.x, position.y);
+    glUniform2f(size_loc, size.x, size.y);
+
+    glUniform4f(color_loc, 1.f, 1.f, 1.f, 1.f);
+    glUniform1i(use_texture_loc, 1);
+
+	// Texture
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture_gl_handles[static_cast<size_t>(texture)]);
+    glUniform1i(texture_loc, 0);
+
+    glBindVertexArray(m_ui_vao);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    glBindVertexArray(default_vao);
+    glBindTexture(GL_TEXTURE_2D, 0);
 }

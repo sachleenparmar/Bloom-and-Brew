@@ -151,9 +151,9 @@ public:
 	~RenderSystem();
 
 	// Draw all entities
-	void draw();
+    void draw();
 
-	mat3 createProjectionMatrix();
+    mat3 createProjectionMatrix();
 
 	vec2 screenToWorld(vec2 screen_position) const;
 	vec2 screenToWorldFlat(vec2 screen_position) const; //no perspective for menus
@@ -198,7 +198,9 @@ private:
 	GLuint m_ui_shaderProgram = 0;
 	GLuint m_ui_vao = 0;
 	GLuint m_ui_vbo = 0;
+	void drawUI();
 	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
+	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture);
 };
 
 bool loadEffectFromFile(
