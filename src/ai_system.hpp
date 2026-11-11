@@ -92,8 +92,8 @@ private:
 	void update_creator(Entity e, float dt_ms);
 	void enter_idle(Motion &motion, ObstacleCreator &creator);
 	bool start_wandering(const Motion &motion, Path &path);	// false if boxed in
-	bool try_dig_rock(vec2 creature_pos);                   // true if a rock was spawned
+	bool try_dig(vec2 creature_pos);                   // true if an obstacle was spawned
 	void box_tiles(vec2 center, vec2 size, ivec2 &lo, ivec2 &hi) const;
-	vec2 rock_center_for(ivec2 anchor) const; // world center whose footprint is exactly the rock's tile size
-	bool rock_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const;
+	vec2 obstacle_center_for(ivec2 anchor, vec2 size) const;
+	bool obstacle_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const;
 };

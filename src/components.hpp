@@ -89,7 +89,24 @@ struct Path
 	size_t index = 0;
 };
 
+struct Obstacle
+{
+	bool can_pickup = false;
+};
+
 struct Rock
+{
+};
+
+struct Mushroom
+{
+};
+
+struct Branch
+{
+};
+
+struct Tree
 {
 };
 
@@ -103,6 +120,21 @@ struct Seed
 	bool collecting = false;
 	int amount = 1;
 	Entity source_flower{0};
+};
+
+enum class MaterialType
+{
+	STONE,
+	MUSHROOM,
+	WOOD
+};
+
+struct Material
+{
+	MaterialType type = MaterialType::STONE;
+	float pickup_delay_ms = 500.f;
+	bool collecting = false;
+	int amount = 1;
 };
 
 struct RainDrop
@@ -275,7 +307,16 @@ enum class ItemType
 	POTION_3,
 	POTION_4,
 	POTION_5,
-	POTION_6
+	POTION_6,
+	TORCH_FIRE,
+	TORCH_ICE,
+	TORCH_WATER,
+	TORCH_LIGHTNING
+};
+
+struct Torch
+{
+	Element element = Element::NEUTRAL;
 };
 
 struct RadialSlot
@@ -304,6 +345,7 @@ enum class RENDER_LAYER
 	GROUND,
 	WORLD,
 	PLAYER,
+	LIGHT,
 	OVERLAY, // For later added objects
 
 	FLAT_START, //EVERYTHING BELOW THIS RENDERED WITHOUT PERSPECTIVE
@@ -332,7 +374,10 @@ enum class TEXTURE_ASSET_ID
 	POTION_GREEN = POTION_WHITE + 1,
 	POTION_BLACK = POTION_GREEN + 1,
 	ROCK = POTION_BLACK + 1,
-	SEED_BAG_BLUE = ROCK + 1,
+	MUSHROOM = ROCK + 1,
+	TREE = MUSHROOM + 1,
+	BRANCH = TREE + 1,
+	SEED_BAG_BLUE = BRANCH + 1,
 	FLOWER_BLUE_SPROUTS = SEED_BAG_BLUE + 1,
 	SEED_BAG_RED = FLOWER_BLUE_SPROUTS + 1,
 	SEED_BAG_YELLOW = SEED_BAG_RED + 1,
@@ -384,8 +429,9 @@ enum class TEXTURE_ASSET_ID
 	UI_BTN_RED,
 	UI_BTN_WOOD,
 
-	MUSHROOM = UI_BTN_WOOD + 1,
-	TEXTURE_COUNT = MUSHROOM + 1,
+	MUSHROOM_ENEMY = UI_BTN_WOOD + 1,
+	TORCH = MUSHROOM_ENEMY + 1,
+	TEXTURE_COUNT = TORCH + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -400,7 +446,8 @@ enum class EFFECT_ASSET_ID
 	// WATER = SOIL + 1,
 	GRASS = TEXTURED + 1,
 	WATER = GRASS + 1,
-	EFFECT_COUNT = WATER + 1
+	TORCH = WATER + 1,
+	EFFECT_COUNT = TORCH + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
 

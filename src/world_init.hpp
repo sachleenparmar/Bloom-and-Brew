@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common.hpp"
+#include "components.hpp"
 #include "tiny_ecs.hpp"
 #include "render_system.hpp"
 
@@ -19,10 +20,16 @@ const float POTION_BB_WIDTH = 64.f;
 const float POTION_BB_HEIGHT = 64.f;
 const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
 const float ROCK_BB_HEIGHT = 2.f * ground_tile_size;
-const float PLANT_EATER_BB_HEIGHT = 48.0f;
-const float PLANT_EATER_BB_WIDTH = 48.0f;
-const float OBSTACLE_CREATOR_BB_WIDTH = 72.0f;
-const float OBSTACLE_CREATOR_BB_HEIGHT = 72.0f;
+const float MUSHROOM_BB_WIDTH = 1.5f * ground_tile_size;
+const float MUSHROOM_BB_HEIGHT = 1.5f * ground_tile_size;
+const float TREE_BB_WIDTH = 2.5f * ground_tile_size;
+const float TREE_BB_HEIGHT = 2.5f * ground_tile_size;
+const float BRANCH_BB_WIDTH = 2.f * ground_tile_size;
+const float BRANCH_BB_HEIGHT = 1.f * ground_tile_size;
+const float PLANT_EATER_BB_HEIGHT = 1.f * ground_tile_size;
+const float PLANT_EATER_BB_WIDTH = 1.f * ground_tile_size;
+const float OBSTACLE_CREATOR_BB_WIDTH = 1.5f * ground_tile_size;
+const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 const int NUM_RECIPES = 4;      // for now
 const int SEEDS_PER_POTION = 3; // for now, playtest this
 const float SESSION_LENGTH_MS = 2.f * 60.f * 1000.f; // two minutes
@@ -36,6 +43,15 @@ Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, 
 // the rocks
 Entity createRock(RenderSystem *renderer, vec2 pos);
 
+// the mushroom obstacles
+Entity createMushroom(RenderSystem *renderer, vec2 pos);
+
+// the trees
+Entity createTree(RenderSystem *renderer, vec2 pos);
+
+// the branches
+Entity createBranch(RenderSystem *renderer, vec2 pos);
+
 // the crafting table
 Entity createCraftingTable(RenderSystem *renderer, vec2 pos);
 
@@ -45,6 +61,9 @@ Entity createResultsMenu(vec2 center);
 
 // the seed bag
 Entity createSeed(RenderSystem *renderer, vec2 pos);
+
+// the materials
+Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type);
 
 Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture, RENDER_LAYER layer);
 

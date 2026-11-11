@@ -1,7 +1,13 @@
 #include "tiny_ecs_registry.hpp"
 #include "potion_system.hpp"
+#include "world_init.hpp"
 #include <cmath>
 #include <iostream>
+
+void PotionSystem::init(RenderSystem *renderer_arg)
+{
+	this->renderer = renderer_arg;
+}
 
 bool PotionSystem::step(float elapsed_ms_since_last_update)
 {
@@ -57,7 +63,16 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                     {
                         std::vector<Entity> obstacles_to_destroy = find_breakable_targets(targets);
                         for (Entity obstacle : obstacles_to_destroy)
+                        {
+                            const vec2 position = registry.motions.get(obstacle).position;
+                            if (registry.rocks.has(obstacle))
+                                createMaterial(renderer, position, MaterialType::STONE);
+                            else if (registry.mushrooms.has(obstacle))
+                                createMaterial(renderer, position, MaterialType::MUSHROOM);
+                            else if (registry.branches.has(obstacle))
+                                createMaterial(renderer, position, MaterialType::WOOD);
                             registry.remove_all_components_of(obstacle);
+                        }
                         nav_changed |= !obstacles_to_destroy.empty();
                     }
                     else

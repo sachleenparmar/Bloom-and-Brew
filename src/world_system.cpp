@@ -20,7 +20,7 @@ const vec2 RING_ICON_SIZE = {36.f, 42.f};
 const int MAX_PIPS = 10;
 const int POTION_PREVIEW_DOT_COUNT = 15;
 const int MAX_THROW_RANGE_TILES = 3;
-const int MAX_ROCK_PLACEMENT_RANGE_TILES = 3;
+const int MAX_OBSTACLE_PLACEMENT_RANGE_TILES = 3;
 const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
@@ -55,8 +55,77 @@ static ItemDef get_item_def(ItemType type)
 		return {"Potion 5", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_6:
 		return {"Potion 6", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
+	case ItemType::TORCH_FIRE:
+		return {"Fire Torch", TEXTURE_ASSET_ID::TORCH, {1.f, 0.f, 0.f}};
+	case ItemType::TORCH_ICE:
+		return {"Ice Torch", TEXTURE_ASSET_ID::TORCH, {0.6f, 0.9f, 1.f}};
+	case ItemType::TORCH_WATER:
+		return {"Water Torch", TEXTURE_ASSET_ID::TORCH, {0.2f, 0.4f, 1.f}};
+	case ItemType::TORCH_LIGHTNING:
+		return {"Lightning Torch", TEXTURE_ASSET_ID::TORCH, {1.f, 0.9f, 0.2f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
+}
+
+static bool is_torch_item(ItemType type)
+{
+	return type >= ItemType::TORCH_FIRE && type <= ItemType::TORCH_LIGHTNING;
+}
+
+static Element get_torch_element(ItemType type)
+{
+	switch (type)
+	{
+	case ItemType::TORCH_FIRE:
+		return Element::FIRE;
+	case ItemType::TORCH_ICE:
+		return Element::ICE;
+	case ItemType::TORCH_WATER:
+		return Element::WATER;
+	case ItemType::TORCH_LIGHTNING:
+		return Element::LIGHTNING;
+	default:
+		return Element::NEUTRAL;
+	}
+}
+
+static vec3 get_element_color(Element element)
+{
+	switch (element)
+	{
+	case Element::FIRE:
+		return {1.f, 0.f, 0.f};
+	case Element::ICE:
+		return {0.6f, 0.9f, 1.f};
+	case Element::WATER:
+		return {0.2f, 0.4f, 1.f};
+	case Element::LIGHTNING:
+		return {1.f, 0.9f, 0.2f};
+	default:
+		return {1.f, 1.f, 1.f};
+	}
+}
+
+static bool is_potion_item(ItemType type)
+{
+	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
+}
+
+static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 position, Element element, bool follows_player)
+{
+	const vec3 color = get_element_color(element);
+	const RENDER_LAYER visual_layer = follows_player ? RENDER_LAYER::OVERLAY : RENDER_LAYER::WORLD;
+	Entity torch = createSprite(renderer, position + (follows_player ? vec2(20.f, -8.f) : vec2(0.f)),
+								{24.f, 34.f}, TEXTURE_ASSET_ID::TORCH, visual_layer);
+	registry.colors.insert(torch, color);
+
+	Entity glow = createSprite(renderer, position, {420.f, 420.f},
+							   TEXTURE_ASSET_ID::TORCH, RENDER_LAYER::LIGHT);
+	registry.renderRequests.get(glow).used_effect = EFFECT_ASSET_ID::TORCH;
+
+	registry.torches.emplace(torch, Torch{element});
+	registry.torches.emplace(glow, Torch{element});
+	return {torch, glow};
 }
 
 // a small white square that follows the player (ring outline and counter pips)
@@ -386,7 +455,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
+	update_torches();
 	collectSeed(elapsed_ms_since_last_update);
+	collectMaterial(elapsed_ms_since_last_update);
+	renderer->material_counts = material_counts;
 
 	update_rain();
 
@@ -422,7 +494,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	/* Put Down Previews Update */
 	bool show_preview = is_holding_object && is_in_garden &&
-		(registry.rocks.has(held_object) ||
+		(registry.obstacles.has(held_object) ||
 		(registry.seeds.has(held_object) && holding_usable(true)));
 
 	// If mouse is on the feedable creature, disable planting preview
@@ -438,9 +510,13 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	{
 		bool can_place = false;
 		vec2 position = mouse_aiming_pos;
-		if (registry.rocks.has(held_object)){
-			calculatePlacementPosition(position, MAX_ROCK_PLACEMENT_RANGE_TILES);
-			can_place = canPlaceRock(position);
+
+		if (registry.obstacles.has(held_object)){
+			calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+			can_place = canPlaceObstacle(
+				position,
+				registry.colliders.get(held_object).size,
+				held_object);
 		}
 		
 		if (registry.seeds.has(held_object)){
@@ -502,7 +578,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	/* Aim Automatically while a usable potion is selected */
 	Potion &potion = registry.potions.get(throwing_potion);
 
-	if (!is_holding_object && !ring.open && holding_usable(false) && !potion.is_flying)
+	if (!is_holding_object && !ring.open &&
+		ring.held != NO_ITEM_EQUIPPED && is_potion_item(ring.slots[ring.held].type) &&
+		holding_usable(false) && !potion.is_flying)
 	{
 		holdObject(throwing_potion);
 	}
@@ -931,24 +1009,6 @@ void WorldSystem::setup_game_world()
     // createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
     createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
 
-    /* AI */
-    createPlantEater(renderer, {10.f, 10.f});
-	createPlantEater(renderer, {9.f, 10.f});
-	createPlantEater(renderer, {8.f, 10.f});
-	createPlantEater(renderer, {7.f, 10.f});
-	createPlantEater(renderer, {6.f, 10.f});
-	createPlantEater(renderer, {5.f, 10.f});
-	createPlantEater(renderer, {4.f, 10.f});
-    createObstacleCreator(renderer, {1000.f, 900.f});
-	createObstacleCreator(renderer, {100.f, 500.f});
-	createObstacleCreator(renderer, {400.f, 100.f});
-	createObstacleCreator(renderer, {2000.f, 100.f});
-	createObstacleCreator(renderer, {700.f, 2000.f});
-	createObstacleCreator(renderer, {800.f, 1500.f});
-	createObstacleCreator(renderer, {1500.f, 850.f});
-	createObstacleCreator(renderer, {1500.f, 1500.f});
-	createObstacleCreator(renderer, {2000.f, 1800.f});
-
 	/* Initaite map with random rock position */
 	int rock_num = 16;
 	int seed_num = 12;
@@ -960,7 +1020,7 @@ void WorldSystem::setup_game_world()
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-		if (!canPlaceRock(pos)) {
+		if (!canPlaceObstacle(pos, vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT))) {
 			continue;
 		}
 
@@ -983,6 +1043,56 @@ void WorldSystem::setup_game_world()
 		createRock(renderer, pos);
 		i++;
 	}
+
+	/* Initiate map with random mushroom positions*/
+	int mushroom_num = 8;
+	for (int i = 0; i < mushroom_num; i++)
+	{
+		int row = 1 + rand() % (garden_rows - 2);
+		int column = 1 + rand() % (garden_columns - 2);
+		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+		createMushroom(renderer, pos);
+	}
+
+	/* Initiate map with random tree positions*/
+	int tree_num = 5;
+	for (int i = 0; i < tree_num; i++)
+	{
+		int row = 1 + rand() % (garden_rows - 2);
+		int column = 1 + rand() % (garden_columns - 2);
+		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+		createTree(renderer, pos);
+	}
+
+	/* Initiate map with random branch positions*/
+	int branch_num = 8;
+	for (int i = 0; i < branch_num; i++)
+	{
+		int row = 1 + rand() % (garden_rows - 2);
+		int column = 1 + rand() % (garden_columns - 2);
+		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+		createBranch(renderer, pos);
+	}
+
+    /* AI */
+    createPlantEater(renderer, {10.f, 10.f});
+	createPlantEater(renderer, {9.f, 10.f});
+	createPlantEater(renderer, {8.f, 10.f});
+	createPlantEater(renderer, {7.f, 10.f});
+	createPlantEater(renderer, {6.f, 10.f});
+	createPlantEater(renderer, {5.f, 10.f});
+	createPlantEater(renderer, {4.f, 10.f});
+    createObstacleCreator(renderer, {1000.f, 900.f});
+	createObstacleCreator(renderer, {100.f, 500.f});
+	createObstacleCreator(renderer, {400.f, 100.f});
+	createObstacleCreator(renderer, {2000.f, 100.f});
+	createObstacleCreator(renderer, {700.f, 2000.f});
+	createObstacleCreator(renderer, {800.f, 1500.f});
+	createObstacleCreator(renderer, {1500.f, 850.f});
+	createObstacleCreator(renderer, {1500.f, 1500.f});
+	createObstacleCreator(renderer, {2000.f, 1800.f});
+
+	
 }
 
 void WorldSystem::setup_tutorial_world()
@@ -1162,6 +1272,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		for(InventorySlot& slot: ring.slots) {
 			slot.count = 10;
 		}
+		material_counts.fill(10);
 		time_left_ms = 60.f * 60.f * 1000.f;
 	}
 
@@ -1538,6 +1649,12 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
+	if (held_torch.has_value() && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+	{
+		place_held_torch(mouse_aiming_pos);
+		return;
+	}
+
 	if (!is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
 		// open the crafting menu if the player is close to a crafting table
@@ -1564,7 +1681,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	// Put down the held rock.
-	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && registry.rocks.has(held_object))
+	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && registry.obstacles.has(held_object))
 	{
 		placeHoldingObject(mouse_aiming_pos);
 		return;
@@ -1771,7 +1888,49 @@ void WorldSystem::collectSeed(float elapsed_ms)
 	}
 }
 
-/*Pick up a rock*/
+void WorldSystem::collectMaterial(float elapsed_ms)
+{
+	Motion& player_motion = registry.motions.get(player);
+	const vec2 player_position = player_motion.position;
+	std::vector<Entity> collected_materials;
+
+	for (Entity material : registry.materials.entities)
+	{
+		Material& cur_material = registry.materials.get(material);
+		if (cur_material.pickup_delay_ms > 0.f)
+		{
+			cur_material.pickup_delay_ms -= elapsed_ms;
+			continue;
+		}
+
+		Motion& material_motion = registry.motions.get(material);
+		const vec2 direction = player_position - material_motion.position;
+		const float distance = glm::length(direction);
+
+		if (!cur_material.collecting)
+		{
+			if (distance > 1.5f * ground_tile_size)
+				continue;
+
+			cur_material.collecting = true;
+		}
+
+		const float movement = 300.f * elapsed_ms / 1000.f;
+		if (distance > movement)
+		{
+			material_motion.position += direction / distance * movement;
+			continue;
+		}
+
+		material_counts[static_cast<size_t>(cur_material.type)] += cur_material.amount;
+		collected_materials.push_back(material);
+	}
+
+	for (Entity material : collected_materials)
+		registry.remove_all_components_of(material);
+}
+
+/*Pick up an obstacle*/
 bool WorldSystem::pickUpObject()
 {
 	if (is_holding_object || !is_in_garden)
@@ -1779,12 +1938,12 @@ bool WorldSystem::pickUpObject()
 		return false;
 	}
 	
-	for (Entity rock : registry.rocks.entities)
+	for (Entity obstacle : registry.obstacles.entities)
 	{
-		if (is_in_garden && is_mouse_over(rock)){
-			if (physics_system->isWithinInteractionRange(player, rock))
+		if (is_in_garden && is_mouse_over(obstacle) && registry.obstacles.get(obstacle).can_pickup){
+			if (physics_system->isWithinInteractionRange(player, obstacle))
 			{
-				holdObject(rock);
+				holdObject(obstacle);
 				is_aiming = false;
 			}
 			return true;
@@ -1832,9 +1991,9 @@ bool WorldSystem::pickUpObject()
 
 bool WorldSystem::findPickupTarget(Entity &out)
 {
-    for (Entity rock : registry.rocks.entities){
-        if (is_mouse_over(rock)){
-            out = rock;
+    for (Entity obstacle : registry.obstacles.entities){
+        if (is_mouse_over(obstacle) && registry.obstacles.get(obstacle).can_pickup){
+            out = obstacle;
             return true;
         }
     }
@@ -1879,11 +2038,14 @@ void WorldSystem::placeHoldingObject(vec2 position)
 		return;
 	}
 
-	if (registry.rocks.has(held_object))
+	if (registry.obstacles.has(held_object))
 	{
-        calculatePlacementPosition(position, MAX_ROCK_PLACEMENT_RANGE_TILES);
+        calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
 		
-        if (!canPlaceRock(position)){
+        if (!canPlaceObstacle(
+                position,
+                registry.colliders.get(held_object).size,
+                held_object)){
 			return;
 		}
 
@@ -1990,15 +2152,18 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
 	return true;
 }
 
-bool WorldSystem::canPlaceRock(glm::vec2 &position)
+bool WorldSystem::canPlaceObstacle(
+	glm::vec2 &position,
+	vec2 obstacle_size,
+	std::optional<Entity> ignored_obstacle)
 {
-	vec2 rock_half_size = vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT) / 2.f;
+	vec2 half_size = obstacle_size / 2.f;
 
 	// Should be within the world
-    if (position.x - rock_half_size.x < world_bounds.min.x ||
-        position.x + rock_half_size.x > world_bounds.max.x ||
-        position.y - rock_half_size.y < world_bounds.min.y ||
-        position.y + rock_half_size.y > world_bounds.max.y){
+    if (position.x - half_size.x < world_bounds.min.x ||
+        position.x + half_size.x > world_bounds.max.x ||
+        position.y - half_size.y < world_bounds.min.y ||
+        position.y + half_size.y > world_bounds.max.y){
         return false;
     }
 
@@ -2006,7 +2171,7 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
     const Motion& player_motion = registry.motions.get(player);
     const vec2 player_half_size = glm::abs(player_motion.scale) / 2.f;
     const vec2 player_distance = glm::abs(player_motion.position - position);
-    const vec2 combined_half_size = rock_half_size + player_half_size;
+    const vec2 combined_half_size = half_size + player_half_size;
 
     if (player_distance.x < combined_half_size.x && player_distance.y < combined_half_size.y){
         return false;
@@ -2052,14 +2217,15 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
             }
         }
     }
-    for (Entity rock : registry.rocks.entities)
+    for (Entity obstacle : registry.obstacles.entities)
     {
-        if (rock == held_object)
+        if (ignored_obstacle && obstacle == *ignored_obstacle)
         {
             continue;
         }
-        vec2 distance = glm::abs(registry.motions.get(rock).position - position);
-        if (distance.x < ROCK_BB_WIDTH && distance.y < ROCK_BB_HEIGHT)
+        vec2 distance = glm::abs(registry.motions.get(obstacle).position - position);
+		vec2 size = registry.colliders.get(obstacle).size;
+        if (distance.x < size.x && distance.y < size.y)
         {
             return false;
         }
@@ -2069,7 +2235,7 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
     {
         Motion &ai_motion = registry.motions.get(ai);
         vec2 distance = glm::abs(ai_motion.position - position);
-        vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
+        vec2 combined_half_size = half_size + glm::abs(ai_motion.scale) / 2.f;
         if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
         {
             return false;
@@ -2080,7 +2246,7 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
     {
         Motion &ai_motion = registry.motions.get(ai);
         vec2 distance = glm::abs(ai_motion.position - position);
-        vec2 combined_half_size = rock_half_size + glm::abs(ai_motion.scale) / 2.f;
+        vec2 combined_half_size = half_size + glm::abs(ai_motion.scale) / 2.f;
         if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
         {
             return false;
@@ -2091,7 +2257,7 @@ bool WorldSystem::canPlaceRock(glm::vec2 &position)
     {
         Motion &table_motion = registry.motions.get(table);
         vec2 distance = glm::abs(table_motion.position - position);
-        vec2 combined_half_size = rock_half_size + glm::abs(table_motion.scale) / 2.f;
+        vec2 combined_half_size = half_size + glm::abs(table_motion.scale) / 2.f;
         if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
         {
             return false;
@@ -2348,6 +2514,10 @@ void WorldSystem::open_ring()
 		ItemDef def = get_item_def(slot.type);
 
 		Entity e = createSprite(renderer, player_pos + offset, RING_ICON_SIZE, def.texture, RENDER_LAYER::OVERLAY);
+		if (is_torch_item(slot.type))
+		{
+			registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
+		}
 		// dim the icon when the player has none left
 		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
 		registry.radialSlots.emplace(e, RadialSlot{i, offset});
@@ -2381,6 +2551,56 @@ void WorldSystem::empty_hands()
 		registry.potions.get(held_object).is_visible = false;
 		is_holding_object = false;
 	}
+
+	if (held_torch_light.has_value())
+		registry.remove_all_components_of(held_torch_light.value());
+	if (held_torch.has_value())
+		registry.remove_all_components_of(held_torch.value());
+	held_torch.reset();
+	held_torch_light.reset();
+}
+
+void WorldSystem::update_torches()
+{
+	if (!held_torch.has_value() || !held_torch_light.has_value() ||
+		!registry.motions.has(player))
+		return;
+
+	const vec2 player_position = registry.motions.get(player).position;
+	registry.motions.get(held_torch.value()).position = player_position + vec2(20.f, -8.f);
+	registry.motions.get(held_torch_light.value()).position = player_position;
+}
+
+void WorldSystem::place_held_torch(vec2 position)
+{
+	if (!held_torch.has_value() || !is_in_garden || !has_valid_throwing_target)
+		return;
+
+	InventorySlot &slot = ring.slots[ring.held];
+	if (slot.count <= 0)
+		return;
+
+	calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+	if (!canPlaceObstacle(position, {24.f, 34.f}))
+		return;
+
+	for (Entity torch_entity : registry.torches.entities)
+	{
+		if (torch_entity != held_torch.value() &&
+			registry.renderRequests.get(torch_entity).used_effect != EFFECT_ASSET_ID::TORCH &&
+			glm::distance(registry.motions.get(torch_entity).position, position) < ground_tile_size)
+			return;
+	}
+
+	const Element element = registry.torches.get(held_torch.value()).element;
+	create_torch(renderer, position, element, false);
+	--slot.count;
+
+	if (slot.count == 0)
+	{
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
+	}
 }
 
 // what happens when you close the ring
@@ -2396,8 +2616,16 @@ void WorldSystem::close_ring()
 
 		empty_hands();
 
+		if (!is_holding_object && is_torch_item(slot.type) && slot.count > 0)
+		{
+			const std::pair<Entity, Entity> torch = create_torch(
+				renderer, registry.motions.get(player).position,
+				get_torch_element(slot.type), true);
+			held_torch = torch.first;
+			held_torch_light = torch.second;
+		}
 		// Equip the selected seed bag if hands are free and have seeds remain.
-		if (!is_holding_object && holding_usable(true))
+		else if (!is_holding_object && holding_usable(true))
 		{
 			ItemDef def = get_item_def(slot.type);
 			Entity seed_bag = createSeed(renderer, registry.motions.get(player).position);
@@ -2407,7 +2635,8 @@ void WorldSystem::close_ring()
 			registry.colors.insert(seed_bag, def.tint);
 			holdObject(seed_bag);
 		}
-		else if (!is_holding_object && holding_usable(false) && !registry.potions.get(throwing_potion).is_flying)
+		else if (!is_holding_object && is_potion_item(slot.type) &&
+				 holding_usable(false) && !registry.potions.get(throwing_potion).is_flying)
 		{
 			holdObject(throwing_potion);
 		}
@@ -2434,6 +2663,8 @@ void WorldSystem::use_held_item()
 		return;
 	}
 	InventorySlot &slot = ring.slots[ring.held];
+	if (is_torch_item(slot.type))
+		return;
 	const char *name = get_item_def(slot.type).name;
 	if (slot.count <= 0)
 	{
@@ -2452,8 +2683,9 @@ bool WorldSystem::holding_usable(bool want_seed)
 		return false;
 	}
 	InventorySlot &slot = ring.slots[ring.held];
-	bool is_seed = slot.type <= ItemType::SEED_4; // seeds come first in the enum
-	return is_seed == want_seed && slot.count > 0;
+	if (want_seed)
+		return slot.type <= ItemType::SEED_4 && slot.count > 0;
+	return is_potion_item(slot.type) && slot.count > 0;
 }
 
 Element WorldSystem::get_potion_element(ItemType type)
@@ -2554,6 +2786,10 @@ void WorldSystem::hide_tutorial_goal()
 void WorldSystem::initialize_inventory()
 {
 	ring = RingState();
+	held_torch.reset();
+	held_torch_light.reset();
+	material_counts.fill(0);
+	renderer->material_counts = material_counts;
 
     if (world_mode != WorldMode::TUTORIAL) {
         return;
@@ -2579,10 +2815,11 @@ bool WorldSystem::is_mouse_over(Entity e)
 {
 	const Motion &m = registry.motions.get(e);
 
-	if (registry.rocks.has(e))
+	if (registry.obstacles.has(e))
     {
         vec2 d = glm::abs(renderer->screenToWorld(mouse_pos) - m.position);
-        return d.x <= ROCK_BB_WIDTH / 2.f && d.y <= ROCK_BB_HEIGHT / 2.f;
+		vec2 o = registry.colliders.get(e).size;
+        return d.x <= o.x / 2.f && d.y <= o.y / 2.f;
     }
 
    	if (registry.flowers.has(e))

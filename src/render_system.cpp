@@ -7,6 +7,23 @@
 
 const float PERSPECTIVE = 0.6f;
 
+static vec3 torch_light_color(Element element)
+{
+	switch (element)
+	{
+	case Element::FIRE:
+		return {1.f, 0.f, 0.f};
+	case Element::ICE:
+		return {0.6f, 0.9f, 1.f};
+	case Element::WATER:
+		return {0.2f, 0.4f, 1.f};
+	case Element::LIGHTNING:
+		return {1.f, 0.9f, 0.2f};
+	default:
+		return {1.f, 1.f, 1.f};
+	}
+}
+
 void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 									Motion &motion, const mat3 &projection)
 {
@@ -53,7 +70,9 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
 
 	// Input data location as in the vertex buffer
-	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED || render_request.used_effect == EFFECT_ASSET_ID::GRASS)
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
+		render_request.used_effect == EFFECT_ASSET_ID::GRASS ||
+		render_request.used_effect == EFFECT_ASSET_ID::TORCH)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
 		GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
@@ -74,7 +93,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 		GLuint texture_id = texture_gl_handles[(GLuint)render_request.used_texture];
 		glBindTexture(GL_TEXTURE_2D, texture_id);
-		
+
 		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
 		{
 			vec2 uv_scale = {1.f, 1.f};//default
@@ -183,6 +202,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	// Getting uniform locations for glUniform* calls
 	GLint color_uloc = glGetUniformLocation(program, "fcolor");
 	vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1.f);
+	if (render_request.used_effect == EFFECT_ASSET_ID::TORCH && registry.torches.has(entity))
+		color = torch_light_color(registry.torches.get(entity).element);
 
 	/* Preview Color Change */
 	bool use_preview_tint = false;
@@ -377,6 +398,11 @@ void RenderSystem::draw()
 	// countdown top right like fps counter
 	if (!timer_text.empty())
 		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+
+	renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+	renderText(FontId::PressStart2PRegular, "Stone: " + std::to_string(material_counts[0]), 24.f, 80.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+	renderText(FontId::PressStart2PRegular, "Mushroom: " + std::to_string(material_counts[1]), 24.f, 52.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+	renderText(FontId::PressStart2PRegular, "Wood: " + std::to_string(material_counts[2]), 24.f, 24.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 
 	// result screen txt
 	float line_y = 600.f;

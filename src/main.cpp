@@ -39,6 +39,7 @@ int main()
 
 	// initialize the main systems
 	renderer.init(window);
+	potion.init(&renderer);
 	world.init(&renderer, &potion, &physics);
 	flower_system.init(&renderer, &world);
 	ai.init(&renderer);
