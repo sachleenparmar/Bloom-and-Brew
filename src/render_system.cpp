@@ -305,17 +305,22 @@ void RenderSystem::drawToScreen()
 
 // Render our game world
 // http://www.opengl-tutorial.org/intermediate-tutorials/tutorial-14-render-to-texture/
+static float compare_y(Entity e){
+	return registry.previewDots.has(e)? registry.previewDots.get(e).ground_y : registry.motions.get(e).position.y + registry.motions.get(e).scale.y/2.f;
+}
 
 static bool customComparison(Entity a, Entity b)
 {
-    float m_a = registry.motions.get(a).position.y + registry.motions.get(a).scale.y/2.f;
-	float m_b = registry.motions.get(b).position.y + registry.motions.get(b).scale.y/2.f;
+    float m_a = compare_y(a);
+	float m_b = compare_y(b);
 	if (m_a != m_b){
 		return m_a < m_b; // it sorts in ascending order
 	}
 	return (unsigned int)a < (unsigned int)b; //id helps tie break
     
 }
+
+
 
 void RenderSystem::draw()
 {

@@ -15,10 +15,11 @@ uniform float persp;
 //for spritesheets (chooses sub rectangle in sprite sheet) standars is uv_offset(0,0) and uv_scale(1,1) for single sprites
 uniform vec2 uv_offset;
 uniform vec2 uv_scale;
+float TILT = 0.4;
 void main()
 {
 	texcoord = in_texcoord * uv_scale + uv_offset;
-	vec2 centre = (projection * transform * vec3(0.0, 0.3, 1.0)).xy;
+	vec2 centre = (projection * transform * vec3(0.0, TILT, 1.0)).xy;
 	vec2 p = (projection * transform * vec3(in_position.xy, 1.0)).xy;
 	float d = max(centre.y * 0.5 + 0.5, -0.5);
 	float w = 1.0 + persp * d;

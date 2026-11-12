@@ -513,6 +513,7 @@ struct Potion
 struct ThrowingDotPreview
 {
 	float time_fraction = 0;
+	float ground_y = 0;
 };
 
 struct ThrowingElementPreview

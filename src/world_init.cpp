@@ -96,7 +96,7 @@ Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, 
 /* Create a seed bag */
 Entity createSeed(RenderSystem *renderer, vec2 pos)
 {
-	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, RENDER_LAYER::OVERLAY);
+	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, RENDER_LAYER::WORLD);
 	registry.seeds.emplace(entity);
 	registry.pulses.emplace(entity);
 	registry.pulses.get(entity).default_scale = {36.f, 42.f};
@@ -121,7 +121,7 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 		break;
 	}
 
-	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::OVERLAY);
+	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::WORLD);
 	registry.materials.emplace(entity, Material{type});
 	registry.pulses.emplace(entity);
 	registry.pulses.get(entity).default_scale = {36.f, 42.f};
@@ -188,13 +188,21 @@ Entity createMushroom(RenderSystem *renderer, vec2 pos)
 
 Entity createTree(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos -vec2(0,TREE_BB_WIDTH/2 +5 ), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos -vec2(0,TREE_BB_WIDTH/2 + 10), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
 	registry.trees.emplace(e);
-	registry.colliders.insert(e, {{TREE_BB_WIDTH/3, TREE_BB_WIDTH/3}, {0.f, TREE_BB_WIDTH/2 +5}});
+	registry.colliders.insert(e, {{TREE_BB_WIDTH/4, TREE_BB_WIDTH/4}, {0.f, TREE_BB_WIDTH/2 +10}});
 	registry.solids.emplace(e);
 	registry.obstacles.emplace(e);
 	registry.obstacles.get(e).can_pickup = false;
-	
+	Animation &anim = registry.animations.emplace(e);
+	anim.columns = 3;
+	anim.rows = 1;
+	anim.segments.push_back({
+		{0},
+		140.f,
+		true
+	});
+	anim.direction = (int) e %2;
 
 	return e;
 }
@@ -374,7 +382,7 @@ void createGarden()
 /* Potion System */
 Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
-	Entity e = createSprite(renderer, pos, {POTION_BB_WIDTH, POTION_BB_HEIGHT}, texture, RENDER_LAYER::OVERLAY);
+	Entity e = createSprite(renderer, pos, {POTION_BB_WIDTH, POTION_BB_HEIGHT}, texture, RENDER_LAYER::WORLD);
 	registry.potions.emplace(e);
 	registry.colliders.insert(e, {{POTION_BB_WIDTH, POTION_BB_HEIGHT}, {0.f, 8.f}});
 	/* KNX : No need to add solid component into potion*/
@@ -389,7 +397,7 @@ Entity createPreviewDot(vec2 dot_scale, float time_fraction)
 	registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
 											EFFECT_ASSET_ID::EGG,
 											GEOMETRY_BUFFER_ID::RAIN_DROP,
-											RENDER_LAYER::OVERLAY});
+											RENDER_LAYER::WORLD});
 
 	Motion &motion = registry.motions.emplace(entity);
 	motion.scale = dot_scale;
@@ -413,7 +421,7 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 	anim.columns = 8;
 	anim.rows = 2;
 
-	// Walking: 3 frames, columns 0–3
+	// Walking: 2 frames, columns 0–3
 	anim.segments.push_back({
 		{0, 1},
 		200.f,

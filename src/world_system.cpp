@@ -634,6 +634,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 				float sample_time = preview_dot.time_fraction * PotionSystem::FLIGHT_DURATION_SECONDS;
 				PotionSystem::TrajectoryPoint point = potion_system->calculate_trajectory_point(start_pos, initial_velocity, sample_time);
 				motion.position = point.position - vec2(0.f, point.height);
+				preview_dot.ground_y = point.position.y;     
 			}
 
 			std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(throwing_target_soil));
@@ -1051,7 +1052,7 @@ void WorldSystem::setup_game_world()
 	}
 
 	/* Initiate map with random tree positions*/
-	int tree_num = 5;
+	int tree_num = 15;
 	for (int i = 0; i < tree_num; i++)
 	{
 		int row = 1 + rand() % (garden_rows - 2);
@@ -1997,7 +1998,7 @@ void WorldSystem::holdObject(Entity object)
 	held_object = object;
 	is_holding_object = true;
 	registry.solids.remove(object);
-	registry.renderRequests.get(object).layer = RENDER_LAYER::OVERLAY;
+	registry.renderRequests.get(object).layer = RENDER_LAYER::WORLD;
 
 	// // Stop growing the flower
 	// if (registry.flowers.has(object))
