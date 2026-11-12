@@ -20,12 +20,14 @@ const float POTION_BB_WIDTH = 64.f;
 const float POTION_BB_HEIGHT = 64.f;
 const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
 const float ROCK_BB_HEIGHT = 2.f * ground_tile_size;
-const float MUSHROOM_BB_WIDTH = 1.5f * ground_tile_size;
-const float MUSHROOM_BB_HEIGHT = 1.5f * ground_tile_size;
+const float ROCK_SMALL_BB_WIDTH = 1.5f * ground_tile_size;    
+const float ROCK_SMALL_BB_HEIGHT = 1.f * ground_tile_size;
+const float MUSHROOM_BB_WIDTH = 1.8f * ground_tile_size;
+const float MUSHROOM_BB_HEIGHT = 1.8f * ground_tile_size;
 const float TREE_BB_WIDTH = 4.5f * ground_tile_size;
 const float TREE_BB_HEIGHT = 5.5f * ground_tile_size;
-const float BRANCH_BB_WIDTH = 2.f * ground_tile_size;
-const float BRANCH_BB_HEIGHT = 1.f * ground_tile_size;
+const float BRANCH_BB_WIDTH = 1.8f * ground_tile_size;
+const float BRANCH_BB_HEIGHT = 0.8f * ground_tile_size;
 const float PLANT_EATER_BB_HEIGHT = 1.f * ground_tile_size;
 const float PLANT_EATER_BB_WIDTH = 1.f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_WIDTH = 1.5f * ground_tile_size;
@@ -33,7 +35,10 @@ const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 const int NUM_RECIPES = 4;      // for now
 const int SEEDS_PER_POTION = 3; // for now, playtest this
 const float SESSION_LENGTH_MS = 2.f * 60.f * 1000.f; // two minutes
-
+inline vec2 rockSize(bool small)
+{
+	return small ? vec2(ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT) : vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT);
+}
 // the player
 Entity createPlayer(RenderSystem *renderer, vec2 pos);
 
@@ -41,7 +46,7 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos);
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage = GrowthStage::MATURE);
 
 // the rocks
-Entity createRock(RenderSystem *renderer, vec2 pos);
+Entity createRock(RenderSystem *renderer, vec2 pos, bool small = false);//changed for variety small rocks
 
 // the mushroom obstacles
 Entity createMushroom(RenderSystem *renderer, vec2 pos);

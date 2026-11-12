@@ -59,7 +59,7 @@ Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_I
 
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage)
 {
-	Entity entity = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::GROUND);
+	Entity entity = createSprite(renderer, pos, {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT}, texture, RENDER_LAYER::WORLD);
 	Flower &flower = registry.flowers.emplace(entity);
 	flower.mature_texture = texture;
 
@@ -159,9 +159,10 @@ static CollisionMesh makeRockMesh()
 	return cm;
 }
 
-Entity createRock(RenderSystem *renderer, vec2 pos)
-{
-	Entity e = createSprite(renderer, pos, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, TEXTURE_ASSET_ID::ROCK, RENDER_LAYER::WORLD);
+Entity createRock(RenderSystem *renderer, vec2 pos, bool small)
+{	
+	vec2 size = rockSize(small);
+	Entity e = createSprite(renderer, pos, size, small ? TEXTURE_ASSET_ID::ROCK_SMALL : TEXTURE_ASSET_ID::ROCK, RENDER_LAYER::WORLD);
 	registry.rocks.emplace(e);
 	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
@@ -188,9 +189,9 @@ Entity createMushroom(RenderSystem *renderer, vec2 pos)
 
 Entity createTree(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos -vec2(0,TREE_BB_WIDTH/2 + 10), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos -vec2(0,TREE_BB_WIDTH/2 + 15), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
 	registry.trees.emplace(e);
-	registry.colliders.insert(e, {{TREE_BB_WIDTH/4, TREE_BB_WIDTH/4}, {0.f, TREE_BB_WIDTH/2 +10}});
+	registry.colliders.insert(e, {{TREE_BB_WIDTH/4, TREE_BB_WIDTH/4}, {0.f, TREE_BB_WIDTH/2 +15}});
 	registry.solids.emplace(e);
 	registry.obstacles.emplace(e);
 	registry.obstacles.get(e).can_pickup = false;
@@ -209,7 +210,7 @@ Entity createTree(RenderSystem *renderer, vec2 pos)
 
 Entity createBranch(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos-vec2(ground_tile_size/2,0.), {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
 	registry.branches.emplace(e);
 	registry.colliders.insert(e, {{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);

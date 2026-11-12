@@ -1037,12 +1037,12 @@ void WorldSystem::setup_game_world()
 				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
 			}
 		}
-		createRock(renderer, pos);
+		createRock(renderer, pos, rand() % 3 == 0);
 		i++;
 	}
 
 	/* Initiate map with random mushroom positions*/
-	int mushroom_num = 8;
+	int mushroom_num = 10;
 	for (int i = 0; i < mushroom_num; i++)
 	{
 		int row = 1 + rand() % (garden_rows - 2);
@@ -2554,7 +2554,7 @@ void WorldSystem::update_torches()
 
 	if (!registry.sortFollows.has(held_torch.value()))
 		registry.sortFollows.emplace(held_torch.value(), SortFollow{player, 0.1f});
-	
+
 	const vec2 player_position = registry.motions.get(player).position;
 	registry.motions.get(held_torch.value()).position = player_position + vec2(20.f, -8.f);
 	registry.motions.get(held_torch_light.value()).position = player_position;

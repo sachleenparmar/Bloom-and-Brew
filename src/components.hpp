@@ -96,6 +96,7 @@ struct Obstacle
 
 struct Rock
 {
+	bool small = false;   
 };
 
 struct Mushroom
@@ -374,7 +375,8 @@ enum class TEXTURE_ASSET_ID
 	POTION_GREEN = POTION_WHITE + 1,
 	POTION_BLACK = POTION_GREEN + 1,
 	ROCK = POTION_BLACK + 1,
-	MUSHROOM = ROCK + 1,
+	ROCK_SMALL = ROCK + 1,                 
+	MUSHROOM = ROCK_SMALL + 1,
 	TREE = MUSHROOM + 1,
 	BRANCH = TREE + 1,
 	SEED_BAG_BLUE = BRANCH + 1,

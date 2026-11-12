@@ -80,9 +80,10 @@ namespace
 	constexpr size_t MAX_OBSTACLES = 100;			// stops digging when there are this many obstacles
 	constexpr int PLAYER_CLEARANCE_TILES = 1;   // keep rocks this far from the player
 	// Obstacle weights
-	constexpr float ROCK_WEIGHT = 0.5f;
-	constexpr float MUSHROOM_WEIGHT = 0.25f;
-	constexpr float BRANCH_WEIGHT = 0.25f;
+	constexpr float ROCK_WEIGHT = 0.34f;
+	const float SMALL_ROCK_WEIGHT = 0.26f;
+	constexpr float MUSHROOM_WEIGHT = 0.2f;
+	constexpr float BRANCH_WEIGHT = 0.2f;
 
 	/* Helpers */
 
@@ -1172,7 +1173,7 @@ bool AISystem::try_dig(vec2 creature_pos)
 	if (!renderer || registry.obstacles.size() >= MAX_OBSTACLES)
 		return false;
 
-	const float total_weight = ROCK_WEIGHT + MUSHROOM_WEIGHT + BRANCH_WEIGHT;
+	const float total_weight = ROCK_WEIGHT + SMALL_ROCK_WEIGHT + MUSHROOM_WEIGHT + BRANCH_WEIGHT;
 	if (total_weight <= 0.f)
 		return false;
 
@@ -1181,6 +1182,7 @@ bool AISystem::try_dig(vec2 creature_pos)
 	enum class ObstacleKind
 	{
 		ROCK,
+		SMALL_ROCK,
 		MUSHROOM,
 		BRANCH
 	};
@@ -1189,6 +1191,11 @@ bool AISystem::try_dig(vec2 creature_pos)
 	{
 		kind = ObstacleKind::ROCK;
 		size = {ROCK_BB_WIDTH, ROCK_BB_HEIGHT};
+	}
+	else if (roll < ROCK_WEIGHT + SMALL_ROCK_WEIGHT)           
+	{
+		kind = ObstacleKind::SMALL_ROCK;
+		size = rockSize(true);
 	}
 	else if (roll < ROCK_WEIGHT + MUSHROOM_WEIGHT)
 	{
@@ -1221,6 +1228,9 @@ bool AISystem::try_dig(vec2 creature_pos)
 		{
 		case ObstacleKind::ROCK:
 			createRock(renderer, center);
+			break;
+		case ObstacleKind::SMALL_ROCK:         
+			createRock(renderer, center, true);
 			break;
 		case ObstacleKind::MUSHROOM:
 			createMushroom(renderer, center);

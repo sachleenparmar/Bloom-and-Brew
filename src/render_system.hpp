@@ -78,6 +78,7 @@ class RenderSystem
 		textures_path("protect.png"), // Placeholder for enemy repellant
 		textures_path("rock_break.png"), // Placeholder for obstacle destroying potion
 		textures_path("rock.png"),
+		textures_path("smol_rock.png"),
 		textures_path("PLACEHOLDER_mushroom.png"), // Placeholder for mushroom obstacle
 		textures_path("PLACEHOLDER_tree.png"), // Placeholder for tree obstacle
 		textures_path("PLACEHOLDER_branch.png"), // Placeholder for branch obstacle
