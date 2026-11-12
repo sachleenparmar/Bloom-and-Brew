@@ -23,8 +23,8 @@ public:
     /* Initialize the potion's launch state and begin flight toward the target */
     void launchPotion(Entity potion_entity, vec2 target_pos);
 
-    static constexpr float FLIGHT_DURATION_SECONDS = 1.5f;
+    static constexpr float FLIGHT_DURATION_SECONDS = 0.8f;
 private:
     RenderSystem *renderer = nullptr;
-    const float GRAVITY = 300.f;
+    const float GRAVITY = 900.f;
 };
