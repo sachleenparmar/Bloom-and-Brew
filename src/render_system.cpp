@@ -353,19 +353,22 @@ void RenderSystem::draw()
 	registry.renderRequests.sort(customComparison);
 	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
 	// Draw all textured meshes that have a position and size component by layer
+	static std::vector<size_t> layer_indices[(int)RENDER_LAYER::COUNT];
+	for (auto &v : layer_indices)
+		v.clear();
+	auto &requests = registry.renderRequests;
+	for (size_t i = 0; i < requests.entities.size(); ++i)
+		layer_indices[(int)requests.components[i].layer].push_back(i);
+
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
 	{
-		auto &requests = registry.renderRequests;
-		for (size_t i = 0; i < requests.entities.size(); ++i)
-		{
-			if (static_cast<int>(requests.components[i].layer) != layer)
-				continue;
+		for (size_t i : layer_indices[layer]){
 			Entity entity = requests.entities[i];
 			if (!registry.motions.has(entity))
 				continue;
-			if (registry.grassTiles.has(entity) || registry.rocks.has(entity) || registry.flowers.has(entity))
+			Motion &motion = registry.motions.get(entity);
+			if (layer < static_cast<int>(RENDER_LAYER::MENU_BG))
 			{
-				Motion &motion = registry.motions.get(entity);
 				vec2 distance = glm::abs(motion.position - camera_position);
 				vec2 half_size = glm::abs(motion.scale) / 2.f;
 				if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
@@ -373,19 +376,16 @@ void RenderSystem::draw()
 					continue;
 				}
 			}
-
 			if (registry.potions.has(entity))
 			{
-				Potion &potion = registry.potions.get(entity);
-				if (!potion.is_visible)
+				if (!registry.potions.get(entity).is_visible)
 					continue;
 			}
 			// Note, its not very efficient to access elements indirectly via the entity
 			// albeit iterating through all Sprites in sequence. A good point to optimize
 			const bool screen_space = registry.screenSpaceUIs.has(entity);
 
-			drawTexturedMesh(entity, requests.components[i], registry.motions.get(entity),
-				screen_space ? projection_ui : projection_2D);
+			drawTexturedMesh(entity, requests.components[i], motion, projection_2D);
 		}
 	}
 	// Truely render to the screen
