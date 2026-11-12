@@ -18,7 +18,7 @@ uniform vec2 uv_scale;
 void main()
 {
 	texcoord = in_texcoord * uv_scale + uv_offset;
-	vec2 centre = (projection * transform * vec3(0.0, 0.0, 1.0)).xy;
+	vec2 centre = (projection * transform * vec3(0.0, 0.3, 1.0)).xy;
 	vec2 p = (projection * transform * vec3(in_position.xy, 1.0)).xy;
 	float d = max(centre.y * 0.5 + 0.5, -0.5);
 	float w = 1.0 + persp * d;
