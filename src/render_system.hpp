@@ -148,6 +148,12 @@ class RenderSystem
 		shader_path("grass"),
 		shader_path("water"),
 		shader_path("torch")};
+	
+	struct UniformLocs
+	{
+		GLint transform, projection, persp, fcolor, uv_scale, uv_offset, element_colour, tint_opacity, shadow_alpha, use_preview_tint, light_up;
+	};
+	std::array<UniformLocs, effect_count> uniform_locs;
 
 	std::array<GLuint, geometry_count> vertex_buffers;
 	std::array<GLuint, geometry_count> index_buffers;

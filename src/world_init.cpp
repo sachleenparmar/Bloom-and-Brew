@@ -188,9 +188,9 @@ Entity createMushroom(RenderSystem *renderer, vec2 pos)
 
 Entity createTree(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos -vec2(0,TREE_BB_WIDTH/2), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos -vec2(0,TREE_BB_WIDTH/2 +5 ), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
 	registry.trees.emplace(e);
-	registry.colliders.insert(e, {{TREE_BB_WIDTH/2, TREE_BB_WIDTH/2}, {0.f, TREE_BB_WIDTH/2}});
+	registry.colliders.insert(e, {{TREE_BB_WIDTH/3, TREE_BB_WIDTH/3}, {0.f, TREE_BB_WIDTH/2 +5}});
 	registry.solids.emplace(e);
 	registry.obstacles.emplace(e);
 	registry.obstacles.get(e).can_pickup = false;
@@ -215,8 +215,8 @@ Entity createBranch(RenderSystem *renderer, vec2 pos)
 Entity createCraftingTable(RenderSystem *renderer, vec2 pos)
 {
 	vec2 size = {100.f, 96.f}; // keeps the image's 778x744 shape
-	Entity e = createSprite(renderer, pos, size, TEXTURE_ASSET_ID::CRAFTING_TABLE, RENDER_LAYER::WORLD);
-	registry.colliders.insert(e, {size, {0.f, 0.f}});
+	Entity e = createSprite(renderer, pos - vec2(0,15), size, TEXTURE_ASSET_ID::CRAFTING_TABLE, RENDER_LAYER::WORLD);
+	registry.colliders.insert(e, {size, {0.f, 15.f}});
 	registry.solids.emplace(e);
 	registry.craftingTables.emplace(e);
 	return e;

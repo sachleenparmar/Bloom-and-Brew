@@ -105,6 +105,20 @@ void RenderSystem::initializeGlEffects()
 
 		bool is_valid = loadEffectFromFile(vertex_shader_name, fragment_shader_name, effects[i]);
 		assert(is_valid && (GLuint)effects[i] != 0);
+		const GLuint g = effects[i];
+		uniform_locs[i] = {
+			glGetUniformLocation(g, "transform"), 
+			glGetUniformLocation(g, "projection"),
+			glGetUniformLocation(g, "persp"), 
+			glGetUniformLocation(g, "fcolor"),
+			glGetUniformLocation(g, "uv_scale"), 
+			glGetUniformLocation(g, "uv_offset"),
+			glGetUniformLocation(g, "element_colour"), 
+			glGetUniformLocation(g, "tint_opacity"),
+			glGetUniformLocation(g, "shadow_alpha"),
+			glGetUniformLocation(g, "use_preview_tint"),
+			glGetUniformLocation(g, "light_up")
+		};
 	}
 }
 

@@ -56,10 +56,11 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 	// Setting shaders
 	glUseProgram(program);
+	const UniformLocs &u_loc = uniform_locs[used_effect_enum];
 
 	// menus and UI stay flat, everything else gets the perspective
 	float persp = (render_request.layer >= RENDER_LAYER::FLAT_START|| registry.rainDrops.has(entity)) ? 0.f : PERSPECTIVE;
-	glUniform1f(glGetUniformLocation(program, "persp"), persp);
+	glUniform1f(u_loc.persp, persp);
 
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
@@ -124,8 +125,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 					anim.row * uv_scale.y
 				);
 			}
-			glUniform2f(glGetUniformLocation(program, "uv_scale"), uv_scale.x, uv_scale.y);
-			glUniform2f(glGetUniformLocation(program, "uv_offset"), uv_offset.x, uv_offset.y);
+			glUniform2f(u_loc.uv_scale, uv_scale.x, uv_scale.y);
+			glUniform2f(u_loc.uv_offset, uv_offset.x, uv_offset.y);
 		}
 
 		if (render_request.used_effect == EFFECT_ASSET_ID::GRASS)
@@ -163,12 +164,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 				tint_opacity = 0.f;
 				break;
 			}
-
-			GLint element_colour_uloc = glGetUniformLocation(program, "element_colour");
-			glUniform3f(element_colour_uloc, element_colour.x, element_colour.y, element_colour.z);
-
-			GLint tint_opacity_uloc = glGetUniformLocation(program, "tint_opacity");
-			glUniform1f(tint_opacity_uloc, tint_opacity);
+			glUniform3f(u_loc.element_colour, element_colour.x, element_colour.y, element_colour.z);
+			glUniform1f(u_loc.tint_opacity, tint_opacity);
 		}
 	}
 	else if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER || render_request.used_effect == EFFECT_ASSET_ID::EGG)
@@ -187,8 +184,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER)
 		{
 			// Light up?
-			GLint light_up_uloc = glGetUniformLocation(program, "light_up");
-			assert(light_up_uloc >= 0);
+			assert(u_loc.light_up >= 0);
 
 			// !!! TODO A1: set the light_up shader variable using glUniform1i,
 			// similar to the glUniform1f call below. The 1f or 1i specified the type, here a single int.
@@ -200,7 +196,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	}
 
 	// Getting uniform locations for glUniform* calls
-	GLint color_uloc = glGetUniformLocation(program, "fcolor");
+	GLint color_uloc = u_loc.fcolor;
 	vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1.f);
 	if (render_request.used_effect == EFFECT_ASSET_ID::TORCH && registry.torches.has(entity))
 		color = torch_light_color(registry.torches.get(entity).element);
@@ -236,9 +232,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	}
 
 	glUniform3fv(color_uloc, 1, (float *)&color);
-
-	GLint preview_uloc = glGetUniformLocation(program, "use_preview_tint");
-	glUniform1i(preview_uloc, use_preview_tint ? 1 : 0);
+	glUniform1i(u_loc.use_preview_tint, use_preview_tint ? 1 : 0);
 
 	// Get number of indices from index buffer, which has elements uint16_t
 	// index count per geometry looked up once now
@@ -252,10 +246,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	}
 	GLsizei num_indices = cached;
 	// Setting uniform values to the currently bound program
-	GLuint transform_loc = glGetUniformLocation(program, "transform");
-	glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
-	GLuint projection_loc = glGetUniformLocation(program, "projection");
-	glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&projection);
+	glUniformMatrix3fv(u_loc.transform, 1, GL_FALSE, (float *)&transform.mat);
+	glUniformMatrix3fv(u_loc.projection, 1, GL_FALSE, (float *)&projection);
 	// Drawing of num_indices/3 triangles specified in the index buffer
 	glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
 }
@@ -381,9 +373,6 @@ void RenderSystem::draw()
 				if (!registry.potions.get(entity).is_visible)
 					continue;
 			}
-			// Note, its not very efficient to access elements indirectly via the entity
-			// albeit iterating through all Sprites in sequence. A good point to optimize
-			const bool screen_space = registry.screenSpaceUIs.has(entity);
 
 			drawTexturedMesh(entity, requests.components[i], motion, projection_2D);
 		}
