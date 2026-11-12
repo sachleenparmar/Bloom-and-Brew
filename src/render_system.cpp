@@ -292,12 +292,17 @@ void RenderSystem::drawToScreen()
 
 // Render our game world
 // http://www.opengl-tutorial.org/intermediate-tutorials/tutorial-14-render-to-texture/
-/*bool customComparison(Entity a, Entity b)
+
+static bool customComparison(Entity a, Entity b)
 {
     float m_a = registry.motions.get(a).position.y;
 	float m_b = registry.motions.get(b).position.y;
-    return m_a < m_b; // it sorts in ascending order
-}*/
+	if (m_a != m_b){
+		return m_a < m_b; // it sorts in ascending order
+	}
+	return (unsigned int)a < (unsigned int)b; //id helps tie break
+    
+}
 
 void RenderSystem::draw()
 {
@@ -324,7 +329,7 @@ void RenderSystem::draw()
 		{0.f, -2.f / window_height_px, 0.f},
 		{-1.f, 1.f, 1.f}
 	};
-	//registry.renderRequests.sort(customComparison);
+	registry.renderRequests.sort(customComparison);
 	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
 	// Draw all textured meshes that have a position and size component by layer
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
