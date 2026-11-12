@@ -308,8 +308,8 @@ void RenderSystem::drawToScreen()
 
 static bool customComparison(Entity a, Entity b)
 {
-    float m_a = registry.motions.get(a).position.y;
-	float m_b = registry.motions.get(b).position.y;
+    float m_a = registry.motions.get(a).position.y + registry.motions.get(a).scale.y/2.f;
+	float m_b = registry.motions.get(b).position.y + registry.motions.get(b).scale.y/2.f;
 	if (m_a != m_b){
 		return m_a < m_b; // it sorts in ascending order
 	}

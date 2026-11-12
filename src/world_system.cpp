@@ -351,6 +351,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			Motion &m = registry.motions.get(e);
 			m.position = player_pos + slot.offset;
 			m.scale = (slot.index == ring.hovered) ? RING_ICON_SIZE * 1.35f : RING_ICON_SIZE;
+			Pulse &p = registry.pulses.get(e);
+			bool is_hovered = (slot.index == ring.hovered);
+			p.default_scale = is_hovered ? RING_ICON_SIZE * 1.2f : RING_ICON_SIZE;
+			p.active = is_hovered;
 		}
 	}
 
@@ -2495,6 +2499,9 @@ void WorldSystem::open_ring()
 		// dim the icon when the player has none left
 		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
 		registry.radialSlots.emplace(e, RadialSlot{i, offset});
+		registry.pulses.emplace(e);
+		registry.pulses.get(e).default_scale = RING_ICON_SIZE;
+		registry.pulses.get(e).intensity = 0.12f;
 
 		// counter: one pip per item, rows of 5 under the icon
 		int pips = slot.count < MAX_PIPS ? slot.count : MAX_PIPS;
