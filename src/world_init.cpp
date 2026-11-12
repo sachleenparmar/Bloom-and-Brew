@@ -35,7 +35,7 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos)
 		{TEXTURE_ASSET_ID::PLAYER,
 		 EFFECT_ASSET_ID::TEXTURED,
 		 GEOMETRY_BUFFER_ID::SPRITE,
-		 RENDER_LAYER::PLAYER});
+		 RENDER_LAYER::WORLD});
 
 	// The offset pushes the box down so its bottom edge lines up with the feet.
 	const float legs_width = PLAYER_BB_WIDTH * 0.75f;
