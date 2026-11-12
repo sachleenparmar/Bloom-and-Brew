@@ -63,6 +63,7 @@ public:
 	ComponentContainer<Animation> animations;
 	ComponentContainer<Selectable> selectables;
 	ComponentContainer<ScreenSpaceUI> screenSpaceUIs;
+	ComponentContainer<SortFollow> sortFollows;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -121,6 +122,7 @@ public:
 		registry_list.push_back(&animations);
 		registry_list.push_back(&selectables);
 		registry_list.push_back(&screenSpaceUIs);
+		registry_list.push_back(&sortFollows);
 	}
 
 	void clear_all_components()

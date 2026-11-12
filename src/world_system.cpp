@@ -114,7 +114,7 @@ static bool is_potion_item(ItemType type)
 static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 position, Element element, bool follows_player)
 {
 	const vec3 color = get_element_color(element);
-	const RENDER_LAYER visual_layer = follows_player ? RENDER_LAYER::OVERLAY : RENDER_LAYER::WORLD;
+	const RENDER_LAYER visual_layer = RENDER_LAYER::WORLD;
 	Entity torch = createSprite(renderer, position + (follows_player ? vec2(20.f, -8.f) : vec2(0.f)),
 								{24.f, 34.f}, TEXTURE_ASSET_ID::TORCH, visual_layer);
 	registry.colors.insert(torch, color);
@@ -1707,6 +1707,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		potion.target_soil = throwing_target_soil;
 		potion_system->launchPotion(throwing_potion, mouse_aiming_pos);
 		is_holding_object = false;
+		registry.sortFollows.remove(held_object);
 
 		Potion& potion = registry.potions.get(throwing_potion);
 
@@ -1998,7 +1999,8 @@ void WorldSystem::holdObject(Entity object)
 	held_object = object;
 	is_holding_object = true;
 	registry.solids.remove(object);
-	registry.renderRequests.get(object).layer = RENDER_LAYER::WORLD;
+	registry.sortFollows.remove(object);
+	registry.sortFollows.emplace(object, SortFollow{player, 0.1f});
 
 	// // Stop growing the flower
 	// if (registry.flowers.has(object))
@@ -2047,6 +2049,7 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	}
 
 	registry.motions.get(held_object).position = position;
+	registry.sortFollows.remove(held_object);
 	registry.renderRequests.get(held_object).layer = RENDER_LAYER::WORLD;
 
 	// Resume growing the flower
@@ -2532,6 +2535,7 @@ void WorldSystem::empty_hands()
 	{
 		registry.potions.get(held_object).is_visible = false;
 		is_holding_object = false;
+		registry.sortFollows.remove(held_object);
 	}
 
 	if (held_torch_light.has_value())
@@ -2548,6 +2552,9 @@ void WorldSystem::update_torches()
 		!registry.motions.has(player))
 		return;
 
+	if (!registry.sortFollows.has(held_torch.value()))
+		registry.sortFollows.emplace(held_torch.value(), SortFollow{player, 0.1f});
+	
 	const vec2 player_position = registry.motions.get(player).position;
 	registry.motions.get(held_torch.value()).position = player_position + vec2(20.f, -8.f);
 	registry.motions.get(held_torch_light.value()).position = player_position;

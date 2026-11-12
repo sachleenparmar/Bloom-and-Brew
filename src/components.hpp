@@ -573,3 +573,9 @@ struct Animation
 };
 
 struct Selectable {};
+
+struct SortFollow// helps to sort rendering right in front of specific entity
+{
+	Entity target;
+	float bias = 0.1f; 
+};

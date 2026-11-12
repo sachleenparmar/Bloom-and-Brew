@@ -305,22 +305,20 @@ void RenderSystem::drawToScreen()
 
 // Render our game world
 // http://www.opengl-tutorial.org/intermediate-tutorials/tutorial-14-render-to-texture/
-static float compare_y(Entity e){
-	return registry.previewDots.has(e)? registry.previewDots.get(e).ground_y : registry.motions.get(e).position.y + registry.motions.get(e).scale.y/2.f;
-}
-
-static bool customComparison(Entity a, Entity b)
+static float compare_y(Entity e)
 {
-    float m_a = compare_y(a);
-	float m_b = compare_y(b);
-	if (m_a != m_b){
-		return m_a < m_b; // it sorts in ascending order
+	if (registry.previewDots.has(e))
+		return registry.previewDots.get(e).ground_y;
+
+	if (registry.sortFollows.has(e))
+	{
+		const SortFollow &s = registry.sortFollows.get(e);
+		const Motion &m = registry.motions.get(s.target);
+		return m.position.y + m.scale.y / 2.f + s.bias;
 	}
-	return (unsigned int)a < (unsigned int)b; //id helps tie break
-    
+	const Motion &m = registry.motions.get(e);
+	return m.position.y + m.scale.y / 2.f;
 }
-
-
 
 void RenderSystem::draw()
 {
@@ -347,39 +345,63 @@ void RenderSystem::draw()
 		{0.f, -2.f / window_height_px, 0.f},
 		{-1.f, 1.f, 1.f}
 	};
-	registry.renderRequests.sort(customComparison);
+	
 	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
-	// Draw all textured meshes that have a position and size component by layer
-	static std::vector<size_t> layer_indices[(int)RENDER_LAYER::COUNT];
-	for (auto &v : layer_indices)
-		v.clear();
-	auto &requests = registry.renderRequests;
-	for (size_t i = 0; i < requests.entities.size(); ++i)
-		layer_indices[(int)requests.components[i].layer].push_back(i);
 
+	auto y_sorted_layer = [](int layer)
+	{ 
+		return layer == static_cast<int>(RENDER_LAYER::WORLD) ||
+		layer == static_cast<int>(RENDER_LAYER::GROUND) ||
+		layer == static_cast<int>(RENDER_LAYER::LIGHT); 
+
+	};
+
+	struct DrawData
+	{
+		float y;	
+		unsigned int id; 
+		size_t index;	
+	};
+
+	static std::vector<DrawData> entities_by_layer[(int)RENDER_LAYER::COUNT];
+	for (auto &v : entities_by_layer)
+		v.clear();
+
+	auto &requests = registry.renderRequests;
+	for (size_t i = 0; i < requests.entities.size(); ++i){
+		Entity entity = requests.entities[i];
+		if (!registry.motions.has(entity))
+			continue;
+		Motion &motion = registry.motions.get(entity);
+		int layer = static_cast<int>(requests.components[i].layer);
+
+		if (layer < static_cast<int>(RENDER_LAYER::MENU_BG))
+		{
+			vec2 distance = glm::abs(motion.position - camera_position);
+			vec2 half_size = glm::abs(motion.scale) / 2.f;
+			if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
+			{
+				continue;
+			}
+		}
+		if (registry.potions.has(entity))
+		{
+			if (!registry.potions.get(entity).is_visible)
+				continue;
+		}
+		float y = y_sorted_layer(layer)? compare_y(entity) :0.f;
+		entities_by_layer[layer].push_back({y, (unsigned int)entity, i});
+	}
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
 	{
-		for (size_t i : layer_indices[layer]){
-			Entity entity = requests.entities[i];
-			if (!registry.motions.has(entity))
-				continue;
-			Motion &motion = registry.motions.get(entity);
-			if (layer < static_cast<int>(RENDER_LAYER::MENU_BG))
-			{
-				vec2 distance = glm::abs(motion.position - camera_position);
-				vec2 half_size = glm::abs(motion.scale) / 2.f;
-				if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
-				{
-					continue;
-				}
-			}
-			if (registry.potions.has(entity))
-			{
-				if (!registry.potions.get(entity).is_visible)
-					continue;
-			}
-
-			drawTexturedMesh(entity, requests.components[i], motion, projection_2D);
+		auto& layer_entities = entities_by_layer[layer];
+		if (y_sorted_layer(layer)){
+			std::sort(layer_entities.begin(), layer_entities.end(), 
+			[](const DrawData &a, const DrawData &b){return a.y != b.y ? a.y < b.y : a.id < b.id;});
+		}
+		for (const DrawData &data: layer_entities){
+			Entity entity = requests.entities[data.index];
+			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), projection_2D);
 		}
 	}
 	// Truely render to the screen
