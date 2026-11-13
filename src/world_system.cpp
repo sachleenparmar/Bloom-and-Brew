@@ -22,7 +22,6 @@ const int POTION_PREVIEW_DOT_COUNT = 15;
 const int MAX_THROW_RANGE_TILES = 3;
 const int MAX_OBSTACLE_PLACEMENT_RANGE_TILES = 3;
 const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
-const float DAY_NIGHT_SWITCH_MS = 30000.f;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -249,11 +248,12 @@ GLFWwindow *WorldSystem::create_window()
 	return window;
 }
 
-void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg)
+void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg)
 {
 	this->renderer = renderer_arg;
 	this->potion_system = potion_arg;
 	this->physics_system = physics_arg;
+	this->day_night_system = day_night_arg;
 	// Playing background music indefinitely
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
@@ -941,8 +941,7 @@ void WorldSystem::restart_game()
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
 	session_over = false;
-	day_night_timer_ms = 0.f;
-	is_night = false;
+	day_night_system->reset();
 	renderer->results_lines.clear();
 	is_aiming = false;
 	is_in_garden = false;
@@ -1147,18 +1146,10 @@ void WorldSystem::spawn_rain_drop(float y)
 void WorldSystem::update_day_night(float elapsed_ms)
 {
 	// only cycle during a running session so the tutorial and results stay readable
-	if (world_mode != WorldMode::GAME || results_open || session_over)
-	{
-		day_night_timer_ms = 0.f;
-		is_night = false;
-		return;
-	}
-
-	day_night_timer_ms += elapsed_ms;
-	if (day_night_timer_ms >= DAY_NIGHT_SWITCH_MS)
-	{
-		day_night_timer_ms -= DAY_NIGHT_SWITCH_MS;
-		is_night = !is_night;
+	if (world_mode != WorldMode::GAME || results_open || session_over) {
+		day_night_system->reset();
+	} else {
+		day_night_system->step(elapsed_ms);
 	}
 }
 

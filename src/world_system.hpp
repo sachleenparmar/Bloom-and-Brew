@@ -17,6 +17,7 @@
 #include "render_system.hpp"
 #include "potion_system.hpp"
 #include "physics_system.hpp"
+#include "day_night_system.hpp"
 #include "tutorial_system.hpp"
 #include "world_init.hpp"
 #include "save_data.hpp"
@@ -43,7 +44,7 @@ public:
 	GLFWwindow *create_window();
 
 	// starts the game
-	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg);
+	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -123,10 +124,9 @@ private:
 	void spawn_rain_drop(float y);
 	bool is_raining = true;
 
-	// day/night cycle
+	// day night cycle
+	DayNightSystem *day_night_system;
 	void update_day_night(float elapsed_ms);
-	float day_night_timer_ms = 0.f;
-	bool is_night = false;
 
 	// OpenGL window handle
 	GLFWwindow *window;
