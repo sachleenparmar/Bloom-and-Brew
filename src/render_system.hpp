@@ -164,7 +164,7 @@ class RenderSystem
 	
 	struct UniformLocs
 	{
-		GLint transform, projection, persp, fcolor, uv_scale, uv_offset, element_colour, tint_opacity, shadow_alpha, use_preview_tint, light_up;
+		GLint transform, projection, persp, fcolor, uv_scale, uv_offset, element_colour, tint_opacity, shadow_alpha, use_preview_tint, light_up, fog_amount;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 
@@ -175,7 +175,7 @@ class RenderSystem
 public:
 	// Initialize the window
 	bool init(GLFWwindow *window);
-
+	
 	template <class T>
 	void bindVBOandIBO(GEOMETRY_BUFFER_ID gid, std::vector<T> vertices, std::vector<uint16_t> indices);
 
@@ -212,6 +212,8 @@ public:
 	vec2 getCameraPosition() const { return camera_position; }
 
 	bool show_fps = false;
+
+	float fog_amount = 0.f;
 
 	std::string timer_text;					
 	std::vector<std::string> results_lines; //empty = hidden

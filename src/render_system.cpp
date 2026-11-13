@@ -5,7 +5,7 @@
 #include "tiny_ecs_registry.hpp"
 #include "ui_layout.hpp"
 
-const float PERSPECTIVE = 0.6f;
+const float PERSPECTIVE = 0.65f;
 
 static vec3 torch_light_color(Element element)
 {
@@ -392,6 +392,12 @@ void RenderSystem::draw()
 		{0.f, -2.f / window_height_px, 0.f},
 		{-1.f, 1.f, 1.f}
 	};
+
+	for (EFFECT_ASSET_ID id : {EFFECT_ASSET_ID::TEXTURED, EFFECT_ASSET_ID::GRASS})// fog
+	{
+		glUseProgram(effects[(int)id]);
+		glUniform1f(uniform_locs[(int)id].fog_amount, fog_amount);
+	}
 	
 	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
 

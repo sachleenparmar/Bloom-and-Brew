@@ -6,6 +6,8 @@ uniform float darken_screen_factor;
 
 in vec2 texcoord;
 
+const float VIGNETTE_STRENGTH = 0.35;
+
 layout(location = 0) out vec4 color;
 
 vec2 distort(vec2 uv) 
@@ -39,5 +41,10 @@ void main()
 
     vec4 in_color = texture(screen_texture, coord);
     color = color_shift(in_color);
+
+	vec2 p = (texcoord - vec2(0.5, 0.55)) * vec2(1.0, 1.1);
+    float vig = smoothstep(0.35, 0.85, length(p));
+    color.rgb *= 1.0 - vig * VIGNETTE_STRENGTH;
+
     color = fade_color(color);
 }

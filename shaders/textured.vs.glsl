@@ -6,6 +6,7 @@ in vec2 in_texcoord;
 
 // Passed to fragment shader
 out vec2 texcoord;
+out float fog;
 
 // Application data
 uniform mat3 transform;
@@ -22,6 +23,9 @@ void main()
 	vec2 centre = (projection * transform * vec3(0.0, TILT, 1.0)).xy;
 	vec2 p = (projection * transform * vec3(in_position.xy, 1.0)).xy;
 	float d = max(centre.y * 0.5 + 0.5, -0.5);
+
+	fog = (persp > 0.0) ? smoothstep(0.4, 1.1, d) : 0.0;
+
 	float w = 1.0 + persp * d;
 	float s = (1.0 + persp) / w;// how much closer this depth is
 	vec2 warped_centre = vec2(centre.x * s, (d * s) * 2.0 - 1.0);

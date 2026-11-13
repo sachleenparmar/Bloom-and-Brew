@@ -471,6 +471,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	collectMaterial(elapsed_ms_since_last_update);
 	renderer->material_counts = material_counts;
 
+	float fog_target = is_raining ? 1.f : 0.f;
+	renderer->fog_amount += (fog_target - renderer->fog_amount) * std::min(1.f, elapsed_ms_since_last_update / 1000.f * 0.9f);//1.5 is fade speed
+
 	update_rain();
 
 	Entity target;
