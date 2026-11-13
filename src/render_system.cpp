@@ -36,7 +36,12 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	if (registry.potions.has(entity))
 	{
 		Potion &potion = registry.potions.get(entity);
-		transform.translate(motion.position - glm::vec2(0, potion.height));
+
+		if (render_request.used_effect == EFFECT_ASSET_ID::SHADOW) {
+			transform.translate(motion.position);
+		} else {
+			transform.translate(motion.position - glm::vec2(0, potion.height));
+		}
 	}
 	else if (registry.flowers.has(entity))
 	{
@@ -339,6 +344,23 @@ void RenderSystem::drawShadow(const mat3& projection)
 		if(!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED) {
 			continue;
 		}
+
+		if (registry.previewPlacement.has(entity))
+		{
+			continue;
+		}
+		
+		if (registry.potions.has(entity)) {
+			const Potion& potion = registry.potions.get(entity);
+			if(!potion.is_flying || !potion.is_visible) {
+				continue;   // no shadow for hidden or held potion
+			}
+		}
+
+		if (registry.flowers.has(entity) && registry.flowers.get(entity).stage == GrowthStage::SPROUT) {
+			continue;  // no shadow for sprouts
+		}
+
 
 		Motion& motion = registry.motions.get(entity);
 		vec2 distance = glm::abs(motion.position - camera_position); //exclude drawing shadow for objects far outside the screen
