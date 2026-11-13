@@ -255,4 +255,5 @@ private:
 
 	/* Save and Load */
 	GameSaveData captureGameState();
+	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
 };

@@ -32,7 +32,6 @@ namespace SaveSystem {
         switch (kind){
             case HeldObjectKind::None:   return "None";
             case HeldObjectKind::Rock:   return "Rock";
-            case HeldObjectKind::Flower: return "Flower";
             case HeldObjectKind::Seed:   return "Seed";
             case HeldObjectKind::Potion: return "Potion";
         }
@@ -103,7 +102,7 @@ namespace SaveSystem {
         error.clear();
 
         // Save Version Check
-        if (data.version != 1){
+        if (data.version != CURRENT_SAVE_VERSION){
             error = "Unsupported save version (Current Version = 1)";
             return false;
         }
@@ -190,6 +189,200 @@ namespace SaveSystem {
             std::error_code ignored;
             std::filesystem::remove(temp_path, ignored);
 
+            return false;
+        }
+    }
+
+    bool readJsonInt(const nlohmann::json &value, int &out, const char *field, std::string &error)
+    {
+        // Integer value check
+        if (!value.is_number_integer()){
+            error = std::string("Expected integer: ") + field;
+            return false;
+        }
+
+        // Value Range Check
+        if (value.is_number_unsigned()){
+            const auto number = value.get<nlohmann::json::number_unsigned_t>();
+
+            if (number <= std::numeric_limits<int>::max()){
+                out = static_cast<int>(number);
+                return true;
+            }
+        } else {
+            const auto number = value.get<nlohmann::json::number_integer_t>();
+
+            if (number >= std::numeric_limits<int>::min() && number <= std::numeric_limits<int>::max()){
+                out = static_cast<int>(number);
+                return true;
+            }
+        }
+
+        error = std::string("Integer out of range: ") + field;
+        return false;
+    }
+
+    bool readJsonFloat(const nlohmann::json &value, float &out, const char *field, std::string &error)
+    {
+        // Number Check
+        if (!value.is_number()){
+            error = std::string("Expected number: ") + field;
+            return false;
+        }
+
+        // Float Range Check
+        const double number = value.get<double>();      // nlohmann::json store real numbers with double
+        const double limit = std::numeric_limits<float>::max();
+
+        if (!std::isfinite(number) || number < -limit || number > limit){
+            error = std::string("Invalid number: ") + field;
+            return false;
+        }
+
+        out = static_cast<float>(number);
+        return true;
+    }
+
+    bool loadGame(GameSaveData &out_data, const std::filesystem::path &path, std::string &error)
+    {
+        error.clear();
+
+        try {
+            std::ifstream file(path, std::ios::binary);
+
+            if (!file.is_open()){
+                error = "Could not open save file";
+                return false;
+            }
+
+            file.exceptions(std::ios::badbit);
+
+            const nlohmann::json root = nlohmann::json::parse(file);
+
+            GameSaveData loaded;
+
+            // Version Load
+            if (!readJsonInt(root.at("version"), loaded.version, "version", error))
+                return false;
+
+            if (loaded.version != CURRENT_SAVE_VERSION) {
+                error = "Unsupported save version";
+                return false;
+            }
+
+            // Player Load
+            const auto& player = root.at("player");
+            const auto& position = player.at("position");
+
+            if (!readJsonFloat(
+                    position.at("x"), loaded.player.position.x,
+                    "player.position.x", error
+                ))
+                return false;
+
+            if (!readJsonFloat(
+                    position.at("y"), loaded.player.position.y,
+                    "player.position.y", error
+                ))
+                return false;
+
+            if (!readJsonInt(
+                    player.at("facing"), loaded.player.facing,
+                    "player.facing", error
+                ))
+                return false;
+
+            // Inventory Load
+            const auto& inventory = root.at("inventory");
+
+            if (!readJsonInt(
+                    inventory.at("selected_slot"), loaded.inventory.selected_slot,
+                    "inventory.selected_slot", error))
+                return false;
+
+            const auto& slots = inventory.at("slots");
+
+            // Current Slot
+            constexpr std::array<ItemType, 14> expected_types = {
+                ItemType::SEED_1,
+                ItemType::SEED_2,
+                ItemType::SEED_3,
+                ItemType::SEED_4,
+                ItemType::POTION_1,
+                ItemType::POTION_2,
+                ItemType::POTION_3,
+                ItemType::POTION_4,
+                ItemType::POTION_5,
+                ItemType::POTION_6,
+                ItemType::TORCH_FIRE,
+                ItemType::TORCH_ICE,
+                ItemType::TORCH_WATER,
+                ItemType::TORCH_LIGHTNING
+            };
+
+            if (!slots.is_array() ||
+                slots.size() != expected_types.size()){
+                error = "Invalid inventory slot count";
+                return false;
+            }
+
+            for (int i = 0; i < expected_types.size(); ++i){
+                const auto& entry = slots.at(i);
+
+                const std::string type_name = entry.at("type").get<std::string>();
+
+                if (type_name != itemTypeName(expected_types[i])){
+                    error = "Invalid inventory slot type or order";
+                    return false;
+                }
+
+                InventorySlotSaveData slot;
+                slot.type = expected_types[i];
+
+                if (!readJsonInt(
+                        entry.at("count"), slot.count,
+                        "inventory.slots.count", error))
+                    return false;
+
+                loaded.inventory.slots.push_back(slot);
+            }
+
+            // Held object
+            const std::string held_name = root.at("held_object").at("kind").get<std::string>();
+
+            // Current heldable objects
+            constexpr std::array<HeldObjectKind, 5> held_kinds = {
+                HeldObjectKind::None,
+                HeldObjectKind::Rock,
+                HeldObjectKind::Seed,
+                HeldObjectKind::Potion
+            };
+
+            bool found_kind = false;
+
+            for (HeldObjectKind kind : held_kinds){
+                if (held_name == heldObjectKindName(kind)) {
+                    loaded.held_object.kind = kind;
+                    found_kind = true;
+                    break;
+                }
+            }
+
+            if (!found_kind){
+                error = "Invalid held object kind";
+                return false;
+            }
+
+            // Loaded data Validity Check
+            if (!validateSaveData(loaded, error))
+                return false;
+
+            out_data = std::move(loaded);
+            return true;
+        }
+        catch (const std::exception& exception)
+        {
+            error = exception.what();
             return false;
         }
     }

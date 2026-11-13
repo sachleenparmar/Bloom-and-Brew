@@ -10,6 +10,7 @@
 
 namespace SaveSystem
 {
+    const int CURRENT_SAVE_VERSION = 1;
     const char* itemTypeName(ItemType type);
     const char* heldObjectKindName(HeldObjectKind kind);
     void printSaveData(const GameSaveData& data);
@@ -18,6 +19,10 @@ namespace SaveSystem
     bool validateSaveData(const GameSaveData& data, std::string& error);
 
     bool saveGame(const GameSaveData& data, const std::filesystem::path& path, std::string& error);
-    bool loadGame(GameSaveData& data, const std::filesystem::path& out_path, std::string& error);
+
+    bool readJsonInt(const nlohmann::json& value, int& out, const char* field, std::string& error);
+    bool readJsonFloat(const nlohmann::json& value, float& out, const char* field, std::string& error);
+
+    bool loadGame(GameSaveData& out_data, const std::filesystem::path& path, std::string& error);
 }
 

@@ -1468,13 +1468,33 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						setMenuOpen(false);
 					}
 
+					if (hit_item == 2){
+						// Load
+						GameSaveData load_data;
+						std::string error;
+
+						bool load_success = SaveSystem::loadGame(load_data, SAVE_PATH, error);
+						if(load_success){
+							std::cout << "[LOAD SUCCESS]" << error << std::endl;
+							SaveSystem::printSaveData(load_data);
+						} else {
+							std::cout << "[LOAD ERROR]" << error << std::endl;
+						}
+						
+					}
+
 					if (hit_item == 3){
 						// Save
 						const GameSaveData data = captureGameState();
 						std::string error;
 
-						SaveSystem::saveGame(data, std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json", error);
-						SaveSystem::printSaveData(data);
+						bool save_success = SaveSystem::saveGame(data, SAVE_PATH, error);
+						if(save_success){
+							std::cout << "[SAVE SUCCESS]" << error << std::endl;
+							SaveSystem::printSaveData(data);
+						} else {
+							std::cout << "[SAVE ERROR]" << error << std::endl;
+						}
 					}
 
 					if (hit_item == 4){
@@ -2893,8 +2913,6 @@ GameSaveData WorldSystem::captureGameState()
 	if (is_holding_object){
         if (registry.rocks.has(held_object))
             data.held_object.kind = HeldObjectKind::Rock;
-        else if (registry.flowers.has(held_object))
-            data.held_object.kind = HeldObjectKind::Flower;
         else if (registry.seeds.has(held_object))
             data.held_object.kind = HeldObjectKind::Seed;
         else if (registry.potions.has(held_object))

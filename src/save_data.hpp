@@ -27,7 +27,6 @@ enum class HeldObjectKind
 {
     None,
     Rock,
-    Flower,
     Seed,
     Potion
 };
