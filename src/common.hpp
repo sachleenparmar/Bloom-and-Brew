@@ -42,7 +42,7 @@ const int window_height_px = 768;
 const int garden_rows = 50;
 const int garden_columns = 50;
 const float ground_tile_size = 48.f;
-const size_t MAX_RAIN_DROPS = 10000;
+const size_t MAX_RAIN_DROPS = 2000;
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f

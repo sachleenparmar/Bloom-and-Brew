@@ -22,6 +22,7 @@ const int POTION_PREVIEW_DOT_COUNT = 15;
 const int MAX_THROW_RANGE_TILES = 3;
 const int MAX_OBSTACLE_PLACEMENT_RANGE_TILES = 3;
 const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
+const float RAIN_MARGIN = 300.f;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -1125,7 +1126,7 @@ void WorldSystem::setup_tutorial_world()
 // One drop at a random x, with random speed and length so the rain looks natural
 void WorldSystem::spawn_rain_drop(float y)
 {
-	float x = uniform_dist(rng) * window_width_px;
+	float x = -RAIN_MARGIN + uniform_dist(rng) * (world_bounds.max.x + 2.f * RAIN_MARGIN);//fixes rain not spawning far enough
 	float speed = 500.f + uniform_dist(rng) * 300.f; // px per second
 	float length = 12.f + uniform_dist(rng) * 12.f;
 	createRainDrop({x, y}, {0.f, speed}, {2.f, length});
@@ -1149,8 +1150,12 @@ void WorldSystem::update_rain()
 
 	if (is_raining)
 	{
-		while (registry.rainDrops.size() < MAX_RAIN_DROPS)
+		int spawned = 0;
+		while (registry.rainDrops.size() < MAX_RAIN_DROPS && spawned < 5)
+		{
 			spawn_rain_drop(-uniform_dist(rng) * window_height_px);
+			++spawned;
+		}
 	}
 }
 
