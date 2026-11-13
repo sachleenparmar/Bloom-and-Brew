@@ -1023,6 +1023,20 @@ void WorldSystem::restart_game()
 
 void WorldSystem::setup_game_world(const GameSaveData& data)
 {
+	// Grass Garden
+	createGarden();
+
+	/* Put each soil tile into the lookup map */
+	grass_tile_lookup.clear();
+	grass_tile_lookup.reserve(registry.grassTiles.components.size());
+
+	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1; i >= 0; --i){
+		const GrassTile &tile = registry.grassTiles.components[i];
+		const int key = tile.row * garden_columns + tile.column;
+
+		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
+	}
+
     // Player
 	player = createPlayer(renderer, data.player.position);
 	registry.players.get(player).facing = data.player.facing;
@@ -1037,21 +1051,10 @@ void WorldSystem::setup_game_world(const GameSaveData& data)
 
 	ring.held = NO_ITEM_EQUIPPED;
 
-	// Held State
-	is_holding_object = false;
-	held_object = Entity{0};
-
-	held_torch.reset();
-	held_torch_light.reset();
-
     int row = 20;
     int column = 22;
     vec2 position = vec2(column, row) * ground_tile_size;
 
-    // createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
-    // createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
-    // createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-    // createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
     createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
 
 	/* Initaite map with random rock position */
@@ -1136,6 +1139,40 @@ void WorldSystem::setup_game_world(const GameSaveData& data)
 	createObstacleCreator(renderer, {1500.f, 850.f});
 	createObstacleCreator(renderer, {1500.f, 1500.f});
 	createObstacleCreator(renderer, {2000.f, 1800.f});
+
+	// Recreate the runtime potion entity
+	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
+	
+	// Recreate trajectory preview dots
+	for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++){
+		float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
+
+		createPreviewDot(vec2(5, 5), time_fraction);
+	}
+
+	// Recreate held object
+	std::optional<Entity> restored_object;
+	const vec2 player_position = registry.motions.get(player).position;
+
+	switch (data.held_object.kind){
+		case HeldObjectKind::Rock: restored_object = createRock(renderer, player_position, data.held_object.small);
+			break;
+		case HeldObjectKind::Mushroom: restored_object = createMushroom(renderer,player_position);
+			break;
+		case HeldObjectKind::Branch: restored_object = createBranch(renderer, player_position);
+			break;
+
+		case HeldObjectKind::None:
+		case HeldObjectKind::Seed:
+		case HeldObjectKind::Potion:
+			// Empty hand or restored in inventory
+			break;
+	}
+
+	if (restored_object.has_value()){
+		holdObject(restored_object.value());
+		update_Holding_Object_Position();
+	}
 }
 
 void WorldSystem::setup_tutorial_world()
@@ -2951,6 +2988,83 @@ GameSaveData WorldSystem::capture_game_state()
 		}
 	}
 
+	// World rocks
+	for (Entity entity : registry.rocks.entities)
+	{
+		// Held objects are saved separately
+		if (is_holding_object && entity == held_object)
+			continue;
+
+		RockSaveData rock;
+		rock.position = registry.motions.get(entity).position;
+		rock.small = registry.rocks.get(entity).small;
+
+		data.world_objects.rocks.push_back(rock);
+	}
+
+	// World seed bags
+	for (Entity entity : registry.seeds.entities){
+		if (is_holding_object && entity == held_object)
+			continue;
+
+		Seed& seed = registry.seeds.get(entity);
+
+		// Harvested seeds will be handled with plant saving later
+		if (seed.source_flower != Entity{0})
+			continue;
+
+		SeedBagSaveData bag;
+		bag.position = registry.motions.get(entity).position;
+		bag.amount = seed.amount;
+
+		const TEXTURE_ASSET_ID texture = registry.renderRequests.get(entity).used_texture;
+
+		switch (texture){
+			case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
+				bag.seed_type = ItemType::SEED_1;
+				break;
+
+			case TEXTURE_ASSET_ID::SEED_BAG_RED:
+				bag.seed_type = ItemType::SEED_2;
+				break;
+
+			case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
+				bag.seed_type = ItemType::SEED_3;
+				break;
+
+			case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
+				bag.seed_type = ItemType::SEED_4;
+				break;
+
+			default:
+				std::cerr << "[SAVE] Unsupported seed bag texture" << std::endl;
+				continue;
+		}
+
+		data.world_objects.seed_bags.push_back(bag);
+	}
+
+	// World mushrooms
+	for (Entity entity : registry.mushrooms.entities){
+		if (is_holding_object && entity == held_object)
+			continue;
+
+		data.world_objects.mushrooms.push_back(registry.motions.get(entity).position);
+	}
+
+	// World trees
+	for (Entity entity : registry.trees.entities){
+		data.world_objects.trees.push_back(registry.motions.get(entity).position);
+	}
+
+	// World branches
+	for (Entity entity : registry.branches.entities){
+		if (is_holding_object && entity == held_object)
+			continue;
+
+		data.world_objects.branches.push_back(registry.motions.get(entity).position);
+	}
+
     return data;
 }
 
@@ -3002,8 +3116,6 @@ bool WorldSystem::restore_game_state(const GameSaveData &data, std::string &erro
 
 	registry.list_all_components();
 
-	createGarden();
-
 	// Load currently restores the main game
 	tutorial.skip();
 	world_mode = WorldMode::GAME;
@@ -3025,57 +3137,12 @@ bool WorldSystem::restore_game_state(const GameSaveData &data, std::string &erro
 	placement_preview.reset();
 	tutorial_planted_seed = Entity{0};
 
-	/* Put each soil tile into the lookup map */
-	grass_tile_lookup.clear();
-	grass_tile_lookup.reserve(registry.grassTiles.components.size());
-
-	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1; i >= 0; --i){
-		const GrassTile &tile = registry.grassTiles.components[i];
-		const int key = tile.row * garden_columns + tile.column;
-
-		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
-	}
-
 	// Temporary defaults until time/material saving is implemented
 	time_left_ms = SESSION_LENGTH_MS;
 	initialize_inventory();
 
-	// Restore Player and Inventory; generate the remaining world as before
+	// Construct the new world and apply saved data
 	setup_game_world(data);
-
-	// Recreate the runtime potion entity
-	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
-	
-	// Recreate trajectory preview dots
-	for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++){
-		float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
-
-		createPreviewDot(vec2(5, 5), time_fraction);
-	}
-
-	// Recreate held object
-	std::optional<Entity> restored_object;
-	const vec2 player_position = registry.motions.get(player).position;
-
-	switch (data.held_object.kind){
-		case HeldObjectKind::Rock: restored_object = createRock(renderer, player_position, data.held_object.small);
-			break;
-		case HeldObjectKind::Mushroom: restored_object = createMushroom(renderer,player_position);
-			break;
-		case HeldObjectKind::Branch: restored_object = createBranch(renderer, player_position);
-			break;
-
-		case HeldObjectKind::None:
-		case HeldObjectKind::Seed:
-		case HeldObjectKind::Potion:
-			// Empty hand or restored in inventory
-			break;
-	}
-
-	if (restored_object.has_value()){
-		holdObject(restored_object.value());
-		update_Holding_Object_Position();
-	}
 	
     return true;
 }

@@ -43,22 +43,51 @@ namespace SaveSystem {
 
     void printSaveData(const GameSaveData &data)
     {
-        std::cout << "======== Current Data ========" << '\n';
+        std::cout << "======== CURRENT DATA ========" << '\n';
+
+        // Player
         std::cout
             << "Player Position : "
             << data.player.position.x << ", "
             << data.player.position.y << '\n';
 
+        // Inventory
         for (const auto& slot : data.inventory.slots){
             std::cout
                 << "Item: " << itemTypeName(slot.type)
                 << ", count: " << slot.count << '\n';
         }
 
+        // Held Item
         std::cout
             << "Held kind: "
             << heldObjectKindName(data.held_object.kind)
             << '\n';
+
+        std::cout << "======== World Objects ========\n";
+
+        for (const auto& rock : data.world_objects.rocks){
+            std::cout << "Rock: (" << rock.position.x << ", " << rock.position.y
+                    << "), small=" << rock.small << '\n';
+        }
+
+        for (const auto& bag : data.world_objects.seed_bags){
+            std::cout << "Seed bag: " << itemTypeName(bag.seed_type)
+                    << " x" << bag.amount
+                    << " at (" << bag.position.x << ", " << bag.position.y << ")\n";
+        }
+
+        for (const auto& position : data.world_objects.mushrooms){
+            std::cout << "Mushroom: (" << position.x << ", " << position.y << ")\n";
+        }
+
+        for (const auto& position : data.world_objects.trees){
+            std::cout << "Tree: (" << position.x << ", " << position.y << ")\n";
+        }
+
+        for (const auto& position : data.world_objects.branches){
+            std::cout << "Branch: (" << position.x << ", " << position.y << ")\n";
+        }
     }
 
     nlohmann::json makeSaveJson(const GameSaveData &data)
@@ -70,10 +99,7 @@ namespace SaveSystem {
 
         // Player Save
         result["player"] = {
-            {"position", {
-                {"x", data.player.position.x},
-                {"y", data.player.position.y}
-            }},
+            {"position", {{"x", data.player.position.x}, {"y", data.player.position.y}}},
             {"facing", data.player.facing}
         };
 
@@ -96,6 +122,55 @@ namespace SaveSystem {
             {"kind", heldObjectKindName(data.held_object.kind)},
             {"small", data.held_object.small}
         };
+
+        // World Objects Save
+        result["world_objects"] = {
+            {"rocks", nlohmann::json::array()},
+            {"seed_bags", nlohmann::json::array()},
+            {"mushrooms", nlohmann::json::array()},
+            {"trees", nlohmann::json::array()},
+            {"branches", nlohmann::json::array()}
+        };
+
+        auto& world = result["world_objects"];
+
+        // Rocks
+        for (const auto& rock : data.world_objects.rocks){
+            world["rocks"].push_back({
+                {"position", {{"x", rock.position.x},{"y", rock.position.y}}},
+                {"small", rock.small}
+            });
+        }
+
+        // Seed bags
+        for (const auto& bag : data.world_objects.seed_bags){
+            world["seed_bags"].push_back({
+                {"position", {{"x", bag.position.x},{"y", bag.position.y}}},
+                {"seed_type", itemTypeName(bag.seed_type)},
+                {"amount", bag.amount}
+            });
+        }
+
+        // Mushrooms
+        for (const auto& position : data.world_objects.mushrooms){
+            world["mushrooms"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // Trees
+        for (const auto& position : data.world_objects.trees){
+            world["trees"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // Branches
+        for (const auto& position : data.world_objects.branches){
+            world["branches"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
         
         return result;
     }
