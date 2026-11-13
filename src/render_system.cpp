@@ -59,7 +59,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	const UniformLocs &u_loc = uniform_locs[used_effect_enum];
 
 	// menus and UI stay flat, everything else gets the perspective
-	float persp = (render_request.layer >= RENDER_LAYER::FLAT_START|| registry.rainDrops.has(entity)) ? 0.f : PERSPECTIVE;
+	float persp = (render_request.layer >= RENDER_LAYER::FLAT_START) ? 0.f : PERSPECTIVE;
 	glUniform1f(u_loc.persp, persp);
 
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
@@ -386,8 +386,6 @@ void RenderSystem::draw()
 							  // and alpha blending, one would have to sort
 							  // sprites back to front
 	mat3 projection_2D = createProjectionMatrix();
-	GrassInstancedDraw(projection_2D);
-	RainInstancedDraw(projection_2D);
 
 	const mat3 projection_ui = {
 		{2.f / window_width_px, 0.f, 0.f},
@@ -454,7 +452,14 @@ void RenderSystem::draw()
 			Entity entity = requests.entities[data.index];
 			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), projection_2D);
 		}
+		if (layer == static_cast<int>(RENDER_LAYER::RAIN))
+			RainInstancedDraw(projection_2D); 
+
+		if (layer == static_cast<int>(RENDER_LAYER::GRASS))
+			GrassInstancedDraw(projection_2D);
 	}
+			
+		
 	// Truely render to the screen
 	world_calls_this_frame = draw_calls_this_frame;
 	drawToScreen();
