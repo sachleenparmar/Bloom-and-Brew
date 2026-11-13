@@ -258,7 +258,7 @@ static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID tex
 	return e;
 }
 
-// white panel with one row per recipe: seed + tally -> arrow -> potion, then a craft button
+// white panel with one row per recipe: ingredients + tally -> arrow -> potion, then a craft button
 // will be fixed to look nicer after i ensure it actually works
 Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES])
 {
@@ -272,16 +272,23 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 	for (int i = 0; i < NUM_RECIPES; i++)
 	{
 		const Recipe &r = RECIPES[i];
-		float y = center.y - 180.f + i * 120.f;
+		float y = center.y - 250.f + i * 100.f;
 
-		// seed with a tally of 3 underneath
-		vec2 seed_pos = {center.x - 300.f, y};
-		addMenuIcon(renderer, seed_pos, r.seed_texture, r.seed_tint);
-		for (int t = 0; t < SEEDS_PER_POTION; t++)
-			addMenuRect(seed_pos + vec2((t - 1) * 10.f, 40.f), {4.f, 20.f}, DARK);
+		for (size_t ingredient_index = 0; ingredient_index < r.ingredients.size(); ingredient_index++)
+		{
+			const Recipe::Ingredient &ingredient = r.ingredients[ingredient_index];
+			const float x = center.x - 300.f + static_cast<float>(ingredient_index) * 100.f;
+			const vec2 ingredient_pos = {x, y};
+			addMenuIcon(renderer, ingredient_pos, ingredient.texture, ingredient.tint);
+			for (int t = 0; t < ingredient.count; t++)
+			{
+				const float pip_offset = (t - (ingredient.count - 1) / 2.f) * 10.f;
+				addMenuRect(ingredient_pos + vec2(pip_offset, 40.f), {4.f, 20.f}, DARK);
+			}
+		}
 
 		// arrow: shaft plus a stepped triangle head (no rotation in the renderer yet)
-		float ax = center.x - 100.f;
+		float ax = center.x - 75.f;
 		addMenuRect({ax, y}, {60.f, 6.f}, DARK);
 		addMenuRect({ax + 32.f, y}, {4.f, 24.f}, DARK);
 		addMenuRect({ax + 36.f, y}, {4.f, 16.f}, DARK);
