@@ -1150,12 +1150,13 @@ void WorldSystem::spawn_rain_drop(float y)
 // switch between day and night cycle
 void WorldSystem::update_day_night(float elapsed_ms)
 {
-	// only cycle during a running session so the tutorial and results stay readable
-	if (world_mode != WorldMode::GAME || results_open || session_over) {
+	if (world_mode != WorldMode::GAME) {
 		day_night_system->reset();
 		renderer->day_time = 0.5f; // always bright during tutorial
 	} else {
-		day_night_system->step(elapsed_ms);
+		if (!results_open) {
+			day_night_system->step(elapsed_ms);
+		}
 		renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	}
 	renderer->is_night = day_night_system->is_night;
