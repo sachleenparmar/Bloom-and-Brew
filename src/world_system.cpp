@@ -2401,25 +2401,52 @@ void WorldSystem::rebuild_crafting_menu()
 
 	bool can_craft[NUM_RECIPES];
 	for (int i = 0; i < NUM_RECIPES; i++)
-		can_craft[i] = ring.slots[i].count >= SEEDS_PER_POTION; // seed slots are 0-3
+	{
+		can_craft[i] = true;
+		for (const Recipe::Ingredient &ingredient : RECIPES[i].ingredients)
+		{
+			const int available = ingredient.type == Recipe::Ingredient::Type::SEED
+				? ring.slots[ingredient.index].count
+				: material_counts[ingredient.index];
+			if (available < ingredient.count)
+			{
+				can_craft[i] = false;
+				break;
+			}
+		}
+	}
 
 	createCraftingMenu(renderer, renderer->getCameraPosition(), can_craft);
 }
 
-// turn 3 seeds into 1 potion of the matching type
+// Consume recipe ingredients and add the resulting potion to inventory.
 void WorldSystem::craft(int recipe)
 {
-	InventorySlot &seeds = ring.slots[recipe];
-	InventorySlot &potions = ring.slots[recipe + 4]; // potion slots are 4-7
-	if (seeds.count < SEEDS_PER_POTION)
+	const Recipe &selected_recipe = RECIPES[recipe];
+	for (const Recipe::Ingredient &ingredient : selected_recipe.ingredients)
 	{
-		printf("Not enough seeds for recipe %d (have %d)\n", recipe, seeds.count);
-		return;
+		const int available = ingredient.type == Recipe::Ingredient::Type::SEED
+			? ring.slots[ingredient.index].count
+			: material_counts[ingredient.index];
+		if (available < ingredient.count)
+		{
+			printf("Not enough ingredients for recipe %d\n", recipe);
+			return;
+		}
 	}
-	seeds.count -= SEEDS_PER_POTION;
+
+	for (const Recipe::Ingredient &ingredient : selected_recipe.ingredients)
+	{
+		if (ingredient.type == Recipe::Ingredient::Type::SEED)
+			ring.slots[ingredient.index].count -= ingredient.count;
+		else
+			material_counts[ingredient.index] -= ingredient.count;
+	}
+
+	InventorySlot &potions = ring.slots[recipe + 4];
 	potions.count += 1;
-	printf("Crafted %s. Seeds left: %d, potions: %d\n",
-		   get_item_def(potions.type).name, seeds.count, potions.count);
+	renderer->material_counts = material_counts;
+	printf("Crafted %s. Potions: %d\n", get_item_def(potions.type).name, potions.count);
 
 	if (tutorial.is_practicing() && tutorial.current_step_index() == 9) {
 		tutorial_crafted = true;
