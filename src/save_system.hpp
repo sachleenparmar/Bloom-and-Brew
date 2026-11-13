@@ -16,6 +16,9 @@ namespace SaveSystem
     void printSaveData(const GameSaveData& data);
 
     nlohmann::json makeSaveJson(const GameSaveData& data);
+
+    bool validatePosition(const glm::vec2& position, const char* field, std::string& error);
+    bool validatePositions(const std::vector<glm::vec2>& positions, const char* field, std::string& error);
     bool validateSaveData(const GameSaveData& data, std::string& error);
 
     bool saveGame(const GameSaveData& data, const std::filesystem::path& path, std::string& error);

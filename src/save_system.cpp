@@ -175,6 +175,23 @@ namespace SaveSystem {
         return result;
     }
 
+    bool validatePosition(const glm::vec2& position, const char* field, std::string& error) {
+        if (!std::isfinite(position.x) ||!std::isfinite(position.y)) {
+            error = std::string("Invalid position: ") + field;
+            return false;
+        }
+
+        return true;
+    }
+
+    bool validatePositions(const std::vector<glm::vec2>& positions, const char* field, std::string& error){
+        for (const auto& position : positions) {
+            if (!validatePosition(position, field, error)) return false;
+        }
+
+        return true;
+    }
+
     bool validateSaveData(const GameSaveData &data, std::string &error)
     {
         error.clear();
@@ -225,6 +242,48 @@ namespace SaveSystem {
             error = "Invalid held object kind";
             return false;
         }
+
+        // Rock Position Check
+        for (const auto& rock : data.world_objects.rocks){
+            if (!validatePosition(rock.position, "rocks", error))
+                return false;
+        }
+
+        // Seed Bag
+        for (const auto& bag : data.world_objects.seed_bags){
+            // Seed Bag Position Check
+            if (!validatePosition(bag.position, "seed_bags", error))
+                return false;
+
+            // Seed Type Check
+            switch (bag.seed_type){
+                case ItemType::SEED_1:
+                case ItemType::SEED_2:
+                case ItemType::SEED_3:
+                case ItemType::SEED_4:
+                    break;
+
+                default:
+                    error = "Invalid seed bag type";
+                    return false;
+            }
+
+            // Seed Amount Check
+            if (bag.amount <= 0){
+                error = "Seed bag amount must be positive";
+                return false;
+            }
+        }
+
+        // Mushrooms, Trees, Branches Position Check
+        if (!validatePositions(data.world_objects.mushrooms, "mushrooms", error))
+            return false;
+
+        if (!validatePositions(data.world_objects.trees, "trees", error))
+            return false;
+
+        if (!validatePositions(data.world_objects.branches, "branches", error))
+            return false;
 
         return true;
     }
