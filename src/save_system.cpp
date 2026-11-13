@@ -203,10 +203,7 @@ namespace SaveSystem {
         }
 
         // Player Position Check
-        if (!std::isfinite(data.player.position.x) || !std::isfinite(data.player.position.y)){
-            error = "Invalid player position";
-            return false;
-        }
+        if (!validatePosition(data.player.position, "player", error)) return false;
 
         // Player Facing Check
         if (data.player.facing < 0 || data.player.facing > 7){
@@ -276,14 +273,9 @@ namespace SaveSystem {
         }
 
         // Mushrooms, Trees, Branches Position Check
-        if (!validatePositions(data.world_objects.mushrooms, "mushrooms", error))
-            return false;
-
-        if (!validatePositions(data.world_objects.trees, "trees", error))
-            return false;
-
-        if (!validatePositions(data.world_objects.branches, "branches", error))
-            return false;
+        if (!validatePositions(data.world_objects.mushrooms, "mushrooms", error)) return false;
+        if (!validatePositions(data.world_objects.trees, "trees", error)) return false;
+        if (!validatePositions(data.world_objects.branches, "branches", error)) return false;
 
         return true;
     }
@@ -380,6 +372,46 @@ namespace SaveSystem {
         return true;
     }
 
+    bool readJsonPosition(const nlohmann::json& value, glm::vec2& out, const char* field, std::string& error)
+    {
+        // Object Check
+        if (!value.is_object()){
+            error = std::string("Expected position object: ") + field;
+            return false;
+        }
+
+        // X, Y Float Check
+        const std::string x_field = std::string(field) + ".x";
+        const std::string y_field = std::string(field) + ".y";
+
+        return readJsonFloat(value.at("x"), out.x, x_field.c_str(), error)
+            && readJsonFloat(value.at("y"), out.y, y_field.c_str(), error);
+    }
+
+    bool readJsonPositions(const nlohmann::json &values, std::vector<glm::vec2> &out, const char *field, std::string &error)
+    {
+        // Object Array Check
+        if (!values.is_array()){
+            error = std::string("Expected array: ") + field;
+            return false;
+        }
+
+        // Position check for each objects
+        const std::string position_field = std::string(field) + ".position";
+
+        for (const auto& value : values){
+            glm::vec2 position{0.f, 0.f};
+
+            if (!readJsonPosition(value.at("position"), position, position_field.c_str(), error)){
+                return false;
+            }
+
+            out.push_back(position);
+        }
+
+        return true;
+    }
+
     bool loadGame(GameSaveData &out_data, const std::filesystem::path &path, std::string &error)
     {
         error.clear();
@@ -411,30 +443,19 @@ namespace SaveSystem {
             const auto& player = root.at("player");
             const auto& position = player.at("position");
 
-            if (!readJsonFloat(
-                    position.at("x"), loaded.player.position.x,
-                    "player.position.x", error
-                ))
+            if (!readJsonFloat(position.at("x"), loaded.player.position.x, "player.position.x", error))
                 return false;
 
-            if (!readJsonFloat(
-                    position.at("y"), loaded.player.position.y,
-                    "player.position.y", error
-                ))
+            if (!readJsonFloat(position.at("y"), loaded.player.position.y,"player.position.y", error))
                 return false;
 
-            if (!readJsonInt(
-                    player.at("facing"), loaded.player.facing,
-                    "player.facing", error
-                ))
+            if (!readJsonInt(player.at("facing"), loaded.player.facing,"player.facing", error))
                 return false;
 
             // Inventory Load
             const auto& inventory = root.at("inventory");
 
-            if (!readJsonInt(
-                    inventory.at("selected_slot"), loaded.inventory.selected_slot,
-                    "inventory.selected_slot", error))
+            if (!readJsonInt(inventory.at("selected_slot"), loaded.inventory.selected_slot, "inventory.selected_slot", error))
                 return false;
 
             const auto& slots = inventory.at("slots");
@@ -476,9 +497,7 @@ namespace SaveSystem {
                 InventorySlotSaveData slot;
                 slot.type = expected_types[i];
 
-                if (!readJsonInt(
-                        entry.at("count"), slot.count,
-                        "inventory.slots.count", error))
+                if (!readJsonInt(entry.at("count"), slot.count, "inventory.slots.count", error))
                     return false;
 
                 loaded.inventory.slots.push_back(slot);
@@ -513,6 +532,90 @@ namespace SaveSystem {
                 error = "Invalid held object kind";
                 return false;
             }
+
+            // World Objects Load
+            const auto& world = root.at("world_objects");
+
+            if (!world.is_object()){
+                error = "Expected object: world_objects";
+                return false;
+            }
+
+            const auto& rocks = world.at("rocks");
+            const auto& seed_bags = world.at("seed_bags");
+
+            if (!rocks.is_array() || !seed_bags.is_array())
+            {
+                error = "Expected arrays: world_objects.rocks and seed_bags";
+                return false;
+            }
+
+            // World Rocks Load
+            for (const auto& entry : rocks) {
+                RockSaveData rock;
+
+                if (!readJsonPosition(entry.at("position"), rock.position, "world_objects.rocks.position", error))
+                    return false;
+                
+
+                if (!entry.at("small").is_boolean()){
+                    error = "Expected boolean: world_objects.rocks.small";
+                    return false;
+                }
+
+                rock.small = entry.at("small").get<bool>();
+                loaded.world_objects.rocks.push_back(rock);
+            }
+
+            // World Seed Bags Load
+            constexpr std::array<ItemType, 4> seed_types = {
+                ItemType::SEED_1,
+                ItemType::SEED_2,
+                ItemType::SEED_3,
+                ItemType::SEED_4
+            };
+
+            for (const auto& entry : seed_bags){
+                SeedBagSaveData bag;
+
+                // Position Read
+                if (!readJsonPosition(entry.at("position"), bag.position, "world_objects.seed_bags.position", error))
+                    return false;
+
+                const std::string type_name = entry.at("seed_type").get<std::string>();
+
+                // Type Read
+                bool found_type = false;
+
+                for (ItemType type : seed_types){
+                    if (type_name == itemTypeName(type)){
+                        bag.seed_type = type;
+                        found_type = true;
+                        break;
+                    }
+                }
+
+                if (!found_type){
+                    error = "Unknown seed type: " + type_name;
+                    return false;
+                }
+
+                // Amount Read
+                if (!readJsonInt(entry.at("amount"), bag.amount, "world_objects.seed_bags.amount", error))
+                    return false;
+
+                loaded.world_objects.seed_bags.push_back(bag);
+            }
+            
+            // Mushrooms, Trees, Branches Load
+            if (!readJsonPositions(world.at("mushrooms"), loaded.world_objects.mushrooms, "world_objects.mushrooms", error))
+                return false;
+
+            if (!readJsonPositions(world.at("trees"), loaded.world_objects.trees, "world_objects.trees", error))
+                return false;
+
+            if (!readJsonPositions(world.at("branches"), loaded.world_objects.branches, "world_objects.branches", error))
+                return false;
 
             // Loaded data Validity Check
             if (!validateSaveData(loaded, error))
