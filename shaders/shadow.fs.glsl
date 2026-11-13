@@ -11,6 +11,8 @@ uniform sampler2D sampler0;
 uniform vec2 world_min;
 uniform vec2 world_max;
 
+uniform float shadow_alpha; // shadow intensity
+
 // Output color
 out vec4 color;
 
@@ -20,7 +22,7 @@ void main()
         discard;
     } else {
         float alpha = texture(sampler0, texcoord).a;
-        color = vec4(0.0, 0.0, 0.0, alpha * 0.4);
+        color = vec4(0.0, 0.0, 0.0, alpha * shadow_alpha);
     }
 
 }

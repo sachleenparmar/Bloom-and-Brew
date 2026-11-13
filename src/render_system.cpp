@@ -380,6 +380,7 @@ void RenderSystem::drawShadow(const mat3& projection)
 	// night time
 	vec2 day_light_pos = world_bounds.max + vec2(300.f, 500.f); 
 	float shadow_length = 1.f;
+	float shadow_alpha = 0.f;
 
 	if (!is_night) {
 		vec2 world_center = world_bounds.max / 2.f;
@@ -389,11 +390,17 @@ void RenderSystem::drawShadow(const mat3& projection)
 		day_light_pos = glm::mix(sunrise_pos, sunset_pos, day_time);
 
 		float low_sun = glm::abs(day_time - 0.5f) * 2.f; // 1 - 0 - 1
-		shadow_length = 0.7f + 0.6f * low_sun * low_sun;
+		shadow_length = 0.7f + 0.6f * low_sun * low_sun; // shadow length change according to time
+
+		float fade = glm::min(day_time, 1.f - day_time) / 0.15f; 
+		shadow_alpha = 0.4f * glm::clamp(fade, 0.f, 1.f); // change shadow intensity at hte beginning and end of the day
 	}
 
 	GLuint shadow_program = effects[static_cast<int>(EFFECT_ASSET_ID::SHADOW)];
 	glUseProgram(shadow_program);
+
+	GLint alpha_loc = glGetUniformLocation(shadow_program, "shadow_alpha");
+	glUniform1f(alpha_loc, shadow_alpha);
 
 	GLint length_loc = glGetUniformLocation(shadow_program, "shadow_length");
 	glUniform1f(length_loc, shadow_length);
