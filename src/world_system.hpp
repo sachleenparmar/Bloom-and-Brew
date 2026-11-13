@@ -114,7 +114,7 @@ private:
 
 	/* World Setup */
 	// Game World Setup
-    void setup_game_world();
+    void setup_game_world(const GameSaveData& data);
 
 	// Tutorial World Setup
 	void setup_tutorial_world();
@@ -259,4 +259,6 @@ private:
 
 	bool load_game(const std::filesystem::path& path, std::string& error);
 	bool restore_game_state(const GameSaveData& data, std::string& error);
+
+	GameSaveData make_initial_game_state();
 };

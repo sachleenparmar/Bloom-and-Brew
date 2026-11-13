@@ -923,6 +923,20 @@ void WorldSystem::spawn_tutorial_crafting_table(){
 // Reset the world state to its initial state
 void WorldSystem::restart_game()
 {
+	if (world_mode == WorldMode::GAME) {
+		const GameSaveData initial = make_initial_game_state();
+		std::string setup_error;
+    	bool game_restart_success = restore_game_state(initial, setup_error);
+
+		if (game_restart_success){
+			std::cout << "[INFO] Initial Game World Setup Success" << std::endl;
+		} else {
+			std::cerr << "[ERROR] Initial Game World Setup Error : "<< setup_error << std::endl;
+		}
+
+		return;
+	}
+
 	/* Reset the registry */
 	// Debugging for memory/component leaks
 	registry.list_all_components();
@@ -994,9 +1008,7 @@ void WorldSystem::restart_game()
 		positionTutorialUI(tuto_ui, camera_position - half_screen + panel_screen_position);
 		
 		tutorial.start();
-		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" <<  std::endl;
-	} else {
-		setup_game_world();
+		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" << std::endl;
 	}
 
     /* M1 : Create a potion for testing potion trajectory calculation */
@@ -1009,10 +1021,27 @@ void WorldSystem::restart_game()
     }
 }
 
-void WorldSystem::setup_game_world()
+void WorldSystem::setup_game_world(const GameSaveData& data)
 {
-    // create a new Player
-    player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
+    // Player
+	player = createPlayer(renderer, data.player.position);
+	registry.players.get(player).facing = data.player.facing;
+
+	// Inventory
+	ring = RingState();
+	ring.slots.clear();
+
+	for (const InventorySlotSaveData& slot : data.inventory.slots){
+		ring.slots.push_back({slot.type, slot.count});
+	}
+	ring.held = data.inventory.selected_slot;
+
+	// Held State
+	is_holding_object = false;
+	held_object = Entity{0};
+
+	held_torch.reset();
+	held_torch_light.reset();
 
     int row = 20;
     int column = 22;
@@ -1472,9 +1501,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 						bool load_success = WorldSystem::load_game(SAVE_PATH, error);
 						if(load_success){
-							std::cout << "[LOAD SUCCESS]" << error << std::endl;
+							std::cout << "[INFO] Data load successful" << error << std::endl;
 						} else {
-							std::cout << "[LOAD ERROR]" << error << std::endl;
+							std::cout << "[ERROR] Data load error : " << error << std::endl;
 						}
 						
 					}
@@ -1486,10 +1515,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 						bool save_success = SaveSystem::saveGame(data, SAVE_PATH, error);
 						if(save_success){
-							std::cout << "[SAVE SUCCESS]" << error << std::endl;
 							SaveSystem::printSaveData(data);
+							std::cout << "[INFO] Data save successful"<< std::endl;
 						} else {
-							std::cout << "[SAVE ERROR]" << error << std::endl;
+							std::cout << "[ERROR] Data save error : " << error << std::endl;
 						}
 					}
 
@@ -2922,7 +2951,7 @@ bool WorldSystem::load_game(const std::filesystem::path &path, std::string &erro
 	GameSaveData load_data;
 	std::string load_error;
 
-	bool load_success = SaveSystem::loadGame(load_data, SAVE_PATH, load_error);
+	bool load_success = SaveSystem::loadGame(load_data, path, load_error);
 	if (!load_success){
 		error = load_error;
 		return false;
@@ -2936,12 +2965,23 @@ bool WorldSystem::load_game(const std::filesystem::path &path, std::string &erro
 		return false;
 	}
 
+	// Keep the game paused after loading
+	setMenuOpen(true);
+
 	SaveSystem::printSaveData(load_data);
     return true;
 }
 
 bool WorldSystem::restore_game_state(const GameSaveData &data, std::string &error)
 {
+	error.clear();
+
+	// Temporary: equipped-item restoration comes next
+	if (data.held_object.kind != HeldObjectKind::None || data.inventory.selected_slot != NO_ITEM_EQUIPPED) {
+		error = "Equipped-item restoration is not implemented yet.";
+		return false;
+	}
+
 	registry.list_all_components();
 	printf("Restoring Saved Game\n");
 
@@ -2951,18 +2991,79 @@ bool WorldSystem::restore_game_state(const GameSaveData &data, std::string &erro
 	registry.list_all_components();
 
 	createGarden();
-	/*Put each soil tile into the lookup map*/
+
+	// Load currently restores the main game
+	tutorial.skip();
+	world_mode = WorldMode::GAME;
+
+	// Reset transient gameplay state
+	is_holding_object = false;
+	held_object = Entity{0};
+
+	crafting_open = false;
+	results_open = false;
+	session_over = false;
+	renderer->results_lines.clear();
+
+	is_aiming = false;
+	is_in_garden = false;
+	has_valid_throwing_target = false;
+	throwing_target_soil = Entity{0};
+
+	placement_preview.reset();
+	tutorial_planted_seed = Entity{0};
+
+	/* Put each soil tile into the lookup map */
 	grass_tile_lookup.clear();
 	grass_tile_lookup.reserve(registry.grassTiles.components.size());
 
-	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1;
-		 i >= 0; --i)
-	{
+	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1; i >= 0; --i){
 		const GrassTile &tile = registry.grassTiles.components[i];
 		const int key = tile.row * garden_columns + tile.column;
 
 		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
 	}
+
+	// Temporary defaults until time/material saving is implemented
+	time_left_ms = SESSION_LENGTH_MS;
+	initialize_inventory();
+
+	// Restore Player and Inventory; generate the remaining world as before
+	setup_game_world(data);
+
+	// Recreate the runtime potion entity
+	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 	
-    return false;
+	// Recreate trajectory preview dots
+	for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++){
+		float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
+
+		createPreviewDot(vec2(5, 5), time_fraction);
+	}
+	
+    return true;
+}
+
+GameSaveData WorldSystem::make_initial_game_state()
+{
+	GameSaveData data;
+
+    data.version = SaveSystem::CURRENT_SAVE_VERSION;
+
+	// Player 
+	data.player.position = {world_bounds.max.x / 2, world_bounds.max.y / 2};
+	data.player.facing = 4;
+
+	// Inventory
+	const RingState defaults;
+	data.inventory.selected_slot = NO_ITEM_EQUIPPED;
+
+	for (const InventorySlot& slot : defaults.slots) {
+        data.inventory.slots.push_back({slot.type, slot.count});
+    }
+
+	// Held Object
+	data.held_object.kind = HeldObjectKind::None;
+
+    return data;
 }
