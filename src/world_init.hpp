@@ -32,7 +32,7 @@ const float PLANT_EATER_BB_HEIGHT = 1.f * ground_tile_size;
 const float PLANT_EATER_BB_WIDTH = 1.f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_WIDTH = 1.5f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
-const int NUM_RECIPES = 6;
+const int NUM_RECIPES = 10;
 const float SESSION_LENGTH_MS = 2.f * 60.f * 1000.f; // two minutes
 inline vec2 rockSize(bool small)
 {
@@ -112,16 +112,32 @@ struct Recipe
 
 // placeholder looks, same tints as the ring hotbar, will be after I make sure it actually works
 const Recipe RECIPES[NUM_RECIPES] = {
-    {{{Recipe::Ingredient::Type::SEED, 0, 3, TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}}}, TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}},
-    {{{Recipe::Ingredient::Type::SEED, 1, 3, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}}}, TEXTURE_ASSET_ID::POTION_RED, {1.f, 1.f, 1.f}},
-    {{{Recipe::Ingredient::Type::SEED, 2, 3, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}}, TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}},
-    {{{Recipe::Ingredient::Type::SEED, 3, 3, TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}}}, TEXTURE_ASSET_ID::POTION_WHITE, {1.f, 1.f, 1.f}},
+    {{{Recipe::Ingredient::Type::SEED, 0, 3, TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}}}, 
+        TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}},
+    {{{Recipe::Ingredient::Type::SEED, 1, 3, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}}}, 
+        TEXTURE_ASSET_ID::POTION_RED, {1.f, 1.f, 1.f}},
+    {{{Recipe::Ingredient::Type::SEED, 2, 3, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}}, 
+        TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}},
+    {{{Recipe::Ingredient::Type::SEED, 3, 3, TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}}}, 
+        TEXTURE_ASSET_ID::POTION_WHITE, {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::MUSHROOM), 2, TEXTURE_ASSET_ID::MUSHROOM, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 3, 1, TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}}},
-     TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}},
+        TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::SEED, 1, 1, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 2, 1, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}},
-     TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}}};
+        TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
+      {Recipe::Ingredient::Type::SEED, 1, 1, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}}},
+        TEXTURE_ASSET_ID::TORCH, {1.f, 0.f, 0.f}},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
+      {Recipe::Ingredient::Type::SEED, 3, 1, TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}}},
+        TEXTURE_ASSET_ID::TORCH, {0.6f, 0.9f, 1.f}},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
+      {Recipe::Ingredient::Type::SEED, 0, 1, TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}}},
+        TEXTURE_ASSET_ID::TORCH, {0.2f, 0.4f, 1.f}},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
+      {Recipe::Ingredient::Type::SEED, 2, 1, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}},
+        TEXTURE_ASSET_ID::TORCH, {1.f, 0.9f, 0.2f}}};
 
 Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES]);
 

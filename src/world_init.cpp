@@ -272,7 +272,7 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 	for (int i = 0; i < NUM_RECIPES; i++)
 	{
 		const Recipe &r = RECIPES[i];
-		float y = center.y - 250.f + i * 100.f;
+		float y = center.y - 247.5f + i * 55.f;
 
 		for (size_t ingredient_index = 0; ingredient_index < r.ingredients.size(); ingredient_index++)
 		{
@@ -283,7 +283,7 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 			for (int t = 0; t < ingredient.count; t++)
 			{
 				const float pip_offset = (t - (ingredient.count - 1) / 2.f) * 10.f;
-				addMenuRect(ingredient_pos + vec2(pip_offset, 40.f), {4.f, 20.f}, DARK);
+				addMenuRect(ingredient_pos + vec2(pip_offset, 28.f), {4.f, 12.f}, DARK);
 			}
 		}
 
