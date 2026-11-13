@@ -123,6 +123,11 @@ private:
 	void spawn_rain_drop(float y);
 	bool is_raining = true;
 
+	// day/night cycle
+	void update_day_night(float elapsed_ms);
+	float day_night_timer_ms = 0.f;
+	bool is_night = false;
+
 	// OpenGL window handle
 	GLFWwindow *window;
 

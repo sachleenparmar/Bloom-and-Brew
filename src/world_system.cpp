@@ -22,6 +22,7 @@ const int POTION_PREVIEW_DOT_COUNT = 15;
 const int MAX_THROW_RANGE_TILES = 3;
 const int MAX_OBSTACLE_PLACEMENT_RANGE_TILES = 3;
 const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
+const float DAY_NIGHT_SWITCH_MS = 30000.f;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -469,6 +470,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	collectSeed(elapsed_ms_since_last_update);
 	collectMaterial(elapsed_ms_since_last_update);
 	renderer->material_counts = material_counts;
+
+	update_day_night(elapsed_ms_since_last_update);
 
 	update_rain();
 
@@ -938,6 +941,8 @@ void WorldSystem::restart_game()
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
 	session_over = false;
+	day_night_timer_ms = 0.f;
+	is_night = false;
 	renderer->results_lines.clear();
 	is_aiming = false;
 	is_in_garden = false;
@@ -1136,6 +1141,25 @@ void WorldSystem::spawn_rain_drop(float y)
 	float speed = 500.f + uniform_dist(rng) * 300.f; // px per second
 	float length = 12.f + uniform_dist(rng) * 12.f;
 	createRainDrop({x, y}, {0.f, speed}, {2.f, length});
+}
+
+// switch between day and night cycle
+void WorldSystem::update_day_night(float elapsed_ms)
+{
+	// only cycle during a running session so the tutorial and results stay readable
+	if (world_mode != WorldMode::GAME || results_open || session_over)
+	{
+		day_night_timer_ms = 0.f;
+		is_night = false;
+		return;
+	}
+
+	day_night_timer_ms += elapsed_ms;
+	if (day_night_timer_ms >= DAY_NIGHT_SWITCH_MS)
+	{
+		day_night_timer_ms -= DAY_NIGHT_SWITCH_MS;
+		is_night = !is_night;
+	}
 }
 
 void WorldSystem::update_rain()
