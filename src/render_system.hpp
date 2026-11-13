@@ -219,6 +219,10 @@ public:
 	std::vector<std::string> results_lines; //empty = hidden
 	std::array<int, 3> material_counts = {};
 
+	/* day night */
+	float day_time = 0.f; // 0-1 sunrise - sunset
+	bool is_night = false;
+
 	/* UI */
 	bool menu_button_hovered = false;
 	bool menu_open = false;

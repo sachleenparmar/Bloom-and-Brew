@@ -13,6 +13,7 @@ uniform mat3 transform;
 uniform mat3 projection;
 uniform vec2 light_position;
 uniform float persp;
+uniform float shadow_length;
 
 //for spritesheets (chooses sub rectangle in sprite sheet) standars is uv_offset(0,0) and uv_scale(1,1) for single sprites
 uniform vec2 uv_offset;
@@ -27,7 +28,6 @@ void main()
     vec2 direction = normalize(base - light_position); // direction of the shadow  
 
     float sprite_height = length(transform[1].xy); // sprite's scaled height
-    float shadow_length = 1.0; // shadow length multiplier
     vec2 stretch = direction * sprite_height * shadow_length;
 
     mat3 move_to_local = mat3(

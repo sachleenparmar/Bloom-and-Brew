@@ -4,6 +4,7 @@
 
 #include "tiny_ecs_registry.hpp"
 #include "ui_layout.hpp"
+#include "day_night_system.hpp"
 
 const float PERSPECTIVE = 0.6f;
 
@@ -375,11 +376,27 @@ static float compare_y(Entity e)
 }
 
 void RenderSystem::drawShadow(const mat3& projection)
-{
+{	
+	// night time
 	vec2 day_light_pos = world_bounds.max + vec2(300.f, 500.f); 
+	float shadow_length = 1.f;
+
+	if (!is_night) {
+		vec2 world_center = world_bounds.max / 2.f;
+		vec2 sunrise_pos = world_center + vec2(20000.f, 8000.f);
+		vec2 sunset_pos = world_center + vec2(-20000.f, 8000.f);
+
+		day_light_pos = glm::mix(sunrise_pos, sunset_pos, day_time);
+
+		float low_sun = glm::abs(day_time - 0.5f) * 2.f; // 1 - 0 - 1
+		shadow_length = 0.7f + 0.6f * low_sun * low_sun;
+	}
 
 	GLuint shadow_program = effects[static_cast<int>(EFFECT_ASSET_ID::SHADOW)];
 	glUseProgram(shadow_program);
+
+	GLint length_loc = glGetUniformLocation(shadow_program, "shadow_length");
+	glUniform1f(length_loc, shadow_length);
 
 	GLint light_loc = glGetUniformLocation(shadow_program, "light_position");
 	glUniform2f(light_loc, day_light_pos.x, day_light_pos.y);

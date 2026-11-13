@@ -8,6 +8,7 @@
 #include <map>
 
 #include "physics_system.hpp"
+#include "day_night_system.hpp"
 #include <iostream>
 
 #include "ui_layout.hpp"
@@ -1151,6 +1152,9 @@ void WorldSystem::update_day_night(float elapsed_ms)
 	} else {
 		day_night_system->step(elapsed_ms);
 	}
+
+	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
+	renderer->is_night = day_night_system->is_night;
 }
 
 void WorldSystem::update_rain()
