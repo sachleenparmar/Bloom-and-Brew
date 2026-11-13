@@ -2904,16 +2904,20 @@ GameSaveData WorldSystem::captureGameState()
 const char* itemTypeName(ItemType type)
 {
     switch (type){
-		case ItemType::SEED_1:   return "SEED_1";
-		case ItemType::SEED_2:   return "SEED_2";
-		case ItemType::SEED_3:   return "SEED_3";
-		case ItemType::SEED_4:   return "SEED_4";
-		case ItemType::POTION_1: return "POTION_1";
-		case ItemType::POTION_2: return "POTION_2";
-		case ItemType::POTION_3: return "POTION_3";
-		case ItemType::POTION_4: return "POTION_4";
-		case ItemType::POTION_5: return "POTION_5";
-		case ItemType::POTION_6: return "POTION_6";
+		case ItemType::SEED_1:   		return "SEED_1";
+		case ItemType::SEED_2:   		return "SEED_2";
+		case ItemType::SEED_3:   		return "SEED_3";
+		case ItemType::SEED_4:   		return "SEED_4";
+		case ItemType::POTION_1: 		return "POTION_1";
+		case ItemType::POTION_2: 		return "POTION_2";
+		case ItemType::POTION_3: 		return "POTION_3";
+		case ItemType::POTION_4: 		return "POTION_4";
+		case ItemType::POTION_5: 		return "POTION_5";
+		case ItemType::POTION_6: 		return "POTION_6";
+		case ItemType::TORCH_FIRE:      return "TORCH_FIRE";
+		case ItemType::TORCH_ICE:       return "TORCH_ICE";
+		case ItemType::TORCH_WATER:     return "TORCH_WATER";
+		case ItemType::TORCH_LIGHTNING: return "TORCH_LIGHTNING";
     }
 
     return "UNKNOWN_ITEM_TYPE";
