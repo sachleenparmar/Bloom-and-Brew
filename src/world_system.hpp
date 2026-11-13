@@ -254,6 +254,9 @@ private:
 	int get_facing_direction(vec2 mouse);
 
 	/* Save and Load */
-	GameSaveData captureGameState();
+	GameSaveData capture_game_state();
 	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
+
+	bool load_game(const std::filesystem::path& path, std::string& error);
+	bool restore_game_state(const GameSaveData& data, std::string& error);
 };

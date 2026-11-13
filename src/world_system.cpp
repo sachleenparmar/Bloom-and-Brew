@@ -1106,8 +1106,6 @@ void WorldSystem::setup_game_world()
 	createObstacleCreator(renderer, {1500.f, 850.f});
 	createObstacleCreator(renderer, {1500.f, 1500.f});
 	createObstacleCreator(renderer, {2000.f, 1800.f});
-
-	
 }
 
 void WorldSystem::setup_tutorial_world()
@@ -1470,13 +1468,11 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 					if (hit_item == 2){
 						// Load
-						GameSaveData load_data;
 						std::string error;
 
-						bool load_success = SaveSystem::loadGame(load_data, SAVE_PATH, error);
+						bool load_success = WorldSystem::load_game(SAVE_PATH, error);
 						if(load_success){
 							std::cout << "[LOAD SUCCESS]" << error << std::endl;
-							SaveSystem::printSaveData(load_data);
 						} else {
 							std::cout << "[LOAD ERROR]" << error << std::endl;
 						}
@@ -1485,7 +1481,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 					if (hit_item == 3){
 						// Save
-						const GameSaveData data = captureGameState();
+						const GameSaveData data = capture_game_state();
 						std::string error;
 
 						bool save_success = SaveSystem::saveGame(data, SAVE_PATH, error);
@@ -2893,8 +2889,7 @@ void WorldSystem::setMenuOpen(bool open)
 }
 
 /* Save and Load */
-
-GameSaveData WorldSystem::captureGameState()
+GameSaveData WorldSystem::capture_game_state()
 {
 	GameSaveData data;
 
@@ -2920,4 +2915,54 @@ GameSaveData WorldSystem::captureGameState()
     }
 
     return data;
+}
+
+bool WorldSystem::load_game(const std::filesystem::path &path, std::string &error)
+{
+	GameSaveData load_data;
+	std::string load_error;
+
+	bool load_success = SaveSystem::loadGame(load_data, SAVE_PATH, load_error);
+	if (!load_success){
+		error = load_error;
+		return false;
+	}
+	
+	std::string restore_error;
+	bool restore_success = restore_game_state(load_data, restore_error);
+
+	if (!restore_success){
+		error = restore_error;
+		return false;
+	}
+
+	SaveSystem::printSaveData(load_data);
+    return true;
+}
+
+bool WorldSystem::restore_game_state(const GameSaveData &data, std::string &error)
+{
+	registry.list_all_components();
+	printf("Restoring Saved Game\n");
+
+	while (registry.motions.entities.size() > 0)
+		registry.remove_all_components_of(registry.motions.entities.back());
+
+	registry.list_all_components();
+
+	createGarden();
+	/*Put each soil tile into the lookup map*/
+	grass_tile_lookup.clear();
+	grass_tile_lookup.reserve(registry.grassTiles.components.size());
+
+	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1;
+		 i >= 0; --i)
+	{
+		const GrassTile &tile = registry.grassTiles.components[i];
+		const int key = tile.row * garden_columns + tile.column;
+
+		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
+	}
+	
+    return false;
 }

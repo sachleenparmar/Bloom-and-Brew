@@ -41,7 +41,7 @@ namespace SaveSystem {
 
     void printSaveData(const GameSaveData &data)
     {
-        std::cout << "======== Save Data ========" << '\n';
+        std::cout << "======== Current Data ========" << '\n';
         std::cout
             << "Player Position : "
             << data.player.position.x << ", "
