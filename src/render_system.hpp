@@ -255,6 +255,11 @@ private:
 	int fps_frame_count = 0;
 	int fps_display = 0;
 
+	int draw_calls_this_frame = 0; //for performance
+	int world_calls_this_frame = 0;
+	int world_calls_display = 0;
+	int total_calls_display = 0;
+
 	// Screen texture handles
 	GLuint frame_buffer;
 	GLuint off_screen_render_buffer_color;

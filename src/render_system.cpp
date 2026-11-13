@@ -23,11 +23,10 @@ static vec3 torch_light_color(Element element)
 		return {1.f, 1.f, 1.f};
 	}
 }
-float drawcalls =0.;
+
 void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 									Motion &motion, const mat3 &projection)
 {
-	drawcalls++;
 	// Transformation code, see Rendering and Transformation in the template
 	// specification for more info Incrementally updates transformation matrix,
 	// thus ORDER IS IMPORTANT
@@ -210,16 +209,12 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	glUniformMatrix3fv(u_loc.transform, 1, GL_FALSE, (float *)&transform.mat);
 	glUniformMatrix3fv(u_loc.projection, 1, GL_FALSE, (float *)&projection);
 	// Drawing of num_indices/3 triangles specified in the index buffer
+	draw_calls_this_frame++;
 	glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
 }
 
 void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 {	
-	// TODO a: build std::vector<GrassInstance> by looping registry.grassTiles.entities
-    //         (position comes from registry.motions.get(e).position)
-    // TODO b: upload with glBufferSubData
-    // TODO c: glUseProgram(grass effect), bind texture, set projection/persp/tile_size uniforms
-    // TODO d: glBindVertexArray, glDrawElementsInstanced, glBindVertexArray(default_vao)
 	std::vector<GrassInstance> g_instances;
 	for (size_t i = 0; i < registry.grassTiles.entities.size(); ++i)
 	{
@@ -271,6 +266,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	// TODO 4: ONE call that draws the 6-index quad 3 times
 	glBindVertexArray(m_grass_vao);
 	glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr, (GLsizei)g_instances.size());
+	draw_calls_this_frame++;
 	glBindVertexArray(default_vao);
 }
 
@@ -323,6 +319,7 @@ void RenderSystem::drawToScreen()
 		GL_TRIANGLES, 3, GL_UNSIGNED_SHORT,
 		nullptr); // one triangle = 3 vertices; nullptr indicates that there is
 				  // no offset from the bound index buffer
+	draw_calls_this_frame++;
 }
 
 // Render our game world
@@ -344,6 +341,7 @@ static float compare_y(Entity e)
 
 void RenderSystem::draw()
 {
+	draw_calls_this_frame = 0;
 	// Getting size of window
 	int w, h;
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
@@ -431,8 +429,9 @@ void RenderSystem::draw()
 		}
 	}
 	// Truely render to the screen
+	world_calls_this_frame = draw_calls_this_frame;
 	drawToScreen();
-	
+
 	// FPS
 	fps_frame_count++;
 	double now = glfwGetTime();
@@ -444,7 +443,7 @@ void RenderSystem::draw()
 	}
 	if (show_fps) {
 		renderText(FontId::PressStart2PRegular, "FPS: "+ std::to_string(fps_display), 20.f, window_height_px -55.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
-		renderText(FontId::PressStart2PRegular, "drawn: "+ std::to_string((int) drawcalls), 200.f, window_height_px -55.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
+		renderText(FontId::PressStart2PRegular, "[drawCalls] world: "+ std::to_string((int) world_calls_display) +" | total(world+UI):" +std::to_string((int) total_calls_display), 20.f, window_height_px -100.f, 0.4f, glm::vec3(1.f,1.f,0.f));
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
@@ -472,7 +471,8 @@ void RenderSystem::draw()
 
 	/* UI Screen */
     drawUI();
-
+	world_calls_display = world_calls_this_frame; 
+	total_calls_display = draw_calls_this_frame;
     glfwSwapBuffers(window);
 	gl_has_errors();
 }
@@ -592,6 +592,7 @@ void RenderSystem::renderText(FontId font_id, const std::string &text, float x, 
 
 		// render quad
 		glDrawArrays(GL_TRIANGLES, 0, 6);
+		draw_calls_this_frame++;
 
 		// advance position for next glyph (note that advance is number of 1/64 pixels)
 		x += (ch.Advance >> 6) * scale; // bitshift by 6 to get value in pixels (2^6 = 64)
@@ -660,6 +661,7 @@ void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 colo
 
 	glBindVertexArray(m_ui_vao);
 	glDrawArrays(GL_TRIANGLES, 0, 6);
+	draw_calls_this_frame++;
 	glBindVertexArray(default_vao);
 }
 
@@ -697,7 +699,7 @@ void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET
 
     glBindVertexArray(m_ui_vao);
     glDrawArrays(GL_TRIANGLES, 0, 6);
-
+	draw_calls_this_frame++;
     glBindVertexArray(default_vao);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
