@@ -6,6 +6,7 @@ in vec2 in_texcoord;
 
 // Passed to fragment shader
 out vec2 texcoord;
+out vec2 ground_position;
 
 // Application data
 uniform mat3 transform;
@@ -49,6 +50,8 @@ void main()
 
     mat3 shadow_transform = move_to_world * flatten * move_to_local;
     vec2 ground = (shadow_transform * vec3(in_position.xy, 1.0)).xy; // transform vertex into its shadow position
+
+    ground_position = ground;
 
     // Same persepctive as grass so shadow lies on the ground
     vec3 pos = projection * vec3(ground, 1.0);

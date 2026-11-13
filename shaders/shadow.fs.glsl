@@ -2,15 +2,25 @@
 
 // From vertex shader
 in vec2 texcoord;
+in vec2 ground_position;
 
 // Application data
 uniform sampler2D sampler0;
+
+// World boundary
+uniform vec2 world_min;
+uniform vec2 world_max;
 
 // Output color
 out vec4 color;
 
 void main()
 {
-    float alpha = texture(sampler0, texcoord).a;
-    color = vec4(0.0, 0.0, 0.0, alpha * 0.4);
+    if (ground_position.x < world_min.x || ground_position.x > world_max.x || ground_position.y < world_min.y || ground_position.y > world_max.y) {
+        discard;
+    } else {
+        float alpha = texture(sampler0, texcoord).a;
+        color = vec4(0.0, 0.0, 0.0, alpha * 0.4);
+    }
+
 }
