@@ -348,7 +348,7 @@ Entity createGrassTile(vec2 position, int row, int column)
 	registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::GRASS,
 											EFFECT_ASSET_ID::GRASS,
 											GEOMETRY_BUFFER_ID::SPRITE,
-											RENDER_LAYER::BACKGROUND});
+											RENDER_LAYER::GRASS});
 	return entity;
 }
 

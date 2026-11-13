@@ -2,11 +2,11 @@
 
 // From vertex shader
 in vec2 texcoord;
+in vec3 element_colour;
+in float tint_opacity;
 
 // Application data
 uniform sampler2D sampler0;
-uniform vec3 element_colour;
-uniform float tint_opacity;
 
 // Output color
 layout(location = 0) out vec4 color;
