@@ -47,9 +47,11 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	{
 		// Offset the flower sprite to stays at its tile centre.
 		transform.translate(motion.position - vec2(0.f, registry.flowers.get(entity).sprite_offset_y));
-	}
-	else
-	{
+	} 
+	else if (registry.mushrooms.has(entity) || (registry.previewPlacement.has(entity) && render_request.used_texture == TEXTURE_ASSET_ID::MUSHROOM)) {
+		transform.translate(motion.position - vec2(0.f, glm::abs(motion.scale.x)/3.f));
+	} 
+	else {
 		transform.translate(motion.position);
 	}
 	transform.rotate(motion.angle); // used by the angled debug lines of collision meshes
