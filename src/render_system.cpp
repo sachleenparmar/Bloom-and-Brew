@@ -279,6 +279,32 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	glBindVertexArray(default_vao);
 }
 
+void RenderSystem::RainInstancedDraw(const mat3 &projection)
+{	
+	std::vector<RainInstance> r_instances;
+	for (size_t i = 0; i < registry.rainDrops.entities.size(); ++i)
+	{
+		Entity entity = registry.rainDrops.entities[i];
+		Motion &m = registry.motions.get(entity);
+		RainInstance r = {m.position, m.scale};
+		r_instances.push_back(r);
+	}
+	if (r_instances.empty()) return;
+
+	glUseProgram(m_rain_program);
+
+	glUniformMatrix3fv(m_rain_projection_loc, 1, GL_FALSE, (float *)&projection);
+	glUniform3f(m_rain_fcolor_loc, 0.6f, 0.75f, 1.f);
+
+	glBindBuffer(GL_ARRAY_BUFFER, m_rain_instance_vbo);
+	glBufferSubData(GL_ARRAY_BUFFER, 0, r_instances.size()* sizeof(RainInstance), r_instances.data());
+
+	glBindVertexArray(m_rain_vao);
+	glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr, (GLsizei)r_instances.size());
+	draw_calls_this_frame++;
+	glBindVertexArray(default_vao);
+}
+
 // draw the intermediate texture to the screen, with some distortion to simulate
 // water
 void RenderSystem::drawToScreen()
@@ -425,6 +451,7 @@ void RenderSystem::draw()
 							  // sprites back to front
 	mat3 projection_2D = createProjectionMatrix();
 	GrassInstancedDraw(projection_2D);
+	RainInstancedDraw(projection_2D);
 
 	const mat3 projection_ui = {
 		{2.f / window_width_px, 0.f, 0.f},
@@ -456,7 +483,7 @@ void RenderSystem::draw()
 	auto &requests = registry.renderRequests;
 	for (size_t i = 0; i < requests.entities.size(); ++i){
 		int layer = static_cast<int>(requests.components[i].layer);
-		if (layer == (int)RENDER_LAYER::GRASS) continue;// handled by the instanced now
+		if (layer == (int)RENDER_LAYER::GRASS || layer == (int)RENDER_LAYER::RAIN) continue;// handled by the instanced rendering now
 		Entity entity = requests.entities[i];
 		if (!registry.motions.has(entity))
 			continue;

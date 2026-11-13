@@ -12,7 +12,7 @@
 
 #include "ui_layout.hpp"
 
-const size_t MAX_RAIN_DROPS = 250;
+//moved max rain to common
 const float RING_RADIUS = 140.f;
 const float RING_DEADZONE = 20.f;
 const vec2 RING_OFFSET = {0.f, 0.f};

@@ -48,6 +48,11 @@ struct GrassInstance
 	float tint_opacity;
 };
 
+struct RainInstance { 
+	vec2 position; 
+	vec2 size; 
+};
+
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem
@@ -180,8 +185,6 @@ public:
 
 	void initializeGlEffects();
 
-	void GrassInstancedDraw(const mat3 &projection);
-
 	bool fontInit();
 	void renderText(FontId font_id, const std::string &text, float x, float y, float scale, const glm::vec3 &color);
 
@@ -249,7 +252,15 @@ private:
 	GLuint m_grass_instance_vbo = 0;
 	GLuint m_grass_tile_size_loc = -1;
 	void GrassInstancedInit();
-	void GrassInstancedDraw();
+	void GrassInstancedDraw(const mat3 &projection);
+
+	GLuint m_rain_program = 0;
+	GLuint m_rain_vao = 0;
+	GLuint m_rain_instance_vbo = 0;
+	GLuint m_rain_projection_loc;
+	GLuint m_rain_fcolor_loc;
+	void RainInstancedInit();
+	void RainInstancedDraw(const mat3 &projection);
 
 	bool initFontRendering();
 	bool loadFont(FontId id, const std::string& filename, unsigned int pixel_size);

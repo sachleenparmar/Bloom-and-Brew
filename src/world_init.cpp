@@ -333,7 +333,7 @@ Entity createRainDrop(vec2 pos, vec2 velocity, vec2 size)
 	registry.renderRequests.insert(e, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
 									   EFFECT_ASSET_ID::EGG,
 									   GEOMETRY_BUFFER_ID::RAIN_DROP,
-									   RENDER_LAYER::OVERLAY});
+									   RENDER_LAYER::RAIN});
 	return e;
 }
 
