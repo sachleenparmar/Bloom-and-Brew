@@ -34,6 +34,8 @@ namespace SaveSystem {
             case HeldObjectKind::Rock:   return "Rock";
             case HeldObjectKind::Seed:   return "Seed";
             case HeldObjectKind::Potion: return "Potion";
+            case HeldObjectKind::Mushroom: return "Mushroom";
+            case HeldObjectKind::Branch:   return "Branch";
         }
 
         return "UNKNOWN_HELD_OBJECT_KIND";
@@ -91,7 +93,8 @@ namespace SaveSystem {
 
         // Held Object Save
         result["held_object"] = {
-            {"kind", heldObjectKindName(data.held_object.kind)}
+            {"kind", heldObjectKindName(data.held_object.kind)},
+            {"small", data.held_object.small}
         };
         
         return result;
@@ -351,11 +354,13 @@ namespace SaveSystem {
             const std::string held_name = root.at("held_object").at("kind").get<std::string>();
 
             // Current heldable objects
-            constexpr std::array<HeldObjectKind, 5> held_kinds = {
+            constexpr std::array<HeldObjectKind, 6> held_kinds = {
                 HeldObjectKind::None,
                 HeldObjectKind::Rock,
                 HeldObjectKind::Seed,
-                HeldObjectKind::Potion
+                HeldObjectKind::Potion,
+                HeldObjectKind::Mushroom,
+                HeldObjectKind::Branch
             };
 
             bool found_kind = false;
@@ -367,6 +372,8 @@ namespace SaveSystem {
                     break;
                 }
             }
+
+            loaded.held_object.small = root.at("held_object").value("small", false);
 
             if (!found_kind){
                 error = "Invalid held object kind";

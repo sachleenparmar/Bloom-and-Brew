@@ -28,12 +28,15 @@ enum class HeldObjectKind
     None,
     Rock,
     Seed,
-    Potion
+    Potion,
+    Mushroom,
+    Branch
 };
 
 struct HeldObjectSaveData
 {
     HeldObjectKind kind = HeldObjectKind::None;
+    bool small = false; // Only for rock
 
     // When implementing object save data, store the save item id
 };

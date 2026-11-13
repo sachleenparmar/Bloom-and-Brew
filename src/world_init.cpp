@@ -164,6 +164,8 @@ Entity createRock(RenderSystem *renderer, vec2 pos, bool small)
 	vec2 size = rockSize(small);
 	Entity e = createSprite(renderer, pos, size, small ? TEXTURE_ASSET_ID::ROCK_SMALL : TEXTURE_ASSET_ID::ROCK, RENDER_LAYER::WORLD);
 	registry.rocks.emplace(e);
+	registry.rocks.get(e).small = small;
+	
 	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
 	registry.collisionMeshes.insert(e, makeRockMesh());

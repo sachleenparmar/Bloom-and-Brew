@@ -1034,7 +1034,8 @@ void WorldSystem::setup_game_world(const GameSaveData& data)
 	for (const InventorySlotSaveData& slot : data.inventory.slots){
 		ring.slots.push_back({slot.type, slot.count});
 	}
-	ring.held = data.inventory.selected_slot;
+
+	ring.held = NO_ITEM_EQUIPPED;
 
 	// Held State
 	is_holding_object = false;
@@ -2927,7 +2928,7 @@ GameSaveData WorldSystem::capture_game_state()
     data.player.facing = registry.players.get(player).facing;
 
 	// Inventory
-	data.inventory.selected_slot = ring.held;
+	data.inventory.selected_slot = NO_ITEM_EQUIPPED;
 
     for (const InventorySlot& slot : ring.slots){
         data.inventory.slots.push_back(InventorySlotSaveData{slot.type, slot.count});
@@ -2935,13 +2936,20 @@ GameSaveData WorldSystem::capture_game_state()
 
 	// Held Object
 	if (is_holding_object){
-        if (registry.rocks.has(held_object))
-            data.held_object.kind = HeldObjectKind::Rock;
-        else if (registry.seeds.has(held_object))
-            data.held_object.kind = HeldObjectKind::Seed;
-        else if (registry.potions.has(held_object))
-            data.held_object.kind = HeldObjectKind::Potion;
-    }
+		if (registry.rocks.has(held_object)){
+			// Rock
+			data.held_object.kind = HeldObjectKind::Rock;
+			data.held_object.small = (registry.renderRequests.get(held_object).used_texture == TEXTURE_ASSET_ID::ROCK_SMALL);
+		}
+		else if (registry.mushrooms.has(held_object)){
+			// Mushroom
+			data.held_object.kind = HeldObjectKind::Mushroom;
+		}
+		else if (registry.branches.has(held_object)){
+			// Branch
+			data.held_object.kind = HeldObjectKind::Branch;
+		}
+	}
 
     return data;
 }
@@ -2976,11 +2984,15 @@ bool WorldSystem::restore_game_state(const GameSaveData &data, std::string &erro
 {
 	error.clear();
 
-	// Temporary: equipped-item restoration comes next
-	if (data.held_object.kind != HeldObjectKind::None || data.inventory.selected_slot != NO_ITEM_EQUIPPED) {
-		error = "Equipped-item restoration is not implemented yet.";
-		return false;
-	}
+	if (!SaveSystem::validateSaveData(data, error))
+    	return false;
+	
+
+	// // Temporary: equipped-item restoration comes next
+	// if (data.held_object.kind != HeldObjectKind::None || data.inventory.selected_slot != NO_ITEM_EQUIPPED) {
+	// 	error = "Equipped-item restoration is not implemented yet.";
+	// 	return false;
+	// }
 
 	registry.list_all_components();
 	printf("Restoring Saved Game\n");
@@ -3039,6 +3051,30 @@ bool WorldSystem::restore_game_state(const GameSaveData &data, std::string &erro
 		float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
 
 		createPreviewDot(vec2(5, 5), time_fraction);
+	}
+
+	// Recreate held object
+	std::optional<Entity> restored_object;
+	const vec2 player_position = registry.motions.get(player).position;
+
+	switch (data.held_object.kind){
+		case HeldObjectKind::Rock: restored_object = createRock(renderer, player_position, data.held_object.small);
+			break;
+		case HeldObjectKind::Mushroom: restored_object = createMushroom(renderer,player_position);
+			break;
+		case HeldObjectKind::Branch: restored_object = createBranch(renderer, player_position);
+			break;
+
+		case HeldObjectKind::None:
+		case HeldObjectKind::Seed:
+		case HeldObjectKind::Potion:
+			// Empty hand or restored in inventory
+			break;
+	}
+
+	if (restored_object.has_value()){
+		holdObject(restored_object.value());
+		update_Holding_Object_Position();
 	}
 	
     return true;
