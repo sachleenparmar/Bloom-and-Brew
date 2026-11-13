@@ -41,6 +41,13 @@ struct FontData
     std::map<char, Character> characters;
 };
 
+struct GrassInstance
+{
+	vec2 position; 
+	vec3 element_colour;  
+	float tint_opacity;
+};
+
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem
@@ -173,6 +180,8 @@ public:
 
 	void initializeGlEffects();
 
+	void GrassInstancedDraw(const mat3 &projection);
+
 	bool fontInit();
 	void renderText(FontId font_id, const std::string &text, float x, float y, float scale, const glm::vec3 &color);
 
@@ -236,12 +245,23 @@ private:
 	GLuint m_font_VBO = 0;
 	GLuint default_vao = 0;
 
+	GLuint m_grass_vao = 0;
+	GLuint m_grass_instance_vbo = 0;
+	GLuint m_grass_tile_size_loc = -1;
+	void GrassInstancedInit();
+	void GrassInstancedDraw();
+
 	bool initFontRendering();
 	bool loadFont(FontId id, const std::string& filename, unsigned int pixel_size);
 
 	double fps_last_time = 0.0;
 	int fps_frame_count = 0;
 	int fps_display = 0;
+
+	int draw_calls_this_frame = 0; //for performance
+	int world_calls_this_frame = 0;
+	int world_calls_display = 0;
+	int total_calls_display = 0;
 
 	// Screen texture handles
 	GLuint frame_buffer;

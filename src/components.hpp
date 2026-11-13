@@ -342,7 +342,7 @@ struct GrassTile
 
 enum class RENDER_LAYER
 {
-	BACKGROUND,
+	GRASS,
 	GROUND,
 	WORLD,
 	PLAYER,

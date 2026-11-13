@@ -79,8 +79,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 	// Input data location as in the vertex buffer
 	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
-		render_request.used_effect == EFFECT_ASSET_ID::GRASS ||
-		render_request.used_effect == EFFECT_ASSET_ID::TORCH ||
+		render_request.used_effect == EFFECT_ASSET_ID::TORCH 	||
 		render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
@@ -136,45 +135,6 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 			}
 			glUniform2f(u_loc.uv_scale, uv_scale.x, uv_scale.y);
 			glUniform2f(u_loc.uv_offset, uv_offset.x, uv_offset.y);
-		}
-
-		if (render_request.used_effect == EFFECT_ASSET_ID::GRASS)
-		{
-			GrassTile &tile = registry.grassTiles.get(entity);
-
-			Element display_element = tile.element;
-			float tint_opacity = 0.7f;
-
-			if (registry.previewThrowing.has(entity)) {
-				display_element = registry.previewThrowing.get(entity).element;
-				tint_opacity = 0.35f;
-			}
-
-			vec3 element_colour = {1.f, 1.f, 1.f};
-
-			switch (display_element)
-			{
-			case Element::FIRE:
-				element_colour = {1.f, 0.0f, 0.0f};
-				break;
-			case Element::ICE:
-				element_colour = {0.6f, 0.9f, 1.f};
-				break;
-			case Element::WATER:
-				element_colour = {0.2f, 0.4f, 1.f};
-				break;
-			case Element::LIGHTNING:
-				element_colour = {1.f, 0.9f, 0.2f};
-				break;
-			case Element::REPELLANT:
-				element_colour = {0.5f, 0.5f, 0.5f};
-				break;
-			case Element::NEUTRAL:
-				tint_opacity = 0.f;
-				break;
-			}
-			glUniform3f(u_loc.element_colour, element_colour.x, element_colour.y, element_colour.z);
-			glUniform1f(u_loc.tint_opacity, tint_opacity);
 		}
 	}
 	else if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER || render_request.used_effect == EFFECT_ASSET_ID::EGG)
@@ -258,7 +218,65 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	glUniformMatrix3fv(u_loc.transform, 1, GL_FALSE, (float *)&transform.mat);
 	glUniformMatrix3fv(u_loc.projection, 1, GL_FALSE, (float *)&projection);
 	// Drawing of num_indices/3 triangles specified in the index buffer
+	draw_calls_this_frame++;
 	glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
+}
+
+void RenderSystem::GrassInstancedDraw(const mat3 &projection)
+{	
+	std::vector<GrassInstance> g_instances;
+	for (size_t i = 0; i < registry.grassTiles.entities.size(); ++i)
+	{
+		Entity entity = registry.grassTiles.entities[i];
+		GrassTile &tile = registry.grassTiles.components[i];
+		Element display_element = tile.element;
+		float tint_opacity = 0.7f;
+		if (registry.previewThrowing.has(entity)) {
+					display_element = registry.previewThrowing.get(entity).element;
+					tint_opacity = 0.35f;
+		}
+		vec3 element_colour = {1.f, 1.f, 1.f};
+		switch (display_element)
+		{
+		case Element::FIRE:
+			element_colour = {1.f, 0.0f, 0.0f};
+			break;
+		case Element::ICE:
+			element_colour = {0.6f, 0.9f, 1.f};
+			break;
+		case Element::WATER:
+			element_colour = {0.2f, 0.4f, 1.f};
+			break;
+		case Element::LIGHTNING:
+			element_colour = {1.f, 0.9f, 0.2f};
+			break;
+		case Element::REPELLANT:
+			element_colour = {0.5f, 0.5f, 0.5f};
+			break;
+		case Element::NEUTRAL:
+			tint_opacity = 0.f;
+			break;
+		}
+		GrassInstance g = {registry.motions.get(entity).position, element_colour, tint_opacity};
+		g_instances.push_back(g);
+	}
+	glUseProgram(effects[(int)EFFECT_ASSET_ID::GRASS]);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GRASS]);
+
+	const UniformLocs &u = uniform_locs[(int)EFFECT_ASSET_ID::GRASS];
+	glUniformMatrix3fv(u.projection, 1, GL_FALSE, (float *)&projection);
+	glUniform1f(u.persp, PERSPECTIVE);
+	glUniform1f(m_grass_tile_size_loc, ground_tile_size);
+
+	glBindBuffer(GL_ARRAY_BUFFER, m_grass_instance_vbo);
+	glBufferSubData(GL_ARRAY_BUFFER, 0, g_instances.size()* sizeof(GrassInstance), g_instances.data());
+
+	// TODO 4: ONE call that draws the 6-index quad 3 times
+	glBindVertexArray(m_grass_vao);
+	glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr, (GLsizei)g_instances.size());
+	draw_calls_this_frame++;
+	glBindVertexArray(default_vao);
 }
 
 // draw the intermediate texture to the screen, with some distortion to simulate
@@ -310,6 +328,7 @@ void RenderSystem::drawToScreen()
 		GL_TRIANGLES, 3, GL_UNSIGNED_SHORT,
 		nullptr); // one triangle = 3 vertices; nullptr indicates that there is
 				  // no offset from the bound index buffer
+	draw_calls_this_frame++;
 }
 
 // Render our game world
@@ -386,6 +405,7 @@ void RenderSystem::drawShadow(const mat3& projection)
 
 void RenderSystem::draw()
 {
+	draw_calls_this_frame = 0;
 	// Getting size of window
 	int w, h;
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
@@ -404,6 +424,8 @@ void RenderSystem::draw()
 							  // and alpha blending, one would have to sort
 							  // sprites back to front
 	mat3 projection_2D = createProjectionMatrix();
+	GrassInstancedDraw(projection_2D);
+
 	const mat3 projection_ui = {
 		{2.f / window_width_px, 0.f, 0.f},
 		{0.f, -2.f / window_height_px, 0.f},
@@ -433,11 +455,13 @@ void RenderSystem::draw()
 
 	auto &requests = registry.renderRequests;
 	for (size_t i = 0; i < requests.entities.size(); ++i){
+		int layer = static_cast<int>(requests.components[i].layer);
+		if (layer == (int)RENDER_LAYER::GRASS) continue;// handled by the instanced now
 		Entity entity = requests.entities[i];
 		if (!registry.motions.has(entity))
 			continue;
 		Motion &motion = registry.motions.get(entity);
-		int layer = static_cast<int>(requests.components[i].layer);
+		
 
 		if (layer < static_cast<int>(RENDER_LAYER::MENU_BG))
 		{
@@ -480,8 +504,9 @@ void RenderSystem::draw()
 		}
 	}
 	// Truely render to the screen
+	world_calls_this_frame = draw_calls_this_frame;
 	drawToScreen();
-	
+
 	// FPS
 	fps_frame_count++;
 	double now = glfwGetTime();
@@ -493,6 +518,7 @@ void RenderSystem::draw()
 	}
 	if (show_fps) {
 		renderText(FontId::PressStart2PRegular, "FPS: "+ std::to_string(fps_display), 20.f, window_height_px -55.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
+		renderText(FontId::PressStart2PRegular, "[drawCalls] world: "+ std::to_string((int) world_calls_display) +" | total(world+UI):" +std::to_string((int) total_calls_display), 20.f, window_height_px -100.f, 0.4f, glm::vec3(1.f,1.f,0.f));
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
@@ -520,7 +546,8 @@ void RenderSystem::draw()
 
 	/* UI Screen */
     drawUI();
-
+	world_calls_display = world_calls_this_frame; 
+	total_calls_display = draw_calls_this_frame;
     glfwSwapBuffers(window);
 	gl_has_errors();
 }
@@ -640,6 +667,7 @@ void RenderSystem::renderText(FontId font_id, const std::string &text, float x, 
 
 		// render quad
 		glDrawArrays(GL_TRIANGLES, 0, 6);
+		draw_calls_this_frame++;
 
 		// advance position for next glyph (note that advance is number of 1/64 pixels)
 		x += (ch.Advance >> 6) * scale; // bitshift by 6 to get value in pixels (2^6 = 64)
@@ -708,6 +736,7 @@ void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 colo
 
 	glBindVertexArray(m_ui_vao);
 	glDrawArrays(GL_TRIANGLES, 0, 6);
+	draw_calls_this_frame++;
 	glBindVertexArray(default_vao);
 }
 
@@ -745,7 +774,7 @@ void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET
 
     glBindVertexArray(m_ui_vao);
     glDrawArrays(GL_TRIANGLES, 0, 6);
-
+	draw_calls_this_frame++;
     glBindVertexArray(default_vao);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
