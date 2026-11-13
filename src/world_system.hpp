@@ -20,6 +20,8 @@
 #include "tutorial_system.hpp"
 #include "world_init.hpp"
 #include "save_data.hpp"
+#include "save_system.hpp"
+
 #include <optional>
 
 const int NO_ITEM_EQUIPPED = -1;
@@ -253,5 +255,4 @@ private:
 
 	/* Save and Load */
 	GameSaveData captureGameState();
-	void printSaveData(const GameSaveData& data);
 };

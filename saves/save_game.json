@@ -1,0 +1,74 @@
+{
+    "held_object": {
+        "kind": "None"
+    },
+    "inventory": {
+        "selected_slot": -1,
+        "slots": [
+            {
+                "count": 0,
+                "type": "SEED_1"
+            },
+            {
+                "count": 0,
+                "type": "SEED_2"
+            },
+            {
+                "count": 0,
+                "type": "SEED_3"
+            },
+            {
+                "count": 0,
+                "type": "SEED_4"
+            },
+            {
+                "count": 10,
+                "type": "POTION_1"
+            },
+            {
+                "count": 0,
+                "type": "POTION_2"
+            },
+            {
+                "count": 0,
+                "type": "POTION_3"
+            },
+            {
+                "count": 0,
+                "type": "POTION_4"
+            },
+            {
+                "count": 0,
+                "type": "POTION_5"
+            },
+            {
+                "count": 0,
+                "type": "POTION_6"
+            },
+            {
+                "count": 0,
+                "type": "TORCH_FIRE"
+            },
+            {
+                "count": 0,
+                "type": "TORCH_ICE"
+            },
+            {
+                "count": 0,
+                "type": "TORCH_WATER"
+            },
+            {
+                "count": 0,
+                "type": "TORCH_LIGHTNING"
+            }
+        ]
+    },
+    "player": {
+        "facing": 4,
+        "position": {
+            "x": 1224.0,
+            "y": 1224.0
+        }
+    },
+    "version": 1
+}

@@ -1471,7 +1471,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					if (hit_item == 3){
 						// Save
 						const GameSaveData data = captureGameState();
-						printSaveData(data);
+						std::string error;
+
+						SaveSystem::saveGame(data, std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json", error);
+						SaveSystem::printSaveData(data);
 					}
 
 					if (hit_item == 4){
@@ -2899,59 +2902,4 @@ GameSaveData WorldSystem::captureGameState()
     }
 
     return data;
-}
-
-const char* itemTypeName(ItemType type)
-{
-    switch (type){
-		case ItemType::SEED_1:   		return "SEED_1";
-		case ItemType::SEED_2:   		return "SEED_2";
-		case ItemType::SEED_3:   		return "SEED_3";
-		case ItemType::SEED_4:   		return "SEED_4";
-		case ItemType::POTION_1: 		return "POTION_1";
-		case ItemType::POTION_2: 		return "POTION_2";
-		case ItemType::POTION_3: 		return "POTION_3";
-		case ItemType::POTION_4: 		return "POTION_4";
-		case ItemType::POTION_5: 		return "POTION_5";
-		case ItemType::POTION_6: 		return "POTION_6";
-		case ItemType::TORCH_FIRE:      return "TORCH_FIRE";
-		case ItemType::TORCH_ICE:       return "TORCH_ICE";
-		case ItemType::TORCH_WATER:     return "TORCH_WATER";
-		case ItemType::TORCH_LIGHTNING: return "TORCH_LIGHTNING";
-    }
-
-    return "UNKNOWN_ITEM_TYPE";
-}
-
-const char* heldObjectKindName(HeldObjectKind kind)
-{
-    switch (kind){
-		case HeldObjectKind::None:   return "None";
-		case HeldObjectKind::Rock:   return "Rock";
-		case HeldObjectKind::Flower: return "Flower";
-		case HeldObjectKind::Seed:   return "Seed";
-		case HeldObjectKind::Potion: return "Potion";
-    }
-
-    return "UNKNOWN_HELD_OBJECT_KIND";
-}
-
-void WorldSystem::printSaveData(const GameSaveData &data)
-{
-	std::cout << "======== Save Data ========" << '\n';
-	std::cout
-		<< "Player Position : "
-		<< data.player.position.x << ", "
-		<< data.player.position.y << '\n';
-
-	for (const auto& slot : data.inventory.slots){
-		std::cout
-			<< "Item: " << itemTypeName(slot.type)
-			<< ", count: " << slot.count << '\n';
-	}
-
-	std::cout
-		<< "Held kind: "
-		<< heldObjectKindName(data.held_object.kind)
-		<< '\n';
 }
