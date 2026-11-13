@@ -13,6 +13,7 @@
 #include "ai_system.hpp"
 #include "flower_system.hpp"
 #include "animation_system.hpp"
+#include "day_night_system.hpp"
 
 using Clock = std::chrono::high_resolution_clock;
 
@@ -27,6 +28,7 @@ int main()
 	PotionSystem potion;
 	FlowerSystem flower_system;
 	AnimationSystem animation_system;
+	DayNightSystem day_night;
 
 	// Initializing window
 	GLFWwindow* window = world.create_window();
@@ -40,7 +42,7 @@ int main()
 	// initialize the main systems
 	renderer.init(window);
 	potion.init(&renderer);
-	world.init(&renderer, &potion, &physics);
+	world.init(&renderer, &potion, &physics, &day_night);
 	flower_system.init(&renderer, &world);
 	ai.init(&renderer);
 

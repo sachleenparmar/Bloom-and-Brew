@@ -1,9 +1,11 @@
 // internal
 #include "render_system.hpp"
 #include <SDL.h>
+#include <iostream>
 
 #include "tiny_ecs_registry.hpp"
 #include "ui_layout.hpp"
+#include "day_night_system.hpp"
 
 const float PERSPECTIVE = 0.65f;
 
@@ -36,15 +38,22 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	if (registry.potions.has(entity))
 	{
 		Potion &potion = registry.potions.get(entity);
-		transform.translate(motion.position - glm::vec2(0, potion.height));
+
+		if (render_request.used_effect == EFFECT_ASSET_ID::SHADOW) {
+			transform.translate(motion.position);
+		} else {
+			transform.translate(motion.position - glm::vec2(0, potion.height));
+		}
 	}
 	else if (registry.flowers.has(entity))
 	{
 		// Offset the flower sprite to stays at its tile centre.
 		transform.translate(motion.position - vec2(0.f, registry.flowers.get(entity).sprite_offset_y));
-	}
-	else
-	{
+	} 
+	else if (registry.mushrooms.has(entity) || (registry.previewPlacement.has(entity) && render_request.used_texture == TEXTURE_ASSET_ID::MUSHROOM)) {
+		transform.translate(motion.position - vec2(0.f, glm::abs(motion.scale.x)/3.f));
+	} 
+	else {
 		transform.translate(motion.position);
 	}
 	transform.rotate(motion.angle); // used by the angled debug lines of collision meshes
@@ -72,7 +81,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 	// Input data location as in the vertex buffer
 	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
-		render_request.used_effect == EFFECT_ASSET_ID::TORCH)
+		render_request.used_effect == EFFECT_ASSET_ID::TORCH 	||
+		render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
 		GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
@@ -94,7 +104,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		GLuint texture_id = texture_gl_handles[(GLuint)render_request.used_texture];
 		glBindTexture(GL_TEXTURE_2D, texture_id);
 
-		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
+		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
+			render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 		{
 			vec2 uv_scale = {1.f, 1.f};//default
 			vec2 uv_offset = {0.f, 0.f};
@@ -326,10 +337,16 @@ void RenderSystem::drawToScreen()
 	const GLuint water_program = effects[(GLuint)EFFECT_ASSET_ID::WATER];
 	// Set clock
 	GLuint time_uloc = glGetUniformLocation(water_program, "time");
-	GLuint dead_timer_uloc = glGetUniformLocation(water_program, "darken_screen_factor");
 	glUniform1f(time_uloc, (float)(glfwGetTime() * 10.0f));
-	ScreenState &screen = registry.screenStates.get(screen_state_entity);
-	glUniform1f(dead_timer_uloc, screen.darken_screen_factor);
+
+	// brighten and darken at 25% of the day start and end; fully dark at night;
+	night_darkness = 1.f;
+	if (!is_night) {
+		night_darkness = 1.f - glm::smoothstep(0.f, 0.25f, glm::min(day_time, 1.f - day_time));
+	}
+	
+	GLint night_loc = glGetUniformLocation(water_program, "night_darkness");
+	glUniform1f(night_loc, night_darkness);
 	// Set the vertex position and vertex texture coordinates (both stored in the
 	// same VBO)
 	GLint in_position_loc = glGetAttribLocation(water_program, "in_position");
@@ -363,6 +380,84 @@ static float compare_y(Entity e)
 	}
 	const Motion &m = registry.motions.get(e);
 	return m.position.y + m.scale.y / 2.f;
+}
+
+void RenderSystem::drawShadow(const mat3& projection)
+{	
+	// night time
+	vec2 day_light_pos = world_bounds.max + vec2(300.f, 500.f); 
+	float shadow_length = 1.f;
+	float shadow_alpha = 0.f;
+
+	if (!is_night) {
+		vec2 world_center = world_bounds.max / 2.f;
+		vec2 sunrise_pos = world_center + vec2(20000.f, 8000.f);
+		vec2 sunset_pos = world_center + vec2(-20000.f, 8000.f);
+
+		day_light_pos = glm::mix(sunrise_pos, sunset_pos, day_time);
+
+		float low_sun = glm::abs(day_time - 0.5f) * 2.f; // 1 - 0 - 1
+		shadow_length = 0.7f + 0.6f * low_sun * low_sun; // shadow length change according to time
+
+		// fade in after sunrise and out before sunset
+		shadow_alpha = 0.4f * glm::smoothstep(0.f, 0.15f, glm::min(day_time, 1.f - day_time));
+	}
+
+	GLuint shadow_program = effects[static_cast<int>(EFFECT_ASSET_ID::SHADOW)];
+	glUseProgram(shadow_program);
+
+	GLint alpha_loc = glGetUniformLocation(shadow_program, "shadow_alpha");
+	glUniform1f(alpha_loc, shadow_alpha);
+
+	GLint length_loc = glGetUniformLocation(shadow_program, "shadow_length");
+	glUniform1f(length_loc, shadow_length);
+
+	GLint light_loc = glGetUniformLocation(shadow_program, "light_position");
+	glUniform2f(light_loc, day_light_pos.x, day_light_pos.y);
+
+	GLint bounds_min_loc = glGetUniformLocation(shadow_program, "world_min");
+	GLint bounds_max_loc = glGetUniformLocation(shadow_program, "world_max");
+	glUniform2f(bounds_min_loc, world_bounds.min.x, world_bounds.min.y);
+	glUniform2f(bounds_max_loc, world_bounds.max.x, world_bounds.max.y);
+
+
+	for (Entity entity: registry.renderRequests.entities)
+	{
+		const RenderRequest &request = registry.renderRequests.get(entity);
+		
+		if(!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED) {
+			continue;
+		}
+
+		if (registry.previewPlacement.has(entity))
+		{
+			continue;
+		}
+
+		if (registry.potions.has(entity)) {
+			const Potion& potion = registry.potions.get(entity);
+			if(!potion.is_flying || !potion.is_visible) {
+				continue;   // no shadow for hidden or held potion
+			}
+		}
+
+		if (registry.flowers.has(entity) && registry.flowers.get(entity).stage == GrowthStage::SPROUT) {
+			continue;  // no shadow for sprouts
+		}
+
+
+		Motion& motion = registry.motions.get(entity);
+		vec2 distance = glm::abs(motion.position - camera_position); //exclude drawing shadow for objects far outside the screen
+		vec2 scale = glm::abs(motion.scale);
+		
+		if(distance.x > window_width_px / 2.f + scale.x + scale.y || distance.y > window_height_px / 2.f + scale.y * 2.f) {
+			continue;
+		}
+
+		RenderRequest shadow = request;
+		shadow.used_effect = EFFECT_ASSET_ID::SHADOW;
+		drawTexturedMesh(entity, shadow, motion, projection);
+	}
 }
 
 void RenderSystem::draw()
@@ -432,7 +527,14 @@ void RenderSystem::draw()
 
 		if (layer < static_cast<int>(RENDER_LAYER::MENU_BG))
 		{
-			vec2 distance = glm::abs(motion.position - camera_position);
+			vec2 draw_position = motion.position;
+			if (registry.mushrooms.has(entity)) {
+				draw_position.y -= glm::abs(motion.scale.x) / 3.f;
+			}
+			if (registry.flowers.has(entity)) {
+				draw_position.y -= registry.flowers.get(entity).sprite_offset_y;
+			}
+			vec2 distance = glm::abs(draw_position - camera_position);
 			vec2 half_size = glm::abs(motion.scale) / 2.f;
 			if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
 			{
@@ -449,6 +551,10 @@ void RenderSystem::draw()
 	}
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
 	{
+		// Render shadow before rendering objects
+		if (layer == static_cast<int>(RENDER_LAYER::WORLD)) {
+			drawShadow(projection_2D); //use the same projection to shadow
+		}
 		auto& layer_entities = entities_by_layer[layer];
 		if (y_sorted_layer(layer)){
 			std::sort(layer_entities.begin(), layer_entities.end(), 
@@ -482,6 +588,12 @@ void RenderSystem::draw()
 	if (show_fps) {
 		renderText(FontId::PressStart2PRegular, "FPS: "+ std::to_string(fps_display), 20.f, window_height_px -55.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
 		renderText(FontId::PressStart2PRegular, "[drawCalls] world: "+ std::to_string((int) world_calls_display) +" | total(world+UI):" +std::to_string((int) total_calls_display), 20.f, window_height_px -100.f, 0.4f, glm::vec3(1.f,1.f,0.f));
+
+		/* debug: time of the day, for checking the day/night cycle */
+		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + 
+			" time: " + std::to_string(day_time).substr(0, 4) + " darkness: " + 
+			std::to_string(night_darkness).substr(0, 4), 20.f, window_height_px - 130.f, 0.25f, 
+			glm::vec3(1.f, 1.f, 0.f));
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));

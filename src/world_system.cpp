@@ -8,6 +8,7 @@
 #include <map>
 
 #include "physics_system.hpp"
+#include "day_night_system.hpp"
 #include <iostream>
 
 #include "ui_layout.hpp"
@@ -249,11 +250,12 @@ GLFWwindow *WorldSystem::create_window()
 	return window;
 }
 
-void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg)
+void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg)
 {
 	this->renderer = renderer_arg;
 	this->potion_system = potion_arg;
 	this->physics_system = physics_arg;
+	this->day_night_system = day_night_arg;
 	// Playing background music indefinitely
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
@@ -473,6 +475,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	float fog_target = is_raining ? 1.f : 0.f;
 	renderer->fog_amount += (fog_target - renderer->fog_amount) * std::min(1.f, elapsed_ms_since_last_update / 1000.f * 0.9f);//1.5 is fade speed
+
+	update_day_night(elapsed_ms_since_last_update);
 
 	update_rain();
 
@@ -942,6 +946,7 @@ void WorldSystem::restart_game()
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
 	session_over = false;
+	day_night_system->reset();
 	renderer->results_lines.clear();
 	is_aiming = false;
 	is_in_garden = false;
@@ -1017,12 +1022,25 @@ void WorldSystem::setup_game_world()
     int row = 20;
     int column = 22;
     vec2 position = vec2(column, row) * ground_tile_size;
-
-    // createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
-    // createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
-    // createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-    // createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
     createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
+
+	/* AI */
+    createPlantEater(renderer, {10.f, 10.f});
+	createPlantEater(renderer, {9.f, 10.f});
+	createPlantEater(renderer, {8.f, 10.f});
+	createPlantEater(renderer, {7.f, 10.f});
+	createPlantEater(renderer, {6.f, 10.f});
+	createPlantEater(renderer, {5.f, 10.f});
+	createPlantEater(renderer, {4.f, 10.f});
+    createObstacleCreator(renderer, {1000.f, 900.f});
+	createObstacleCreator(renderer, {100.f, 500.f});
+	createObstacleCreator(renderer, {400.f, 100.f});
+	createObstacleCreator(renderer, {2000.f, 100.f});
+	createObstacleCreator(renderer, {700.f, 2000.f});
+	createObstacleCreator(renderer, {800.f, 1500.f});
+	createObstacleCreator(renderer, {1500.f, 850.f});
+	createObstacleCreator(renderer, {1500.f, 1500.f});
+	createObstacleCreator(renderer, {2000.f, 1800.f});
 
 	/* Initaite map with random rock position */
 	int rock_num = 16;
@@ -1066,6 +1084,11 @@ void WorldSystem::setup_game_world()
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+		if (!canPlaceObstacle(pos, vec2(MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT))){
+			continue;
+		}
+
 		createMushroom(renderer, pos);
 	}
 
@@ -1076,6 +1099,10 @@ void WorldSystem::setup_game_world()
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+		if (!canPlaceObstacle(pos, vec2(TREE_BB_WIDTH, TREE_BB_HEIGHT))){
+			continue;
+		}
 		createTree(renderer, pos);
 	}
 
@@ -1086,27 +1113,12 @@ void WorldSystem::setup_game_world()
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+		if (!canPlaceObstacle(pos, vec2(BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT))){
+			continue;
+		}
 		createBranch(renderer, pos);
 	}
-
-    /* AI */
-    createPlantEater(renderer, {10.f, 10.f});
-	createPlantEater(renderer, {9.f, 10.f});
-	createPlantEater(renderer, {8.f, 10.f});
-	createPlantEater(renderer, {7.f, 10.f});
-	createPlantEater(renderer, {6.f, 10.f});
-	createPlantEater(renderer, {5.f, 10.f});
-	createPlantEater(renderer, {4.f, 10.f});
-    createObstacleCreator(renderer, {1000.f, 900.f});
-	createObstacleCreator(renderer, {100.f, 500.f});
-	createObstacleCreator(renderer, {400.f, 100.f});
-	createObstacleCreator(renderer, {2000.f, 100.f});
-	createObstacleCreator(renderer, {700.f, 2000.f});
-	createObstacleCreator(renderer, {800.f, 1500.f});
-	createObstacleCreator(renderer, {1500.f, 850.f});
-	createObstacleCreator(renderer, {1500.f, 1500.f});
-	createObstacleCreator(renderer, {2000.f, 1800.f});
-
 	
 }
 
@@ -1133,6 +1145,20 @@ void WorldSystem::spawn_rain_drop(float y)
 	float speed = 500.f + uniform_dist(rng) * 300.f; // px per second
 	float length = 12.f + uniform_dist(rng) * 12.f;
 	createRainDrop({x, y}, {0.f, speed}, {2.f, length});
+}
+
+// switch between day and night cycle
+void WorldSystem::update_day_night(float elapsed_ms)
+{
+	// only cycle during a running session so the tutorial and results stay readable
+	if (world_mode != WorldMode::GAME || results_open || session_over) {
+		day_night_system->reset();
+		renderer->day_time = 0.5f; // always bright during tutorial
+	} else {
+		day_night_system->step(elapsed_ms);
+		renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
+	}
+	renderer->is_night = day_night_system->is_night;
 }
 
 void WorldSystem::update_rain()

@@ -160,7 +160,9 @@ class RenderSystem
 		// shader_path("soil"),
 		shader_path("grass"),
 		shader_path("water"),
-		shader_path("torch")};
+		shader_path("torch"),
+		shader_path("shadow")
+	};
 	
 	struct UniformLocs
 	{
@@ -219,6 +221,11 @@ public:
 	std::vector<std::string> results_lines; //empty = hidden
 	std::array<int, 3> material_counts = {};
 
+	/* day night */
+	float day_time = 0.5f; // 0-1 sunrise - sunset, starts at noon so the screen is bright
+	bool is_night = false;
+	float night_darkness = 0.f; // 0 = full day, 1 = full night, kept for the debug overlay
+
 	/* UI */
 	bool menu_button_hovered = false;
 	bool menu_open = false;
@@ -235,6 +242,7 @@ private:
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 						  Motion &motion, const mat3 &projection);
 	void drawToScreen();
+	void drawShadow(const mat3& projection);
 
 	// Window handle
 	GLFWwindow *window;
