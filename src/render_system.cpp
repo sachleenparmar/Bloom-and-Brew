@@ -441,7 +441,14 @@ void RenderSystem::draw()
 
 		if (layer < static_cast<int>(RENDER_LAYER::MENU_BG))
 		{
-			vec2 distance = glm::abs(motion.position - camera_position);
+			vec2 draw_position = motion.position;
+			if (registry.mushrooms.has(entity)) {
+				draw_position.y -= glm::abs(motion.scale.x) / 3.f;
+			}
+			if (registry.flowers.has(entity)) {
+				draw_position.y -= registry.flowers.get(entity).sprite_offset_y;
+			}
+			vec2 distance = glm::abs(draw_position - camera_position);
 			vec2 half_size = glm::abs(motion.scale) / 2.f;
 			if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
 			{
