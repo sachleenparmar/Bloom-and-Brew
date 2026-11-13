@@ -306,7 +306,8 @@ Entity createLine(vec2 position, vec2 scale)
 	registry.renderRequests.insert(
 		entity, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
 				 EFFECT_ASSET_ID::EGG,
-				 GEOMETRY_BUFFER_ID::DEBUG_LINE});
+				 GEOMETRY_BUFFER_ID::DEBUG_LINE,
+				 RENDER_LAYER::OVERLAY});
 
 	// Create motion
 	Motion &motion = registry.motions.emplace(entity);

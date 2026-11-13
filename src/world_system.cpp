@@ -365,10 +365,18 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	// Draw collider outlines while T is held
 	if (debugging.in_debug_mode)
 	{
+		const vec2 debug_cam = renderer->getCameraPosition();
+		const vec2 debug_half_screen = vec2(window_width_px, window_height_px) / 2.f + vec2(200.f);
 		// Mesh colliders: draw only outline edges (edges used by a single triangle), not the inner fan spokes
 		for (Entity e : registry.collisionMeshes.entities)
-		{
+		{	
 			const Motion &m = registry.motions.get(e);
+
+			vec2 distance = abs(m.position - debug_cam);//same culling as draw 
+			vec2 half_size = abs(m.scale) / 2.f;
+			if (distance.x > debug_half_screen.x + half_size.x || distance.y > debug_half_screen.y + half_size.y)
+				continue;
+
 			const CollisionMesh &cm = registry.collisionMeshes.get(e);
 			std::map<std::pair<uint16_t, uint16_t>, int> edge_count;
 			for (size_t i = 0; i + 2 < cm.indices.size(); i += 3)
@@ -396,6 +404,12 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			const Motion &m = registry.motions.get(e);
 			const Collider &c = registry.colliders.get(e);
 			glm::vec2 ctr = m.position + c.offset;
+
+			vec2 distance = abs(ctr - debug_cam);//culling
+			vec2 half_size = c.size / 2.f;
+			if (distance.x > debug_half_screen.x + half_size.x || distance.y > debug_half_screen.y + half_size.y)
+				continue;
+
 			float t = 3.f;													  // line thickness
 			createLine(ctr + glm::vec2(0.f, -c.size.y / 2.f), {c.size.x, t}); // top
 			createLine(ctr + glm::vec2(0.f, c.size.y / 2.f), {c.size.x, t});  // bottom
