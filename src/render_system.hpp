@@ -148,7 +148,9 @@ class RenderSystem
 		// shader_path("soil"),
 		shader_path("grass"),
 		shader_path("water"),
-		shader_path("torch")};
+		shader_path("torch"),
+		shader_path("shadow")
+	};
 	
 	struct UniformLocs
 	{
@@ -221,6 +223,7 @@ private:
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 						  Motion &motion, const mat3 &projection);
 	void drawToScreen();
+	void drawShadow(const mat3& projection);
 
 	// Window handle
 	GLFWwindow *window;

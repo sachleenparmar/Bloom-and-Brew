@@ -73,7 +73,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	// Input data location as in the vertex buffer
 	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
 		render_request.used_effect == EFFECT_ASSET_ID::GRASS ||
-		render_request.used_effect == EFFECT_ASSET_ID::TORCH)
+		render_request.used_effect == EFFECT_ASSET_ID::TORCH ||
+		render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
 		GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
@@ -95,7 +96,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		GLuint texture_id = texture_gl_handles[(GLuint)render_request.used_texture];
 		glBindTexture(GL_TEXTURE_2D, texture_id);
 
-		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
+		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
+			render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 		{
 			vec2 uv_scale = {1.f, 1.f};//default
 			vec2 uv_offset = {0.f, 0.f};
@@ -320,6 +322,38 @@ static float compare_y(Entity e)
 	return m.position.y + m.scale.y / 2.f;
 }
 
+void RenderSystem::drawShadow(const mat3& projection)
+{
+	vec2 day_light_pos = world_bounds.max + vec2(300.f, 500.f); 
+
+	GLuint shadow_program = effects[static_cast<int>(EFFECT_ASSET_ID::SHADOW)];
+	glUseProgram(shadow_program);
+
+	GLint light_loc = glGetUniformLocation(shadow_program, "light_position");
+	glUniform2f(light_loc, day_light_pos.x, day_light_pos.y);
+
+	for (Entity entity: registry.renderRequests.entities)
+	{
+		const RenderRequest &request = registry.renderRequests.get(entity);
+		
+		if(!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED) {
+			continue;
+		}
+
+		Motion& motion = registry.motions.get(entity);
+		vec2 distance = glm::abs(motion.position - camera_position); //exclude drawing shadow for objects far outside the screen
+		vec2 scale = glm::abs(motion.scale);
+		
+		if(distance.x > window_width_px / 2.f + scale.x + scale.y || distance.y > window_height_px / 2.f + scale.y * 2.f) {
+			continue;
+		}
+
+		RenderRequest shadow = request;
+		shadow.used_effect = EFFECT_ASSET_ID::SHADOW;
+		drawTexturedMesh(entity, shadow, motion, projection);
+	}
+}
+
 void RenderSystem::draw()
 {
 	// Getting size of window
@@ -394,6 +428,10 @@ void RenderSystem::draw()
 	}
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
 	{
+		// Render shadow before rendering objects
+		if (layer == static_cast<int>(RENDER_LAYER::WORLD)) {
+			drawShadow(projection_2D); //use the same projection to shadow
+		}
 		auto& layer_entities = entities_by_layer[layer];
 		if (y_sorted_layer(layer)){
 			std::sort(layer_entities.begin(), layer_entities.end(), 

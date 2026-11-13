@@ -449,7 +449,8 @@ enum class EFFECT_ASSET_ID
 	GRASS = TEXTURED + 1,
 	WATER = GRASS + 1,
 	TORCH = WATER + 1,
-	EFFECT_COUNT = TORCH + 1
+	SHADOW = TORCH + 1,
+	EFFECT_COUNT = SHADOW + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
 
