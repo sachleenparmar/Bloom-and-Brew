@@ -12,6 +12,6 @@ void DayNightSystem::step(float elapsed_ms)
 
 void DayNightSystem::reset()
 {
-	timer_ms = 0.f;
+	timer_ms = DAY_START_TIME * DAY_NIGHT_SWITCH_MS;
 	is_night = false;
 }

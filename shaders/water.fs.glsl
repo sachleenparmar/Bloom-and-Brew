@@ -2,7 +2,7 @@
 
 uniform sampler2D screen_texture;
 uniform float time;
-uniform float darken_screen_factor;
+uniform float night_darkness; // 0 = full daylight, 1 = full night
 
 in vec2 texcoord;
 
@@ -26,10 +26,10 @@ vec4 color_shift(vec4 in_color)
 	return in_color;
 }
 
-vec4 fade_color(vec4 in_color) 
+vec4 night_color(vec4 in_color)
 {
-	if (darken_screen_factor > 0)
-		in_color -= darken_screen_factor * vec4(0.8, 0.8, 0.8, 0);
+	vec3 night = in_color.rgb * vec3(0.35, 0.45, 0.75); // midnight blue
+	in_color.rgb = mix(in_color.rgb, night, night_darkness);
 	return in_color;
 }
 
@@ -38,6 +38,5 @@ void main()
 	vec2 coord = distort(texcoord);
 
     vec4 in_color = texture(screen_texture, coord);
-    color = color_shift(in_color);
-    color = fade_color(color);
+    color = night_color(in_color);
 }

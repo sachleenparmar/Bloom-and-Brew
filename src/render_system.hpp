@@ -220,8 +220,9 @@ public:
 	std::array<int, 3> material_counts = {};
 
 	/* day night */
-	float day_time = 0.f; // 0-1 sunrise - sunset
+	float day_time = 0.5f; // 0-1 sunrise - sunset, starts at noon so the screen is bright
 	bool is_night = false;
+	float night_darkness = 0.f; // 0 = full day, 1 = full night, kept for the debug overlay
 
 	/* UI */
 	bool menu_button_hovered = false;

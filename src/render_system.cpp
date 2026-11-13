@@ -1,6 +1,7 @@
 // internal
 #include "render_system.hpp"
 #include <SDL.h>
+#include <iostream>
 
 #include "tiny_ecs_registry.hpp"
 #include "ui_layout.hpp"
@@ -336,10 +337,16 @@ void RenderSystem::drawToScreen()
 	const GLuint water_program = effects[(GLuint)EFFECT_ASSET_ID::WATER];
 	// Set clock
 	GLuint time_uloc = glGetUniformLocation(water_program, "time");
-	GLuint dead_timer_uloc = glGetUniformLocation(water_program, "darken_screen_factor");
 	glUniform1f(time_uloc, (float)(glfwGetTime() * 10.0f));
-	ScreenState &screen = registry.screenStates.get(screen_state_entity);
-	glUniform1f(dead_timer_uloc, screen.darken_screen_factor);
+
+	// brighten and darken at 25% of the day start and end; fully dark at night;
+	night_darkness = 1.f;
+	if (!is_night) {
+		night_darkness = 1.f - glm::smoothstep(0.f, 0.25f, glm::min(day_time, 1.f - day_time));
+	}
+	
+	GLint night_loc = glGetUniformLocation(water_program, "night_darkness");
+	glUniform1f(night_loc, night_darkness);
 	// Set the vertex position and vertex texture coordinates (both stored in the
 	// same VBO)
 	GLint in_position_loc = glGetAttribLocation(water_program, "in_position");
@@ -392,8 +399,8 @@ void RenderSystem::drawShadow(const mat3& projection)
 		float low_sun = glm::abs(day_time - 0.5f) * 2.f; // 1 - 0 - 1
 		shadow_length = 0.7f + 0.6f * low_sun * low_sun; // shadow length change according to time
 
-		float fade = glm::min(day_time, 1.f - day_time) / 0.15f; 
-		shadow_alpha = 0.4f * glm::clamp(fade, 0.f, 1.f); // change shadow intensity at hte beginning and end of the day
+		// fade in after sunrise and out before sunset
+		shadow_alpha = 0.4f * glm::smoothstep(0.f, 0.15f, glm::min(day_time, 1.f - day_time));
 	}
 
 	GLuint shadow_program = effects[static_cast<int>(EFFECT_ASSET_ID::SHADOW)];
@@ -575,6 +582,12 @@ void RenderSystem::draw()
 	if (show_fps) {
 		renderText(FontId::PressStart2PRegular, "FPS: "+ std::to_string(fps_display), 20.f, window_height_px -55.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
 		renderText(FontId::PressStart2PRegular, "[drawCalls] world: "+ std::to_string((int) world_calls_display) +" | total(world+UI):" +std::to_string((int) total_calls_display), 20.f, window_height_px -100.f, 0.4f, glm::vec3(1.f,1.f,0.f));
+
+		/* debug: time of the day, for checking the day/night cycle */
+		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + 
+			" time: " + std::to_string(day_time).substr(0, 4) + " darkness: " + 
+			std::to_string(night_darkness).substr(0, 4), 20.f, window_height_px - 130.f, 0.25f, 
+			glm::vec3(1.f, 1.f, 0.f));
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
