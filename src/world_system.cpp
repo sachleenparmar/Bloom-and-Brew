@@ -999,12 +999,25 @@ void WorldSystem::setup_game_world()
     int row = 20;
     int column = 22;
     vec2 position = vec2(column, row) * ground_tile_size;
-
-    // createFlower(renderer, position + vec2(0.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_BLUE);
-    // createFlower(renderer, position + vec2(1.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_RED);
-    // createFlower(renderer, position + vec2(2.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_YELLOW);
-    // createFlower(renderer, position + vec2(3.5, 0.5) * ground_tile_size, TEXTURE_ASSET_ID::FLOWER_WHITE);
     createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
+
+	/* AI */
+    createPlantEater(renderer, {10.f, 10.f});
+	createPlantEater(renderer, {9.f, 10.f});
+	createPlantEater(renderer, {8.f, 10.f});
+	createPlantEater(renderer, {7.f, 10.f});
+	createPlantEater(renderer, {6.f, 10.f});
+	createPlantEater(renderer, {5.f, 10.f});
+	createPlantEater(renderer, {4.f, 10.f});
+    createObstacleCreator(renderer, {1000.f, 900.f});
+	createObstacleCreator(renderer, {100.f, 500.f});
+	createObstacleCreator(renderer, {400.f, 100.f});
+	createObstacleCreator(renderer, {2000.f, 100.f});
+	createObstacleCreator(renderer, {700.f, 2000.f});
+	createObstacleCreator(renderer, {800.f, 1500.f});
+	createObstacleCreator(renderer, {1500.f, 850.f});
+	createObstacleCreator(renderer, {1500.f, 1500.f});
+	createObstacleCreator(renderer, {2000.f, 1800.f});
 
 	/* Initaite map with random rock position */
 	int rock_num = 16;
@@ -1048,6 +1061,11 @@ void WorldSystem::setup_game_world()
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+		if (!canPlaceObstacle(pos, vec2(MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT))){
+			continue;
+		}
+
 		createMushroom(renderer, pos);
 	}
 
@@ -1058,6 +1076,10 @@ void WorldSystem::setup_game_world()
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+		if (!canPlaceObstacle(pos, vec2(TREE_BB_WIDTH, TREE_BB_HEIGHT))){
+			continue;
+		}
 		createTree(renderer, pos);
 	}
 
@@ -1068,27 +1090,12 @@ void WorldSystem::setup_game_world()
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+		if (!canPlaceObstacle(pos, vec2(BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT))){
+			continue;
+		}
 		createBranch(renderer, pos);
 	}
-
-    /* AI */
-    createPlantEater(renderer, {10.f, 10.f});
-	createPlantEater(renderer, {9.f, 10.f});
-	createPlantEater(renderer, {8.f, 10.f});
-	createPlantEater(renderer, {7.f, 10.f});
-	createPlantEater(renderer, {6.f, 10.f});
-	createPlantEater(renderer, {5.f, 10.f});
-	createPlantEater(renderer, {4.f, 10.f});
-    createObstacleCreator(renderer, {1000.f, 900.f});
-	createObstacleCreator(renderer, {100.f, 500.f});
-	createObstacleCreator(renderer, {400.f, 100.f});
-	createObstacleCreator(renderer, {2000.f, 100.f});
-	createObstacleCreator(renderer, {700.f, 2000.f});
-	createObstacleCreator(renderer, {800.f, 1500.f});
-	createObstacleCreator(renderer, {1500.f, 850.f});
-	createObstacleCreator(renderer, {1500.f, 1500.f});
-	createObstacleCreator(renderer, {2000.f, 1800.f});
-
 	
 }
 
