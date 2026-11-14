@@ -6,16 +6,18 @@
 #include "tiny_ecs_registry.hpp"
 #include "common.hpp"
 #include "render_system.hpp"
+#include "day_night_system.hpp"
 
 class AISystem
 {
 public:
-	void init(RenderSystem *renderer);
+	void init(RenderSystem *renderer, DayNightSystem *day_night_system);
 	void step(float elapsed_ms);
 	void mark_nav_dirty() { nav_dirty_ = true; } // escape hatch; rock changes are auto-detected
 
 private:
 	RenderSystem *renderer = nullptr;
+	DayNightSystem *day_night_system = nullptr;
 	// ---- Navigation (only rebuild_nav and compute_nav_signature read the registry) ----
 	struct NavGrid
 	{
