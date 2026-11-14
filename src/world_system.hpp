@@ -113,8 +113,13 @@ private:
     void restart_game();
 
 	/* World Setup */
+	enum class WorldSetupMode {
+		NEW_GAME,
+		LOAD_GAME
+	};
+
 	// Game World Setup
-    void setup_game_world(const GameSaveData& data);
+    void setup_game_world(WorldSetupMode mode, const GameSaveData& data);
 
 	// Tutorial World Setup
 	void setup_tutorial_world();
@@ -258,7 +263,7 @@ private:
 	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
 
 	bool load_game(const std::filesystem::path& path, std::string& error);
-	bool restore_game_state(const GameSaveData& data, std::string& error);
+	bool restore_game_state(WorldSetupMode mode, const GameSaveData& data, std::string& error);
 
 	GameSaveData make_initial_game_state();
 };

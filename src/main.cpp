@@ -14,11 +14,17 @@
 #include "flower_system.hpp"
 #include "animation_system.hpp"
 
+// random seed
+#include <cstdlib>
+#include <random>
+
 using Clock = std::chrono::high_resolution_clock;
 
 // Entry point
 int main()
 {
+	std::srand(std::random_device{}());
+	
 	// Global systems
 	WorldSystem world;
 	AISystem ai;
