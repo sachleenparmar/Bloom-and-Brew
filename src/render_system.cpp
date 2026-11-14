@@ -387,21 +387,22 @@ void RenderSystem::drawShadow(const mat3& projection)
 	// night time
 	vec2 day_light_pos = world_bounds.max + vec2(300.f, 500.f); 
 	float shadow_length = 1.f;
-	float shadow_alpha = 0.f;
-
-	if (!is_night) {
-		vec2 world_center = world_bounds.max / 2.f;
-		vec2 sunrise_pos = world_center + vec2(20000.f, 8000.f);
-		vec2 sunset_pos = world_center + vec2(-20000.f, 8000.f);
-
-		day_light_pos = glm::mix(sunrise_pos, sunset_pos, day_time);
-
-		float low_sun = glm::abs(day_time - 0.5f) * 2.f; // 1 - 0 - 1
-		shadow_length = 0.7f + 0.6f * low_sun * low_sun; // shadow length change according to time
-
-		// fade in after sunrise and out before sunset
-		shadow_alpha = 0.4f * glm::smoothstep(0.f, 0.15f, glm::min(day_time, 1.f - day_time));
+	float intensity = 1.f;//1 = full, 0 = none
+	if (is_night) {
+		intensity = 0.3f;
 	}
+	
+	vec2 world_center = world_bounds.max / 2.f;
+	vec2 sunrise_pos = world_center + vec2(20000.f, 8000.f);
+	vec2 sunset_pos = world_center + vec2(-20000.f, 8000.f);
+
+	day_light_pos = glm::mix(sunrise_pos, sunset_pos, day_time);
+
+	float low_sun = glm::abs(day_time - 0.5f) * 2.f; // 1 - 0 - 1
+	shadow_length = 0.7f + 0.6f * low_sun * low_sun; // shadow length change according to time
+
+	// fade in after sunrise and out before sunset
+	float shadow_alpha = intensity* 0.4f * glm::smoothstep(0.f, 0.15f, glm::min(day_time, 1.f - day_time));
 
 	GLuint shadow_program = effects[static_cast<int>(EFFECT_ASSET_ID::SHADOW)];
 	glUseProgram(shadow_program);
@@ -414,7 +415,7 @@ void RenderSystem::drawShadow(const mat3& projection)
 
 	GLint light_loc = glGetUniformLocation(shadow_program, "light_position");
 	glUniform2f(light_loc, day_light_pos.x, day_light_pos.y);
-	
+
 	GLint bounds_min_loc = glGetUniformLocation(shadow_program, "world_min");
 	GLint bounds_max_loc = glGetUniformLocation(shadow_program, "world_max");
 	glUniform2f(bounds_min_loc, world_bounds.min.x, world_bounds.min.y);
@@ -436,8 +437,8 @@ void RenderSystem::drawShadow(const mat3& projection)
 
 		if (registry.potions.has(entity)) {
 			const Potion& potion = registry.potions.get(entity);
-			if(!potion.is_flying || !potion.is_visible) {
-				continue;   // no shadow for hidden or held potion
+			if (!potion.is_flying || !potion.is_visible) {
+				continue;   // hidden potion only; held and flying both get a shadow
 			}
 		}
 
@@ -617,7 +618,6 @@ void RenderSystem::draw()
 	}
 	if (!results_lines.empty())
 		renderText(FontId::PixelifyRegular, "Continue :)", 535.f, 170.f, 0.4f, glm::vec3(0.f, 0.f, 0.f));
-
 
 	/* UI Screen */
     drawUI();
