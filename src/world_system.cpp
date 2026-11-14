@@ -65,9 +65,9 @@ static ItemDef get_item_def(ItemType type)
 	case ItemType::TORCH_FIRE:
 		return {"Fire Torch", TEXTURE_ASSET_ID::TORCH_RED, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_ICE:
-		return {"Ice Torch", TEXTURE_ASSET_ID::TORCH_BLUE, {1.f, 1.f, 1.f}};
+		return {"Ice Torch", TEXTURE_ASSET_ID::TORCH_WHITE, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_WATER:
-		return {"Water Torch", TEXTURE_ASSET_ID::TORCH_WHITE, {1.f, 1.f, 1.f}};
+		return {"Water Torch", TEXTURE_ASSET_ID::TORCH_BLUE, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_LIGHTNING:
 		return {"Lightning Torch", TEXTURE_ASSET_ID::TORCH_YELLOW, {1.f, 1.f, 1.f}};
 	}
@@ -111,10 +111,10 @@ static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 posit
 		texture = TEXTURE_ASSET_ID::TORCH_RED;
 		break;
 	case Element::ICE:
-		texture = TEXTURE_ASSET_ID::TORCH_BLUE;
+		texture = TEXTURE_ASSET_ID::TORCH_WHITE;
 		break;
 	case Element::WATER:
-		texture = TEXTURE_ASSET_ID::TORCH_WHITE;
+		texture = TEXTURE_ASSET_ID::TORCH_BLUE;
 		break;
 	case Element::LIGHTNING:
 		texture = TEXTURE_ASSET_ID::TORCH_YELLOW;
@@ -123,8 +123,8 @@ static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 posit
 		break;
 	}
 	const RENDER_LAYER visual_layer = RENDER_LAYER::WORLD;
-	Entity torch = createSprite(renderer, position + (follows_player ? vec2(20.f, -8.f) : vec2(0.f)),
-                            {24.f, 34.f}, texture, visual_layer);
+	vec2 torch_position = position + (follows_player ? vec2(20.f, -8.f) : vec2(0.f));
+	Entity torch = createSprite(renderer, torch_position,{24.f, 34.f}, texture, visual_layer);
 	
 	Animation &anim = registry.animations.emplace(torch);
 	anim.columns = 1;
@@ -137,8 +137,11 @@ static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 posit
 	});
 	anim.play = true;
 
-	Entity glow = createSprite(renderer, position, {420.f, 420.f},
-                           TEXTURE_ASSET_ID::GRASS, RENDER_LAYER::LIGHT);
+	Entity glow = createSprite(renderer, torch_position,
+							{420.f, 420.f},
+							TEXTURE_ASSET_ID::GRASS,
+							RENDER_LAYER::LIGHT);
+
 	registry.renderRequests.get(glow).used_effect = EFFECT_ASSET_ID::TORCH;
 
 	registry.torches.emplace(torch, Torch{element});
