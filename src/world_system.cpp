@@ -1310,8 +1310,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 		}
 
 		// Plant eaters and drainers
-		for (const PlantEaterSaveData& saved : data.ai.plant_eaters)
-		{
+		for (const PlantEaterSaveData& saved : data.ai.plant_eaters){
 			Entity entity = saved.drains
 				? createPlantDrainer(renderer, saved.position)
 				: createPlantEater(renderer, saved.position);
@@ -1362,8 +1361,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 		}
 
 		// Obstacle creators
-		for (const ObstacleCreatorSaveData& saved : data.ai.obstacle_creators)
-		{
+		for (const ObstacleCreatorSaveData& saved : data.ai.obstacle_creators){
 			const Entity entity = createObstacleCreator(renderer, saved.position);
 
 			Motion& motion = registry.motions.get(entity);
@@ -1387,6 +1385,11 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 			animation.play =
 				creator.state == CreatorState::WANDERING ||
 				creator.state == CreatorState::SLEEPING;
+		}
+
+		// Placed torches
+		for (const TorchSaveData& saved : data.torches){
+			create_torch(renderer, saved.position, saved.element, false);
 		}
 	}										
 
@@ -3550,6 +3553,26 @@ GameSaveData WorldSystem::capture_game_state()
 		saved.fed = registry.feedables.has(entity) && registry.feedables.get(entity).fed;
 
 		data.ai.obstacle_creators.push_back(saved);
+	}
+
+	// Placed torches
+	for (Entity entity : registry.torches.entities)
+	{
+		const RenderRequest& request = registry.renderRequests.get(entity);
+
+		// Exclude glow entities, UI icons, and the equipped torch
+		if (request.used_effect == EFFECT_ASSET_ID::TORCH ||
+			request.layer != RENDER_LAYER::WORLD ||
+			(held_torch.has_value() && entity == held_torch.value()))
+			{
+			continue;
+		}
+
+		TorchSaveData saved;
+		saved.position = registry.motions.get(entity).position;
+		saved.element = registry.torches.get(entity).element;
+
+		data.torches.push_back(saved);
 	}
 
 	// Shared AI memory

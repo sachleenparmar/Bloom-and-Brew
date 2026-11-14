@@ -33,6 +33,7 @@ namespace SaveSystem
     bool validateMemory(const std::vector<float>& values, std::size_t expected_size, const char* field, std::string& error);
     bool validateAI(const AISaveData& ai, std::string& error);
     bool validateFlowers(const GameSaveData& data, std::string& error);
+    bool validateTorches(const std::vector<TorchSaveData>& torches,std::string& error);
     
     bool validateSaveData(const GameSaveData& data, std::string& error);
 

@@ -173,6 +173,12 @@ struct HarvestedSeedSaveData
     int source_flower_id = 0;
 };
 
+struct TorchSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    Element element = Element::FIRE;
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
@@ -190,4 +196,6 @@ struct GameSaveData
 
     std::vector<FlowerSaveData> flowers;
     std::vector<HarvestedSeedSaveData> harvested_seeds;
+
+    std::vector<TorchSaveData> torches;
 };

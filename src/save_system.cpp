@@ -306,6 +306,17 @@ namespace SaveSystem {
                 << ", source_flower_id=" << seed.source_flower_id
                 << '\n';
         }
+
+        // Placed torches
+        std::cout << "======== Placed Torches ========\n";
+        std::cout << "Count: " << data.torches.size() << '\n';
+
+        for (const TorchSaveData& torch : data.torches){
+            std::cout
+                << "Torch: position=(" << torch.position.x << ", " << torch.position.y << ')'
+                << ", element=" << elementName(torch.element)
+                << '\n';
+        }
     }
 
     nlohmann::json makePathJson(const PathSaveData& path)
@@ -498,6 +509,16 @@ namespace SaveSystem {
                 {"pickup_delay_ms", seed.pickup_delay_ms},
                 {"collecting", seed.collecting},
                 {"source_flower_id", seed.source_flower_id}
+            });
+        }
+
+        // Placed torches
+        result["torches"] = nlohmann::json::array();
+
+        for (const TorchSaveData& torch : data.torches){
+            result["torches"].push_back({
+                {"position", {{"x", torch.position.x},{"y", torch.position.y}}},
+                {"element", elementName(torch.element)}
             });
         }
         
@@ -792,6 +813,28 @@ namespace SaveSystem {
         return true;
     }
 
+    bool validateTorches(const std::vector<TorchSaveData> &torches, std::string &error)
+    {
+        for (const TorchSaveData& torch : torches){
+            if (!validatePosition(torch.position, "torch.position", error)) return false;
+
+            switch (torch.element)
+            {
+                case Element::FIRE:
+                case Element::ICE:
+                case Element::WATER:
+                case Element::LIGHTNING:
+                    break;
+
+                default:
+                    error = "Invalid torch element";
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
     bool validateSaveData(const GameSaveData &data, std::string &error)
     {
         error.clear();
@@ -897,6 +940,9 @@ namespace SaveSystem {
 
         // Flowers, harvested seeds, and cross-references
         if (!validateFlowers(data, error)) return false;
+
+        // Placed torches
+        if (!validateTorches(data.torches, error)) return false;
 
         return true;
     }
@@ -1745,6 +1791,58 @@ namespace SaveSystem {
                     return false;
 
                 loaded.harvested_seeds.push_back(seed);
+            }
+
+            // Placed Torches Load
+            const auto& torches = root.at("torches");
+
+            if (!torches.is_array()){
+                error = "Expected array: torches";
+                return false;
+            }
+
+            const Element torch_elements[] = {
+                Element::FIRE,
+                Element::ICE,
+                Element::WATER,
+                Element::LIGHTNING
+            };
+
+            for (const auto& entry : torches){
+                if (!entry.is_object()){
+                    error = "Expected object: torches entry";
+                    return false;
+                }
+
+                TorchSaveData torch;
+
+                if (!readJsonPosition(entry.at("position"), torch.position, "torches.position", error))
+                    return false;
+
+                const auto& element_value = entry.at("element");
+
+                if (!element_value.is_string()){
+                    error = "Expected string: torches.element";
+                    return false;
+                }
+
+                const std::string element_name = element_value.get<std::string>();
+                bool found_element = false;
+
+                for (Element element : torch_elements){
+                    if (element_name == elementName(element)){
+                        torch.element = element;
+                        found_element = true;
+                        break;
+                    }
+                }
+
+                if (!found_element){
+                    error = "Unknown torch element: " + element_name;
+                    return false;
+                }
+
+                loaded.torches.push_back(torch);
             }
 
             // Loaded data Validity Check
