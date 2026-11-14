@@ -290,6 +290,36 @@ ivec2 AISystem::random_edge_tile() const
 	return edge[rng() % edge.size()];
 }
 
+// Picks a random walkable tile across the garden, preferring tiles outside the camera view.
+ivec2 AISystem::random_spawn_tile() const
+{
+	std::vector<ivec2> walkable_tiles;
+	std::vector<ivec2> offscreen_tiles;
+	const vec2 camera = renderer ? renderer->getCameraPosition() : vec2(0.f);
+	const vec2 half_view = vec2(window_width_px, window_height_px) * 0.5f + vec2(60.f);
+
+	for (int y = 0; y < nav_.height; ++y)
+	{
+		for (int x = 0; x < nav_.width; ++x)
+		{
+			if (!nav_.walkable(x, y))
+				continue;
+
+			ivec2 tile(x, y);
+			walkable_tiles.push_back(tile);
+			const vec2 position = tile_center(tile);
+			const vec2 distance = glm::abs(position - camera);
+			if (distance.x > half_view.x || distance.y > half_view.y)
+				offscreen_tiles.push_back(tile);
+		}
+	}
+
+	const std::vector<ivec2> &candidates = offscreen_tiles.empty() ? walkable_tiles : offscreen_tiles;
+	if (candidates.empty())
+		return random_edge_tile();
+	return candidates[rng() % candidates.size()];
+}
+
 // Closest walkable tile on the outer ring of the map to a given tile. Used as the exit point
 // when leaving or fleeing, so the eater heads for the nearest edge instead of crossing the map.
 ivec2 AISystem::nearest_edge_tile(ivec2 from) const
@@ -615,7 +645,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 	{
 	// Appears at the exit tile with fresh hunger and no memory of the player (fear carries over)
 	case EaterState::SPAWNING:
-		motion.position = tile_center(random_edge_tile());
+		motion.position = tile_center(eater.spawn_offscreen ? random_spawn_tile() : random_edge_tile());
 		motion.velocity = {0.f, 0.f};
 		eater.hunger = START_HUNGER;
 		eater.confidence = 0.f;
@@ -1004,7 +1034,9 @@ void AISystem::update_creator(Entity e, float dt)
 	{
 	// Snaps to the nearest tile center, then starts idling
 	case CreatorState::SPAWNING:
-		motion.position = tile_center(world_to_tile(motion.position));
+		motion.position = tile_center(creator.spawn_offscreen
+			? random_spawn_tile()
+			: world_to_tile(motion.position));
 		enter_idle(motion, creator);
 		break;
 

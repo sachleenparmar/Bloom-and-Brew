@@ -127,6 +127,8 @@ private:
 	// day night cycle
 	DayNightSystem *day_night_system;
 	void update_day_night(float elapsed_ms);
+	void spawn_enemies_for_new_day();
+	int days_passed = 0;
 
 	// OpenGL window handle
 	GLFWwindow *window;

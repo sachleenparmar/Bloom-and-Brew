@@ -86,6 +86,7 @@ private:
 	void update_perception(PlantEater &eater, const Motion &motion, float dt_ms);
 	bool player_tile_pos(vec2 &out) const; // player position in fractional tile coordinates
 	ivec2 random_edge_tile() const;               // random walkable tile on the map border (spawn point)
+	ivec2 random_spawn_tile() const;              // random walkable tile outside the camera view when possible
 	ivec2 nearest_edge_tile(ivec2 from) const;    // closest walkable border tile (exit point)
 
 	// ---- Obstacle creator ----

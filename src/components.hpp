@@ -59,6 +59,7 @@ struct PlantEater
 	// state
 	EaterState state = EaterState::SPAWNING;
 	float timer_ms = 0.f;
+	bool spawn_offscreen = false;
 	// drives
 	float hunger = 0.5f, fear = 0.f;
 	// target
@@ -75,6 +76,7 @@ struct ObstacleCreator
 {
 	CreatorState state = CreatorState::SPAWNING;
 	float timer_ms = 0.f; // idle wait / dig time left / sleep time left
+	bool spawn_offscreen = false;
 };
 
 // On plants, so eaters can reserve them
