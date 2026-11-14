@@ -57,6 +57,21 @@ endif()
 ## 2026-01-26 - CK - switch to CMake using FetchContent
 include(FetchContent)
 
+# Save and Load : Nolhmann Json for saving data with json files
+FetchContent_Declare(
+    nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.11.3
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(nlohmann_json)
+
+target_link_libraries(
+    ${PROJECT_NAME}
+    PRIVATE nlohmann_json::nlohmann_json
+)
+
 FetchContent_Declare(
 	glm
 	GIT_REPOSITORY	https://github.com/g-truc/glm.git

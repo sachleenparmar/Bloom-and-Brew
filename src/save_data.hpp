@@ -27,19 +27,53 @@ enum class HeldObjectKind
 {
     None,
     Rock,
-    Flower,
     Seed,
-    Potion
+    Potion,
+    Mushroom,
+    Branch
 };
 
 struct HeldObjectSaveData
 {
     HeldObjectKind kind = HeldObjectKind::None;
-
-    // When implementing object save data, store the save item id
+    bool small = false; // Only for rock
 };
 
-/* Full Save Data */
+/* ===================== World Object Data ===================== */
+// Rock placed in the world
+struct RockSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    bool small = false;
+};
+
+// Seed bags placed in the world
+struct SeedBagSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    ItemType seed_type = ItemType::SEED_1;
+    int amount = 1;
+};
+
+struct WorldObjectsSaveData
+{
+    std::vector<RockSaveData> rocks;
+    std::vector<SeedBagSaveData> seed_bags;
+
+    std::vector<glm::vec2> mushrooms;
+    std::vector<glm::vec2> trees;
+    std::vector<glm::vec2> branches;
+};
+
+// Grass Element 
+struct GrassTileSaveData
+{
+    int row = 0;
+    int col = 0;
+    Element element = Element::NEUTRAL;
+};
+
+/* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
     int version = 1;
@@ -47,4 +81,7 @@ struct GameSaveData
     PlayerSaveData player;
     InventorySaveData inventory;
     HeldObjectSaveData held_object;
+
+    WorldObjectsSaveData world_objects;
+    std::vector<GrassTileSaveData> grass_tiles;
 };
