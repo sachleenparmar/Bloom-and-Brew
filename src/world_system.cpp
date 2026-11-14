@@ -14,6 +14,8 @@
 
 #include "ui_layout.hpp"
 
+#include "ai_system.hpp"
+
 //moved max rain to common
 const float RING_RADIUS = 140.f;
 const float RING_DEADZONE = 20.f;
@@ -255,12 +257,15 @@ GLFWwindow *WorldSystem::create_window()
 	return window;
 }
 
-void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg)
+void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
+	DayNightSystem *day_night_arg, AISystem* ai_arg)
 {
 	this->renderer = renderer_arg;
 	this->potion_system = potion_arg;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
+	this->ai_system = ai_arg;
+
 	// Playing background music indefinitely
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
@@ -3260,6 +3265,74 @@ GameSaveData WorldSystem::capture_game_state()
 		day_night_system->timer_ms
 	};
 
+	// AI
+	// Plant eaters and drainers
+	for (Entity entity : registry.plantEaters.entities)
+	{
+		const PlantEater& eater = registry.plantEaters.get(entity);
+		const Motion& motion = registry.motions.get(entity);
+		const Path& path = registry.paths.get(entity);
+
+		PlantEaterSaveData saved;
+		saved.position = motion.position;
+
+		// State
+		saved.state = eater.state;
+		saved.timer_ms = eater.timer_ms;
+		saved.spawn_offscreen = eater.spawn_offscreen;
+		saved.drains = eater.drains;
+
+		// Drives
+		saved.hunger = eater.hunger;
+		saved.fear = eater.fear;
+
+		// Target
+		saved.target_tile = eater.target_tile;
+		// TODO: Map eater.plant_id to a flower save ID.
+		// target_flower_id remains 0 until flower saving is connected.
+
+		// Awareness
+		saved.last_known_player_tile = eater.last_known_player_tile;
+		saved.confidence = eater.confidence;
+
+		// Movement
+		saved.path.tiles = path.tiles;
+		saved.path.index = static_cast<int>(path.index);
+
+		// Pending interaction
+		saved.shooed = registry.shooables.has(entity) && registry.shooables.get(entity).shooed;
+
+		data.ai.plant_eaters.push_back(saved);
+	}
+
+	// Obstacle creators
+	for (Entity entity : registry.obstacleCreators.entities)
+	{
+		const ObstacleCreator& creator = registry.obstacleCreators.get(entity);
+		const Motion& motion = registry.motions.get(entity);
+		const Path& path = registry.paths.get(entity);
+
+		ObstacleCreatorSaveData saved;
+		saved.position = motion.position;
+
+		// State
+		saved.state = creator.state;
+		saved.timer_ms = creator.timer_ms;
+		saved.spawn_offscreen = creator.spawn_offscreen;
+
+		// Movement
+		saved.path.tiles = path.tiles;
+		saved.path.index = static_cast<int>(path.index);
+
+		// Pending interaction
+		saved.fed = registry.feedables.has(entity) && registry.feedables.get(entity).fed;
+
+		data.ai.obstacle_creators.push_back(saved);
+	}
+
+	// Shared AI memory
+	ai_system->capture_memory(data.ai);
+
     return data;
 }
 
@@ -3331,6 +3404,9 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 
 	// Construct the new world and apply saved data
 	setup_game_world(mode, data);
+
+	// Rebuild navigation on the next AI update
+	ai_system->mark_nav_dirty();
 	
     return true;
 }

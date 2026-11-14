@@ -81,6 +81,69 @@ struct DayNightSaveData{
     float timer_ms = 0.f; // time since the current day or night started
 };
 
+/* ===================== AI Save Data ===================== */
+
+struct PathSaveData
+{
+    std::vector<glm::ivec2> tiles;
+    int index = 0; // Next waypoint index; tiles.size() means finished
+};
+
+struct PlantEaterSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+
+    // State
+    EaterState state = EaterState::SPAWNING;
+    float timer_ms = 0.f;
+    bool spawn_offscreen = false;
+    bool drains = false;
+
+    // Drives
+    float hunger = 0.5f;
+    float fear = 0.f;
+
+    // Target: save-file ID, not a runtime Entity ID
+    int target_flower_id = 0; // 0 = no target
+    glm::ivec2 target_tile = {-1, -1};
+
+    // Awareness
+    glm::vec2 last_known_player_tile = {-1.f, -1.f};
+    float confidence = 0.f;
+
+    // Movement
+    PathSaveData path;
+
+    // Pending interaction
+    bool shooed = false;
+};
+
+struct ObstacleCreatorSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+
+    // State
+    CreatorState state = CreatorState::SPAWNING;
+    float timer_ms = 0.f;
+    bool spawn_offscreen = false;
+
+    // Movement
+    PathSaveData path;
+
+    // Pending interaction
+    bool fed = false;
+};
+
+struct AISaveData
+{
+    std::vector<PlantEaterSaveData> plant_eaters;
+    std::vector<ObstacleCreatorSaveData> obstacle_creators;
+
+    // Shared learned behavior
+    std::vector<float> type_preferences;
+    std::vector<float> zone_shoo_memory;
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
@@ -93,4 +156,6 @@ struct GameSaveData
     WorldObjectsSaveData world_objects;
     std::vector<GrassTileSaveData> grass_tiles;
     DayNightSaveData day_night;
+
+    AISaveData ai;
 };

@@ -29,6 +29,7 @@ const int NO_ITEM_EQUIPPED = -1;
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
+class AISystem;
 
 /* Seperate tutorial world and game world */
 enum class WorldMode {
@@ -46,7 +47,8 @@ public:
 	GLFWwindow *create_window();
 
 	// starts the game
-	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg);
+	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
+		DayNightSystem *day_night_arg, AISystem* ai_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -267,6 +269,9 @@ private:
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
 	int get_facing_direction(vec2 mouse);
+
+	/* AI */
+	AISystem* ai_system = nullptr;
 
 	/* Save and Load */
 	GameSaveData capture_game_state();

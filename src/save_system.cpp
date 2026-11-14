@@ -56,6 +56,36 @@ namespace SaveSystem {
         return "UNKNOWN_ELEMENT";
     }
 
+    const char* eaterStateName(EaterState state)
+    {
+        switch (state)
+        {
+            case EaterState::SPAWNING:   return "SPAWNING";
+            case EaterState::EVALUATING: return "EVALUATING";
+            case EaterState::MOVING:     return "MOVING";
+            case EaterState::EATING:     return "EATING";
+            case EaterState::LEAVING:    return "LEAVING";
+            case EaterState::FLEEING:    return "FLEEING";
+            case EaterState::RETREATING: return "RETREATING";
+        }
+
+        return "UNKNOWN_EATER_STATE";
+    }
+
+    const char* creatorStateName(CreatorState state)
+    {
+        switch (state)
+        {
+            case CreatorState::SPAWNING: return "SPAWNING";
+            case CreatorState::IDLE:     return "IDLE";
+            case CreatorState::WANDERING:return "WANDERING";
+            case CreatorState::DIGGING:  return "DIGGING";
+            case CreatorState::SLEEPING: return "SLEEPING";
+        }
+
+        return "UNKNOWN_CREATOR_STATE";
+    }
+
     void printSaveData(const GameSaveData &data)
     {
         std::cout << "======== CURRENT DATA ========" << '\n';
@@ -128,6 +158,106 @@ namespace SaveSystem {
             << ", " << (data.day_night.is_night ? "Night" : "Day")
             << ", Time: " << data.day_night.timer_ms
             << '\n';
+
+        // Plant eaters and drainers
+        std::cout << "======== Plant Eaters / Drainers ========\n";
+        std::cout << "Count: " << data.ai.plant_eaters.size() << '\n';
+
+        for (const PlantEaterSaveData& eater : data.ai.plant_eaters){
+            std::cout
+                << (eater.drains ? "Drainer" : "Eater")
+                << ": position=(" << eater.position.x << ", " << eater.position.y << ")"
+                << ", state=" << eaterStateName(eater.state)
+                << ", timer_ms=" << eater.timer_ms
+                << ", spawn_offscreen=" << eater.spawn_offscreen
+                << '\n';
+
+            std::cout
+                << "  hunger=" << eater.hunger
+                << ", fear=" << eater.fear
+                << ", confidence=" << eater.confidence
+                << ", shooed=" << eater.shooed
+                << '\n';
+
+            std::cout
+                << "  target_flower_id=" << eater.target_flower_id
+                << ", target_tile=("<< eater.target_tile.x << ", " << eater.target_tile.y << ")"
+                << ", last_known_player_tile=("<< eater.last_known_player_tile.x << ", " << eater.last_known_player_tile.y << ")"
+                << '\n';
+
+            std::cout
+                << "  path index=" << eater.path.index
+                << ", tiles=" << eater.path.tiles.size() << ':';
+
+            for (const glm::ivec2& tile : eater.path.tiles){
+                std::cout << " (" << tile.x << ", " << tile.y << ")";
+            }
+            std::cout << '\n';
+        }
+
+        // Obstacle creators
+        std::cout << "======== Obstacle Creators ========\n";
+        std::cout << "Count: " << data.ai.obstacle_creators.size() << '\n';
+
+        for (const ObstacleCreatorSaveData& creator : data.ai.obstacle_creators){
+            std::cout
+                << "Creator: position=("
+                << creator.position.x << ", " << creator.position.y << ")"
+                << ", state=" << creatorStateName(creator.state)
+                << ", timer_ms=" << creator.timer_ms
+                << ", spawn_offscreen=" << creator.spawn_offscreen
+                << ", fed=" << creator.fed
+                << '\n';
+
+            std::cout
+                << "  path index=" << creator.path.index
+                << ", tiles=" << creator.path.tiles.size() << ':';
+
+            for (const glm::ivec2& tile : creator.path.tiles){
+                std::cout << " (" << tile.x << ", " << tile.y << ")";
+            }
+            std::cout << '\n';
+        }
+
+        // Shared AI memory
+        std::cout << "======== AI Memory ========\n";
+        std::cout << "Type preferences: " << data.ai.type_preferences.size() << " entries (non-zero values below)\n";
+
+        for (std::size_t i = 0; i < data.ai.type_preferences.size(); ++i){
+            if (data.ai.type_preferences[i] != 0.f){
+                std::cout
+                    << "  texture[" << i << "]="
+                    << data.ai.type_preferences[i] << '\n';
+            }
+        }
+
+        std::cout
+            << "Zone shoo memory: " << data.ai.zone_shoo_memory.size()
+            << " entries (non-zero values below)\n";
+
+        for (std::size_t i = 0; i < data.ai.zone_shoo_memory.size(); ++i)
+        {
+            if (data.ai.zone_shoo_memory[i] != 0.f)
+            {
+                std::cout
+                    << "  zone[" << i << "]="
+                    << data.ai.zone_shoo_memory[i] << '\n';
+            }
+        }
+    }
+
+    nlohmann::json makePathJson(const PathSaveData& path)
+    {
+        nlohmann::json tiles = nlohmann::json::array();
+
+        for (const glm::ivec2& tile : path.tiles){
+            tiles.push_back({{"x", tile.x}, {"y", tile.y}});
+        }
+
+        return {
+            {"tiles", tiles},
+            {"index", path.index}
+        };
     }
 
     nlohmann::json makeSaveJson(const GameSaveData &data)
@@ -231,6 +361,56 @@ namespace SaveSystem {
             {"is_night", data.day_night.is_night},
             {"timer_ms", data.day_night.timer_ms}
         };
+
+        // AI
+        result["ai"] = {
+            {"plant_eaters", nlohmann::json::array()},
+            {"obstacle_creators", nlohmann::json::array()},
+            {"type_preferences", data.ai.type_preferences},
+            {"zone_shoo_memory", data.ai.zone_shoo_memory}
+        };
+
+        auto& ai = result["ai"];
+
+        // Plant eaters and drainers
+        for (const PlantEaterSaveData& eater : data.ai.plant_eaters)
+        {
+            ai["plant_eaters"].push_back({
+                {"position", {{"x", eater.position.x}, {"y", eater.position.y}}},
+
+                {"state", eaterStateName(eater.state)},
+                {"timer_ms", eater.timer_ms},
+                {"spawn_offscreen", eater.spawn_offscreen},
+                {"drains", eater.drains},
+
+                {"hunger", eater.hunger},
+                {"fear", eater.fear},
+
+                {"target_flower_id", eater.target_flower_id},
+                {"target_tile", {{"x", eater.target_tile.x}, {"y", eater.target_tile.y}}},
+
+                {"last_known_player_tile", {{"x", eater.last_known_player_tile.x}, {"y", eater.last_known_player_tile.y}}},
+                {"confidence", eater.confidence},
+
+                {"path", makePathJson(eater.path)},
+                {"shooed", eater.shooed}
+            });
+        }
+
+        // Obstacle creators
+        for (const ObstacleCreatorSaveData& creator : data.ai.obstacle_creators)
+        {
+            ai["obstacle_creators"].push_back({
+                {"position", {{"x", creator.position.x}, {"y", creator.position.y}}},
+
+                {"state", creatorStateName(creator.state)},
+                {"timer_ms", creator.timer_ms},
+                {"spawn_offscreen", creator.spawn_offscreen},
+
+                {"path", makePathJson(creator.path)},
+                {"fed", creator.fed}
+            });
+        }
         
         return result;
     }
@@ -248,6 +428,167 @@ namespace SaveSystem {
         for (const auto& position : positions) {
             if (!validatePosition(position, field, error)) return false;
         }
+
+        return true;
+    }
+
+    bool validateGrassTiles(const std::vector<GrassTileSaveData> &tiles, std::string &error)
+    {
+        for (const GrassTileSaveData& tile : tiles){
+            // Row & column Range Check
+            if (tile.row < 0 || tile.row >= garden_rows ||
+                tile.col < 0 || tile.col >= garden_columns){
+                error = "Grass tile position out of range";
+                return false;
+            }
+
+            // Element Validity Check
+            if (std::string(elementName(tile.element)) == "UNKNOWN_ELEMENT"){
+                error = "Invalid grass tile element";
+                return false;
+            }
+
+            // Charge Float Check
+            if (tile.charge < 0 || tile.charge > TILE_CHARGE_MAX){
+                error = "Grass tile charge is out of range";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    bool validatePath(const PathSaveData& path, int grid_width, int grid_height, std::string& error)
+    {
+        if (path.index < 0 || static_cast<std::size_t>(path.index) > path.tiles.size()) {
+            error = "Invalid AI path index";
+            return false;
+        }
+
+        for (const glm::ivec2& tile : path.tiles) {
+            if (tile.x < 0 || tile.x >= grid_width || tile.y < 0 || tile.y >= grid_height) {
+                error = "AI path tile is out of range";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    bool validateUnitValue(float value, const char* field, std::string& error)
+    {
+        if (!std::isfinite(value) || value < 0.f || value > 1.f){
+            error = std::string("Invalid AI value: ") + field;
+            return false;
+        }
+
+        return true;
+    }
+
+    bool validateMemory(const std::vector<float>& values, std::size_t expected_size, const char* field, std::string& error)
+    {
+        // Empty memories are valid before the first AI update
+        if (!values.empty() && values.size() != expected_size){
+            error = std::string("Invalid AI memory size: ") + field;
+            return false;
+        }
+
+        for (float value : values){
+            if (!validateUnitValue(value, field, error))
+                return false;
+        }
+
+        return true;
+    }
+
+    bool validateAI(const AISaveData& ai, std::string& error)
+    {
+        // Match AISystem::rebuild_nav().
+        const int grid_width = static_cast<int>(std::floor((world_bounds.max.x - world_bounds.min.x) / ground_tile_size));
+        const int grid_height = static_cast<int>(std::floor((world_bounds.max.y - world_bounds.min.y) / ground_tile_size));
+
+        if (grid_width <= 0 || grid_height <= 0){
+            error = "Invalid AI grid dimensions";
+            return false;
+        }
+
+        // Plant eaters and drainers
+        for (const PlantEaterSaveData& eater : ai.plant_eaters){
+            if (!validatePosition(eater.position, "plant_eater.position", error))
+                return false;
+
+            if (std::string(eaterStateName(eater.state)) == "UNKNOWN_EATER_STATE"){
+                error = "Invalid plant eater state";
+                return false;
+            }
+
+            // Negative residual timers can occur after state transitions.
+            if (!std::isfinite(eater.timer_ms)){
+                error = "Invalid plant eater timer";
+                return false;
+            }
+
+            if (!validateUnitValue(eater.hunger, "plant_eater.hunger", error))
+                return false;
+
+            if (!validateUnitValue(eater.fear, "plant_eater.fear", error))
+                return false;
+
+            if (!validateUnitValue(eater.confidence, "plant_eater.confidence", error))
+                return false;
+
+            if (!validatePosition(eater.last_known_player_tile, "plant_eater.last_known_player_tile", error))
+                return false;
+        
+
+            if (eater.target_flower_id < 0){
+                error = "Invalid target flower ID";
+                return false;
+            }
+
+            const bool no_target_tile = eater.target_tile.x == -1 && eater.target_tile.y == -1;
+
+            const bool valid_target_tile =
+                eater.target_tile.x >= 0 && eater.target_tile.x < grid_width &&
+                eater.target_tile.y >= 0 && eater.target_tile.y < grid_height;
+
+            if (!no_target_tile && !valid_target_tile){
+                error = "Invalid plant eater target tile";
+                return false;
+            }
+
+            if (!validatePath(eater.path, grid_width, grid_height, error))
+                return false;
+        }
+
+        // Obstacle creators
+        for (const ObstacleCreatorSaveData& creator : ai.obstacle_creators){
+            if (!validatePosition(creator.position, "obstacle_creator.position", error))
+                return false;
+
+            if (std::string(creatorStateName(creator.state)) == "UNKNOWN_CREATOR_STATE"){
+                error = "Invalid obstacle creator state";
+                return false;
+            }
+
+            if (!std::isfinite(creator.timer_ms)){
+                error = "Invalid obstacle creator timer";
+                return false;
+            }
+
+            if (!validatePath(creator.path, grid_width, grid_height, error))
+                return false;
+        }
+
+        if (!validateMemory(ai.type_preferences, static_cast<std::size_t>(texture_count), "type_preferences", error))
+            return false;
+
+        const int zones_width = (grid_width + AI_ZONE_SIZE - 1) / AI_ZONE_SIZE;
+        const int zones_height = (grid_height + AI_ZONE_SIZE - 1) / AI_ZONE_SIZE;
+        const std::size_t zone_count = static_cast<std::size_t>(zones_width) * static_cast<std::size_t>(zones_height);
+
+        if (!validateMemory(ai.zone_shoo_memory, zone_count, "zone_shoo_memory", error))
+            return false;
 
         return true;
     }
@@ -352,31 +693,9 @@ namespace SaveSystem {
             return false;
         }
 
-        return true;
-    }
-
-    bool validateGrassTiles(const std::vector<GrassTileSaveData> &tiles, std::string &error)
-    {
-        for (const GrassTileSaveData& tile : tiles){
-            // Row & column Range Check
-            if (tile.row < 0 || tile.row >= garden_rows ||
-                tile.col < 0 || tile.col >= garden_columns){
-                error = "Grass tile position out of range";
-                return false;
-            }
-
-            // Element Validity Check
-            if (std::string(elementName(tile.element)) == "UNKNOWN_ELEMENT"){
-                error = "Invalid grass tile element";
-                return false;
-            }
-
-            // Charge Float Check
-            if (tile.charge < 0 || tile.charge > TILE_CHARGE_MAX){
-                error = "Grass tile charge is out of range";
-                return false;
-            }
-        }
+        // AI
+        if (!validateAI(data.ai, error))
+            return false;
 
         return true;
     }

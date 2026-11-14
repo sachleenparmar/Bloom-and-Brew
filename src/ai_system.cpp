@@ -63,7 +63,7 @@ namespace
 	constexpr int TOP_N = 3; // pick among this many best candidates
 	constexpr float SELECT_TEMPERATURE = 0.1f; // higher = more random, lower = best plant wins
 	// learned memory
-	constexpr int ZONE_SIZE = 5;            // tiles per zone side
+	constexpr int ZONE_SIZE = AI_ZONE_SIZE;            // tiles per zone side
 	constexpr float SHOO_JUMP = 0.8f;       // added to the shoo zone (half to its neighbours)
 	constexpr float SHOO_DECAY_S = 30.f;    // decay time constant: after 30s about 37% remains
 	constexpr float TYPE_PREF_GAIN = 0.1f;  // how much adds to type preference (capped at 1)
@@ -173,6 +173,12 @@ void AISystem::step(float elapsed_ms)
 		registry.remove_all_components_of(p);
 	for (Entity e : registry.obstacleCreators.entities)
 		update_creator(e, dt);
+}
+
+void AISystem::capture_memory(AISaveData &out) const
+{
+	out.type_preferences = type_pref_;
+    out.zone_shoo_memory = zone_shoo_;
 }
 
 // ===========================================================================
