@@ -1031,6 +1031,14 @@ void WorldSystem::restart_game()
 
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data)
 {
+	// Day and Night
+	days_passed = data.day_night.days_passed;
+	day_night_system->is_night = data.day_night.is_night;
+	day_night_system->timer_ms = data.day_night.timer_ms;
+
+	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
+	renderer->is_night = day_night_system->is_night;
+
 	// Grass Garden
 	createGarden();
 
@@ -3245,6 +3253,13 @@ GameSaveData WorldSystem::capture_game_state()
 		data.grass_tiles.push_back({tile.row, tile.column, tile.element, tile.charge});
 	}
 
+	// Day and Night
+	data.day_night = {
+		days_passed,
+		day_night_system->is_night,
+		day_night_system->timer_ms
+	};
+
     return data;
 }
 
@@ -3340,6 +3355,9 @@ GameSaveData WorldSystem::make_initial_game_state()
 
 	// Held Object
 	data.held_object.kind = HeldObjectKind::None;
+
+	// Day and Night
+	data.day_night.timer_ms = DAY_START_TIME * DAY_NIGHT_SWITCH_MS;
 
     return data;
 }

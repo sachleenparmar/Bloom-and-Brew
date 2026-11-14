@@ -74,6 +74,13 @@ struct GrassTileSaveData
     float charge = 0.f;
 };
 
+// Day and Night Cycle
+struct DayNightSaveData{
+    int days_passed = 0;
+    bool is_night = false;
+    float timer_ms = 0.f; // time since the current day or night started
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
@@ -85,4 +92,5 @@ struct GameSaveData
 
     WorldObjectsSaveData world_objects;
     std::vector<GrassTileSaveData> grass_tiles;
+    DayNightSaveData day_night;
 };

@@ -120,6 +120,14 @@ namespace SaveSystem {
                     << ", charge = " << tile.charge
                     << '\n';
         }
+
+        // Day and Night
+        std::cout << "======== Current Time  ========\n";
+        std::cout
+            << "Day " << data.day_night.days_passed
+            << ", " << (data.day_night.is_night ? "Night" : "Day")
+            << ", Time: " << data.day_night.timer_ms
+            << '\n';
     }
 
     nlohmann::json makeSaveJson(const GameSaveData &data)
@@ -216,6 +224,13 @@ namespace SaveSystem {
                 {"charge", tile.charge}
             });
         }
+
+        // Day and Night
+        result["day_night"] = {
+            {"days_passed", data.day_night.days_passed},
+            {"is_night", data.day_night.is_night},
+            {"timer_ms", data.day_night.timer_ms}
+        };
         
         return result;
     }
@@ -324,6 +339,18 @@ namespace SaveSystem {
 
         // Garden tiles
         if (!validateGrassTiles(data.grass_tiles, error)) return false;
+
+        // Day and Night
+        const DayNightSaveData& day_night = data.day_night;
+        if (day_night.days_passed < 0){
+            error = "Invalid day count";
+            return false;
+        }
+
+        if (day_night.timer_ms < 0 || day_night.timer_ms > DAY_NIGHT_SWITCH_MS){
+            error = "Invalid day and night timer";
+            return false;
+        }
 
         return true;
     }
@@ -737,6 +764,21 @@ namespace SaveSystem {
 
                 loaded.grass_tiles.push_back(tile);
             }
+
+            // Day and Night Load
+            const auto& day_night = root.at("day_night");
+
+            if (!readJsonInt(day_night.at("days_passed"), loaded.day_night.days_passed, "day_night.days_passed", error))
+                return false;
+            
+            if (!day_night.at("is_night").is_boolean()){
+                error = "Expected boolean: day_night.is_night";
+                return false;
+            }
+            loaded.day_night.is_night = day_night.at("is_night").get<bool>();
+
+            if (!readJsonFloat(day_night.at("timer_ms"), loaded.day_night.timer_ms, "day_night.timer_ms", error))
+                return false;
 
             // Loaded data Validity Check
             if (!validateSaveData(loaded, error))
