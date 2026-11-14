@@ -155,12 +155,13 @@ struct TutorialUI
 {
 	Entity panel;
 	Entity next_btn;
+	Entity back_btn;
 	Entity skip_btn;
-    Entity goal;
+	Entity goal;
+	Entity tick;
 };
 
-TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos);
-void positionTutorialUI(const TutorialUI& ui, vec2 panel_pos);
+TutorialUI createTutorialUI(RenderSystem *renderer);
 
 Entity createPreviewEntity(Entity source, vec2 position);
 TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture);

@@ -714,43 +714,34 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 	}
 
 	/* Tutorial Practice Check */
-	if (tutorial.is_practicing()){
+	if (tutorial.is_practicing() && !tutorial.is_done()){
 		switch(tutorial.current_step_index()){
 			case 0 : {
 				// Check moving distance of player
 				float distance = glm::distance(tutorial_practice_start_position, registry.motions.get(player).position);
 
 				if (distance > 2 * ground_tile_size){
-					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
-						" Movement complete" << std::endl;
-                    complete_tutorial_step();
-                }
+					tutorial.mark_done();
+				}
 
 				break;
 			}
 				
 			case 1 : {
-				// Check player pick up the rock
-				if (!tutorial_rock_picked_up && is_holding_object &&
-					registry.rocks.has(held_object)) {
-					std::cout << "[Tutorial] Rock picked up" << std::endl;
-					tutorial_rock_picked_up = true;
-				}
-				else if (tutorial_rock_picked_up && !is_holding_object) {
-					tutorial_rock_picked_up = false;
+				if (tutorial_rock_placed) {
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 						" Rock pick up and put down complete" << std::endl;
-					complete_tutorial_step();
+					tutorial.mark_done();
 				}
 				break;
 			}
 			
 			case 2 : {
 				// Check player pick up seed
-				if (ring.slots[0].count > tutorial_initial_seed_count){
+				if (tutorial_hidden_seed_collected){
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 						" Pick up seed complete" << std::endl;
-					complete_tutorial_step();
+					tutorial.mark_done();
 				}
 				break;
 			}
@@ -763,7 +754,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 					if (seed.used_texture == TEXTURE_ASSET_ID::SEED_BAG_BLUE){
 						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 							" Select seed from inventory complete " << std::endl;
-						complete_tutorial_step();
+						tutorial.mark_done();
 					}
 				}
 				break;
@@ -774,23 +765,18 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 				if (tutorial_seed_plant){
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 						" Plant a seed complete " << std::endl;
-					complete_tutorial_step();
+					tutorial.mark_done();
 				}
-				break;
-			}
-
-			case 5 : {
-				complete_tutorial_step();
 				break;
 			}
 
 			case 6 : {
 				if (registry.flowers.has(tutorial_planted_seed)){
 					Flower& flower = registry.flowers.get(tutorial_planted_seed);
-					if (tutorial_seed_plant && flower.stage == GrowthStage::BUD){
+					if (flower.stage == GrowthStage::BUD || flower.stage == GrowthStage::MATURE){
 						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 							" Growing a flower with potion complete" << std::endl;
-						complete_tutorial_step();
+						tutorial.mark_done();
 					}
 				}
 				break;
@@ -799,10 +785,10 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 			case 7 : {
 				if (registry.flowers.has(tutorial_planted_seed)){
 					Flower& flower = registry.flowers.get(tutorial_planted_seed);
-					if (tutorial_seed_plant && flower.stage == GrowthStage::MATURE){
+					if (flower.stage == GrowthStage::MATURE){
 						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 							" Growing a flower to mature complete" << std::endl;
-						complete_tutorial_step();
+						tutorial.mark_done();
 					}
 				}
 
@@ -813,7 +799,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 				if (tutorial_harvested){
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 						" Harvested seed from mature plant complete" << std::endl;
-					complete_tutorial_step();
+					tutorial.mark_done();
 				}
 
 				break;
@@ -823,7 +809,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 				if (tutorial_crafted && !crafting_open){
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 						" Crafted a potion complete " << std::endl;
-					complete_tutorial_step();
+					tutorial.mark_done();
 				}
 				break;
 			}
@@ -832,42 +818,45 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 				if (tutorial_shoo_eater && tutorial_sleep_digger){
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 						" Enemy interaction complete " << std::endl;
-					complete_tutorial_step();
+					tutorial.mark_done();
 				}
 				break;
 			}
 
-			case 11: {
-				complete_tutorial_step();
-				break;
-			}
-			
 			default :
 				break;
 		}
+	}
+	show_tutorial_tick();
+	if (tutorial.ready_to_advance(elapsed_ms_since_last_update))
+	{
+		complete_tutorial_step();
 	}
 }
 
 void WorldSystem::complete_tutorial_step()
 {
-	hide_tutorial_goal();
+	hide_tutorial_ui();
 	tutorial.next();
 
 	if (tutorial.is_active()){
-		tutorial.show_instruction();
-    	show_tutorial_ui();
+		begin_tutorial_step();
 
 		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" <<  std::endl;
 
-		if (tutorial.current_step_index() == 9) {
+		if (tutorial.current_step_index() == 9 && registry.craftingTables.entities.empty()) {
 			spawn_tutorial_crafting_table();
 		}
 
 		if (tutorial.current_step_index() == 10) {
 			const vec2 player_pos = registry.motions.get(player).position;
 
-			createPlantEater(renderer, player_pos + vec2(-2.f, -4.f)  * ground_tile_size);
-    		createObstacleCreator(renderer,  player_pos + vec2(2.f, -4.f)  * ground_tile_size);
+			if (registry.plantEaters.entities.empty()) {
+				createPlantEater(renderer, player_pos + vec2(-2.f, -4.f) * ground_tile_size);
+			}
+			if (registry.obstacleCreators.entities.empty()) {
+				createObstacleCreator(renderer, player_pos + vec2(2.f, -4.f) * ground_tile_size);
+			}
 		}
 	} else {
 		world_mode = WorldMode::GAME;
@@ -987,6 +976,12 @@ void WorldSystem::restart_game()
 	is_in_garden = false;
 	has_valid_throwing_target = false;
 	initialize_inventory();	   // reset the ring and inventory counts to their starting values
+	tutorial_hidden_seed_collected = false;
+	tutorial_seed_plant = false;
+	tutorial_harvested = false;
+	tutorial_rock_placed = false;
+	tutorial_shoo_eater = false;
+	tutorial_sleep_digger = false;
 	tutorial_planted_seed = Entity{0};
 
 	createGarden();
@@ -1007,30 +1002,17 @@ void WorldSystem::restart_game()
 		setup_tutorial_world();
 
 		/* Tutorial UI Setup */
-		vec2 tutorial_position = registry.motions.get(player).position+ vec2(-350.f, -200.f);
-		
-		TutorialUI tuto_ui = createTutorialUI(renderer, tutorial_position);
+		TutorialUI tuto_ui = createTutorialUI(renderer);
 		tutorial_panel = tuto_ui.panel;
 		tutorial_next_btn = tuto_ui.next_btn;
+		tutorial_back_btn = tuto_ui.back_btn;
 		tutorial_skip_btn = tuto_ui.skip_btn;
 		tutorial_goal = tuto_ui.goal;
+		tutorial_tick = tuto_ui.tick;
 
-		const Motion& goal_motion = registry.motions.get(tutorial_goal);
-		const Motion& panel_motion = registry.motions.get(tutorial_panel);
-
-		vec2 top_left = goal_motion.position - glm::abs(goal_motion.scale) * 0.5f;
-
-		vec2 panel_screen_position = top_left + glm::abs(panel_motion.scale) * 0.5f;
-
-		const vec2 half_screen = vec2(window_width_px, window_height_px) * 0.5f;
-
-		renderer->createProjectionMatrix(); 
-		const vec2 camera_position = renderer->getCameraPosition();
-
-		positionTutorialUI(tuto_ui, camera_position - half_screen + panel_screen_position);
-		
 		tutorial.start();
-		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" << std::endl;
+		begin_tutorial_step();
+		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" <<  std::endl;
 	}
 
     /* M1 : Create a potion for testing potion trajectory calculation */
@@ -1747,97 +1729,35 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	/* Tutorial */
-	if (tutorial.is_showing_instruction()){
-		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE){
-			vec2 mouse_world_pos = renderer->screenToWorldFlat(mouse_pos);
-			
-			Motion& next_btn_motion = registry.motions.get(tutorial_next_btn);
-			
-			vec2 next_btn_half_size = next_btn_motion.scale / 2.f;
-			vec2 next_min = next_btn_motion.position - next_btn_half_size;
-			vec2 next_max = next_btn_motion.position + next_btn_half_size;
-
-			if (mouse_world_pos.x > next_min.x && mouse_world_pos.y > next_min.y &&
-				mouse_world_pos.x < next_max.x && mouse_world_pos.y < next_max.y){
-					/* KNX : Complete work will be done in seperate place */
-					// tutorial.next();
-
-					// if (!tutorial.is_active()) {
-					// 	registry.remove_all_components_of(tutorial_panel);
-					// 	registry.remove_all_components_of(tutorial_next_btn);
-					// 	registry.remove_all_components_of(tutorial_skip_btn);
-
-					// 	std::cout << "[Tutorial] Complete" << std::endl;
-					// 	world_mode = WorldMode::GAME;
-					// 	restart_game();
-					// 	return;
-					// }
-
-					// Store player's start position
-					tutorial_practice_start_position = registry.motions.get(player).position;
-
-					switch(tutorial.current_step_index()){
-						case 1 :
-							tutorial_rock_picked_up = false;
-							break;
-						case 2 :
-							tutorial_initial_seed_count = ring.slots[0].count;
-							break;
-						case 3 :
-							tutorial_open_inventory = false;
-							break;
-						case 4 :
-							tutorial_seed_plant = false;
-							break;
-						case 8 :
-							tutorial_harvested = false;
-							break;
-						case 9 :
-							tutorial_crafted = false;
-							break;
-						case 10 : {
-							tutorial_shoo_eater = false;
-							tutorial_sleep_digger = false;
-							break;
-						}
-							
-						default :
-							break;
-					}
-					
-
-					tutorial.begin_practice();
-					std::cout << "[Tutorial] Practice step " << tutorial.current_step_index() + 1 << std::endl;
-					// registry.renderRequests.get(tutorial_panel).used_texture = tutorial.current_texture();
-                    hide_tutorial_ui();
-					show_tutorial_goal();
-
-                    // std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << std::endl;
-					return;
-			}	
-
-			Motion& skip_btn_motion = registry.motions.get(tutorial_skip_btn);
-			
-			vec2 skip_btn_half_size = skip_btn_motion.scale / 2.f;
-			vec2 skip_min = skip_btn_motion.position - skip_btn_half_size;
-			vec2 skip_max = skip_btn_motion.position + skip_btn_half_size;
-
-			if (mouse_world_pos.x > skip_min.x && mouse_world_pos.y > skip_min.y &&
-				mouse_world_pos.x < skip_max.x && mouse_world_pos.y < skip_max.y){
-					registry.remove_all_components_of(tutorial_panel);
-					registry.remove_all_components_of(tutorial_next_btn);
-					registry.remove_all_components_of(tutorial_skip_btn);
-
-					std::cout << "[Tutorial] Skip" << std::endl;
-					tutorial.skip();
-					world_mode = WorldMode::GAME;
-					restart_game();
-					return;
-			}	
-
+	if (tutorial.is_active() && button == GLFW_MOUSE_BUTTON_LEFT) {
+		if (getTutorialSkipRect().contains(mouse_pos)) {
+			if (action == GLFW_RELEASE) {
+				tutorial.skip();
+				world_mode = WorldMode::GAME;
+				restart_game();
+			}
+			return;
 		}
 
-		return;
+		if (registry.renderRequests.has(tutorial_goal) && getTutorialGoalRect().contains(mouse_pos)) {
+			return;
+		}
+
+		const bool over_ui = getTutorialInstructionRect().contains(mouse_pos);
+		if (action == GLFW_RELEASE && over_ui) {
+			if (getTutorialBackRect().contains(mouse_pos) && tutorial.current_step_index() > 0) {
+				tutorial.back();
+				begin_tutorial_step();
+			} else {
+				if (getTutorialNextRect().contains(mouse_pos)) {
+					complete_tutorial_step();
+				}
+			}
+			return;
+		}
+		if (over_ui) {
+			return;
+		}
 	}
 
 	if (results_open)
@@ -1996,8 +1916,7 @@ bool WorldSystem::shooCreature()
 				registry.shooables.get(creature).shooed = true;
 				is_aiming = false;
 
-				if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
-					!tutorial_shoo_eater){
+				if (tutorial.is_active()){
 					tutorial_shoo_eater = true;
 				}
 			}
@@ -2023,8 +1942,7 @@ bool WorldSystem::feedCreature(int button, int action)
 			empty_hands();
 		}
 
-		if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
-			!tutorial_sleep_digger){
+		if (tutorial.is_active()){
 			tutorial_sleep_digger = true;
 		}
 	}
@@ -2116,8 +2034,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 				slot.count += cur_seed.amount;
 
 				// Check the player harvesting successfully in tutorial
-				if (cur_seed.source_flower == tutorial_planted_seed && tutorial.current_step_index() == 8
-					&& tutorial.is_practicing()) {
+				if (tutorial.is_active() && cur_seed.source_flower == tutorial_planted_seed) {
 					tutorial_harvested = true;
 				}
 				collected_seeds.push_back(seed);
@@ -2209,6 +2126,9 @@ bool WorldSystem::pickUpObject()
 					if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
 					{
 						slot.count += registry.seeds.get(seed).amount;
+							if (tutorial.is_active()) {
+								tutorial_hidden_seed_collected = true;
+							}
 						registry.remove_all_components_of(seed);
 						is_aiming = false;
 						return true;
@@ -2322,6 +2242,10 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	// {
 	// 	registry.flowers.get(held_object).growth_paused = false;
 	// }
+	if (tutorial.is_active() && registry.rocks.has(held_object)) {
+		tutorial_rock_placed = true;
+	}
+
 	is_holding_object = false;
 }
 
@@ -2536,8 +2460,7 @@ void WorldSystem::plantSeed(vec2 position)
 
 	consumeHeldSeed(position);
 
-	if (tutorial.is_practicing() && tutorial.current_step_index() == 4
-		&& !tutorial_seed_plant){
+	if (tutorial.is_active()) {
 		tutorial_seed_plant = true;
 	}
 }
@@ -2569,7 +2492,7 @@ void WorldSystem::consumeHeldSeed(vec2 position)
 	use_held_item();
 
 	Entity flower = createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
-	if (tutorial.is_practicing() && tutorial.current_step_index() == 4 && !tutorial_seed_plant){
+	if (tutorial.is_active() && !tutorial_seed_plant) {
 		tutorial_planted_seed = flower;
 	}
 
@@ -2999,23 +2922,15 @@ void WorldSystem::hide_tutorial_ui()
 {
     registry.renderRequests.remove(tutorial_panel);
     registry.renderRequests.remove(tutorial_next_btn);
+    registry.renderRequests.remove(tutorial_back_btn);
     registry.renderRequests.remove(tutorial_skip_btn);
+    registry.renderRequests.remove(tutorial_goal);
+    registry.renderRequests.remove(tutorial_tick);
 }
 
 void WorldSystem::show_tutorial_ui()
 {
-	const Motion& goal_motion = registry.motions.get(tutorial_goal);
-	const Motion& panel_motion = registry.motions.get(tutorial_panel);
-
-	vec2 top_left = goal_motion.position - glm::abs(goal_motion.scale) * 0.5f;
-	vec2 panel_screen_position = top_left + glm::abs(panel_motion.scale) * 0.5f;
-	vec2 position = renderer->screenToWorldFlat(panel_screen_position);
-
-	positionTutorialUI(
-		{tutorial_panel, tutorial_next_btn, tutorial_skip_btn, tutorial_goal},
-		position
-	);
-	
+	hide_tutorial_ui();
     registry.renderRequests.insert(tutorial_panel, {
         tutorial.current_texture(),
         EFFECT_ASSET_ID::TEXTURED,
@@ -3023,8 +2938,19 @@ void WorldSystem::show_tutorial_ui()
         RENDER_LAYER::TUTORIAL_PANEL
     });
 
+    // no Back btn on the first step
+    if (tutorial.current_step_index() != 0) {
+        registry.renderRequests.insert(tutorial_back_btn, {
+            TEXTURE_ASSET_ID::TUTORIAL_BACK,
+            EFFECT_ASSET_ID::TEXTURED,
+            GEOMETRY_BUFFER_ID::SPRITE,
+            RENDER_LAYER::TUTORIAL_BUTTON
+        });
+    }
+
+    // the last step shows Final btn instead of Next
     registry.renderRequests.insert(tutorial_next_btn, {
-        TEXTURE_ASSET_ID::TUTORIAL_NEXT,
+        tutorial.current_step_index() == 11 ? TEXTURE_ASSET_ID::TUTORIAL_END_BTN : TEXTURE_ASSET_ID::TUTORIAL_NEXT,
         EFFECT_ASSET_ID::TEXTURED,
         GEOMETRY_BUFFER_ID::SPRITE,
         RENDER_LAYER::TUTORIAL_BUTTON
@@ -3037,36 +2963,58 @@ void WorldSystem::show_tutorial_ui()
         RENDER_LAYER::TUTORIAL_BUTTON
     });
 
-	if (tutorial.current_step_index() == 11) {
-		registry.renderRequests.get(tutorial_next_btn).used_texture = TEXTURE_ASSET_ID::TUTORIAL_END_BTN;
+    if (tutorial.current_step_index() != 5 && tutorial.current_step_index() != 11) {
+        registry.renderRequests.insert(tutorial_goal, {
+            tutorial.current_goal_texture(),
+            EFFECT_ASSET_ID::TEXTURED,
+            GEOMETRY_BUFFER_ID::SPRITE,
+            RENDER_LAYER::TUTORIAL_PANEL
+        });
+        show_tutorial_tick();
+    }
+}
 
-		if (registry.renderRequests.has(tutorial_skip_btn)) {
-			registry.renderRequests.remove(tutorial_skip_btn);
+void WorldSystem::show_tutorial_tick()
+{
+    if (tutorial.is_active() && tutorial.is_done() && registry.renderRequests.has(tutorial_goal)
+        && !registry.renderRequests.has(tutorial_tick)) {
+        registry.renderRequests.insert(tutorial_tick, {
+            TEXTURE_ASSET_ID::TUTORIAL_GOAL_TICK,
+            EFFECT_ASSET_ID::TEXTURED,
+            GEOMETRY_BUFFER_ID::SPRITE,
+            RENDER_LAYER::TUTORIAL_BUTTON
+        });
+    }
+}
+
+void WorldSystem::begin_tutorial_step()
+{
+	show_tutorial_ui();
+
+	tutorial_practice_start_position = registry.motions.get(player).position;
+	switch(tutorial.current_step_index()){
+		case 3 :
+			tutorial_open_inventory = false;
+			break;
+		case 4 :
+			// std::cout << "[Tutorial] STEP 5: Planting: tutorial_seed_plant=" << (tutorial_seed_plant ? "true" : "false")
+			// 	<< ", done=" << (tutorial.is_done() ? "true" : "false") << std::endl;			
+			break;
+		case 5 : {
+			tutorial.show_instruction();
+			return;
 		}
+		case 9 :
+			tutorial_crafted = false;
+			break;
+		case 11 : {
+			tutorial.show_instruction();
+			return;
+		}
+		default :
+			break;
 	}
-}
-
-void WorldSystem::show_tutorial_goal()
-{
-    hide_tutorial_goal();
-
-    if (!tutorial.is_practicing()) {
-        return;
-    }
-
-    registry.renderRequests.insert(tutorial_goal, {
-        tutorial.current_goal_texture(),
-        EFFECT_ASSET_ID::TEXTURED,
-        GEOMETRY_BUFFER_ID::SPRITE,
-        RENDER_LAYER::TUTORIAL_PANEL
-    });
-}
-
-void WorldSystem::hide_tutorial_goal()
-{
-    if (registry.renderRequests.has(tutorial_goal)) {
-        registry.renderRequests.remove(tutorial_goal);
-    }
+	tutorial.begin_practice();
 }
 
 void WorldSystem::initialize_inventory()

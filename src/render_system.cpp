@@ -433,7 +433,8 @@ void RenderSystem::drawShadow(const mat3& projection)
 	{
 		const RenderRequest &request = registry.renderRequests.get(entity);
 		
-		if(!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED) {
+		if(!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED 
+			|| request.layer == RENDER_LAYER::TUTORIAL_PANEL || request.layer == RENDER_LAYER::TUTORIAL_BUTTON) {
 			continue;
 		}
 
@@ -537,7 +538,7 @@ void RenderSystem::draw()
 		Motion &motion = registry.motions.get(entity);
 		
 
-		if (layer < static_cast<int>(RENDER_LAYER::MENU_BG))
+		if (layer < static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL))
 		{
 			vec2 draw_position = motion.position;
 			if (registry.mushrooms.has(entity)) {
@@ -607,8 +608,8 @@ void RenderSystem::draw()
 		for (const DrawData &data : entities_by_layer[layer])
 		{
 			Entity entity = requests.entities[data.index];
-			drawTexturedMesh(entity, requests.components[data.index],
-							registry.motions.get(entity), projection_2D);
+			const bool tutorial_layer = layer == static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL) || layer == static_cast<int>(RENDER_LAYER::TUTORIAL_BUTTON);
+			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), tutorial_layer ? projection_ui : projection_2D);
 		}
 	}
 
@@ -637,12 +638,14 @@ void RenderSystem::draw()
 
 	// countdown top right like fps counter
 	if (!timer_text.empty())
+	{
 		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 
-	renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-	renderText(FontId::PressStart2PRegular, "Stone: " + std::to_string(material_counts[0]), 24.f, 80.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-	renderText(FontId::PressStart2PRegular, "Mushroom: " + std::to_string(material_counts[1]), 24.f, 52.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-	renderText(FontId::PressStart2PRegular, "Wood: " + std::to_string(material_counts[2]), 24.f, 24.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, "Stone: " + std::to_string(material_counts[0]), 24.f, 80.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, "Mushroom: " + std::to_string(material_counts[1]), 24.f, 52.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, "Wood: " + std::to_string(material_counts[2]), 24.f, 24.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+	}
 
 	// result screen txt
 	float line_y = 600.f;

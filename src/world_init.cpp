@@ -1,3 +1,4 @@
+#include "ui_layout.hpp"
 #include "world_init.hpp"
 #include "flower_system.hpp"
 #include "tiny_ecs_registry.hpp"
@@ -514,75 +515,34 @@ Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
 
 
 /* Tutorial */
-const float TUTORIAL_RATIO = 2.5;
-
-TutorialUI createTutorialUI(RenderSystem *renderer, vec2 pos)
+TutorialUI createTutorialUI(RenderSystem *renderer)
 {
-	const float TUTORIAL_PANEL_WIDTH = 1128.f;
-	const float TUTORIAL_PANEL_HEIGHT = 708.f;
-	const float TUTORIAL_NEXT_WIDTH = 588.f;
-	const float TUTORIAL_NEXT_HEIGHT = 96.f;
-	const float TUTORIAL_SKIP_WIDTH = 360.f;
-	const float TUTORIAL_SKIP_HEIGHT = 96.f;
-
-
-	vec2 tutorial_size = {TUTORIAL_PANEL_WIDTH/TUTORIAL_RATIO, TUTORIAL_PANEL_HEIGHT/TUTORIAL_RATIO};
-	vec2 next_size = {TUTORIAL_NEXT_WIDTH/TUTORIAL_RATIO, TUTORIAL_NEXT_HEIGHT/TUTORIAL_RATIO};
-	vec2 skip_size = {TUTORIAL_SKIP_WIDTH/TUTORIAL_RATIO, TUTORIAL_SKIP_HEIGHT/TUTORIAL_RATIO};
-	vec2 goal_size = {TUTORIAL_PANEL_WIDTH/TUTORIAL_RATIO, TUTORIAL_PANEL_HEIGHT/TUTORIAL_RATIO};
-
-	Entity panel = createSprite(renderer, pos, tutorial_size,
+	const UIRect instruction = getTutorialInstructionRect();
+	Entity panel = createSprite(renderer, instruction.position + instruction.size / 2.f, instruction.size,
 		TEXTURE_ASSET_ID::TUTORIAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL);
 
-	Entity next_btn = createSprite(renderer, pos, next_size,
+	const UIRect next = getTutorialNextRect();
+	Entity next_btn = createSprite(renderer, next.position + next.size / 2.f, next.size,
 		TEXTURE_ASSET_ID::TUTORIAL_NEXT, RENDER_LAYER::TUTORIAL_BUTTON);
 
-	Entity skip_btn = createSprite(renderer, pos, skip_size,
+	const UIRect back = getTutorialBackRect();
+	Entity back_btn = createSprite(renderer, back.position + back.size / 2.f, back.size,
+		TEXTURE_ASSET_ID::TUTORIAL_BACK, RENDER_LAYER::TUTORIAL_BUTTON);
+
+	const UIRect skip = getTutorialSkipRect();
+	Entity skip_btn = createSprite(renderer, skip.position + skip.size / 2.f, skip.size,
 		TEXTURE_ASSET_ID::TUTORIAL_SKIP, RENDER_LAYER::TUTORIAL_BUTTON);
 
-	vec2 goal_position = vec2(20.f, 20.f) + goal_size * 0.5f;
+	const UIRect goal_rect = getTutorialGoalRect();
+	Entity goal = createSprite(renderer, goal_rect.position + goal_rect.size / 2.f, goal_rect.size,
+		TEXTURE_ASSET_ID::TUTORIAL_GOAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL);
 
-	Entity goal = createSprite( renderer, goal_position, goal_size,
-		TEXTURE_ASSET_ID::TUTORIAL_GOAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL
-	);
+	const UIRect tick_rect = getTutorialTickRect();
+	Entity tick = createSprite(renderer, tick_rect.position + tick_rect.size / 2.f, tick_rect.size,
+		TEXTURE_ASSET_ID::TUTORIAL_GOAL_TICK, RENDER_LAYER::TUTORIAL_BUTTON);
+	registry.renderRequests.remove(tick);
 
-	registry.screenSpaceUIs.emplace(goal);
-	registry.renderRequests.remove(goal);
-
-	TutorialUI ui = {panel, next_btn, skip_btn, goal};
-
-	positionTutorialUI(ui, pos);
-
-    return ui;
-}
-
-/* Helper function to calculate tutorial UI position */
-void positionTutorialUI(const TutorialUI &ui, vec2 panel_pos)
-{
-	Motion& panel_motion = registry.motions.get(ui.panel);
-	Motion& next_motion = registry.motions.get(ui.next_btn);
-	Motion& skip_motion = registry.motions.get(ui.skip_btn);
-
-	panel_motion.position = panel_pos;
-	
-	float padX = 80.f / TUTORIAL_RATIO;
-    float padBottom = 76.f / TUTORIAL_RATIO;
-    float left = panel_pos.x - panel_motion.scale.x * 0.5f;
-    float right = panel_pos.x + panel_motion.scale.x * 0.5f;
-    float bottom = panel_pos.y + panel_motion.scale.y * 0.5f;
-
-	vec2 next_position = {
-		right - padX - next_motion.scale.x * 0.5f,
-		bottom - padBottom - next_motion.scale.y * 0.5f
-	};
-
-	vec2 skip_position = {
-		left + padX + skip_motion.scale.x * 0.5f,
-		bottom - padBottom - skip_motion.scale.y * 0.5f
-	};
-
-	next_motion.position = next_position;
-	skip_motion.position = skip_position;
+	return {panel, next_btn, back_btn, skip_btn, goal, tick};
 }
 
 Entity createResultsMenu(vec2 center)

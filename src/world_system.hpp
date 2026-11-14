@@ -170,12 +170,14 @@ private:
 	TutorialSystem tutorial;
 	Entity tutorial_panel;
 	Entity tutorial_next_btn;
+	Entity tutorial_back_btn;
 	Entity tutorial_skip_btn;
 	Entity tutorial_goal;
+	Entity tutorial_tick;
 	WorldMode world_mode = WorldMode::TUTORIAL;
 	vec2 tutorial_practice_start_position = {0.f, 0.f};
-	bool tutorial_rock_picked_up = false;
-	int tutorial_initial_seed_count = 0;
+	bool tutorial_rock_placed = false;
+	bool tutorial_hidden_seed_collected = false;
 	bool tutorial_open_inventory = false;
 	bool tutorial_seed_plant = false;
 	Entity tutorial_planted_seed{0};
@@ -184,9 +186,9 @@ private:
 	bool tutorial_shoo_eater = false;
 	bool tutorial_sleep_digger = false;
 
+	void begin_tutorial_step();
 	void show_tutorial_ui();
-	void show_tutorial_goal();
-	void hide_tutorial_goal();
+	void show_tutorial_tick();
 
 	void initialize_inventory();
 

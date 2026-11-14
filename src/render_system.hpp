@@ -128,18 +128,18 @@ class RenderSystem
 		textures_path("tutorials/tutorial_goal.png"),
 		textures_path("tutorials/tutorial_btn_final.png"),
 
-		textures_path("tutorials/tutorial_goal_move.png"),
-		textures_path("tutorials/tutorial_goal_rock.png"),
-		textures_path("tutorials/tutorial_goal_seed_reveal.png"),
-		textures_path("tutorials/tutorial_goal_inventory.png"),
-		textures_path("tutorials/tutorial_goal_seed_plant.png"),
-		textures_path("tutorials/tutorial_goal_element_matching.png"),
-		textures_path("tutorials/tutorial_goal_potion_throwing.png"),
-		textures_path("tutorials/tutorial_goal_growth_stage.png"),
-		textures_path("tutorials/tutorial_goal_harvesting.png"),
-		textures_path("tutorials/tutorial_goal_crafting_potion.png"),
-		textures_path("tutorials/tutorial_goal_enemies.png"),
-		textures_path("tutorials/tutorial_goal_start.png"),
+		textures_path("tutorials/tutorial_goal_bar_move.png"),
+		textures_path("tutorials/tutorial_goal_bar_rock.png"),
+		textures_path("tutorials/tutorial_goal_bar_seed_reveal.png"),
+		textures_path("tutorials/tutorial_goal_bar_inventory.png"),
+		textures_path("tutorials/tutorial_goal_bar_seed_plant.png"),
+		textures_path("tutorials/tutorial_goal_bar_element_matching.png"),
+		textures_path("tutorials/tutorial_goal_bar_potion_throwing.png"),
+		textures_path("tutorials/tutorial_goal_bar_growth_stage.png"),
+		textures_path("tutorials/tutorial_goal_bar_harvesting.png"),
+		textures_path("tutorials/tutorial_goal_bar_crafting_potion.png"),
+		textures_path("tutorials/tutorial_goal_bar_enemies.png"),
+		textures_path("tutorials/tutorial_goal_bar_start.png"),
 
 		textures_path("ui/ui_9slice_panel.png"),
 		textures_path("ui/ui_9slice_btn_green.png"),
@@ -151,7 +151,9 @@ class RenderSystem
 		textures_path("torch_red.png"),
 		textures_path("torch_blue.png"),
 		textures_path("torch_yellow.png"),
-		textures_path("torch_white.png")// Temporary placeholder until torch artwork is added
+		textures_path("torch_white.png"), // Temporary placeholder until torch artwork is added
+		textures_path("tutorials/tutorial_btn_back.png"),
+		textures_path("tutorials/tutorial_goal_tick.png")
 	};
 
 	std::array<GLuint, effect_count> effects;
