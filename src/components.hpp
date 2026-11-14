@@ -587,3 +587,11 @@ struct SortFollow// helps to sort rendering right in front of specific entity
 struct Height { 
 	float h = 0.f; //height from grount, motion.position is ground point (basically z value)
 };
+
+struct OcclusionFade
+{
+    float alpha = 1.f; // current opacity 
+    float zone_top = -0.5f, zone_bottom = 0.1f;// trigger area, as fractions of sprite height from its centre (tree default)
+    float zone_half_width = 0.4f;
+    float min_alpha = 0.35f; // how see-through when triggered
+};

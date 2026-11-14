@@ -12,6 +12,7 @@ uniform sampler2D sampler0;
 uniform vec3 fcolor;
 uniform bool use_preview_tint;
 uniform float fog_amount;// 0 = clear, 1 = full fog
+uniform float alpha_mul;
 
 // Output color
 layout(location = 0) out  vec4 color;
@@ -26,4 +27,5 @@ void main()
 		color = vec4(fcolor, 1.0) * tex;
 	}
 	color.rgb = mix(color.rgb, FOG_COLOUR, fog * FOG_STRENGTH * fog_amount);
+	color.a *= alpha_mul;
 }

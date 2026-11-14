@@ -195,10 +195,11 @@ Entity createTree(RenderSystem *renderer, vec2 pos)
 {
 	Entity e = createSprite(renderer, pos -vec2(0,TREE_BB_WIDTH/2 + 15), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
 	registry.trees.emplace(e);
-	registry.colliders.insert(e, {{TREE_BB_WIDTH/4, TREE_BB_WIDTH/4}, {0.f, TREE_BB_WIDTH/2 +15}});
+	registry.colliders.insert(e, {{TREE_BB_WIDTH/5.3, TREE_BB_WIDTH/5.3}, {0.f, TREE_BB_WIDTH/2 +15}});
 	registry.solids.emplace(e);
 	registry.obstacles.emplace(e);
 	registry.obstacles.get(e).can_pickup = false;
+	registry.occlusionFades.emplace(e);
 	Animation &anim = registry.animations.emplace(e);
 	anim.columns = 3;
 	anim.rows = 1;

@@ -65,6 +65,7 @@ public:
 	ComponentContainer<ScreenSpaceUI> screenSpaceUIs;
 	ComponentContainer<SortFollow> sortFollows;
 	ComponentContainer<Height> heights;
+	ComponentContainer<OcclusionFade> occlusionFades;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -125,6 +126,7 @@ public:
 		registry_list.push_back(&screenSpaceUIs);
 		registry_list.push_back(&sortFollows);
 		registry_list.push_back(&heights);
+		registry_list.push_back(&occlusionFades);
 	}
 
 	void clear_all_components()

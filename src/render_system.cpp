@@ -68,7 +68,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	glUniform1f(u_loc.persp, persp);
 	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
     	glUniform1f(u_loc.ground_warp, render_request.layer == RENDER_LAYER::GROUND ? 1.f : 0.f);
-
+		glUniform1f(u_loc.alpha_mul, registry.occlusionFades.has(entity)? registry.occlusionFades.get(entity).alpha : 1.f);
+		
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
 	const GLuint ibo = index_buffers[(GLuint)render_request.used_geometry];
@@ -559,7 +560,7 @@ void RenderSystem::draw()
 		float y = y_sorted_layer(layer)? compare_y(entity) :0.f;
 		entities_by_layer[layer].push_back({y, (unsigned int)entity, i});
 	}
-	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::FLAT_START); ++layer)
+	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::OVERLAY); ++layer)
 	{
 		// Render shadow before rendering objects
 		if (layer == static_cast<int>(RENDER_LAYER::WORLD)) {
@@ -589,7 +590,7 @@ void RenderSystem::draw()
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   // drawToScreen turned blending off
 	glDisable(GL_DEPTH_TEST);
-	for (int layer = static_cast<int>(RENDER_LAYER::FLAT_START);
+	for (int layer = static_cast<int>(RENDER_LAYER::OVERLAY);
 		layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
 	{
 		for (const DrawData &data : entities_by_layer[layer])
@@ -656,6 +657,7 @@ mat3 RenderSystem::createProjectionMatrix()
 	{
 		Entity player = registry.players.entities[0];
 		camera_position = registry.motions.get(player).position;
+		camera_position.y -= window_height_px * 0.25f * PERSPECTIVE / (1.f + 0.5f * PERSPECTIVE);//fixed perspective making player look higher up 
 	}
 
 	const vec2 half_screen = vec2(window_width_px, window_height_px) / 2.f;

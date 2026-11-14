@@ -456,6 +456,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
+	update_occlusion_fade(elapsed_ms_since_last_update);
 	update_torches();
 	collectSeed(elapsed_ms_since_last_update);
 	collectMaterial(elapsed_ms_since_last_update);
@@ -977,8 +978,7 @@ void WorldSystem::restart_game()
 		setup_tutorial_world();
 
 		/* Tutorial UI Setup */
-		vec2 tutorial_position = registry.motions.get(player).position
-			+ vec2(-350.f, -200.f);
+		vec2 tutorial_position = registry.motions.get(player).position+ vec2(-350.f, -200.f);
 		
 		TutorialUI tuto_ui = createTutorialUI(renderer, tutorial_position);
 		tutorial_panel = tuto_ui.panel;
@@ -995,11 +995,8 @@ void WorldSystem::restart_game()
 
 		const vec2 half_screen = vec2(window_width_px, window_height_px) * 0.5f;
 
-		const vec2 camera_position = glm::clamp(
-			registry.motions.get(player).position,
-			world_bounds.min + half_screen,
-			world_bounds.max - half_screen
-		);
+		renderer->createProjectionMatrix(); 
+		const vec2 camera_position = renderer->getCameraPosition();
 
 		positionTutorialUI(tuto_ui, camera_position - half_screen + panel_screen_position);
 		
@@ -3042,4 +3039,25 @@ void WorldSystem::printSaveData(const GameSaveData &data)
 		<< "Held kind: "
 		<< heldObjectKindName(data.held_object.kind)
 		<< '\n';
+}
+
+void WorldSystem::update_occlusion_fade(float elapsed_ms)
+{
+    Motion &pm = registry.motions.get(player);
+    vec2 p = pm.position;
+    float player_key = p.y + pm.scale.y / 2.f;
+    float k = std::min(1.f, elapsed_ms / 100.f); 
+
+    for (size_t i = 0; i < registry.occlusionFades.size(); i++)
+    {
+        OcclusionFade &f = registry.occlusionFades.components[i];
+        Motion &m = registry.motions.get(registry.occlusionFades.entities[i]);
+
+        bool in_front = m.position.y + m.scale.y / 2.f > player_key;     // drawn after the player
+        bool inside = std::abs(p.x - m.position.x) < f.zone_half_width * m.scale.x
+                   && p.y > m.position.y + f.zone_top    * m.scale.y
+                   && p.y < m.position.y + f.zone_bottom * m.scale.y;
+
+        f.alpha += ((in_front && inside ? f.min_alpha : 1.f) - f.alpha) * k;
+    }
 }
