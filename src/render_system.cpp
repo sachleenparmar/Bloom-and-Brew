@@ -414,7 +414,7 @@ void RenderSystem::drawShadow(const mat3& projection)
 
 	GLint light_loc = glGetUniformLocation(shadow_program, "light_position");
 	glUniform2f(light_loc, day_light_pos.x, day_light_pos.y);
-
+	
 	GLint bounds_min_loc = glGetUniformLocation(shadow_program, "world_min");
 	GLint bounds_max_loc = glGetUniformLocation(shadow_program, "world_max");
 	glUniform2f(bounds_min_loc, world_bounds.min.x, world_bounds.min.y);

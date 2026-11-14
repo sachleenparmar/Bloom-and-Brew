@@ -39,7 +39,7 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos)
 
 	// The offset pushes the box down so its bottom edge lines up with the feet.
 	const float legs_width = PLAYER_BB_WIDTH * 0.75f;
-	const float legs_height = PLAYER_BB_HEIGHT * 0.45f;
+	const float legs_height = PLAYER_BB_HEIGHT * 0.55f;
 	const float legs_offset_y = PLAYER_BB_HEIGHT / 2.f - legs_height / 2.f;
 	registry.colliders.insert(entity, {{legs_width, legs_height}, {0.f, legs_offset_y}});
 
@@ -210,7 +210,7 @@ Entity createTree(RenderSystem *renderer, vec2 pos)
 
 Entity createBranch(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos-vec2(ground_tile_size/2,0.), {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos-vec2(0., ground_tile_size/2), {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
 	registry.branches.emplace(e);
 	registry.colliders.insert(e, {{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
@@ -393,7 +393,7 @@ Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
 	Entity e = createSprite(renderer, pos, {POTION_BB_WIDTH, POTION_BB_HEIGHT}, texture, RENDER_LAYER::WORLD);
 	registry.potions.emplace(e);
-	registry.colliders.insert(e, {{POTION_BB_WIDTH, POTION_BB_HEIGHT}, {0.f, 8.f}});
+	//registry.colliders.insert(e, {{POTION_BB_WIDTH, POTION_BB_HEIGHT}, {0.f, 8.f}}); potions dont need collider
 	/* KNX : No need to add solid component into potion*/
 	// registry.solids.emplace(e);
 	return e;
@@ -425,6 +425,8 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 	registry.plantEaters.emplace(e);
 	registry.paths.emplace(e);
 	registry.shooables.emplace(e);
+	registry.colliders.insert(e, {{PLANT_EATER_BB_WIDTH/8, PLANT_EATER_BB_WIDTH/8}, {0.f, PLANT_EATER_BB_HEIGHT/2}});
+	registry.solids.emplace(e);
 	Animation &anim = registry.animations.emplace(e);
 
 	anim.columns = 8;
@@ -453,6 +455,8 @@ Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
 	// Placeholder art
 	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM_ENEMY, RENDER_LAYER::WORLD);
 	registry.obstacleCreators.emplace(e);
+	registry.colliders.insert(e, {{OBSTACLE_CREATOR_BB_WIDTH/2, OBSTACLE_CREATOR_BB_WIDTH/2}, {0.f, OBSTACLE_CREATOR_BB_HEIGHT/3}});
+	registry.solids.emplace(e);
 	registry.paths.emplace(e);
 	registry.feedables.emplace(e);
 	Animation &anim = registry.animations.emplace(e);
