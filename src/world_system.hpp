@@ -166,7 +166,7 @@ private:
 	WorldMode world_mode = WorldMode::TUTORIAL;
 	vec2 tutorial_practice_start_position = {0.f, 0.f};
 	bool tutorial_rock_picked_up = false;
-	int tutorial_initial_seed_count = 0;
+	bool tutorial_hidden_seed_collected = false;
 	bool tutorial_open_inventory = false;
 	bool tutorial_seed_plant = false;
 	Entity tutorial_planted_seed{0};

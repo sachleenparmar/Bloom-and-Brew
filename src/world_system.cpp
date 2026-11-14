@@ -726,7 +726,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 			
 			case 2 : {
 				// Check player pick up seed
-				if (ring.slots[0].count > tutorial_initial_seed_count){
+				if (tutorial_hidden_seed_collected){
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 						" Pick up seed complete" << std::endl;
 					tutorial.mark_done();
@@ -848,8 +848,12 @@ void WorldSystem::complete_tutorial_step()
 		if (tutorial.current_step_index() == 10) {
 			const vec2 player_pos = registry.motions.get(player).position;
 
-			createPlantEater(renderer, player_pos + vec2(-2.f, -4.f)  * ground_tile_size);
-    		createObstacleCreator(renderer,  player_pos + vec2(2.f, -4.f)  * ground_tile_size);
+			if (registry.plantEaters.entities.empty()) {
+				createPlantEater(renderer, player_pos + vec2(-2.f, -4.f) * ground_tile_size);
+			}
+			if (registry.obstacleCreators.entities.empty()) {
+				createObstacleCreator(renderer, player_pos + vec2(2.f, -4.f) * ground_tile_size);
+			}
 		}
 	} else {
 		world_mode = WorldMode::GAME;
@@ -955,6 +959,7 @@ void WorldSystem::restart_game()
 	is_in_garden = false;
 	has_valid_throwing_target = false;
 	initialize_inventory();	   // reset the ring and inventory counts to their starting values
+	tutorial_hidden_seed_collected = false;
 	tutorial_planted_seed = Entity{0};
 
 	createGarden();
@@ -1927,6 +1932,9 @@ bool WorldSystem::pickUpObject()
 					if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
 					{
 						slot.count += registry.seeds.get(seed).amount;
+							if (tutorial.is_active()) {
+								tutorial_hidden_seed_collected = true;
+							}
 						registry.remove_all_components_of(seed);
 						is_aiming = false;
 						return true;
@@ -2757,9 +2765,6 @@ void WorldSystem::begin_tutorial_step()
 	switch(tutorial.current_step_index()){
 		case 1 :
 			tutorial_rock_picked_up = false;
-			break;
-		case 2 :
-			tutorial_initial_seed_count = ring.slots[0].count;
 			break;
 		case 3 :
 			tutorial_open_inventory = false;
