@@ -957,6 +957,8 @@ void WorldSystem::restart_game()
 	tutorial_seed_plant = false;
 	tutorial_harvested = false;
 	tutorial_rock_placed = false;
+	tutorial_shoo_eater = false;
+	tutorial_sleep_digger = false;
 	tutorial_planted_seed = Entity{0};
 
 	createGarden();
@@ -1722,8 +1724,7 @@ bool WorldSystem::shooCreature()
 				registry.shooables.get(creature).shooed = true;
 				is_aiming = false;
 
-				if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
-					!tutorial_shoo_eater){
+				if (tutorial.is_active()){
 					tutorial_shoo_eater = true;
 				}
 			}
@@ -1749,8 +1750,7 @@ bool WorldSystem::feedCreature(int button, int action)
 			empty_hands();
 		}
 
-		if (tutorial.is_practicing() && tutorial.current_step_index() == 10 &&
-			!tutorial_sleep_digger){
+		if (tutorial.is_active()){
 			tutorial_sleep_digger = true;
 		}
 	}
@@ -2807,11 +2807,6 @@ void WorldSystem::begin_tutorial_step()
 		case 9 :
 			tutorial_crafted = false;
 			break;
-		case 10 : {
-			tutorial_shoo_eater = false;
-			tutorial_sleep_digger = false;
-			break;
-		}
 		case 11 : {
 			tutorial.show_instruction();
 			return;
