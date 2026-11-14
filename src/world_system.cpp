@@ -766,7 +766,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 			case 6 : {
 				if (registry.flowers.has(tutorial_planted_seed)){
 					Flower& flower = registry.flowers.get(tutorial_planted_seed);
-					if (tutorial_seed_plant && flower.stage == GrowthStage::BUD){
+					if (flower.stage == GrowthStage::BUD || flower.stage == GrowthStage::MATURE){
 						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 							" Growing a flower with potion complete" << std::endl;
 						tutorial.mark_done();
@@ -778,7 +778,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 			case 7 : {
 				if (registry.flowers.has(tutorial_planted_seed)){
 					Flower& flower = registry.flowers.get(tutorial_planted_seed);
-					if (tutorial_seed_plant && flower.stage == GrowthStage::MATURE){
+					if (flower.stage == GrowthStage::MATURE){
 						std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 							" Growing a flower to mature complete" << std::endl;
 						tutorial.mark_done();
@@ -961,6 +961,7 @@ void WorldSystem::restart_game()
 	has_valid_throwing_target = false;
 	initialize_inventory();	   // reset the ring and inventory counts to their starting values
 	tutorial_hidden_seed_collected = false;
+	tutorial_seed_plant = false;
 	tutorial_harvested = false;
 	tutorial_planted_seed = Entity{0};
 
@@ -2269,8 +2270,7 @@ void WorldSystem::plantSeed(vec2 position)
 
 	consumeHeldSeed(position);
 
-	if (tutorial.is_practicing() && tutorial.current_step_index() == 4
-		&& !tutorial_seed_plant){
+	if (tutorial.is_active()) {
 		tutorial_seed_plant = true;
 	}
 }
@@ -2302,7 +2302,7 @@ void WorldSystem::consumeHeldSeed(vec2 position)
 	use_held_item();
 
 	Entity flower = createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
-	if (tutorial.is_practicing() && tutorial.current_step_index() == 4 && !tutorial_seed_plant){
+	if (tutorial.is_active() && !tutorial_seed_plant) {
 		tutorial_planted_seed = flower;
 	}
 
@@ -2802,7 +2802,8 @@ void WorldSystem::begin_tutorial_step()
 			tutorial_open_inventory = false;
 			break;
 		case 4 :
-			tutorial_seed_plant = false;
+			// std::cout << "[Tutorial] STEP 5: Planting: tutorial_seed_plant=" << (tutorial_seed_plant ? "true" : "false")
+			// 	<< ", done=" << (tutorial.is_done() ? "true" : "false") << std::endl;			
 			break;
 		case 5 : {
 			tutorial.show_instruction();
