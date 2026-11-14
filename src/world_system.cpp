@@ -340,9 +340,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		float ay = abs(dir.y);
 		bool horizontal = (anim.direction == 1 || anim.direction == 3);
 		const float SWITCH = 1.25f;// only letting other axis switch direction if more than 25% dominant from current 
-		if (horizontal ? (ay > ax * SWITCH) : (ax <= ay * SWITCH))
-			horizontal = !horizontal;
-			anim.direction = horizontal? (dir.x > 0.f ? 1 : 3): (dir.y > 0.f ? 2 : 0);
+		if (horizontal ? (ay > ax * SWITCH) : (ax > ay * SWITCH))
+    	horizontal = !horizontal;
+		anim.direction = horizontal? (dir.x > 0.f ? 1 : 3): (dir.y > 0.f ? 2 : 0);
 		}
 	}
 

@@ -562,7 +562,9 @@ void RenderSystem::draw()
 		entities_by_layer[layer].push_back({y, (unsigned int)entity, i});
 	}
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::OVERLAY); ++layer)
-	{
+	{	
+		if (layer == static_cast<int>(RENDER_LAYER::LIGHT))
+    		continue;
 		// Render shadow before rendering objects
 		if (layer == static_cast<int>(RENDER_LAYER::WORLD)) {
 			drawShadow(projection_2D); //use the same projection to shadow
@@ -591,6 +593,14 @@ void RenderSystem::draw()
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   // drawToScreen turned blending off
 	glDisable(GL_DEPTH_TEST);
+
+	for (const DrawData &data : entities_by_layer[(int)RENDER_LAYER::LIGHT])
+	{
+		Entity entity = requests.entities[data.index];
+		drawTexturedMesh(entity, requests.components[data.index],
+						registry.motions.get(entity), projection_2D);
+	}
+	
 	for (int layer = static_cast<int>(RENDER_LAYER::OVERLAY);
 		layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
 	{
