@@ -1164,11 +1164,11 @@ vec2 AISystem::obstacle_center_for(ivec2 anchor, vec2 size) const
 // True if an obstacle can be placed here without covering blocked tiles or overlapping entities.
 bool AISystem::obstacle_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const
 {
-	for (int ty = lo.y; ty <= hi.y; ty++)
-		for (int tx = lo.x; tx <= hi.x; tx++)
-			if (!nav_.walkable(tx, ty)) // out of bounds or already a rock
+	constexpr int OBSTACLE_SPACING_TILES = 1; // keep this many empty tiles between obstacles
+	for (int ty = lo.y - OBSTACLE_SPACING_TILES; ty <= hi.y + OBSTACLE_SPACING_TILES; ty++)
+		for (int tx = lo.x - OBSTACLE_SPACING_TILES; tx <= hi.x + OBSTACLE_SPACING_TILES; tx++)
+			if (nav_.in_bounds(tx, ty) && !nav_.walkable(tx, ty))
 				return false;
-
 	// Real box overlap, using the collider if there is one, else the sprite scale
 	auto hits = [&](Entity o, float margin)
 	{

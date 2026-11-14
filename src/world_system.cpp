@@ -335,10 +335,13 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 		if (dir != vec2(0.f, 0.f))
 		{
-			if (abs(dir.x) > abs(dir.y))
-				anim.direction = dir.x > 0.f ? 1 : 3; // E / W
-			else
-				anim.direction = dir.y > 0.f ? 2 : 0; // S / N
+		float ax = abs(dir.x);
+		float ay = abs(dir.y);
+		bool horizontal = (anim.direction == 1 || anim.direction == 3);
+		const float SWITCH = 1.25f;// only letting other axis switch direction if more than 25% dominant from current 
+		if (horizontal ? (ay > ax * SWITCH) : (ax <= ay * SWITCH))
+			horizontal = !horizontal;
+			anim.direction = horizontal? (dir.x > 0.f ? 1 : 3): (dir.y > 0.f ? 2 : 0);
 		}
 	}
 
@@ -1032,13 +1035,32 @@ void WorldSystem::setup_game_world()
 	int seed_num = 12;
 	const int max_spawn_attempts = rock_num * 10;
 	int i = 0;
+
+	std::vector<ivec2> spawned_tiles;
+	
+	struct TileRect { int col_min, col_max, row_min, row_max; };
+	const TileRect clear_zones[] = {
+		{16, 26, 19, 26},// AREA WERE NOTHING CAN SPAWN FROM BEGINNING
+	};
+
+	auto spaced = [&](int row, int col, int spacing){
+		for (const TileRect &z : clear_zones)//CHECKS TO PREVENT SPAWNING IN UNWANTED AREAS 
+			if (col >= z.col_min && col <= z.col_max && row >= z.row_min && row <= z.row_max)
+				return false;
+
+		for (ivec2 t : spawned_tiles)
+			if (abs(t.x - col) <= spacing && abs(t.y - row) <= spacing)
+				return false;
+		return true;
+	};
+
 	for (int attempt = 0; attempt < max_spawn_attempts && i < rock_num; attempt++)
 	{
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-		if (!canPlaceObstacle(pos, vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT))) {
+		if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT))) {
 			continue;
 		}
 
@@ -1059,50 +1081,53 @@ void WorldSystem::setup_game_world()
 			}
 		}
 		createRock(renderer, pos, rand() % 3 == 0);
+		spawned_tiles.push_back({column, row});
 		i++;
 	}
 
 	/* Initiate map with random mushroom positions*/
 	int mushroom_num = 10;
-	for (int i = 0; i < mushroom_num; i++)
+	for (int attempt = 0, placed = 0; attempt < mushroom_num * 10 && placed < mushroom_num; attempt++)
 	{
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-		if (!canPlaceObstacle(pos, vec2(MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT))){
+		if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT)))
 			continue;
-		}
-
 		createMushroom(renderer, pos);
+		spawned_tiles.push_back({column, row});
+		placed++;
 	}
 
 	/* Initiate map with random tree positions*/
-	int tree_num = 15;
-	for (int i = 0; i < tree_num; i++)
+	int tree_num = 20;
+	for (int attempt = 0, placed = 0; attempt < tree_num * 10 && placed < tree_num; attempt++)
 	{
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-		if (!canPlaceObstacle(pos, vec2(TREE_BB_WIDTH, TREE_BB_HEIGHT))){
+		if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(TREE_BB_WIDTH, TREE_BB_HEIGHT)))//trees spaced 2 away
 			continue;
-		}
 		createTree(renderer, pos);
+		spawned_tiles.push_back({column, row});
+		placed++;
 	}
 
 	/* Initiate map with random branch positions*/
 	int branch_num = 8;
-	for (int i = 0; i < branch_num; i++)
+	for (int attempt = 0, placed = 0; attempt < branch_num * 10 && placed < branch_num; attempt++)
 	{
 		int row = 1 + rand() % (garden_rows - 2);
 		int column = 1 + rand() % (garden_columns - 2);
 		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-		if (!canPlaceObstacle(pos, vec2(BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT))){
+		if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT)))
 			continue;
-		}
 		createBranch(renderer, pos);
+		spawned_tiles.push_back({column, row});
+		placed++;
 	}
 	
 }
