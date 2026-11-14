@@ -5,6 +5,7 @@
 // stlib
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <sstream>
 #include <map>
 
@@ -101,6 +102,35 @@ static Element get_torch_element(ItemType type)
 static bool is_potion_item(ItemType type)
 {
 	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
+}
+
+static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
+{
+	switch (texture)
+	{
+	case TEXTURE_ASSET_ID::POTION_BLUE:
+		return "Water potion: Converts the ground to water, which water plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_RED:
+		return "Fire Potion: Turns the ground to fire, which fire plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_YELLOW:
+		return "Lightning Potion: Turns the ground to lightning, which lightning plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_WHITE:
+		return "Ice Potion: Turns the ground to ice, which ice plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_GREEN:
+		return "Repellant Potion: Coats the ground so enemies can’t walk on or through it.";
+	case TEXTURE_ASSET_ID::POTION_BLACK:
+		return "Clearing 'Potion': Destroys rocks, branches, and mushrooms in an area, leaving behind materials to collect.";
+	case TEXTURE_ASSET_ID::TORCH_RED:
+		return "Fire torch: A decorative torch that burns a firey red.";
+	case TEXTURE_ASSET_ID::TORCH_WHITE:
+		return "Ice torch: A decorative torch that glows with a frosty light.";
+	case TEXTURE_ASSET_ID::TORCH_BLUE:
+		return "Water Torch: A decorative torch that burns a cool blue.";
+	case TEXTURE_ASSET_ID::TORCH_YELLOW:
+		return "Lightning torch: A decorative torch that glows with sparks of electricity.";
+	default:
+		return {};
+	}
 }
 
 static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 position, Element element, bool follows_player)
@@ -238,9 +268,12 @@ GLFWwindow *WorldSystem::create_window()
 	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_mouse_move({_0, _1}); };
 	auto mouse_button_redirect = [](GLFWwindow *wnd, int _0, int _1, int _2)
 	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_mouse_button(_0, _1, _2); };
+	auto scroll_redirect = [](GLFWwindow *wnd, double _0, double _1)
+	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_scroll(_0, _1); };
 	glfwSetKeyCallback(window, key_redirect);
 	glfwSetCursorPosCallback(window, cursor_pos_redirect);
 	glfwSetMouseButtonCallback(window, mouse_button_redirect);
+	glfwSetScrollCallback(window, scroll_redirect);
 
 	//////////////////////////////////////
 	// Loading music and sounds with SDL
@@ -1715,9 +1748,49 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	}
 }
 
+void WorldSystem::on_scroll(double, double yoffset)
+{
+	if (!crafting_open || renderer->menu_open || results_open || crafting_scrollbar_dragging || yoffset == 0.0)
+		return;
+
+	const int max_first_recipe = NUM_RECIPES - CRAFTING_VISIBLE_RECIPES;
+	const int wheel_steps = static_cast<int>(std::round(yoffset));
+	if (wheel_steps == 0)
+		return;
+
+	const int next_first_recipe = std::max(0, std::min(max_first_recipe, first_visible_recipe - wheel_steps));
+	if (next_first_recipe != first_visible_recipe)
+	{
+		first_visible_recipe = next_first_recipe;
+		rebuild_crafting_menu();
+		on_mouse_move(mouse_pos);
+	}
+}
+
 void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
 	mouse_pos = mouse_position;
+
+	if (crafting_open && crafting_scrollbar_dragging)
+	{
+		const vec2 center = renderer->getCameraPosition();
+		const vec2 mouse_world = renderer->screenToWorldFlat(mouse_position);
+		const float thumb_height = CRAFTING_SCROLLBAR_HEIGHT * CRAFTING_VISIBLE_RECIPES / NUM_RECIPES;
+		const float thumb_travel = CRAFTING_SCROLLBAR_HEIGHT - thumb_height;
+		const float min_thumb_center = center.y - CRAFTING_SCROLLBAR_HEIGHT / 2.f + thumb_height / 2.f;
+		const float max_thumb_center = min_thumb_center + thumb_travel;
+		const float thumb_center = glm::clamp(mouse_world.y - crafting_scrollbar_drag_offset,
+											  min_thumb_center, max_thumb_center);
+		const float progress = (thumb_center - min_thumb_center) / thumb_travel;
+		const int max_first_recipe = NUM_RECIPES - CRAFTING_VISIBLE_RECIPES;
+		const int next_first_recipe = static_cast<int>(std::round(progress * max_first_recipe));
+		if (next_first_recipe != first_visible_recipe)
+		{
+			first_visible_recipe = next_first_recipe;
+			rebuild_crafting_menu();
+		}
+		return;
+	}
 
 	// vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
@@ -1737,6 +1810,28 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 			}
 		}
 
+		return;
+	}
+
+	if (crafting_open)
+	{
+		renderer->crafting_hover_description = "Hover over a recipe for more information.";
+		const vec2 hover = renderer->screenToWorldFlat(mouse_position);
+		const vec2 center = renderer->getCameraPosition();
+		const float first_row_y = center.y -
+			(CRAFTING_VISIBLE_RECIPES - 1) * CRAFTING_ROW_SPACING / 2.f;
+		for (int row = 0; row < CRAFTING_VISIBLE_RECIPES; ++row)
+		{
+			const float row_y = first_row_y + row * CRAFTING_ROW_SPACING;
+			if (hover.x >= center.x - 340.f && hover.x <= center.x + 350.f &&
+				glm::abs(hover.y - row_y) <= CRAFTING_ROW_SPACING / 2.f)
+			{
+				const int recipe_index = first_visible_recipe + row;
+				renderer->crafting_hover_description =
+					crafting_item_description(RECIPES[recipe_index].potion_texture);
+				break;
+			}
+		}
 		return;
 	}
 
@@ -1846,6 +1941,50 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	if (crafting_open && button == GLFW_MOUSE_BUTTON_LEFT)
+	{
+		if (action == GLFW_RELEASE && crafting_scrollbar_dragging)
+		{
+			crafting_scrollbar_dragging = false;
+			return;
+		}
+
+		if (action == GLFW_PRESS)
+		{
+			const vec2 center = renderer->getCameraPosition();
+			const vec2 click = renderer->screenToWorldFlat(mouse_pos);
+			const float track_x = center.x + CRAFTING_SCROLLBAR_X_OFFSET;
+			const float track_top = center.y - CRAFTING_SCROLLBAR_HEIGHT / 2.f;
+			const float track_bottom = center.y + CRAFTING_SCROLLBAR_HEIGHT / 2.f;
+			if (std::abs(click.x - track_x) <= CRAFTING_SCROLLBAR_WIDTH / 2.f &&
+				click.y >= track_top && click.y <= track_bottom)
+			{
+				const float thumb_height = CRAFTING_SCROLLBAR_HEIGHT * CRAFTING_VISIBLE_RECIPES / NUM_RECIPES;
+				const float thumb_travel = CRAFTING_SCROLLBAR_HEIGHT - thumb_height;
+				const int max_first_recipe = NUM_RECIPES - CRAFTING_VISIBLE_RECIPES;
+				const float scroll_progress = max_first_recipe > 0
+					? static_cast<float>(first_visible_recipe) / max_first_recipe
+					: 0.f;
+				const float thumb_center = track_top + thumb_height / 2.f + scroll_progress * thumb_travel;
+				if (std::abs(click.y - thumb_center) <= thumb_height / 2.f)
+				{
+					crafting_scrollbar_drag_offset = click.y - thumb_center;
+				}
+				else
+				{
+					const float min_thumb_center = track_top + thumb_height / 2.f;
+					const float target_center = glm::clamp(click.y, min_thumb_center, min_thumb_center + thumb_travel);
+					const float progress = (target_center - min_thumb_center) / thumb_travel;
+					first_visible_recipe = static_cast<int>(std::round(progress * max_first_recipe));
+					crafting_scrollbar_drag_offset = 0.f;
+					rebuild_crafting_menu();
+				}
+				crafting_scrollbar_dragging = true;
+				return;
+			}
+		}
+	}
+
 	/* UI */
 	// Menu Panel Click
 	if (renderer->menu_open){
@@ -2793,6 +2932,9 @@ void WorldSystem::open_crafting()
 	if (crafting_open)
 		return;
 	crafting_open = true;
+	first_visible_recipe = 0;
+	crafting_scrollbar_dragging = false;
+	renderer->crafting_hover_description = "Hover over a recipe for more information.";
 	rebuild_crafting_menu();
 }
 
@@ -2803,6 +2945,9 @@ void WorldSystem::rebuild_crafting_menu()
 		registry.remove_all_components_of(registry.craftingMenus.entities.back());
 
 	bool can_craft[NUM_RECIPES];
+	for (int i = 0; i < 4; ++i)
+		renderer->crafting_seed_counts[i] = ring.slots[i].count;
+	renderer->material_counts = material_counts;
 	for (int i = 0; i < NUM_RECIPES; i++)
 	{
 		can_craft[i] = true;
@@ -2819,7 +2964,7 @@ void WorldSystem::rebuild_crafting_menu()
 		}
 	}
 
-	createCraftingMenu(renderer, renderer->getCameraPosition(), can_craft);
+	createCraftingMenu(renderer, renderer->getCameraPosition(), can_craft, first_visible_recipe);
 }
 
 // Consume recipe ingredients and add the resulting potion to inventory.
@@ -2923,6 +3068,8 @@ void WorldSystem::close_crafting()
 	while (registry.craftingMenus.entities.size() > 0)
 		registry.remove_all_components_of(registry.craftingMenus.entities.back());
 	crafting_open = false;
+	first_visible_recipe = 0;
+	crafting_scrollbar_dragging = false;
 	printf("Crafting menu closed\n");
 }
 // finding the sector of the hotbar ring being used
