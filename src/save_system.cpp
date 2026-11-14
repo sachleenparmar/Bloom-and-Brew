@@ -877,6 +877,35 @@ namespace SaveSystem {
             }
         }
 
+        // Equipped torch
+        if (selected >= 0){
+            const InventorySlotSaveData& slot = data.inventory.slots[selected];
+
+            switch (slot.type)
+            {
+                case ItemType::TORCH_FIRE:
+                case ItemType::TORCH_ICE:
+                case ItemType::TORCH_WATER:
+                case ItemType::TORCH_LIGHTNING:
+                {
+                    if (slot.count <= 0){
+                        error = "Equipped torch must have a positive inventory count";
+                        return false;
+                    }
+
+                    if (data.held_object.kind != HeldObjectKind::None){
+                        error = "Cannot restore a torch and another held object together";
+                        return false;
+                    }
+
+                    break;
+                }
+
+                default:
+                    break;
+            }
+        }
+
         // Held Object Kind Check
         if (std::string(heldObjectKindName(data.held_object.kind)) == "UNKNOWN_HELD_OBJECT_KIND"){
             error = "Invalid held object kind";

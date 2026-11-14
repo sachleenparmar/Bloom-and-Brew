@@ -1426,6 +1426,24 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 		holdObject(restored_object.value());
 		update_Holding_Object_Position();
 	}
+
+	const int selected = data.inventory.selected_slot;
+
+    if (selected >= 0){
+        const InventorySlot& slot = ring.slots[selected];
+
+        if (is_torch_item(slot.type) && slot.count > 0 && !is_holding_object){
+            ring.held = selected;
+
+            const std::pair<Entity, Entity> torch = 
+				create_torch(renderer, registry.motions.get(player).position, get_torch_element(slot.type), true);
+
+            held_torch = torch.first;
+            held_torch_light = torch.second;
+
+            update_torches();
+        }
+    }
 }
 
 void WorldSystem::setup_tutorial_world()
@@ -3338,7 +3356,7 @@ GameSaveData WorldSystem::capture_game_state()
     data.player.facing = registry.players.get(player).facing;
 
 	// Inventory
-	data.inventory.selected_slot = NO_ITEM_EQUIPPED;
+	data.inventory.selected_slot = held_torch.has_value() ? ring.held : NO_ITEM_EQUIPPED;
 
     for (const InventorySlot& slot : ring.slots){
         data.inventory.slots.push_back(InventorySlotSaveData{slot.type, slot.count});
