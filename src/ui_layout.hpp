@@ -86,3 +86,14 @@ inline UIRect getTutorialSkipRect()
 {
     return {{window_width_px - 170.f, 96.f}, {150.f, 40.f}};
 }
+
+inline UIRect getTutorialGoalRect()
+{
+    return {{(window_width_px - 790.f) / 2.f, window_height_px - 104.f}, {790.f, 64.f}};
+}
+
+inline UIRect getTutorialTickRect()
+{
+    const UIRect goal = getTutorialGoalRect();
+    return {goal.position + vec2(goal.size.x - 47.f, 17.f), {30.f, 30.f}};
+}

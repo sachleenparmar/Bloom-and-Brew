@@ -87,7 +87,7 @@ void TutorialSystem::mark_done()
         return;
     } else {
         done[step_index] = true;
-        advance_timer_ms = 2000.f;
+        advance_timer_ms = ADVANCE_TIMER_MS;
     }
 }
 

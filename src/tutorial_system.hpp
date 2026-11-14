@@ -69,4 +69,6 @@ class TutorialSystem{
         bool active = false;
         int step_index = 0;
         TutorialPhase phase = TutorialPhase::INSTRUCTION;
+
+        float ADVANCE_TIMER_MS = 1300.f; // time it takes to advance to next step
 };

@@ -163,6 +163,8 @@ private:
 	Entity tutorial_next_btn;
 	Entity tutorial_back_btn;
 	Entity tutorial_skip_btn;
+	Entity tutorial_goal;
+	Entity tutorial_tick;
 	WorldMode world_mode = WorldMode::TUTORIAL;
 	vec2 tutorial_practice_start_position = {0.f, 0.f};
 	bool tutorial_rock_picked_up = false;
@@ -177,6 +179,7 @@ private:
 
 	void begin_tutorial_step();
 	void show_tutorial_ui();
+	void show_tutorial_tick();
 
 	void initialize_inventory();
 

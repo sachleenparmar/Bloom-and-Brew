@@ -825,6 +825,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 				break;
 		}
 	}
+	show_tutorial_tick();
 	if (tutorial.ready_to_advance(elapsed_ms_since_last_update))
 	{
 		complete_tutorial_step();
@@ -985,6 +986,8 @@ void WorldSystem::restart_game()
 		tutorial_next_btn = tuto_ui.next_btn;
 		tutorial_back_btn = tuto_ui.back_btn;
 		tutorial_skip_btn = tuto_ui.skip_btn;
+		tutorial_goal = tuto_ui.goal;
+		tutorial_tick = tuto_ui.tick;
 
 
 		tutorial.start();
@@ -1538,6 +1541,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				world_mode = WorldMode::GAME;
 				restart_game();
 			}
+			return;
+		}
+
+		if (registry.renderRequests.has(tutorial_goal) && getTutorialGoalRect().contains(mouse_pos)) {
 			return;
 		}
 
@@ -2723,6 +2730,8 @@ void WorldSystem::hide_tutorial_ui()
     registry.renderRequests.remove(tutorial_next_btn);
     registry.renderRequests.remove(tutorial_back_btn);
     registry.renderRequests.remove(tutorial_skip_btn);
+    registry.renderRequests.remove(tutorial_goal);
+    registry.renderRequests.remove(tutorial_tick);
 }
 
 void WorldSystem::show_tutorial_ui()
@@ -2755,6 +2764,29 @@ void WorldSystem::show_tutorial_ui()
         GEOMETRY_BUFFER_ID::SPRITE,
         RENDER_LAYER::TUTORIAL_BUTTON
     });
+
+    if (tutorial.current_step_index() != 5 && tutorial.current_step_index() != 11) {
+        registry.renderRequests.insert(tutorial_goal, {
+            tutorial.current_goal_texture(),
+            EFFECT_ASSET_ID::TEXTURED,
+            GEOMETRY_BUFFER_ID::SPRITE,
+            RENDER_LAYER::TUTORIAL_PANEL
+        });
+        show_tutorial_tick();
+    }
+}
+
+void WorldSystem::show_tutorial_tick()
+{
+    if (tutorial.is_active() && tutorial.is_done() && registry.renderRequests.has(tutorial_goal)
+        && !registry.renderRequests.has(tutorial_tick)) {
+        registry.renderRequests.insert(tutorial_tick, {
+            TEXTURE_ASSET_ID::TUTORIAL_GOAL_TICK,
+            EFFECT_ASSET_ID::TEXTURED,
+            GEOMETRY_BUFFER_ID::SPRITE,
+            RENDER_LAYER::TUTORIAL_BUTTON
+        });
+    }
 }
 
 void WorldSystem::begin_tutorial_step()

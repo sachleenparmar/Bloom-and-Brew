@@ -510,7 +510,16 @@ TutorialUI createTutorialUI(RenderSystem *renderer)
 	Entity skip_btn = createSprite(renderer, skip.position + skip.size / 2.f, skip.size,
 		TEXTURE_ASSET_ID::TUTORIAL_SKIP, RENDER_LAYER::TUTORIAL_BUTTON);
 
-	return {panel, next_btn, back_btn, skip_btn};
+	const UIRect goal_rect = getTutorialGoalRect();
+	Entity goal = createSprite(renderer, goal_rect.position + goal_rect.size / 2.f, goal_rect.size,
+		TEXTURE_ASSET_ID::TUTORIAL_GOAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL);
+
+	const UIRect tick_rect = getTutorialTickRect();
+	Entity tick = createSprite(renderer, tick_rect.position + tick_rect.size / 2.f, tick_rect.size,
+		TEXTURE_ASSET_ID::TUTORIAL_GOAL_TICK, RENDER_LAYER::TUTORIAL_BUTTON);
+	registry.renderRequests.remove(tick);
+
+	return {panel, next_btn, back_btn, skip_btn, goal, tick};
 }
 
 Entity createResultsMenu(vec2 center)

@@ -154,6 +154,8 @@ struct TutorialUI
 	Entity next_btn;
 	Entity back_btn;
 	Entity skip_btn;
+	Entity goal;
+	Entity tick;
 };
 
 TutorialUI createTutorialUI(RenderSystem *renderer);
