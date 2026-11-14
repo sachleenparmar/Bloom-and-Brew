@@ -1,6 +1,7 @@
 #include "save_system.hpp"
 #include <iostream>
 #include <fstream>
+#include <utility>
 
 namespace SaveSystem {
     const char* itemTypeName(ItemType type)
@@ -832,6 +833,105 @@ namespace SaveSystem {
         return true;
     }
 
+    bool readJsonBool(const nlohmann::json &value, bool &out, const char *field, std::string &error)
+    {
+        if (!value.is_boolean()){
+            error = std::string("Expected boolean: ") + field;
+            return false;
+        }
+
+        out = value.get<bool>();
+        return true;
+    }
+
+    bool readJsonTile(const nlohmann::json &value, glm::ivec2 &out, const char *field, std::string &error)
+    {
+        if (!value.is_object()){
+            error = std::string("Expected tile object: ") + field;
+            return false;
+        }
+
+        if (!value.contains("x") || !value.contains("y")){
+            error = std::string("Missing tile coordinates: ") + field;
+            return false;
+        }
+
+        glm::ivec2 tile{0, 0};
+        const std::string x_field = std::string(field) + ".x";
+        const std::string y_field = std::string(field) + ".y";
+
+        if (!readJsonInt(value.at("x"), tile.x, x_field.c_str(), error))
+            return false;
+
+        if (!readJsonInt(value.at("y"), tile.y, y_field.c_str(), error))
+            return false;
+
+        out = tile;
+        return true;
+    }
+
+    bool readJsonPath(const nlohmann::json &value, PathSaveData &out, const char *field, std::string &error)
+    {
+        if (!value.is_object()){
+            error = std::string("Expected path object: ") + field;
+            return false;
+        }
+
+        if (!value.contains("tiles") || !value.contains("index")){
+            error = std::string("Missing path fields: ") + field;
+            return false;
+        }
+
+        const auto& tiles = value.at("tiles");
+        if (!tiles.is_array()){
+            error = std::string("Expected array: ") + field + ".tiles";
+            return false;
+        }
+
+        PathSaveData path;
+        const std::string index_field = std::string(field) + ".index";
+
+        if (!readJsonInt(value.at("index"), path.index, index_field.c_str(), error)){
+            return false;
+        }
+
+        for (std::size_t i = 0; i < tiles.size(); ++i){
+            glm::ivec2 tile{0, 0};
+            const std::string tile_field = std::string(field) + ".tiles[" + std::to_string(i) + "]";
+
+            if (!readJsonTile(tiles.at(i), tile, tile_field.c_str(), error))
+                return false;
+
+            path.tiles.push_back(tile);
+        }
+
+        out = std::move(path);
+        return true;
+    }
+
+    bool readJsonFloatArray(const nlohmann::json &value, std::vector<float> &out, const char *field, std::string &error)
+    {
+        if (!value.is_array()){
+            error = std::string("Expected array: ") + field;
+            return false;
+        }
+
+        std::vector<float> values;
+
+        for (std::size_t i = 0; i < value.size(); ++i){
+            float number = 0.f;
+            const std::string item_field = std::string(field) + "[" + std::to_string(i) + "]";
+
+            if (!readJsonFloat(value.at(i), number, item_field.c_str(), error))
+                return false;
+
+            values.push_back(number);
+        }
+
+        out = std::move(values);
+        return true;
+    }
+
     bool loadGame(GameSaveData &out_data, const std::filesystem::path &path, std::string &error)
     {
         error.clear();
@@ -1097,6 +1197,187 @@ namespace SaveSystem {
             loaded.day_night.is_night = day_night.at("is_night").get<bool>();
 
             if (!readJsonFloat(day_night.at("timer_ms"), loaded.day_night.timer_ms, "day_night.timer_ms", error))
+                return false;
+
+            // AI Load
+            const auto& ai = root.at("ai");
+
+            if (!ai.is_object()){
+                error = "Expected object: ai";
+                return false;
+            }
+
+            if (!ai.at("plant_eaters").is_array()) {
+                error = "Expected array: ai.plant_eaters";
+                return false;
+            }
+
+            if (!ai.at("obstacle_creators").is_array()){
+                error = "Expected array: ai.obstacle_creators";
+                return false;
+            }
+
+            const EaterState eater_states[] = {
+                EaterState::SPAWNING,
+                EaterState::EVALUATING,
+                EaterState::MOVING,
+                EaterState::EATING,
+                EaterState::LEAVING,
+                EaterState::FLEEING,
+                EaterState::RETREATING
+            };
+
+            const auto& plant_eaters = ai.at("plant_eaters");
+
+            for (const auto& entry : plant_eaters){
+                if (!entry.is_object()){
+                    error = "Expected object: ai.plant_eaters entry";
+                    return false;
+                }
+
+                PlantEaterSaveData eater;
+
+                // Position
+                if (!readJsonPosition(entry.at("position"), eater.position, "ai.plant_eaters.position", error))
+                    return false;
+
+                // State
+                const auto& state_value = entry.at("state");
+                if (!state_value.is_string()){
+                    error = "Expected string: ai.plant_eaters.state";
+                    return false;
+                }
+
+                const std::string state_name = state_value.get<std::string>();
+                bool found_state = false;
+
+                for (EaterState state : eater_states){
+                    if (state_name == eaterStateName(state)){
+                        eater.state = state;
+                        found_state = true;
+                        break;
+                    }
+                }
+
+                if (!found_state){
+                    error = "Unknown eater state: " + state_name;
+                    return false;
+                }
+
+                if (!readJsonFloat(entry.at("timer_ms"), eater.timer_ms, "ai.plant_eaters.timer_ms", error))
+                    return false;
+
+                if (!readJsonBool(entry.at("spawn_offscreen"), eater.spawn_offscreen, "ai.plant_eaters.spawn_offscreen", error))
+                    return false;
+
+                if (!readJsonBool(entry.at("drains"), eater.drains, "ai.plant_eaters.drains", error))
+                    return false;
+
+                // Drives
+                if (!readJsonFloat(entry.at("hunger"), eater.hunger, "ai.plant_eaters.hunger", error))
+                    return false;
+
+                if (!readJsonFloat(entry.at("fear"), eater.fear, "ai.plant_eaters.fear", error))
+                    return false;
+
+                // Target
+                if (!readJsonInt(entry.at("target_flower_id"), eater.target_flower_id, "ai.plant_eaters.target_flower_id", error))
+                    return false;
+
+                if (!readJsonTile(entry.at("target_tile"), eater.target_tile, "ai.plant_eaters.target_tile", error))
+                    return false;
+
+                // Awareness
+                if (!readJsonPosition(
+                        entry.at("last_known_player_tile"), eater.last_known_player_tile,
+                        "ai.plant_eaters.last_known_player_tile", error
+                    ))
+                    return false;
+
+                if (!readJsonFloat(entry.at("confidence"), eater.confidence, "ai.plant_eaters.confidence", error))
+                    return false;
+
+                // Movement
+                if (!readJsonPath(entry.at("path"), eater.path, "ai.plant_eaters.path", error))
+                    return false;
+
+                // Pending interaction
+                if (!readJsonBool(entry.at("shooed"), eater.shooed, "ai.plant_eaters.shooed", error))
+                    return false;
+
+                loaded.ai.plant_eaters.push_back(std::move(eater));
+            }
+
+            const auto& obstacle_creators = ai.at("obstacle_creators");
+
+            const CreatorState creator_states[] = {
+                CreatorState::SPAWNING,
+                CreatorState::IDLE,
+                CreatorState::WANDERING,
+                CreatorState::DIGGING,
+                CreatorState::SLEEPING
+            };
+
+            for (const auto& entry : obstacle_creators){
+                if (!entry.is_object()){
+                    error = "Expected object: ai.obstacle_creators entry";
+                    return false;
+                }
+
+                ObstacleCreatorSaveData creator;
+
+                // Position
+                if (!readJsonPosition(entry.at("position"), creator.position, "ai.obstacle_creators.position", error))
+                    return false;
+
+                // State
+                const auto& state_value = entry.at("state");
+                if (!state_value.is_string()){
+                    error = "Expected string: ai.obstacle_creators.state";
+                    return false;
+                }
+
+                const std::string state_name = state_value.get<std::string>();
+                bool found_state = false;
+
+                for (CreatorState state : creator_states){
+                    if (state_name == creatorStateName(state)){
+                        creator.state = state;
+                        found_state = true;
+                        break;
+                    }
+                }
+
+                if (!found_state){
+                    error = "Unknown creator state: " + state_name;
+                    return false;
+                }
+
+                if (!readJsonFloat(entry.at("timer_ms"), creator.timer_ms, "ai.obstacle_creators.timer_ms", error))
+                    return false;
+
+                if (!readJsonBool(
+                        entry.at("spawn_offscreen"), creator.spawn_offscreen,
+                        "ai.obstacle_creators.spawn_offscreen", error
+                    ))
+                    return false;
+
+                // Movement
+                if (!readJsonPath( entry.at("path"), creator.path, "ai.obstacle_creators.path", error))
+                    return false;
+
+                // Pending interaction
+                if (!readJsonBool(entry.at("fed"), creator.fed, "ai.obstacle_creators.fed", error))
+                    return false;
+
+                loaded.ai.obstacle_creators.push_back(std::move(creator));
+            }
+
+            // Shared AI memory
+            if (!readJsonFloatArray(ai.at("type_preferences"), loaded.ai.type_preferences,"ai.type_preferences", error))
+                return false;
+
+            if (!readJsonFloatArray(ai.at("zone_shoo_memory"), loaded.ai.zone_shoo_memory, "ai.zone_shoo_memory", error))
                 return false;
 
             // Loaded data Validity Check
