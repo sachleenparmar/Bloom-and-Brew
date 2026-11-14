@@ -1187,6 +1187,24 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 			spawned_tiles.push_back({column, row});
 			placed++;
 		}
+
+		/* AI */
+		createPlantEater(renderer, {10.f, 10.f});
+		createPlantEater(renderer, {9.f, 10.f});
+		createPlantEater(renderer, {8.f, 10.f});
+		createPlantEater(renderer, {7.f, 10.f});
+		createPlantEater(renderer, {6.f, 10.f});
+		createPlantEater(renderer, {5.f, 10.f});
+		createPlantEater(renderer, {4.f, 10.f});
+		createObstacleCreator(renderer, {1000.f, 900.f});
+		createObstacleCreator(renderer, {100.f, 500.f});
+		createObstacleCreator(renderer, {400.f, 100.f});
+		createObstacleCreator(renderer, {2000.f, 100.f});
+		createObstacleCreator(renderer, {700.f, 2000.f});
+		createObstacleCreator(renderer, {800.f, 1500.f});
+		createObstacleCreator(renderer, {1500.f, 850.f});
+		createObstacleCreator(renderer, {1500.f, 1500.f});
+		createObstacleCreator(renderer, {2000.f, 1800.f});
 	} else {
 		/* Restore Saved Data */
 		// Rocks
@@ -1224,25 +1242,81 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 			Entity branch = createBranch(renderer, position);
 			registry.motions.get(branch).position = position;
 		}
-	}										
 
-    /* AI */
-    createPlantEater(renderer, {10.f, 10.f});
-	createPlantEater(renderer, {9.f, 10.f});
-	createPlantEater(renderer, {8.f, 10.f});
-	createPlantEater(renderer, {7.f, 10.f});
-	createPlantEater(renderer, {6.f, 10.f});
-	createPlantEater(renderer, {5.f, 10.f});
-	createPlantEater(renderer, {4.f, 10.f});
-    createObstacleCreator(renderer, {1000.f, 900.f});
-	createObstacleCreator(renderer, {100.f, 500.f});
-	createObstacleCreator(renderer, {400.f, 100.f});
-	createObstacleCreator(renderer, {2000.f, 100.f});
-	createObstacleCreator(renderer, {700.f, 2000.f});
-	createObstacleCreator(renderer, {800.f, 1500.f});
-	createObstacleCreator(renderer, {1500.f, 850.f});
-	createObstacleCreator(renderer, {1500.f, 1500.f});
-	createObstacleCreator(renderer, {2000.f, 1800.f});
+		// Plant eaters and drainers
+		for (const PlantEaterSaveData& saved : data.ai.plant_eaters)
+		{
+			const Entity entity = saved.drains
+				? createPlantDrainer(renderer, saved.position)
+				: createPlantEater(renderer, saved.position);
+
+			Motion& motion = registry.motions.get(entity);
+			motion.position = saved.position;
+			motion.velocity = {0.f, 0.f};
+
+			PlantEater& eater = registry.plantEaters.get(entity);
+
+			eater.state = saved.state;
+			eater.timer_ms = saved.timer_ms;
+			eater.spawn_offscreen = saved.spawn_offscreen;
+			eater.drains = saved.drains;
+
+			eater.hunger = saved.hunger;
+			eater.fear = saved.fear;
+
+			eater.target_tile = saved.target_tile;
+			eater.plant_id = 0;
+			// TODO: Resolve saved.target_flower_id after restoring flowers.
+			// Then recreate PlantClaim using the new AI Entity.
+
+			eater.last_known_player_tile = saved.last_known_player_tile;
+			eater.confidence = saved.confidence;
+
+			Path& path = registry.paths.get(entity);
+			path.tiles = saved.path.tiles;
+			path.index = static_cast<std::size_t>(saved.path.index);
+
+			registry.shooables.get(entity).shooed = saved.shooed;
+
+			// Show the appropriate animation even while paused.
+			Animation& animation = registry.animations.get(entity);
+			animation.current_segment = eater.state == EaterState::FLEEING ? 1 : 0;
+
+			animation.play =
+				eater.state == EaterState::MOVING ||
+				eater.state == EaterState::EATING ||
+				eater.state == EaterState::LEAVING ||
+				eater.state == EaterState::FLEEING;
+		}
+
+		// Obstacle creators
+		for (const ObstacleCreatorSaveData& saved : data.ai.obstacle_creators)
+		{
+			const Entity entity = createObstacleCreator(renderer, saved.position);
+
+			Motion& motion = registry.motions.get(entity);
+			motion.position = saved.position;
+			motion.velocity = {0.f, 0.f};
+
+			ObstacleCreator& creator = registry.obstacleCreators.get(entity);
+			creator.state = saved.state;
+			creator.timer_ms = saved.timer_ms;
+			creator.spawn_offscreen = saved.spawn_offscreen;
+
+			Path& path = registry.paths.get(entity);
+			path.tiles = saved.path.tiles;
+			path.index = static_cast<std::size_t>(saved.path.index);
+
+			registry.feedables.get(entity).fed = saved.fed;
+
+			Animation& animation = registry.animations.get(entity);
+			animation.current_segment = creator.state == CreatorState::SLEEPING ? 1 : 0;
+
+			animation.play =
+				creator.state == CreatorState::WANDERING ||
+				creator.state == CreatorState::SLEEPING;
+		}
+	}										
 
 	// Recreate the runtime potion entity
 	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
@@ -3405,8 +3479,8 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	// Construct the new world and apply saved data
 	setup_game_world(mode, data);
 
-	// Rebuild navigation on the next AI update
-	ai_system->mark_nav_dirty();
+	// Rebuild navigation now, then restore shared AI memory
+	ai_system->restore_memory(data.ai);
 	
     return true;
 }

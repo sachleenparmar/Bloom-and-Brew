@@ -181,6 +181,29 @@ void AISystem::capture_memory(AISaveData &out) const
     out.zone_shoo_memory = zone_shoo_;
 }
 
+void AISystem::restore_memory(const AISaveData &data)
+{
+	// Build navigation and initialize zone dimensions first
+    rebuild_nav();
+    nav_signature_ = compute_nav_signature();
+
+    // Restore learned flower preferences
+    if (data.type_preferences.empty()){
+        type_pref_.assign(texture_count, 0.f);
+    } else {
+        type_pref_ = data.type_preferences;
+    }
+
+    // Restore remembered shoo locations
+    if (data.zone_shoo_memory.empty()){
+        const std::size_t zone_count = static_cast<std::size_t>(zones_w_) * static_cast<std::size_t>(zones_h_);
+
+        zone_shoo_.assign(zone_count, 0.f);
+    } else {
+        zone_shoo_ = data.zone_shoo_memory;
+    }
+}
+
 // ===========================================================================
 // Navigation
 // ===========================================================================

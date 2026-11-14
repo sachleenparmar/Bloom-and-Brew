@@ -19,6 +19,7 @@ public:
 
 	// For save and load
 	void capture_memory(AISaveData& out) const;
+	void restore_memory(const AISaveData& data);
 
 private:
 	RenderSystem *renderer = nullptr;
