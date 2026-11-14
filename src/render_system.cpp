@@ -34,16 +34,12 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	// thus ORDER IS IMPORTANT
 	Transform transform;
 
-	/* Offset the potion sprite upward by its height without changing its ground position */
-	if (registry.potions.has(entity))
+	/* Offset the held item sprite upward by its height without changing its ground position */
+	if (registry.heights.has(entity))
 	{
-		Potion &potion = registry.potions.get(entity);
-
-		if (render_request.used_effect == EFFECT_ASSET_ID::SHADOW) {
-			transform.translate(motion.position);
-		} else {
-			transform.translate(motion.position - glm::vec2(0, potion.height));
-		}
+		float h = (render_request.used_effect == EFFECT_ASSET_ID::SHADOW) ? 0.f
+				: registry.heights.get(entity).h;
+		transform.translate(motion.position - glm::vec2(0, h));
 	}
 	else if (registry.flowers.has(entity))
 	{
@@ -421,7 +417,11 @@ void RenderSystem::drawShadow(const mat3& projection)
 	glUniform2f(bounds_min_loc, world_bounds.min.x, world_bounds.min.y);
 	glUniform2f(bounds_max_loc, world_bounds.max.x, world_bounds.max.y);
 
+	GLint lift_loc = glGetUniformLocation(shadow_program, "shadow_lift");
 
+	glEnable(GL_DEPTH_TEST);//so shadows dont overlap
+	glDepthFunc(GL_LESS);
+	glDepthMask(GL_TRUE);
 	for (Entity entity: registry.renderRequests.entities)
 	{
 		const RenderRequest &request = registry.renderRequests.get(entity);
@@ -437,8 +437,8 @@ void RenderSystem::drawShadow(const mat3& projection)
 
 		if (registry.potions.has(entity)) {
 			const Potion& potion = registry.potions.get(entity);
-			if (!potion.is_flying || !potion.is_visible) {
-				continue;   // hidden potion only; held and flying both get a shadow
+			if (!potion.is_visible) {
+				continue;
 			}
 		}
 
@@ -455,10 +455,14 @@ void RenderSystem::drawShadow(const mat3& projection)
 			continue;
 		}
 
+		float lift = registry.heights.has(entity)? registry.heights.get(entity).h : 0.f;
+		glUniform1f(lift_loc, lift);
+
 		RenderRequest shadow = request;
 		shadow.used_effect = EFFECT_ASSET_ID::SHADOW;
 		drawTexturedMesh(entity, shadow, motion, projection);
 	}
+	glDisable(GL_DEPTH_TEST);//stops everything from breaking (looked so crazy)
 }
 
 void RenderSystem::draw()

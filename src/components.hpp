@@ -505,7 +505,6 @@ struct Potion
 	// Properties for trajectory calculation
 	vec2 start_pos = {0, 0};	 // Where the potion start its launching
 	float elapsed_seconds = 0.f; // Flight elapsed time in seconds
-	float height = 0.f;			 // Height of potion while flying
 
 	Entity target_soil;
 	Element target_element;
@@ -581,4 +580,8 @@ struct SortFollow// helps to sort rendering right in front of specific entity
 {
 	Entity target;
 	float bias = 0.1f; 
+};
+
+struct Height { 
+	float h = 0.f; //height from grount, motion.position is ground point (basically z value)
 };

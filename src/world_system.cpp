@@ -618,9 +618,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		else
 			registry.colors.insert(throwing_potion, def.tint);
 
-		registry.motions.get(throwing_potion).position =
-			registry.motions.get(player).position + vec2(0,-45);//redundant 
-
 		registry.potions.get(throwing_potion).target_element = get_potion_element(slot.type);
 		registry.potions.get(throwing_potion).destroys_obstacles = slot.type == ItemType::POTION_6;
 	}
@@ -2048,6 +2045,7 @@ void WorldSystem::holdObject(Entity object)
 	held_object = object;
 	is_holding_object = true;
 	registry.solids.remove(object);
+	registry.heights.get(held_object).h = HELD_ITEM_HEIGHT;
 	registry.sortFollows.remove(object);
 	registry.sortFollows.emplace(object, SortFollow{player, 0.1f});
 
@@ -2098,6 +2096,7 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	}
 
 	registry.motions.get(held_object).position = position;
+	registry.heights.get(held_object).h = 0;
 	registry.sortFollows.remove(held_object);
 	registry.renderRequests.get(held_object).layer = RENDER_LAYER::WORLD;
 
@@ -2369,11 +2368,12 @@ void WorldSystem::consumeHeldSeed(vec2 position)
 
 /* Held object will follow players position */
 void WorldSystem::update_Holding_Object_Position()
-{
+{	
 	if (is_holding_object)
 	{
-		registry.motions.get(held_object).position = registry.motions.get(player).position + vec2(0,-35);
+		registry.motions.get(held_object).position = registry.motions.get(player).position;
 	}
+	
 }
 
 /* Debug: Check flowers numbers match with expected. */
