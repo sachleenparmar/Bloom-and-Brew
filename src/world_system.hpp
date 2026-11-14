@@ -222,6 +222,7 @@ private:
 	bool session_over = false;
 	
 	void open_results();
+	void update_timer_text();
 
 	void open_crafting();
 	void close_crafting();

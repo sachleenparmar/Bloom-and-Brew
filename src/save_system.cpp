@@ -3,6 +3,8 @@
 #include <fstream>
 #include <utility>
 #include <unordered_set>
+#include <cmath>
+#include <limits>
 
 namespace SaveSystem {
     const char* itemTypeName(ItemType type)
@@ -352,6 +354,15 @@ namespace SaveSystem {
                 << ", collecting=" << material.collecting
                 << '\n';
         }
+
+        const int seconds = static_cast<int>(std::ceil(static_cast<double>(data.time_left_ms) / 1000.0));
+
+        const std::string timer_text =
+            std::to_string(seconds / 60) + ":" +
+            (seconds % 60 < 10 ? "0" : "") +
+            std::to_string(seconds % 60);
+
+        std::cout << "Remaining session time: " << timer_text << '\n';
     }
 
     nlohmann::json makePathJson(const PathSaveData& path)
@@ -374,6 +385,9 @@ namespace SaveSystem {
 
         // Version Save
         result["version"] = data.version;
+
+        // Game Timer Save
+        result["time_left_ms"] = data.time_left_ms;
 
         // Player Save
         result["player"] = {
@@ -928,6 +942,20 @@ namespace SaveSystem {
             return false;
         }
 
+        // Remaining session time
+        if (!std::isfinite(data.time_left_ms) || data.time_left_ms < 0.f){
+            error = "Invalid remaining session time";
+            return false;
+        }
+
+        // Ensure the displayed seconds fit in an int
+        const double remaining_seconds = std::ceil(static_cast<double>(data.time_left_ms) / 1000.0);
+
+        if (remaining_seconds > std::numeric_limits<int>::max()){
+            error = "Remaining session time is too large";
+            return false;
+        }
+
         // Player Position Check
         if (!validatePosition(data.player.position, "player", error)) return false;
 
@@ -1319,6 +1347,11 @@ namespace SaveSystem {
                 error = "Unsupported save version";
                 return false;
             }
+
+            // Remaining session time
+            if (!readJsonFloat(root.at("time_left_ms"), loaded.time_left_ms, "time_left_ms", error))
+                return false;
+            
 
             // Player Load
             const auto& player = root.at("player");

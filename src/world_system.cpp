@@ -305,8 +305,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	}
 	if (world_mode == WorldMode::GAME)
 	{
-		int secs = (int)((time_left_ms + 999.f) / 1000.f); 
-		renderer->timer_text = std::to_string(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + std::to_string(secs % 60);
+		update_timer_text();
 	}
 	else
 		renderer->timer_text = "";
@@ -1059,6 +1058,10 @@ void WorldSystem::restart_game()
 
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data)
 {
+	// Remaining session time
+    time_left_ms = data.time_left_ms;
+    update_timer_text();
+
 	// Day and Night
 	days_passed = data.day_night.days_passed;
 	day_night_system->is_night = data.day_night.is_night;
@@ -2898,6 +2901,21 @@ void WorldSystem::open_results()
 		"Debris: " + std::to_string(debris)};
 }
 
+void WorldSystem::update_timer_text()
+{
+	if (world_mode != WorldMode::GAME){
+        renderer->timer_text.clear();
+        return;
+    }
+
+    const int seconds = static_cast<int>(std::ceil(static_cast<double>(time_left_ms) / 1000.0));
+
+    renderer->timer_text =
+        std::to_string(seconds / 60) + ":" +
+        (seconds % 60 < 10 ? "0" : "") +
+        std::to_string(seconds % 60);
+}
+
 void WorldSystem::close_crafting()
 {
 	if (!crafting_open)
@@ -3367,6 +3385,8 @@ GameSaveData WorldSystem::capture_game_state()
 {
 	GameSaveData data;
 
+	data.time_left_ms = time_left_ms;
+
 	// Player
 	data.player.position = registry.motions.get(player).position;
     data.player.facing = registry.players.get(player).facing;
@@ -3694,8 +3714,6 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	placement_preview.reset();
 	tutorial_planted_seed = Entity{0};
 
-	// Temporary defaults until time/material saving is implemented
-	time_left_ms = SESSION_LENGTH_MS;
 	initialize_inventory();
 
 	// Construct the new world and apply saved data
@@ -3712,6 +3730,7 @@ GameSaveData WorldSystem::make_initial_game_state()
 	GameSaveData data;
 
     data.version = SaveSystem::CURRENT_SAVE_VERSION;
+	data.time_left_ms = SESSION_LENGTH_MS;
 
 	// Player 
 	data.player.position = {world_bounds.max.x / 2, world_bounds.max.y / 2};

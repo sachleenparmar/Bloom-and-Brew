@@ -188,7 +188,7 @@ struct MaterialSaveData
     glm::vec2 position = {0.f, 0.f};
     MaterialType type = MaterialType::STONE;
     int amount = 1;
-    
+
     float pickup_delay_ms = 0.f;
     bool collecting = false;
 };
@@ -197,6 +197,9 @@ struct MaterialSaveData
 struct GameSaveData
 {
     int version = 1;
+
+    // Game Timer
+    float time_left_ms = 0.f;
 
     PlayerSaveData player;
     InventorySaveData inventory;

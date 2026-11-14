@@ -33,7 +33,7 @@ const float PLANT_EATER_BB_WIDTH = 1.2f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_WIDTH = 1.5f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 const int NUM_RECIPES = 10;
-const float SESSION_LENGTH_MS = 2.f * 60.f * 1000.f; // two minutes
+const float SESSION_LENGTH_MS = 5.f * 60.f * 1000.f; // two minutes
 const int MAX_UNCOLLECTED_SEEDS = 3;
 
 inline vec2 rockSize(bool small)
