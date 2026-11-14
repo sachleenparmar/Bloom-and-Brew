@@ -1243,10 +1243,53 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 			registry.motions.get(branch).position = position;
 		}
 
+		// Save-file flower ID -> newly created flower Entity
+		std::unordered_map<int, Entity> restored_flowers;
+
+		// Flowers
+		for (const FlowerSaveData& saved : data.flowers){
+			Entity entity = createFlower(renderer, saved.position, saved.mature_texture, saved.stage);
+
+			registry.motions.get(entity).position = saved.position;
+
+			Flower& flower = registry.flowers.get(entity);
+
+			flower.growth_timer_ms = saved.growth_timer_ms;
+			flower.seed_spawn_timer_ms = saved.seed_spawn_timer_ms;
+			flower.growth_paused = saved.growth_paused;
+
+			restored_flowers.emplace(saved.id, entity);
+		}
+
+		// Harvested seeds
+		for (const HarvestedSeedSaveData& saved : data.harvested_seeds){
+			Entity entity = createSeed(renderer, saved.position);
+
+			registry.motions.get(entity).position = saved.position;
+
+			Seed& seed = registry.seeds.get(entity);
+			seed.is_harvested = true;
+			seed.amount = saved.amount;
+			seed.pickup_delay_ms = saved.pickup_delay_ms;
+			seed.collecting = saved.collecting;
+
+			seed.source_flower = Entity{0};
+
+			if (saved.source_flower_id != 0){
+				seed.source_flower = restored_flowers.at(saved.source_flower_id);
+			}
+
+			const ItemDef def = get_item_def(saved.seed_type);
+
+			RenderRequest& request = registry.renderRequests.get(entity);
+			request.used_texture = def.texture;
+			request.layer = saved.collecting ? RENDER_LAYER::OVERLAY : RENDER_LAYER::WORLD;
+		}
+
 		// Plant eaters and drainers
 		for (const PlantEaterSaveData& saved : data.ai.plant_eaters)
 		{
-			const Entity entity = saved.drains
+			Entity entity = saved.drains
 				? createPlantDrainer(renderer, saved.position)
 				: createPlantEater(renderer, saved.position);
 
@@ -1266,8 +1309,14 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 
 			eater.target_tile = saved.target_tile;
 			eater.plant_id = 0;
-			// TODO: Resolve saved.target_flower_id after restoring flowers.
-			// Then recreate PlantClaim using the new AI Entity.
+			if (saved.target_flower_id != 0){
+				Entity target = restored_flowers.at(saved.target_flower_id);
+
+				eater.plant_id = static_cast<unsigned int>(target);
+
+				PlantClaim& claim = registry.plantClaims.emplace(target);
+				claim.claimed_by = static_cast<unsigned int>(entity);
+			}
 
 			eater.last_known_player_tile = saved.last_known_player_tile;
 			eater.confidence = saved.confidence;
@@ -2139,7 +2188,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 		}
 
 		Seed& cur_seed = registry.seeds.get(seed);
-		if (cur_seed.source_flower == Entity{0}) {
+		if (!cur_seed.is_harvested) {
 			continue;
 		}
 		
@@ -2269,7 +2318,7 @@ bool WorldSystem::pickUpObject()
 
 	for (Entity seed : registry.seeds.entities)
 	{
-		if (registry.seeds.get(seed).source_flower != Entity{0}) {
+		if (registry.seeds.get(seed).is_harvested) {
 			continue;
 		}
 
@@ -3311,7 +3360,7 @@ GameSaveData WorldSystem::capture_game_state()
 				continue;
 		}
 
-		if (seed.source_flower != Entity{0}) {
+		if (seed.is_harvested) {
 			HarvestedSeedSaveData saved;
 			saved.position = position;
 			saved.seed_type = seed_type;
