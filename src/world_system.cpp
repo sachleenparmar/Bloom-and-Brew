@@ -14,6 +14,8 @@
 #include <iostream>
 
 #include "ui_layout.hpp"
+#include <filesystem>
+#include <system_error>
 
 #include "ai_system.hpp"
 
@@ -1628,7 +1630,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 {	
 	// ESC key to pause the game
 	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
-		if (renderer->menu_open) setMenuOpen(false);
+		if (renderer->save_dialog != SaveDialogState::None) close_save_dialog();
+		else if (renderer->menu_open) setMenuOpen(false);
 		else if (crafting_open) close_crafting();
 		else if (!results_open) setMenuOpen(true);
 
@@ -1795,6 +1798,28 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 	// vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
 	/* UI */
+	// Save dialog hover check
+	if (renderer->save_dialog != SaveDialogState::None) {
+		renderer->menu_button_hovered = false;
+		renderer->menu_item_hovered = -1;
+		renderer->save_dialog_hovered = -1;
+
+		const bool confirmation =
+			renderer->save_dialog == SaveDialogState::ConfirmLoad ||
+			renderer->save_dialog == SaveDialogState::ConfirmOverwrite;
+
+		const int button_count = confirmation ? 2 : 1;
+
+		for (int index = 0; index < button_count; ++index) {
+			if (getSaveDialogButtonRect(index, confirmation).contains(mouse_pos)) {
+				renderer->save_dialog_hovered = index;
+				break;
+			}
+		}
+
+		return;
+	}
+
 	// Menu button hover check
 	renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_position);
 
@@ -1986,6 +2011,39 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	/* UI */
+	// Handle the dialog before the menu underneath.
+	if (renderer->save_dialog != SaveDialogState::None) {
+		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+			const bool confirmation =
+				renderer->save_dialog == SaveDialogState::ConfirmLoad ||
+				renderer->save_dialog == SaveDialogState::ConfirmOverwrite;
+
+			const int button_count = confirmation ? 2 : 1;
+			int hit_button = -1;
+
+			for (int index = 0; index < button_count; ++index) {
+				if (getSaveDialogButtonRect(index, confirmation).contains(mouse_pos)) {
+					hit_button = index;
+					break;
+				}
+			}
+
+			if (action == GLFW_PRESS) {
+				save_dialog_pressed = hit_button;
+			} else if (action == GLFW_RELEASE) {
+				const int pressed_button = save_dialog_pressed;
+				save_dialog_pressed = -1;
+
+				// Only activate when pressed and released on the same button
+				if (pressed_button >= 0 && pressed_button == hit_button) {
+					handle_save_dialog_button(pressed_button);
+				}
+			}
+		}
+
+		// Block every mouse button from reaching the menu or game
+		return;
+	}
 	// Menu Panel Click
 	if (renderer->menu_open){
 		if (button == GLFW_MOUSE_BUTTON_LEFT){
@@ -2013,30 +2071,22 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						setMenuOpen(false);
 					}
 
-					if (hit_item == 2){
-						// Load
-						std::string error;
-
-						bool load_success = WorldSystem::load_game(SAVE_PATH, error);
-						if(load_success){
-							std::cout << "[INFO] Data load successful" << error << std::endl;
-						} else {
-							std::cout << "[ERROR] Data load error : " << error << std::endl;
-						}
-						
+					if (hit_item == 2) {
+						// Ask before replacing the current game
+						open_save_dialog(SaveDialogState::ConfirmLoad);
 					}
 
-					if (hit_item == 3){
-						// Save
-						const GameSaveData data = capture_game_state();
-						std::string error;
+					if (hit_item == 3) {
+						std::error_code error;
+						const bool save_exists = std::filesystem::exists(SAVE_PATH, error);
 
-						bool save_success = SaveSystem::saveGame(data, SAVE_PATH, error);
-						if(save_success){
-							SaveSystem::printSaveData(data);
-							std::cout << "[INFO] Data save successful"<< std::endl;
+						if (error) {
+							std::cerr << "[ERROR] Could not check save file: " << error.message() << '\n';
+							open_save_dialog(SaveDialogState::SaveFailed);
+						} else if (save_exists) {
+							open_save_dialog(SaveDialogState::ConfirmOverwrite);
 						} else {
-							std::cout << "[ERROR] Data save error : " << error << std::endl;
+							save_game_from_menu();
 						}
 					}
 
@@ -3898,6 +3948,86 @@ GameSaveData WorldSystem::make_initial_game_state()
 	data.day_night.timer_ms = DAY_START_TIME * DAY_NIGHT_SWITCH_MS;
 
     return data;
+}
+
+void WorldSystem::open_save_dialog(SaveDialogState state)
+{
+    // Keep the game paused behind the dialog
+    setMenuOpen(true);
+
+    renderer->save_dialog = state;
+    renderer->save_dialog_hovered = -1;
+    save_dialog_pressed = -1;
+}
+
+void WorldSystem::close_save_dialog()
+{
+    renderer->save_dialog = SaveDialogState::None;
+    renderer->save_dialog_hovered = -1;
+    save_dialog_pressed = -1;
+
+    // Return to the pause menu.
+    setMenuOpen(true);
+}
+
+void WorldSystem::save_game_from_menu()
+{
+    const GameSaveData data = capture_game_state();
+    std::string error;
+
+    if (SaveSystem::saveGame(data, SAVE_PATH, error)) {
+        SaveSystem::printSaveData(data);
+        std::cout << "[INFO] Data save successful\n";
+
+        open_save_dialog(SaveDialogState::SaveSucceeded);
+    } else {
+        std::cerr << "[ERROR] Data save error: "
+                  << error << '\n';
+
+        open_save_dialog(SaveDialogState::SaveFailed);
+    }
+}
+
+void WorldSystem::handle_save_dialog_button(int index)
+{
+    const SaveDialogState state = renderer->save_dialog;
+
+    if (state == SaveDialogState::None) return;
+
+    // Cancel or OK
+    if (index == 0) {
+        close_save_dialog();
+        return;
+    }
+
+    if (index != 1)
+        return;
+
+    switch (state) {
+        case SaveDialogState::ConfirmOverwrite:
+            save_game_from_menu();
+            break;
+
+        case SaveDialogState::ConfirmLoad: {
+            std::string error;
+
+            if (load_game(SAVE_PATH, error)) {
+                std::cout << "[INFO] Data load successful\n";
+                close_save_dialog();
+            } else {
+                std::cerr << "[ERROR] Data load error: "
+                          << error << '\n';
+
+                open_save_dialog(SaveDialogState::LoadFailed);
+            }
+
+            break;
+        }
+
+        default:
+            // One-button dialogs only accept index 0
+            break;
+    }
 }
 
 void WorldSystem::update_occlusion_fade(float elapsed_ms)

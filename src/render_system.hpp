@@ -41,6 +41,16 @@ struct FontData
     std::map<char, Character> characters;
 };
 
+enum class SaveDialogState
+{
+    None,
+    ConfirmLoad,
+    ConfirmOverwrite,
+    SaveSucceeded,
+    SaveFailed,
+    LoadFailed
+};
+
 struct GrassInstance
 {
 	vec2 position; 
@@ -245,6 +255,9 @@ public:
         4 → Save & Return to Home    */
 	int menu_item_hovered = -1;
 
+	SaveDialogState save_dialog = SaveDialogState::None;
+	int save_dialog_hovered = -1;
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
@@ -315,6 +328,7 @@ private:
 		TEXTURE_ASSET_ID texture,
 		NineSliceBorder source_border, NineSliceBorder display_border);
 	void drawMenuPanel();
+	void drawSaveDialog();
 };
 
 bool loadEffectFromFile(
