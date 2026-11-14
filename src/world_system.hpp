@@ -167,7 +167,7 @@ private:
 	Entity tutorial_tick;
 	WorldMode world_mode = WorldMode::TUTORIAL;
 	vec2 tutorial_practice_start_position = {0.f, 0.f};
-	bool tutorial_rock_picked_up = false;
+	bool tutorial_rock_placed = false;
 	bool tutorial_hidden_seed_collected = false;
 	bool tutorial_open_inventory = false;
 	bool tutorial_seed_plant = false;

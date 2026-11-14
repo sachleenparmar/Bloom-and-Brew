@@ -709,14 +709,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 			}
 				
 			case 1 : {
-				// Check player pick up the rock
-				if (!tutorial_rock_picked_up && is_holding_object &&
-					registry.rocks.has(held_object)) {
-					std::cout << "[Tutorial] Rock picked up" << std::endl;
-					tutorial_rock_picked_up = true;
-				}
-				else if (tutorial_rock_picked_up && !is_holding_object) {
-					tutorial_rock_picked_up = false;
+				if (tutorial_rock_placed) {
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 <<
 						" Rock pick up and put down complete" << std::endl;
 					tutorial.mark_done();
@@ -842,7 +835,7 @@ void WorldSystem::complete_tutorial_step()
 
 		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" <<  std::endl;
 
-		if (tutorial.current_step_index() == 9) {
+		if (tutorial.current_step_index() == 9 && registry.craftingTables.entities.empty()) {
 			spawn_tutorial_crafting_table();
 		}
 
@@ -963,6 +956,7 @@ void WorldSystem::restart_game()
 	tutorial_hidden_seed_collected = false;
 	tutorial_seed_plant = false;
 	tutorial_harvested = false;
+	tutorial_rock_placed = false;
 	tutorial_planted_seed = Entity{0};
 
 	createGarden();
@@ -2056,6 +2050,10 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	// {
 	// 	registry.flowers.get(held_object).growth_paused = false;
 	// }
+	if (tutorial.is_active() && registry.rocks.has(held_object)) {
+		tutorial_rock_placed = true;
+	}
+
 	is_holding_object = false;
 }
 
@@ -2795,9 +2793,6 @@ void WorldSystem::begin_tutorial_step()
 
 	tutorial_practice_start_position = registry.motions.get(player).position;
 	switch(tutorial.current_step_index()){
-		case 1 :
-			tutorial_rock_picked_up = false;
-			break;
 		case 3 :
 			tutorial_open_inventory = false;
 			break;
