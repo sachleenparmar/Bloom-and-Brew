@@ -751,11 +751,6 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 				break;
 			}
 
-			case 5 : {
-				tutorial.mark_done();
-				break;
-			}
-
 			case 6 : {
 				if (registry.flowers.has(tutorial_planted_seed)){
 					Flower& flower = registry.flowers.get(tutorial_planted_seed);
@@ -806,11 +801,6 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 						" Enemy interaction complete " << std::endl;
 					tutorial.mark_done();
 				}
-				break;
-			}
-
-			case 11: {
-				tutorial.mark_done();
 				break;
 			}
 
@@ -1553,12 +1543,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				begin_tutorial_step();
 			} else {
 				if (getTutorialNextRect().contains(mouse_pos)) {
-					if (tutorial.is_showing_instruction() && !tutorial.is_done()) {
-						tutorial.begin_practice();
-					}
-					else {
-						complete_tutorial_step();
-					}
+					complete_tutorial_step();
 				}
 			}
 			return;
@@ -2742,15 +2727,19 @@ void WorldSystem::show_tutorial_ui()
         RENDER_LAYER::TUTORIAL_PANEL
     });
 
-    registry.renderRequests.insert(tutorial_back_btn, {
-        TEXTURE_ASSET_ID::TUTORIAL_BACK,
-        EFFECT_ASSET_ID::TEXTURED,
-        GEOMETRY_BUFFER_ID::SPRITE,
-        RENDER_LAYER::TUTORIAL_BUTTON
-    });
+    // no Back btn on the first step
+    if (tutorial.current_step_index() != 0) {
+        registry.renderRequests.insert(tutorial_back_btn, {
+            TEXTURE_ASSET_ID::TUTORIAL_BACK,
+            EFFECT_ASSET_ID::TEXTURED,
+            GEOMETRY_BUFFER_ID::SPRITE,
+            RENDER_LAYER::TUTORIAL_BUTTON
+        });
+    }
 
+    // the last step shows Final btn instead of Next
     registry.renderRequests.insert(tutorial_next_btn, {
-        TEXTURE_ASSET_ID::TUTORIAL_NEXT,
+        tutorial.current_step_index() == 11 ? TEXTURE_ASSET_ID::TUTORIAL_END_BTN : TEXTURE_ASSET_ID::TUTORIAL_NEXT,
         EFFECT_ASSET_ID::TEXTURED,
         GEOMETRY_BUFFER_ID::SPRITE,
         RENDER_LAYER::TUTORIAL_BUTTON
