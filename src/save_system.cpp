@@ -30,15 +30,30 @@ namespace SaveSystem {
     const char* heldObjectKindName(HeldObjectKind kind)
     {
         switch (kind){
-            case HeldObjectKind::None:   return "None";
-            case HeldObjectKind::Rock:   return "Rock";
-            case HeldObjectKind::Seed:   return "Seed";
-            case HeldObjectKind::Potion: return "Potion";
-            case HeldObjectKind::Mushroom: return "Mushroom";
-            case HeldObjectKind::Branch:   return "Branch";
+            case HeldObjectKind::None:      return "None";
+            case HeldObjectKind::Rock:      return "Rock";
+            case HeldObjectKind::Seed:      return "Seed";
+            case HeldObjectKind::Potion:    return "Potion";
+            case HeldObjectKind::Mushroom:  return "Mushroom";
+            case HeldObjectKind::Branch:    return "Branch";
         }
 
         return "UNKNOWN_HELD_OBJECT_KIND";
+    }
+
+    const char* elementName(Element element)
+    {
+        switch (element)
+        {
+            case Element::NEUTRAL:   return "NEUTRAL";
+            case Element::FIRE:      return "FIRE";
+            case Element::ICE:       return "ICE";
+            case Element::WATER:     return "WATER";
+            case Element::LIGHTNING: return "LIGHTNING";
+            case Element::REPELLANT: return "REPELLANT";
+        }
+
+        return "UNKNOWN_ELEMENT";
     }
 
     void printSaveData(const GameSaveData &data)
@@ -66,27 +81,43 @@ namespace SaveSystem {
 
         std::cout << "======== World Objects ========\n";
 
+        // Rock
         for (const auto& rock : data.world_objects.rocks){
             std::cout << "Rock: (" << rock.position.x << ", " << rock.position.y
                     << "), small=" << rock.small << '\n';
         }
 
+        // Seed Bags
         for (const auto& bag : data.world_objects.seed_bags){
             std::cout << "Seed bag: " << itemTypeName(bag.seed_type)
                     << " x" << bag.amount
                     << " at (" << bag.position.x << ", " << bag.position.y << ")\n";
         }
 
+        // Mushrooms
         for (const auto& position : data.world_objects.mushrooms){
             std::cout << "Mushroom: (" << position.x << ", " << position.y << ")\n";
         }
 
+        // Trees
         for (const auto& position : data.world_objects.trees){
             std::cout << "Tree: (" << position.x << ", " << position.y << ")\n";
         }
 
+        // Branches
         for (const auto& position : data.world_objects.branches){
             std::cout << "Branch: (" << position.x << ", " << position.y << ")\n";
+        }
+
+        // Garden tile elements
+        std::cout << "======== Grass Tiles ========\n";
+        std::cout << "Saved tiles: " << data.grass_tiles.size() << '\n';
+
+        for (const GrassTileSaveData& tile : data.grass_tiles)
+        {
+            std::cout << "Tile: (row=" << tile.row << ", col=" << tile.col
+                    << "), element=" << elementName(tile.element)
+                    << '\n';
         }
     }
 
@@ -169,6 +200,18 @@ namespace SaveSystem {
         for (const auto& position : data.world_objects.branches){
             world["branches"].push_back({
                 {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // Garden tile elements
+        result["grass_tiles"] = nlohmann::json::array();
+
+        for (const GrassTileSaveData& tile : data.grass_tiles)
+        {
+            result["grass_tiles"].push_back({
+                {"row", tile.row},
+                {"col", tile.col},
+                {"element", elementName(tile.element)}
             });
         }
         
@@ -276,6 +319,29 @@ namespace SaveSystem {
         if (!validatePositions(data.world_objects.mushrooms, "mushrooms", error)) return false;
         if (!validatePositions(data.world_objects.trees, "trees", error)) return false;
         if (!validatePositions(data.world_objects.branches, "branches", error)) return false;
+
+        // Garden tiles
+        if (!validateGrassTiles(data.grass_tiles, error)) return false;
+
+        return true;
+    }
+
+    bool validateGrassTiles(const std::vector<GrassTileSaveData> &tiles, std::string &error)
+    {
+        for (const GrassTileSaveData& tile : tiles){
+            // Row & column Range Check
+            if (tile.row < 0 || tile.row >= garden_rows ||
+                tile.col < 0 || tile.col >= garden_columns){
+                error = "Grass tile position out of range";
+                return false;
+            }
+
+            // Element Validity Check
+            if (std::string(elementName(tile.element)) == "UNKNOWN_ELEMENT"){
+                error = "Invalid grass tile element";
+                return false;
+            }
+        }
 
         return true;
     }
@@ -616,6 +682,51 @@ namespace SaveSystem {
 
             if (!readJsonPositions(world.at("branches"), loaded.world_objects.branches, "world_objects.branches", error))
                 return false;
+
+            // Grass Tiles Load
+            const auto& grass_tiles = root.at("grass_tiles");
+
+            if (!grass_tiles.is_array()){
+                error = "Expected array: grass_tiles";
+                return false;
+            }
+
+            constexpr std::array<Element, 6> elements = {
+                Element::NEUTRAL,
+                Element::FIRE,
+                Element::ICE,
+                Element::WATER,
+                Element::LIGHTNING,
+                Element::REPELLANT
+            };
+
+            for (const auto& entry : grass_tiles){
+                GrassTileSaveData tile;
+
+                // Row & Column Int Check
+                if (!readJsonInt(entry.at("row"), tile.row, "grass_tiles.row", error)) return false;
+                if (!readJsonInt(entry.at("col"), tile.col, "grass_tiles.col", error)) return false;
+
+                // Element Check
+                const std::string element_name = entry.at("element").get<std::string>();
+
+                bool found_element = false;
+
+                for (Element element : elements){
+                    if (element_name == elementName(element)) {
+                        tile.element = element;
+                        found_element = true;
+                        break;
+                    }
+                }
+
+                if (!found_element){
+                    error = "Unknown grass tile element: " + element_name;
+                    return false;
+                }
+
+                loaded.grass_tiles.push_back(tile);
+            }
 
             // Loaded data Validity Check
             if (!validateSaveData(loaded, error))

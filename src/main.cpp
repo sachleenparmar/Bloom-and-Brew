@@ -23,8 +23,9 @@ using Clock = std::chrono::high_resolution_clock;
 // Entry point
 int main()
 {
+	// New Seed
 	std::srand(std::random_device{}());
-	
+
 	// Global systems
 	WorldSystem world;
 	AISystem ai;

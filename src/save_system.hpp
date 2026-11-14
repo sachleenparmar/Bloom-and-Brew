@@ -11,8 +11,11 @@
 namespace SaveSystem
 {
     const int CURRENT_SAVE_VERSION = 1;
+
     const char* itemTypeName(ItemType type);
     const char* heldObjectKindName(HeldObjectKind kind);
+    const char* elementName(Element element);
+
     void printSaveData(const GameSaveData& data);
 
     nlohmann::json makeSaveJson(const GameSaveData& data);
@@ -20,6 +23,7 @@ namespace SaveSystem
     bool validatePosition(const glm::vec2& position, const char* field, std::string& error);
     bool validatePositions(const std::vector<glm::vec2>& positions, const char* field, std::string& error);
     bool validateSaveData(const GameSaveData& data, std::string& error);
+    bool validateGrassTiles(const std::vector<GrassTileSaveData>& tiles, std::string& error);
 
     bool saveGame(const GameSaveData& data, const std::filesystem::path& path, std::string& error);
 

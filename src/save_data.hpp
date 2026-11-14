@@ -65,6 +65,14 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> branches;
 };
 
+// Grass Element 
+struct GrassTileSaveData
+{
+    int row = 0;
+    int col = 0;
+    Element element = Element::NEUTRAL;
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
@@ -75,4 +83,5 @@ struct GameSaveData
     HeldObjectSaveData held_object;
 
     WorldObjectsSaveData world_objects;
+    std::vector<GrassTileSaveData> grass_tiles;
 };

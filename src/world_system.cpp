@@ -1037,6 +1037,14 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
 	}
 
+	// Restore garden tile elements
+	for (const GrassTileSaveData& saved_tile : data.grass_tiles){
+		const int key = saved_tile.row * garden_columns + saved_tile.col;
+
+		const Entity tile_entity = grass_tile_lookup.at(key);
+		registry.grassTiles.get(tile_entity).element = saved_tile.element;
+	}
+
     // Player
 	player = createPlayer(renderer, data.player.position);
 	registry.players.get(player).facing = data.player.facing;
@@ -3104,6 +3112,14 @@ GameSaveData WorldSystem::capture_game_state()
 		data.world_objects.branches.push_back(registry.motions.get(entity).position);
 	}
 
+	// Garden tile elements
+	for (const GrassTile& tile : registry.grassTiles.components){
+		if (tile.element == Element::NEUTRAL)
+			continue;
+
+		data.grass_tiles.push_back({tile.row, tile.column, tile.element});
+	}
+
     return data;
 }
 
@@ -3139,12 +3155,6 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 
 	if (!SaveSystem::validateSaveData(data, error))
     	return false;
-
-	// // Temporary: equipped-item restoration comes next
-	// if (data.held_object.kind != HeldObjectKind::None || data.inventory.selected_slot != NO_ITEM_EQUIPPED) {
-	// 	error = "Equipped-item restoration is not implemented yet.";
-	// 	return false;
-	// }
 
 	registry.list_all_components();
 	printf("Restoring Saved Game\n");
