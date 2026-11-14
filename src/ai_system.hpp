@@ -12,10 +12,12 @@ class AISystem
 public:
 	void init(RenderSystem *renderer);
 	void step(float elapsed_ms);
+	void set_night(bool night) { is_night_ = night; }
 	void mark_nav_dirty() { nav_dirty_ = true; } // escape hatch; rock changes are auto-detected
 
 private:
 	RenderSystem *renderer = nullptr;
+	bool is_night_ = false;
 	// ---- Navigation (only rebuild_nav and compute_nav_signature read the registry) ----
 	struct NavGrid
 	{
@@ -42,9 +44,9 @@ private:
 	vec2 tile_center(ivec2 t) const;
 
 	void begin_search();
-	float step_cost(int x, int y, int dx, int dy) const; // <0 if the move is not allowed
+	float step_cost(int x, int y, int dx, int dy) const;   // <0 if the move is not allowed
 	std::vector<ivec2> find_path(ivec2 start, ivec2 goal); // A*
-	void flood(ivec2 start, float max_cost);               // bounded Dijkstra
+	void flood(ivec2 start, float max_cost);			   // bounded Dijkstra
 	bool reached(ivec2 t) const;
 	float cost_to(ivec2 t) const;
 	std::vector<ivec2> path_to(ivec2 t) const;
@@ -56,12 +58,12 @@ private:
 		unsigned int id;
 		ivec2 tile;
 		float score;
-		float growth; // reward (0..1)
-		float cluster;// reward (0..1)
-		float type;   // reward (0..1y)
-		float path;   // penalty (0..1)
-		float shoo;   // penalty (0..1)
-		float prox;   // penalty (0..1)
+		float growth;  // reward (0..1)
+		float cluster; // reward (0..1)
+		float type;	   // reward (0..1y)
+		float path;	   // penalty (0..1)
+		float shoo;	   // penalty (0..1)
+		float prox;	   // penalty (0..1)
 	};
 	std::vector<Candidate> candidates_;
 	std::vector<float> type_pref_; // learned preference per flower type, indexed by texture id
@@ -73,10 +75,10 @@ private:
 	void add_shoo_memory(ivec2 t);
 
 	void update_eater(Entity e, float dt_ms, std::vector<Entity> &to_destroy);
-	vec2 plant_anchor(Entity plant) const;         // tile-center position, corrected for the collider offset
-	bool is_planted(vec2 p) const;                 // sits on a tile center (so not held)
-	bool plant_valid(unsigned int plant_id) const; // exists, is a flower, is planted
-	bool path_clear(const Path &path) const;       // remaining tiles still walkable
+	vec2 plant_anchor(Entity plant) const;									// tile-center position, corrected for the collider offset
+	bool is_planted(vec2 p) const;											// sits on a tile center (so not held)
+	bool plant_valid(unsigned int plant_id) const;							// exists, is a flower, is planted
+	bool path_clear(const Path &path) const;								// remaining tiles still walkable
 	bool follow_path(Motion &motion, Path &path, float speed, float dt_ms); // true on arrival
 	bool choose_target(Entity self, Motion &motion, PlantEater &eater, Path &path);
 	void release_target(PlantEater &eater);
@@ -84,15 +86,15 @@ private:
 	void begin_retreat(Motion &motion, PlantEater &eater);
 	void start_fleeing(Motion &motion, PlantEater &eater, Path &path);
 	void update_perception(PlantEater &eater, const Motion &motion, float dt_ms);
-	bool player_tile_pos(vec2 &out) const; // player position in fractional tile coordinates
-	ivec2 random_edge_tile() const;               // random walkable tile on the map border (spawn point)
-	ivec2 nearest_edge_tile(ivec2 from) const;    // closest walkable border tile (exit point)
+	bool player_tile_pos(vec2 &out) const;	   // player position in fractional tile coordinates
+	ivec2 random_edge_tile() const;			   // random walkable tile on the map border (spawn point)
+	ivec2 nearest_edge_tile(ivec2 from) const; // closest walkable border tile (exit point)
 
 	// ---- Obstacle creator ----
 	void update_creator(Entity e, float dt_ms);
 	void enter_idle(Motion &motion, ObstacleCreator &creator);
-	bool start_wandering(const Motion &motion, Path &path);	// false if boxed in
-	bool try_dig_rock(vec2 creature_pos);                   // true if a rock was spawned
+	bool start_wandering(const Motion &motion, Path &path); // false if boxed in
+	bool try_dig_rock(vec2 creature_pos);					// true if a rock was spawned
 	void box_tiles(vec2 center, vec2 size, ivec2 &lo, ivec2 &hi) const;
 	vec2 rock_center_for(ivec2 anchor) const; // world center whose footprint is exactly the rock's tile size
 	bool rock_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const;

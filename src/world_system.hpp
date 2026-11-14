@@ -66,6 +66,9 @@ public:
 	// Check tutorial's phase
 	bool is_tutorial_instruction_showing();
 
+	// true while the day/night cycle is in its night half
+	bool is_night_time() const { return is_night; }
+
 private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
