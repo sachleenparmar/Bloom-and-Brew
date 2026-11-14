@@ -3,6 +3,7 @@
 #include "world_init.hpp"
 
 // stlib
+#include <algorithm>
 #include <cassert>
 #include <sstream>
 #include <map>
@@ -24,6 +25,9 @@ const int MAX_THROW_RANGE_TILES = 3;
 const int MAX_OBSTACLE_PLACEMENT_RANGE_TILES = 3;
 const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
 const float RAIN_MARGIN = 300.f;
+const int MAX_PLANT_EATERS = 6;
+const int MAX_OBSTACLE_CREATORS = 3;
+const int FLOWERS_PER_DIFFICULTY_STEP = 10;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -943,6 +947,7 @@ void WorldSystem::restart_game()
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
 	session_over = false;
+	days_passed = 0;
 	day_night_system->reset();
 	renderer->results_lines.clear();
 	is_aiming = false;
@@ -1022,23 +1027,6 @@ void WorldSystem::setup_game_world()
     createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
 
 	/* AI */
-    createPlantEater(renderer, {10.f, 10.f});
-	createPlantEater(renderer, {9.f, 10.f});
-	createPlantEater(renderer, {8.f, 10.f});
-	createPlantEater(renderer, {7.f, 10.f});
-	createPlantEater(renderer, {6.f, 10.f});
-	createPlantEater(renderer, {5.f, 10.f});
-	createPlantEater(renderer, {4.f, 10.f});
-    createObstacleCreator(renderer, {1000.f, 900.f});
-	createObstacleCreator(renderer, {100.f, 500.f});
-	createObstacleCreator(renderer, {400.f, 100.f});
-	createObstacleCreator(renderer, {2000.f, 100.f});
-	createObstacleCreator(renderer, {700.f, 2000.f});
-	createObstacleCreator(renderer, {800.f, 1500.f});
-	createObstacleCreator(renderer, {1500.f, 850.f});
-	createObstacleCreator(renderer, {1500.f, 1500.f});
-	createObstacleCreator(renderer, {2000.f, 1800.f});
-
 	/* Initaite map with random rock position */
 	int rock_num = 16;
 	int seed_num = 12;
@@ -1152,11 +1140,36 @@ void WorldSystem::update_day_night(float elapsed_ms)
 		renderer->day_time = 0.5f; // always bright during tutorial
 	} else {
 		if (!results_open) {
+			const bool was_night = day_night_system->is_night;
 			day_night_system->step(elapsed_ms);
+			if (was_night && !day_night_system->is_night) {
+				++days_passed;
+				spawn_enemies_for_new_day();
+			}
 		}
 		renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	}
 	renderer->is_night = day_night_system->is_night;
+}
+
+void WorldSystem::spawn_enemies_for_new_day()
+{
+	const int flower_count = static_cast<int>(registry.flowers.entities.size());
+	const int difficulty_steps = std::min(days_passed / 2, flower_count / FLOWERS_PER_DIFFICULTY_STEP);
+	const int desired_eaters = std::min(MAX_PLANT_EATERS, difficulty_steps);
+	const int desired_creators = std::min(MAX_OBSTACLE_CREATORS, difficulty_steps / 2);
+	const vec2 spawn_position = renderer->getCameraPosition();
+
+	while (static_cast<int>(registry.plantEaters.entities.size()) < desired_eaters)
+	{
+		Entity eater = createPlantEater(renderer, spawn_position);
+		registry.plantEaters.get(eater).spawn_offscreen = true;
+	}
+	while (static_cast<int>(registry.obstacleCreators.entities.size()) < desired_creators)
+	{
+		Entity creator = createObstacleCreator(renderer, spawn_position);
+		registry.obstacleCreators.get(creator).spawn_offscreen = true;
+	}
 }
 
 void WorldSystem::update_rain()
