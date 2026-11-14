@@ -260,10 +260,22 @@ static Entity addMenuRect(vec2 pos, vec2 size, vec3 color, RENDER_LAYER layer = 
 // sprite that belongs to the crafting menu
 static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, vec3 tint)
 {
-	Entity e = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::UI);
-	registry.colors.insert(e, tint);
-	registry.craftingMenus.emplace(e);
-	return e;
+    Entity e = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::UI);
+
+    if (texture == TEXTURE_ASSET_ID::TORCH_RED ||
+        texture == TEXTURE_ASSET_ID::TORCH_BLUE ||
+        texture == TEXTURE_ASSET_ID::TORCH_YELLOW ||
+        texture == TEXTURE_ASSET_ID::TORCH_WHITE)
+    {
+        Animation &anim = registry.animations.emplace(e);
+        anim.columns = 1;
+        anim.rows = 8;
+        anim.row = 0;
+    }
+
+    registry.colors.insert(e, tint);
+    registry.craftingMenus.emplace(e);
+    return e;
 }
 
 // white panel with one row per recipe: ingredients + tally -> arrow -> potion, then a craft button

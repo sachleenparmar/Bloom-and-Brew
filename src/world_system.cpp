@@ -63,13 +63,13 @@ static ItemDef get_item_def(ItemType type)
 	case ItemType::POTION_6:
 		return {"Potion 6", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_FIRE:
-		return {"Fire Torch", TEXTURE_ASSET_ID::TORCH, {1.f, 0.f, 0.f}};
+		return {"Fire Torch", TEXTURE_ASSET_ID::TORCH_RED, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_ICE:
-		return {"Ice Torch", TEXTURE_ASSET_ID::TORCH, {0.6f, 0.9f, 1.f}};
+		return {"Ice Torch", TEXTURE_ASSET_ID::TORCH_BLUE, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_WATER:
-		return {"Water Torch", TEXTURE_ASSET_ID::TORCH, {0.2f, 0.4f, 1.f}};
+		return {"Water Torch", TEXTURE_ASSET_ID::TORCH_WHITE, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_LIGHTNING:
-		return {"Lightning Torch", TEXTURE_ASSET_ID::TORCH, {1.f, 0.9f, 0.2f}};
+		return {"Lightning Torch", TEXTURE_ASSET_ID::TORCH_YELLOW, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -96,23 +96,6 @@ static Element get_torch_element(ItemType type)
 	}
 }
 
-static vec3 get_element_color(Element element)
-{
-	switch (element)
-	{
-	case Element::FIRE:
-		return {1.f, 0.f, 0.f};
-	case Element::ICE:
-		return {0.6f, 0.9f, 1.f};
-	case Element::WATER:
-		return {0.2f, 0.4f, 1.f};
-	case Element::LIGHTNING:
-		return {1.f, 0.9f, 0.2f};
-	default:
-		return {1.f, 1.f, 1.f};
-	}
-}
-
 static bool is_potion_item(ItemType type)
 {
 	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
@@ -120,14 +103,42 @@ static bool is_potion_item(ItemType type)
 
 static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 position, Element element, bool follows_player)
 {
-	const vec3 color = get_element_color(element);
+	TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TORCH_RED;
+
+	switch (element)
+	{
+	case Element::FIRE:
+		texture = TEXTURE_ASSET_ID::TORCH_RED;
+		break;
+	case Element::ICE:
+		texture = TEXTURE_ASSET_ID::TORCH_BLUE;
+		break;
+	case Element::WATER:
+		texture = TEXTURE_ASSET_ID::TORCH_WHITE;
+		break;
+	case Element::LIGHTNING:
+		texture = TEXTURE_ASSET_ID::TORCH_YELLOW;
+		break;
+	default:
+		break;
+	}
 	const RENDER_LAYER visual_layer = RENDER_LAYER::WORLD;
 	Entity torch = createSprite(renderer, position + (follows_player ? vec2(20.f, -8.f) : vec2(0.f)),
-								{24.f, 34.f}, TEXTURE_ASSET_ID::TORCH, visual_layer);
-	registry.colors.insert(torch, color);
+                            {24.f, 34.f}, texture, visual_layer);
+	
+	Animation &anim = registry.animations.emplace(torch);
+	anim.columns = 1;
+	anim.rows = 8;
+
+	anim.segments.push_back({
+		{0, 1, 2, 3, 4, 5, 6, 7},
+		100.f,
+		true
+	});
+	anim.play = true;
 
 	Entity glow = createSprite(renderer, position, {420.f, 420.f},
-							   TEXTURE_ASSET_ID::TORCH, RENDER_LAYER::LIGHT);
+                           TEXTURE_ASSET_ID::GRASS, RENDER_LAYER::LIGHT);
 	registry.renderRequests.get(glow).used_effect = EFFECT_ASSET_ID::TORCH;
 
 	registry.torches.emplace(torch, Torch{element});
@@ -2778,6 +2789,10 @@ void WorldSystem::open_ring()
 		if (is_torch_item(slot.type))
 		{
 			registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
+			Animation &anim = registry.animations.emplace(e);
+			anim.columns = 1;
+			anim.rows = 8;
+			anim.row = 0;
 		}
 		// dim the icon when the player has none left
 		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);

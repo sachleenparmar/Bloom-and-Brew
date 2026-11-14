@@ -130,17 +130,17 @@ const Recipe RECIPES[NUM_RECIPES] = {
         TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 1, 1, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}}},
-        TEXTURE_ASSET_ID::TORCH, {1.f, 0.f, 0.f}},
+        TEXTURE_ASSET_ID::TORCH_RED, {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 3, 1, TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}}},
-        TEXTURE_ASSET_ID::TORCH, {0.6f, 0.9f, 1.f}},
+        TEXTURE_ASSET_ID::TORCH_WHITE, {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 0, 1, TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}}},
-        TEXTURE_ASSET_ID::TORCH, {0.2f, 0.4f, 1.f}},
+        TEXTURE_ASSET_ID::TORCH_BLUE, {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 2, 1, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}},
-        TEXTURE_ASSET_ID::TORCH, {1.f, 0.9f, 0.2f}}};
-
+        TEXTURE_ASSET_ID::TORCH_YELLOW, {1.f, 1.f, 1.f}}
+};
 Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES]);
 
 /* AI System */
