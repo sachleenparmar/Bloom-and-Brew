@@ -120,7 +120,8 @@ void RenderSystem::initializeGlEffects()
 			glGetUniformLocation(g, "shadow_alpha"),
 			glGetUniformLocation(g, "use_preview_tint"),
 			glGetUniformLocation(g, "light_up"),
-			glGetUniformLocation(g, "fog_amount")
+			glGetUniformLocation(g, "fog_amount"),
+			glGetUniformLocation(g, "ground_warp")
 		};
 	}
 }

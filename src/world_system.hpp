@@ -51,6 +51,7 @@ public:
 
 	// Steps the game ahead by ms milliseconds
     bool step(float elapsed_ms);
+	void post_physics_step(float elapsed_ms); //might have to refactor stuff later but solves some lagging behind
 
     void complete_tutorial_step();
 

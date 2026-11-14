@@ -585,6 +585,7 @@ Entity createPreviewEntity(Entity source, vec2 position)
         motion.scale = vec2(42.f, 42.f);
 
         render_request.used_texture = getSproutTexture(render_request.used_texture);
+		render_request.layer = RENDER_LAYER::GROUND;//flat
     }
 
     Entity preview_entity;

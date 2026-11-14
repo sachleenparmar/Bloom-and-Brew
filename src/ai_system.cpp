@@ -682,6 +682,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 		if (follow_path(motion, path, EATER_SPEED, dt))
 		{
 			eater.timer_ms = EAT_TIME_MS;
+			motion.position.y++;
 			set_state(eater, EaterState::EATING);
 		}
 		break;

@@ -166,7 +166,7 @@ class RenderSystem
 	
 	struct UniformLocs
 	{
-		GLint transform, projection, persp, fcolor, uv_scale, uv_offset, element_colour, tint_opacity, shadow_alpha, use_preview_tint, light_up, fog_amount;
+		GLint transform, projection, persp, fcolor, uv_scale, uv_offset, element_colour, tint_opacity, shadow_alpha, use_preview_tint, light_up, fog_amount, ground_warp;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 

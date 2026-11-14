@@ -85,6 +85,8 @@ int main()
 			if (potion.step(elapsed_ms))
 				ai.mark_nav_dirty();
 			// double after_potions = glfwGetTime();
+			world.post_physics_step(elapsed_ms);
+			
 			world.handle_collisions();
 			// double after_collisions = glfwGetTime();
 		}

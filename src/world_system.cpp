@@ -27,7 +27,7 @@ const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
 const float RAIN_MARGIN = 300.f;
 const int MAX_PLANT_EATERS = 6;
 const int MAX_OBSTACLE_CREATORS = 3;
-const int FLOWERS_PER_DIFFICULTY_STEP = 10;
+const int FLOWERS_PER_DIFFICULTY_STEP = 5;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -342,29 +342,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		}
 	}
 
-
-	//
-	if (ring.open)
-	{
-		vec2 player_pos = registry.motions.get(player).position + RING_OFFSET;
-		ring.hovered = get_ring_sector(last_mouse_pos);
-
-		for (Entity dot : registry.ringDots.entities)
-			registry.motions.get(dot).position = player_pos + registry.ringDots.get(dot).offset;
-
-		for (Entity e : registry.radialSlots.entities)
-		{
-			RadialSlot &slot = registry.radialSlots.get(e);
-			Motion &m = registry.motions.get(e);
-			m.position = player_pos + slot.offset;
-			m.scale = (slot.index == ring.hovered) ? RING_ICON_SIZE * 1.35f : RING_ICON_SIZE;
-			Pulse &p = registry.pulses.get(e);
-			bool is_hovered = (slot.index == ring.hovered);
-			p.default_scale = is_hovered ? RING_ICON_SIZE * 1.2f : RING_ICON_SIZE;
-			p.active = is_hovered;
-		}
-	}
-
 	// Remove debug info from the last step
 	while (registry.debugComponents.entities.size() > 0)
 		registry.remove_all_components_of(registry.debugComponents.entities.back());
@@ -470,6 +447,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	// int flower_before = registry.flowers.entities.size();
 
+	return true;
+}
+
+void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
 	update_torches();
@@ -528,6 +509,27 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		}
 	}
 
+	if (ring.open)
+	{
+		vec2 player_pos = registry.motions.get(player).position + RING_OFFSET;
+		ring.hovered = get_ring_sector(last_mouse_pos);
+
+		for (Entity dot : registry.ringDots.entities)
+			registry.motions.get(dot).position = player_pos + registry.ringDots.get(dot).offset;
+
+		for (Entity e : registry.radialSlots.entities)
+		{
+			RadialSlot &slot = registry.radialSlots.get(e);
+			Motion &m = registry.motions.get(e);
+			m.position = player_pos + slot.offset;
+			m.scale = (slot.index == ring.hovered) ? RING_ICON_SIZE * 1.35f : RING_ICON_SIZE;
+			Pulse &p = registry.pulses.get(e);
+			bool is_hovered = (slot.index == ring.hovered);
+			p.default_scale = is_hovered ? RING_ICON_SIZE * 1.2f : RING_ICON_SIZE;
+			p.active = is_hovered;
+		}
+	}
+	
 	if (show_preview)
 	{
 		bool can_place = false;
@@ -818,15 +820,13 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 			case 11: {
 				complete_tutorial_step();
-				return true;
+				break;
 			}
 			
 			default :
 				break;
 		}
 	}
-
-	return true;
 }
 
 void WorldSystem::complete_tutorial_step()
@@ -1156,8 +1156,8 @@ void WorldSystem::spawn_enemies_for_new_day()
 {
 	const int flower_count = static_cast<int>(registry.flowers.entities.size());
 	const int difficulty_steps = std::min(days_passed / 2, flower_count / FLOWERS_PER_DIFFICULTY_STEP);
-	const int desired_eaters = std::min(MAX_PLANT_EATERS, difficulty_steps);
-	const int desired_creators = std::min(MAX_OBSTACLE_CREATORS, difficulty_steps / 2);
+	const int desired_eaters = std::min(MAX_PLANT_EATERS, difficulty_steps /2);
+	const int desired_creators = std::min(MAX_OBSTACLE_CREATORS, difficulty_steps / 3);
 	const vec2 spawn_position = renderer->getCameraPosition();
 
 	while (static_cast<int>(registry.plantEaters.entities.size()) < desired_eaters)

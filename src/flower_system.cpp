@@ -108,18 +108,21 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 
 	if (stage == GrowthStage::SPROUT)
 	{
+		render_request.layer = RENDER_LAYER::GROUND;
 		render_request.used_texture = flower.sprout_texture;
 		flower_motion.scale = {42.f, 42.f};
 		flower.sprite_offset_y = 0.f;
 	}
 	else if (stage == GrowthStage::BUD)
 	{
+		render_request.layer = RENDER_LAYER::WORLD;
 		render_request.used_texture = flower.bud_texture;
 		flower_motion.scale = {39.f, 54.f};
 		flower.sprite_offset_y = FLOWER_DRAW_OFFSET_Y;
 	}
 	else
 	{
+		render_request.layer = RENDER_LAYER::WORLD;
 		render_request.used_texture = flower.mature_texture;
 		flower_motion.scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
 		flower.sprite_offset_y = FLOWER_DRAW_OFFSET_Y;

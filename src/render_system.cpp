@@ -66,6 +66,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	// menus and UI stay flat, everything else gets the perspective
 	float persp = (render_request.layer >= RENDER_LAYER::FLAT_START) ? 0.f : PERSPECTIVE;
 	glUniform1f(u_loc.persp, persp);
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
+    	glUniform1f(u_loc.ground_warp, render_request.layer == RENDER_LAYER::GROUND ? 1.f : 0.f);
 
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
@@ -372,10 +374,13 @@ static float compare_y(Entity e)
 	{
 		const SortFollow &s = registry.sortFollows.get(e);
 		const Motion &m = registry.motions.get(s.target);
-		return m.position.y + m.scale.y / 2.f + s.bias;
+		return m.position.y + m.scale.y * 0.45f + s.bias;//0.45 matches TILT now
 	}
 	const Motion &m = registry.motions.get(e);
-	return m.position.y + m.scale.y / 2.f;
+	float y = m.position.y + m.scale.y * 0.45f;
+	if (registry.flowers.has(e))//take into account flower shift
+		y -= registry.flowers.get(e).sprite_offset_y;
+	return y;
 }
 
 void RenderSystem::drawShadow(const mat3& projection)
@@ -554,7 +559,7 @@ void RenderSystem::draw()
 		float y = y_sorted_layer(layer)? compare_y(entity) :0.f;
 		entities_by_layer[layer].push_back({y, (unsigned int)entity, i});
 	}
-	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
+	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::FLAT_START); ++layer)
 	{
 		// Render shadow before rendering objects
 		if (layer == static_cast<int>(RENDER_LAYER::WORLD)) {
@@ -580,6 +585,20 @@ void RenderSystem::draw()
 	// Truely render to the screen
 	world_calls_this_frame = draw_calls_this_frame;
 	drawToScreen();
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   // drawToScreen turned blending off
+	glDisable(GL_DEPTH_TEST);
+	for (int layer = static_cast<int>(RENDER_LAYER::FLAT_START);
+		layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
+	{
+		for (const DrawData &data : entities_by_layer[layer])
+		{
+			Entity entity = requests.entities[data.index];
+			drawTexturedMesh(entity, requests.components[data.index],
+							registry.motions.get(entity), projection_2D);
+		}
+	}
 
 	// FPS
 	fps_frame_count++;
