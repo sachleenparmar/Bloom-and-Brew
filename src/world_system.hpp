@@ -21,6 +21,8 @@
 #include "tutorial_system.hpp"
 #include "world_init.hpp"
 #include "save_data.hpp"
+#include "save_system.hpp"
+
 #include <optional>
 
 const int NO_ITEM_EQUIPPED = -1;
@@ -115,8 +117,13 @@ private:
     void restart_game();
 
 	/* World Setup */
+	enum class WorldSetupMode {
+		NEW_GAME,
+		LOAD_GAME
+	};
+
 	// Game World Setup
-    void setup_game_world();
+    void setup_game_world(WorldSetupMode mode, const GameSaveData& data);
 
 	// Tutorial World Setup
 	void setup_tutorial_world();
@@ -262,6 +269,11 @@ private:
 	int get_facing_direction(vec2 mouse);
 
 	/* Save and Load */
-	GameSaveData captureGameState();
-	void printSaveData(const GameSaveData& data);
+	GameSaveData capture_game_state();
+	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
+
+	bool load_game(const std::filesystem::path& path, std::string& error);
+	bool restore_game_state(WorldSetupMode mode, const GameSaveData& data, std::string& error);
+
+	GameSaveData make_initial_game_state();
 };

@@ -933,6 +933,20 @@ void WorldSystem::spawn_tutorial_crafting_table(){
 // Reset the world state to its initial state
 void WorldSystem::restart_game()
 {
+	if (world_mode == WorldMode::GAME) {
+		const GameSaveData initial = make_initial_game_state();
+		std::string setup_error;
+    	bool game_restart_success = restore_game_state(WorldSetupMode::NEW_GAME, initial, setup_error);
+
+		if (game_restart_success){
+			std::cout << "[INFO] Initial Game World Setup Success" << std::endl;
+		} else {
+			std::cerr << "[ERROR] Initial Game World Setup Error : "<< setup_error << std::endl;
+		}
+
+		return;
+	}
+
 	/* Reset the registry */
 	// Debugging for memory/component leaks
 	registry.list_all_components();
@@ -1002,9 +1016,7 @@ void WorldSystem::restart_game()
 		positionTutorialUI(tuto_ui, camera_position - half_screen + panel_screen_position);
 		
 		tutorial.start();
-		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" <<  std::endl;
-	} else {
-		setup_game_world();
+		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" << std::endl;
 	}
 
     /* M1 : Create a potion for testing potion trajectory calculation */
@@ -1017,115 +1029,239 @@ void WorldSystem::restart_game()
     }
 }
 
-void WorldSystem::setup_game_world()
+void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data)
 {
-    // create a new Player
-    player = createPlayer(renderer, {world_bounds.max.x / 2, world_bounds.max.y / 2});
+	// Grass Garden
+	createGarden();
+
+	/* Put each soil tile into the lookup map */
+	grass_tile_lookup.clear();
+	grass_tile_lookup.reserve(registry.grassTiles.components.size());
+
+	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1; i >= 0; --i){
+		const GrassTile &tile = registry.grassTiles.components[i];
+		const int key = tile.row * garden_columns + tile.column;
+
+		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
+	}
+
+	// Restore garden tile elements
+	for (const GrassTileSaveData& saved_tile : data.grass_tiles){
+		const int key = saved_tile.row * garden_columns + saved_tile.col;
+
+		const Entity tile_entity = grass_tile_lookup.at(key);
+		registry.grassTiles.get(tile_entity).element = saved_tile.element;
+	}
+
+    // Player
+	player = createPlayer(renderer, data.player.position);
+	registry.players.get(player).facing = data.player.facing;
+
+	// Inventory
+	ring = RingState();
+	ring.slots.clear();
+
+	for (const InventorySlotSaveData& slot : data.inventory.slots){
+		ring.slots.push_back({slot.type, slot.count});
+	}
+
+	ring.held = NO_ITEM_EQUIPPED;
 
     int row = 20;
     int column = 22;
     vec2 position = vec2(column, row) * ground_tile_size;
+
     createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
 
-	/* AI */
-	/* Initaite map with random rock position */
-	int rock_num = 16;
-	int seed_num = 12;
-	const int max_spawn_attempts = rock_num * 10;
-	int i = 0;
+	if (mode == WorldSetupMode::NEW_GAME){
+		/* Initaite map with random rock position */
+		int rock_num = 16;
+		int seed_num = 12;
+		const int max_spawn_attempts = rock_num * 10;
+		int i = 0;
 
-	std::vector<ivec2> spawned_tiles;
-	
-	struct TileRect { int col_min, col_max, row_min, row_max; };
-	const TileRect clear_zones[] = {
-		{16, 26, 19, 26},// AREA WERE NOTHING CAN SPAWN FROM BEGINNING
-	};
+		std::vector<ivec2> spawned_tiles;
+		
+		struct TileRect { int col_min, col_max, row_min, row_max; };
+		const TileRect clear_zones[] = {
+			{16, 26, 19, 26},// AREA WERE NOTHING CAN SPAWN FROM BEGINNING
+		};
 
-	auto spaced = [&](int row, int col, int spacing){
-		for (const TileRect &z : clear_zones)//CHECKS TO PREVENT SPAWNING IN UNWANTED AREAS 
-			if (col >= z.col_min && col <= z.col_max && row >= z.row_min && row <= z.row_max)
-				return false;
+		auto spaced = [&](int row, int col, int spacing){
+			for (const TileRect &z : clear_zones)//CHECKS TO PREVENT SPAWNING IN UNWANTED AREAS 
+				if (col >= z.col_min && col <= z.col_max && row >= z.row_min && row <= z.row_max)
+					return false;
 
-		for (ivec2 t : spawned_tiles)
-			if (abs(t.x - col) <= spacing && abs(t.y - row) <= spacing)
-				return false;
-		return true;
-	};
+			for (ivec2 t : spawned_tiles)
+				if (abs(t.x - col) <= spacing && abs(t.y - row) <= spacing)
+					return false;
+			return true;
+		};
 
-	for (int attempt = 0; attempt < max_spawn_attempts && i < rock_num; attempt++)
-	{
-		int row = 1 + rand() % (garden_rows - 2);
-		int column = 1 + rand() % (garden_columns - 2);
-		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+		for (int attempt = 0; attempt < max_spawn_attempts && i < rock_num; attempt++)
+		{
+			int row = 1 + rand() % (garden_rows - 2);
+			int column = 1 + rand() % (garden_columns - 2);
+			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-		if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT))) {
-			continue;
+			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT))) {
+				continue;
+			}
+
+			if (i < seed_num)
+			{
+				Entity seed = createSeed(renderer, pos);
+				RenderRequest& request = registry.renderRequests.get(seed);
+				request.layer = RENDER_LAYER::WORLD;
+
+				if (i < 3) {
+					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+				} else if (i < 6) {
+					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
+				} else if (i < 9) {
+					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
+				} else {
+					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
+				}
+			}
+			createRock(renderer, pos, rand() % 3 == 0);
+			spawned_tiles.push_back({column, row});
+			i++;
 		}
 
-		if (i < seed_num)
+		/* Initiate map with random mushroom positions*/
+		int mushroom_num = 10;
+		for (int attempt = 0, placed = 0; attempt < mushroom_num * 10 && placed < mushroom_num; attempt++)
 		{
-			Entity seed = createSeed(renderer, pos);
+			int row = 1 + rand() % (garden_rows - 2);
+			int column = 1 + rand() % (garden_columns - 2);
+			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT)))
+				continue;
+			createMushroom(renderer, pos);
+			spawned_tiles.push_back({column, row});
+			placed++;
+		}
+
+		/* Initiate map with random tree positions*/
+		int tree_num = 20;
+		for (int attempt = 0, placed = 0; attempt < tree_num * 10 && placed < tree_num; attempt++)
+		{
+			int row = 1 + rand() % (garden_rows - 2);
+			int column = 1 + rand() % (garden_columns - 2);
+			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(TREE_BB_WIDTH, TREE_BB_HEIGHT)))//trees spaced 2 away
+				continue;
+			createTree(renderer, pos);
+			spawned_tiles.push_back({column, row});
+			placed++;
+		}
+
+		/* Initiate map with random branch positions*/
+		int branch_num = 8;
+		for (int attempt = 0, placed = 0; attempt < branch_num * 10 && placed < branch_num; attempt++)
+		{
+			int row = 1 + rand() % (garden_rows - 2);
+			int column = 1 + rand() % (garden_columns - 2);
+			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT)))
+				continue;
+			createBranch(renderer, pos);
+			spawned_tiles.push_back({column, row});
+			placed++;
+		}
+	} else {
+		/* Restore Saved Data */
+		// Rocks
+		for (const RockSaveData& rock : data.world_objects.rocks){
+			createRock(renderer, rock.position, rock.small);
+		}
+
+		// Seed bags
+		for (const SeedBagSaveData& bag : data.world_objects.seed_bags) {
+			Entity seed = createSeed(renderer, bag.position);
+			const ItemDef def = get_item_def(bag.seed_type);
+
 			RenderRequest& request = registry.renderRequests.get(seed);
+			request.used_texture = def.texture;
 			request.layer = RENDER_LAYER::WORLD;
 
-			if (i < 3) {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
-			} else if (i < 6) {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
-			} else if (i < 9) {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
-			} else {
-				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
-			}
+			registry.colors.insert(seed, def.tint);
+			registry.seeds.get(seed).amount = bag.amount;
 		}
-		createRock(renderer, pos, rand() % 3 == 0);
-		spawned_tiles.push_back({column, row});
-		i++;
+
+		// Mushrooms
+		for (const glm::vec2& position : data.world_objects.mushrooms){
+			Entity mushroom = createMushroom(renderer, position);
+			registry.motions.get(mushroom).position = position;
+		}
+
+		// Trees
+		for (const glm::vec2& position : data.world_objects.trees){
+			Entity tree = createTree(renderer, position);
+			registry.motions.get(tree).position = position;
+		}
+
+		// Branches
+		for (const glm::vec2& position : data.world_objects.branches){
+			Entity branch = createBranch(renderer, position);
+			registry.motions.get(branch).position = position;
+		}
+	}										
+
+    /* AI */
+    createPlantEater(renderer, {10.f, 10.f});
+	createPlantEater(renderer, {9.f, 10.f});
+	createPlantEater(renderer, {8.f, 10.f});
+	createPlantEater(renderer, {7.f, 10.f});
+	createPlantEater(renderer, {6.f, 10.f});
+	createPlantEater(renderer, {5.f, 10.f});
+	createPlantEater(renderer, {4.f, 10.f});
+    createObstacleCreator(renderer, {1000.f, 900.f});
+	createObstacleCreator(renderer, {100.f, 500.f});
+	createObstacleCreator(renderer, {400.f, 100.f});
+	createObstacleCreator(renderer, {2000.f, 100.f});
+	createObstacleCreator(renderer, {700.f, 2000.f});
+	createObstacleCreator(renderer, {800.f, 1500.f});
+	createObstacleCreator(renderer, {1500.f, 850.f});
+	createObstacleCreator(renderer, {1500.f, 1500.f});
+	createObstacleCreator(renderer, {2000.f, 1800.f});
+
+	// Recreate the runtime potion entity
+	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
+	
+	// Recreate trajectory preview dots
+	for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++){
+		float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
+
+		createPreviewDot(vec2(5, 5), time_fraction);
 	}
 
-	/* Initiate map with random mushroom positions*/
-	int mushroom_num = 10;
-	for (int attempt = 0, placed = 0; attempt < mushroom_num * 10 && placed < mushroom_num; attempt++)
-	{
-		int row = 1 + rand() % (garden_rows - 2);
-		int column = 1 + rand() % (garden_columns - 2);
-		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+	// Recreate held object
+	std::optional<Entity> restored_object;
+	const vec2 player_position = registry.motions.get(player).position;
 
-		if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT)))
-			continue;
-		createMushroom(renderer, pos);
-		spawned_tiles.push_back({column, row});
-		placed++;
+	switch (data.held_object.kind){
+		case HeldObjectKind::Rock: restored_object = createRock(renderer, player_position, data.held_object.small);
+			break;
+		case HeldObjectKind::Mushroom: restored_object = createMushroom(renderer,player_position);
+			break;
+		case HeldObjectKind::Branch: restored_object = createBranch(renderer, player_position);
+			break;
+
+		case HeldObjectKind::None:
+		case HeldObjectKind::Seed:
+		case HeldObjectKind::Potion:
+			// Empty hand or restored in inventory
+			break;
 	}
 
-	/* Initiate map with random tree positions*/
-	int tree_num = 20;
-	for (int attempt = 0, placed = 0; attempt < tree_num * 10 && placed < tree_num; attempt++)
-	{
-		int row = 1 + rand() % (garden_rows - 2);
-		int column = 1 + rand() % (garden_columns - 2);
-		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
-
-		if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(TREE_BB_WIDTH, TREE_BB_HEIGHT)))//trees spaced 2 away
-			continue;
-		createTree(renderer, pos);
-		spawned_tiles.push_back({column, row});
-		placed++;
-	}
-
-	/* Initiate map with random branch positions*/
-	int branch_num = 8;
-	for (int attempt = 0, placed = 0; attempt < branch_num * 10 && placed < branch_num; attempt++)
-	{
-		int row = 1 + rand() % (garden_rows - 2);
-		int column = 1 + rand() % (garden_columns - 2);
-		vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
-
-		if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT)))
-			continue;
-		createBranch(renderer, pos);
-		spawned_tiles.push_back({column, row});
-		placed++;
+	if (restored_object.has_value()){
+		holdObject(restored_object.value());
+		update_Holding_Object_Position();
 	}
 }
 
@@ -1538,10 +1674,31 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						setMenuOpen(false);
 					}
 
+					if (hit_item == 2){
+						// Load
+						std::string error;
+
+						bool load_success = WorldSystem::load_game(SAVE_PATH, error);
+						if(load_success){
+							std::cout << "[INFO] Data load successful" << error << std::endl;
+						} else {
+							std::cout << "[ERROR] Data load error : " << error << std::endl;
+						}
+						
+					}
+
 					if (hit_item == 3){
 						// Save
-						const GameSaveData data = captureGameState();
-						printSaveData(data);
+						const GameSaveData data = capture_game_state();
+						std::string error;
+
+						bool save_success = SaveSystem::saveGame(data, SAVE_PATH, error);
+						if(save_success){
+							SaveSystem::printSaveData(data);
+							std::cout << "[INFO] Data save successful"<< std::endl;
+						} else {
+							std::cout << "[ERROR] Data save error : " << error << std::endl;
+						}
 					}
 
 					if (hit_item == 4){
@@ -2970,8 +3127,7 @@ void WorldSystem::setMenuOpen(bool open)
 }
 
 /* Save and Load */
-
-GameSaveData WorldSystem::captureGameState()
+GameSaveData WorldSystem::capture_game_state()
 {
 	GameSaveData data;
 
@@ -2980,7 +3136,7 @@ GameSaveData WorldSystem::captureGameState()
     data.player.facing = registry.players.get(player).facing;
 
 	// Inventory
-	data.inventory.selected_slot = ring.held;
+	data.inventory.selected_slot = NO_ITEM_EQUIPPED;
 
     for (const InventorySlot& slot : ring.slots){
         data.inventory.slots.push_back(InventorySlotSaveData{slot.type, slot.count});
@@ -2988,68 +3144,203 @@ GameSaveData WorldSystem::captureGameState()
 
 	// Held Object
 	if (is_holding_object){
-        if (registry.rocks.has(held_object))
-            data.held_object.kind = HeldObjectKind::Rock;
-        else if (registry.flowers.has(held_object))
-            data.held_object.kind = HeldObjectKind::Flower;
-        else if (registry.seeds.has(held_object))
-            data.held_object.kind = HeldObjectKind::Seed;
-        else if (registry.potions.has(held_object))
-            data.held_object.kind = HeldObjectKind::Potion;
-    }
+		if (registry.rocks.has(held_object)){
+			// Rock
+			data.held_object.kind = HeldObjectKind::Rock;
+			data.held_object.small = (registry.renderRequests.get(held_object).used_texture == TEXTURE_ASSET_ID::ROCK_SMALL);
+		}
+		else if (registry.mushrooms.has(held_object)){
+			// Mushroom
+			data.held_object.kind = HeldObjectKind::Mushroom;
+		}
+		else if (registry.branches.has(held_object)){
+			// Branch
+			data.held_object.kind = HeldObjectKind::Branch;
+		}
+	}
+
+	// World rocks
+	for (Entity entity : registry.rocks.entities)
+	{
+		// Held objects are saved separately
+		if (is_holding_object && entity == held_object)
+			continue;
+
+		RockSaveData rock;
+		rock.position = registry.motions.get(entity).position;
+		rock.small = registry.rocks.get(entity).small;
+
+		data.world_objects.rocks.push_back(rock);
+	}
+
+	// World seed bags
+	for (Entity entity : registry.seeds.entities){
+		if (is_holding_object && entity == held_object)
+			continue;
+
+		Seed& seed = registry.seeds.get(entity);
+
+		// Harvested seeds will be handled with plant saving later
+		if (seed.source_flower != Entity{0})
+			continue;
+
+		SeedBagSaveData bag;
+		bag.position = registry.motions.get(entity).position;
+		bag.amount = seed.amount;
+
+		const TEXTURE_ASSET_ID texture = registry.renderRequests.get(entity).used_texture;
+
+		switch (texture){
+			case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
+				bag.seed_type = ItemType::SEED_1;
+				break;
+
+			case TEXTURE_ASSET_ID::SEED_BAG_RED:
+				bag.seed_type = ItemType::SEED_2;
+				break;
+
+			case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
+				bag.seed_type = ItemType::SEED_3;
+				break;
+
+			case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
+				bag.seed_type = ItemType::SEED_4;
+				break;
+
+			default:
+				std::cerr << "[SAVE] Unsupported seed bag texture" << std::endl;
+				continue;
+		}
+
+		data.world_objects.seed_bags.push_back(bag);
+	}
+
+	// World mushrooms
+	for (Entity entity : registry.mushrooms.entities){
+		if (is_holding_object && entity == held_object)
+			continue;
+
+		data.world_objects.mushrooms.push_back(registry.motions.get(entity).position);
+	}
+
+	// World trees
+	for (Entity entity : registry.trees.entities){
+		data.world_objects.trees.push_back(registry.motions.get(entity).position);
+	}
+
+	// World branches
+	for (Entity entity : registry.branches.entities){
+		if (is_holding_object && entity == held_object)
+			continue;
+
+		data.world_objects.branches.push_back(registry.motions.get(entity).position);
+	}
+
+	// Garden tile elements
+	for (const GrassTile& tile : registry.grassTiles.components){
+		if (tile.element == Element::NEUTRAL)
+			continue;
+
+		data.grass_tiles.push_back({tile.row, tile.column, tile.element});
+	}
 
     return data;
 }
 
-const char* itemTypeName(ItemType type)
+bool WorldSystem::load_game(const std::filesystem::path &path, std::string &error)
 {
-    switch (type){
-		case ItemType::SEED_1:   return "SEED_1";
-		case ItemType::SEED_2:   return "SEED_2";
-		case ItemType::SEED_3:   return "SEED_3";
-		case ItemType::SEED_4:   return "SEED_4";
-		case ItemType::POTION_1: return "POTION_1";
-		case ItemType::POTION_2: return "POTION_2";
-		case ItemType::POTION_3: return "POTION_3";
-		case ItemType::POTION_4: return "POTION_4";
-		case ItemType::POTION_5: return "POTION_5";
-		case ItemType::POTION_6: return "POTION_6";
-    }
+	GameSaveData load_data;
+	std::string load_error;
 
-    return "UNKNOWN_ITEM_TYPE";
-}
+	bool load_success = SaveSystem::loadGame(load_data, path, load_error);
+	if (!load_success){
+		error = load_error;
+		return false;
+	}
+	
+	std::string restore_error;
+	bool restore_success = restore_game_state(WorldSetupMode::LOAD_GAME, load_data, restore_error);
 
-const char* heldObjectKindName(HeldObjectKind kind)
-{
-    switch (kind){
-		case HeldObjectKind::None:   return "None";
-		case HeldObjectKind::Rock:   return "Rock";
-		case HeldObjectKind::Flower: return "Flower";
-		case HeldObjectKind::Seed:   return "Seed";
-		case HeldObjectKind::Potion: return "Potion";
-    }
-
-    return "UNKNOWN_HELD_OBJECT_KIND";
-}
-
-void WorldSystem::printSaveData(const GameSaveData &data)
-{
-	std::cout << "======== Save Data ========" << '\n';
-	std::cout
-		<< "Player Position : "
-		<< data.player.position.x << ", "
-		<< data.player.position.y << '\n';
-
-	for (const auto& slot : data.inventory.slots){
-		std::cout
-			<< "Item: " << itemTypeName(slot.type)
-			<< ", count: " << slot.count << '\n';
+	if (!restore_success){
+		error = restore_error;
+		return false;
 	}
 
-	std::cout
-		<< "Held kind: "
-		<< heldObjectKindName(data.held_object.kind)
-		<< '\n';
+	// Keep the game paused after loading
+	setMenuOpen(true);
+
+	SaveSystem::printSaveData(load_data);
+    return true;
+}
+
+bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &data, std::string &error)
+{
+	error.clear();
+
+	if (!SaveSystem::validateSaveData(data, error))
+    	return false;
+
+	registry.list_all_components();
+	printf("Restoring Saved Game\n");
+
+	while (registry.motions.entities.size() > 0)
+		registry.remove_all_components_of(registry.motions.entities.back());
+
+	registry.list_all_components();
+
+	// Load currently restores the main game
+	tutorial.skip();
+	world_mode = WorldMode::GAME;
+
+	// Reset transient gameplay state
+	is_holding_object = false;
+	held_object = Entity{0};
+
+	crafting_open = false;
+	results_open = false;
+	session_over = false;
+	renderer->results_lines.clear();
+
+	is_aiming = false;
+	is_in_garden = false;
+	has_valid_throwing_target = false;
+	throwing_target_soil = Entity{0};
+
+	placement_preview.reset();
+	tutorial_planted_seed = Entity{0};
+
+	// Temporary defaults until time/material saving is implemented
+	time_left_ms = SESSION_LENGTH_MS;
+	initialize_inventory();
+
+	// Construct the new world and apply saved data
+	setup_game_world(mode, data);
+	
+    return true;
+}
+
+GameSaveData WorldSystem::make_initial_game_state()
+{
+	GameSaveData data;
+
+    data.version = SaveSystem::CURRENT_SAVE_VERSION;
+
+	// Player 
+	data.player.position = {world_bounds.max.x / 2, world_bounds.max.y / 2};
+	data.player.facing = 4;
+
+	// Inventory
+	const RingState defaults;
+	data.inventory.selected_slot = NO_ITEM_EQUIPPED;
+
+	for (const InventorySlot& slot : defaults.slots) {
+        data.inventory.slots.push_back({slot.type, slot.count});
+    }
+
+	// Held Object
+	data.held_object.kind = HeldObjectKind::None;
+
+    return data;
 }
 
 void WorldSystem::update_occlusion_fade(float elapsed_ms)
