@@ -624,7 +624,7 @@ namespace SaveSystem {
             }
 
             // Charge Float Check
-            if (tile.charge < 0 || tile.charge > TILE_CHARGE_MAX){
+            if (tile.charge < 0 || tile.charge > TILE_CHARGE_MAX || !std::isfinite(tile.charge)){
                 error = "Grass tile charge is out of range";
                 return false;
             }
@@ -1070,7 +1070,7 @@ namespace SaveSystem {
             return false;
         }
 
-        if (day_night.timer_ms < 0 || day_night.timer_ms > DAY_NIGHT_SWITCH_MS){
+        if (day_night.timer_ms < 0 || day_night.timer_ms > DAY_NIGHT_SWITCH_MS || !std::isfinite(day_night.timer_ms)){
             error = "Invalid day and night timer";
             return false;
         }
