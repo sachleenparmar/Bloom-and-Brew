@@ -518,6 +518,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 	bool show_preview = is_holding_object && is_in_garden &&
 		(registry.obstacles.has(held_object) ||
 		(registry.seeds.has(held_object) && holding_usable(true)));
+	show_preview = show_preview || (held_torch.has_value() && is_in_garden);
 
 	// If mouse is on the feedable creature, disable planting preview
 	if (show_preview && registry.seeds.has(held_object)){
@@ -566,11 +567,17 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 			calculatePlacementPosition(position, MAX_SEED_PLACEMENT_RANGE_TILES);
 			can_place = canPlantAt(position);
 		}
+		else if (held_torch.has_value())
+		{
+			calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+			can_place = has_valid_throwing_target && canPlaceTorch(position);
+		}
 
 		// Create if there's no preview
 		if (!placement_preview.has_value())
 		{
-			placement_preview = createPreviewEntity(held_object, position);
+			const Entity preview_source = held_torch.has_value() ? held_torch.value() : held_object;
+			placement_preview = createPreviewEntity(preview_source, position);
 		}
 
 		Entity preview = placement_preview.value();
@@ -579,9 +586,29 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 		registry.motions.get(preview).position = position;
 		registry.previewPlacement.get(preview).can_place = can_place;
 
-		// Update the seed texture when held seed changed
-		const auto seed_texture = registry.renderRequests.get(held_object).used_texture;
-		registry.renderRequests.get(preview).used_texture = getSproutTexture(seed_texture);
+		if (held_torch.has_value())
+		{
+			if (!registry.animations.has(preview))
+				registry.animations.emplace(preview);
+			Animation &preview_animation = registry.animations.get(preview);
+			preview_animation.columns = 1;
+			preview_animation.rows = 8;
+			preview_animation.row = 0;
+			preview_animation.play = false;
+
+			registry.motions.get(preview).scale = registry.motions.get(held_torch.value()).scale;
+			registry.renderRequests.get(preview).used_texture =
+				registry.renderRequests.get(held_torch.value()).used_texture;
+		}
+		else
+		{
+			if (registry.animations.has(preview))
+				registry.animations.remove(preview);
+
+			// Update the seed texture when held seed changed
+			const auto seed_texture = registry.renderRequests.get(held_object).used_texture;
+			registry.renderRequests.get(preview).used_texture = getSproutTexture(seed_texture);
+		}
 	}
 	else if (placement_preview.has_value())
 	{
@@ -592,7 +619,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update){
 	/* Pick Up Previews Update */
 	registry.previewPickup.clear();
 
-	if (!is_holding_object && is_in_garden){
+	if (!is_holding_object && !held_torch.has_value() && is_in_garden){
 		Entity target;
 
 		if (findPickupTarget(target))
@@ -2210,6 +2237,23 @@ bool WorldSystem::findPickupTarget(Entity &out)
         }
     }
 
+	for (Entity torch : registry.torches.entities)
+	{
+		const RenderRequest &render_request = registry.renderRequests.get(torch);
+		if (render_request.used_effect == EFFECT_ASSET_ID::TORCH ||
+			render_request.layer != RENDER_LAYER::WORLD ||
+			(held_torch.has_value() && torch == held_torch.value()))
+		{
+			continue;
+		}
+
+		if (is_mouse_over(torch))
+		{
+			out = torch;
+			return true;
+		}
+	}
+
     return false;
 }
 
@@ -2832,16 +2876,8 @@ void WorldSystem::place_held_torch(vec2 position)
 		return;
 
 	calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
-	if (!canPlaceObstacle(position, {24.f, 34.f}))
+	if (!canPlaceTorch(position))
 		return;
-
-	for (Entity torch_entity : registry.torches.entities)
-	{
-		if (torch_entity != held_torch.value() &&
-			registry.renderRequests.get(torch_entity).used_effect != EFFECT_ASSET_ID::TORCH &&
-			glm::distance(registry.motions.get(torch_entity).position, position) < ground_tile_size)
-			return;
-	}
 
 	const Element element = registry.torches.get(held_torch.value()).element;
 	create_torch(renderer, position, element, false);
@@ -2852,6 +2888,24 @@ void WorldSystem::place_held_torch(vec2 position)
 		empty_hands();
 		ring.held = NO_ITEM_EQUIPPED;
 	}
+}
+
+bool WorldSystem::canPlaceTorch(vec2 position)
+{
+	if (!canPlaceObstacle(position, {24.f, 34.f}))
+		return false;
+
+	for (Entity torch_entity : registry.torches.entities)
+	{
+		if (torch_entity != held_torch.value() &&
+			registry.renderRequests.get(torch_entity).used_effect != EFFECT_ASSET_ID::TORCH &&
+			glm::distance(registry.motions.get(torch_entity).position, position) < ground_tile_size)
+		{
+			return false;
+		}
+	}
+
+	return true;
 }
 
 // what happens when you close the ring

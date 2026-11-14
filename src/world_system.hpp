@@ -266,6 +266,7 @@ private:
 	void empty_hands();
 	void update_torches();
 	void place_held_torch(vec2 position);
+	bool canPlaceTorch(vec2 position);
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
 	int get_facing_direction(vec2 mouse);
