@@ -47,6 +47,6 @@ namespace SaveSystem
     bool readJsonPath(const nlohmann::json& value, PathSaveData& out, const char* field, std::string& error);
     bool readJsonFloatArray(const nlohmann::json& value, std::vector<float>& out, const char* field, std::string& error);
 
-    bool loadGame(GameSaveData& out_data, const std::filesystem::path& path, std::string& error);
+    bool loadGame(GameSaveData &out_data, const std::filesystem::path &path, std::string &error);
 }
 

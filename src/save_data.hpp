@@ -186,8 +186,8 @@ struct GameSaveData
     std::vector<GrassTileSaveData> grass_tiles;
     DayNightSaveData day_night;
 
+    AISaveData ai;
+
     std::vector<FlowerSaveData> flowers;
     std::vector<HarvestedSeedSaveData> harvested_seeds;
-
-    AISaveData ai;
 };

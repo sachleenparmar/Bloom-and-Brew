@@ -1580,6 +1580,173 @@ namespace SaveSystem {
             if (!readJsonFloatArray(ai.at("zone_shoo_memory"), loaded.ai.zone_shoo_memory, "ai.zone_shoo_memory", error))
                 return false;
 
+            // Flowers Load
+            const auto& flowers = root.at("flowers");
+
+            if (!flowers.is_array()){
+                error = "Expected array: flowers";
+                return false;
+            }
+
+            const TEXTURE_ASSET_ID flower_textures[] = {
+                TEXTURE_ASSET_ID::FLOWER_BLUE,
+                TEXTURE_ASSET_ID::FLOWER_RED,
+                TEXTURE_ASSET_ID::FLOWER_YELLOW,
+                TEXTURE_ASSET_ID::FLOWER_WHITE
+            };
+
+            const GrowthStage growth_stages[] = {
+                GrowthStage::SPROUT,
+                GrowthStage::BUD,
+                GrowthStage::MATURE
+            };
+
+            for (const auto& entry : flowers){
+                if (!entry.is_object()){
+                    error = "Expected object: flowers entry";
+                    return false;
+                }
+
+                FlowerSaveData flower;
+
+                if (!readJsonInt(entry.at("id"), flower.id, "flowers.id", error)) return false;
+                if (!readJsonPosition(entry.at("position"), flower.position, "flowers.position", error)) return false;
+
+                // Flower type
+                const auto& texture_value = entry.at("mature_texture");
+                if (!texture_value.is_string()){
+                    error = "Expected string: flowers.mature_texture";
+                    return false;
+                }
+
+                const std::string texture_name = texture_value.get<std::string>();
+                bool found_texture = false;
+
+                for (TEXTURE_ASSET_ID texture : flower_textures){
+                    if (texture_name == flowerTextureName(texture)){
+                        flower.mature_texture = texture;
+                        found_texture = true;
+                        break;
+                    }
+                }
+
+                if (!found_texture){
+                    error = "Unknown flower texture: " + texture_name;
+                    return false;
+                }
+
+                // Growth stage
+                const auto& stage_value = entry.at("stage");
+                if (!stage_value.is_string()){
+                    error = "Expected string: flowers.stage";
+                    return false;
+                }
+
+                const std::string stage_name = stage_value.get<std::string>();
+                bool found_stage = false;
+
+                for (GrowthStage stage : growth_stages){
+                    if (stage_name == growthStageName(stage)){
+                        flower.stage = stage;
+                        found_stage = true;
+                        break;
+                    }
+                }
+
+                if (!found_stage){
+                    error = "Unknown flower growth stage: " + stage_name;
+                    return false;
+                }
+
+                // Timers and pause state
+                if (!readJsonFloat(
+                        entry.at("growth_timer_ms"), flower.growth_timer_ms,
+                        "flowers.growth_timer_ms", error))
+                    return false;
+
+                if (!readJsonFloat(
+                        entry.at("seed_spawn_timer_ms"), flower.seed_spawn_timer_ms,
+                        "flowers.seed_spawn_timer_ms", error))
+                    return false;
+
+                if (!readJsonBool(
+                        entry.at("growth_paused"), flower.growth_paused,
+                        "flowers.growth_paused", error))
+                    return false;
+
+                loaded.flowers.push_back(flower);
+            }
+
+            // Harvested Seeds Load
+            const auto& harvested_seeds = root.at("harvested_seeds");
+
+            if (!harvested_seeds.is_array()){
+                error = "Expected array: harvested_seeds";
+                return false;
+            }
+
+            const ItemType harvested_seed_types[] = {
+                ItemType::SEED_1,
+                ItemType::SEED_2,
+                ItemType::SEED_3,
+                ItemType::SEED_4
+            };
+
+            for (const auto& entry : harvested_seeds){
+                if (!entry.is_object()){
+                    error = "Expected object: harvested_seeds entry";
+                    return false;
+                }
+
+                HarvestedSeedSaveData seed;
+
+                if (!readJsonPosition(entry.at("position"), seed.position, "harvested_seeds.position", error))
+                    return false;
+
+                // Seed type
+                const auto& type_value = entry.at("seed_type");
+                if (!type_value.is_string()){
+                    error = "Expected string: harvested_seeds.seed_type";
+                    return false;
+                }
+
+                const std::string type_name = type_value.get<std::string>();
+                bool found_type = false;
+
+                for (ItemType type : harvested_seed_types){
+                    if (type_name == itemTypeName(type)){
+                        seed.seed_type = type;
+                        found_type = true;
+                        break;
+                    }
+                }
+
+                if (!found_type){
+                    error = "Unknown harvested seed type: " + type_name;
+                    return false;
+                }
+
+                if (!readJsonInt(entry.at("amount"), seed.amount, "harvested_seeds.amount", error))
+                    return false;
+
+                if (!readJsonFloat(
+                        entry.at("pickup_delay_ms"), seed.pickup_delay_ms,
+                        "harvested_seeds.pickup_delay_ms", error))
+                    return false;
+
+                if (!readJsonBool(
+                        entry.at("collecting"), seed.collecting,
+                        "harvested_seeds.collecting", error))
+                    return false;
+
+                if (!readJsonInt(
+                        entry.at("source_flower_id"), seed.source_flower_id,
+                        "harvested_seeds.source_flower_id", error))
+                    return false;
+
+                loaded.harvested_seeds.push_back(seed);
+            }
+
             // Loaded data Validity Check
             if (!validateSaveData(loaded, error))
                 return false;
