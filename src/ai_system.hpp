@@ -7,17 +7,19 @@
 #include "common.hpp"
 #include "render_system.hpp"
 #include "day_night_system.hpp"
+#include "score_system.hpp"
 
 class AISystem
 {
 public:
-	void init(RenderSystem *renderer, DayNightSystem *day_night_system);
+	void init(RenderSystem *renderer, DayNightSystem *day_night_system, ScoreSystem *score_system);
 	void step(float elapsed_ms);
 	void mark_nav_dirty() { nav_dirty_ = true; } // escape hatch; rock changes are auto-detected
 
 private:
 	RenderSystem *renderer = nullptr;
 	DayNightSystem *day_night_system = nullptr;
+	ScoreSystem *score_system = nullptr;
 	// ---- Navigation (only rebuild_nav and compute_nav_signature read the registry) ----
 	struct NavGrid
 	{

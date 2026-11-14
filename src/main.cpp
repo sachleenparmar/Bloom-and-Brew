@@ -43,10 +43,10 @@ int main()
 
 	// initialize the main systems
 	renderer.init(window);
-	potion.init(&renderer);
+	potion.init(&renderer, &score);
 	world.init(&renderer, &potion, &physics, &day_night, &score);
 	flower_system.init(&renderer, &world);
-	ai.init(&renderer, &day_night);
+	ai.init(&renderer, &day_night, &score);
 
 	// variable timestep loop
 	auto t = Clock::now();

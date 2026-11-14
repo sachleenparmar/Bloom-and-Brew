@@ -33,7 +33,7 @@ const float PLANT_EATER_BB_WIDTH = 1.f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_WIDTH = 1.5f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 const int NUM_RECIPES = 10;
-const float SESSION_LENGTH_MS = 2.f * 60.f * 1000.f; // two minutes
+const float SESSION_LENGTH_MS = 0.f * 60.f * 1000.f; // two minutes
 inline vec2 rockSize(bool small)
 {
 	return small ? vec2(ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT) : vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT);

@@ -939,6 +939,7 @@ void WorldSystem::restart_game()
 	session_over = false;
 	days_passed = 0;
 	day_night_system->reset();
+	score_system->reset();
 	renderer->results_lines.clear();
 	is_aiming = false;
 	is_in_garden = false;
@@ -2395,21 +2396,23 @@ void WorldSystem::open_results()
 	if (ring.open)
 		close_ring();
 
-	score_system->calculate(is_holding_object, held_object);
+	score_system->count_flowers(is_holding_object, held_object);
 
 	results_open = true;
 	session_over = true;
 	createResultsMenu(renderer->getCameraPosition());
 	renderer->results_lines = {
-		"Score: " + std::to_string(score_system->score),
-		"Flowers: " + std::to_string(score_system->flowers),
-		"Different elements: " + std::to_string(score_system->elements),
-		"Plants (per color):",
-		"Blue: " + std::to_string(score_system->blue) +
-			"  Red: " + std::to_string(score_system->red) +
-			"  Yellow: " + std::to_string(score_system->yellow) +
-			"  White: " + std::to_string(score_system->white),
-		"Debris: " + std::to_string(score_system->debris)};
+		"Flowers: " + std::to_string(score_system->flower_score()) +
+			"  (Sprout " + std::to_string(score_system->sprouts) +
+			"  Bud " + std::to_string(score_system->buds) +
+			"  Mature " + std::to_string(score_system->matures) + ")",
+		"Debris Broken: " + std::to_string(score_system->debris_score()),
+		"Plant Eaters Shooed: " + std::to_string(score_system->shoo_score()),
+		"Obstacle Creators Slept: " + std::to_string(score_system->sleep_score()),
+		"Flowers Lost: " + std::to_string(score_system->flower_lost_score()),
+		"All Colours Bonus: " + std::to_string(score_system->colour_bonus()), 
+		"Total Score: " + std::to_string(score_system->total_score()),
+	};
 }
 
 void WorldSystem::close_crafting()
