@@ -535,7 +535,7 @@ void RenderSystem::draw()
 		Motion &motion = registry.motions.get(entity);
 		
 
-		if (layer < static_cast<int>(RENDER_LAYER::MENU_BG))
+		if (layer < static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL))
 		{
 			vec2 draw_position = motion.position;
 			if (registry.mushrooms.has(entity)) {
@@ -595,8 +595,8 @@ void RenderSystem::draw()
 		for (const DrawData &data : entities_by_layer[layer])
 		{
 			Entity entity = requests.entities[data.index];
-			drawTexturedMesh(entity, requests.components[data.index],
-							registry.motions.get(entity), projection_2D);
+			const bool tutorial_layer = layer == static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL) || layer == static_cast<int>(RENDER_LAYER::TUTORIAL_BUTTON);
+			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), tutorial_layer ? projection_ui : projection_2D);
 		}
 	}
 

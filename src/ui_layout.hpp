@@ -65,3 +65,24 @@ inline UIRect getMenuItemRect(int index)
         glm::vec2(panel.size.x - padding * 2.f, button_height)
     };
 }
+
+inline UIRect getTutorialInstructionRect()
+{
+    const float tutorial_ratio = 2.5f;
+    return {{20.f, 20.f}, {1128.f / tutorial_ratio, 780.f / tutorial_ratio}};
+}
+
+inline UIRect getTutorialBackRect()
+{
+    return {{52.f, 263.f}, {190.f, 38.f}};
+}
+
+inline UIRect getTutorialNextRect()
+{
+    return {{249.f, 263.f}, {190.f, 38.f}};
+}
+
+inline UIRect getTutorialSkipRect()
+{
+    return {{window_width_px - 170.f, 96.f}, {150.f, 40.f}};
+}

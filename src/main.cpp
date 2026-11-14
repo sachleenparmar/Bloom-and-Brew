@@ -70,7 +70,7 @@ int main()
 		// double after_potions = 0.f;
 		// double after_collisions = 0.f;
 
-		if(!world.is_tutorial_instruction_showing() && !renderer.menu_open){
+		if(!renderer.menu_open){
 		// double start = glfwGetTime();
 			world.step(elapsed_ms);
 			// double after_world = glfwGetTime();

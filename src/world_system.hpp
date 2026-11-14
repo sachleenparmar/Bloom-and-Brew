@@ -161,8 +161,8 @@ private:
 	TutorialSystem tutorial;
 	Entity tutorial_panel;
 	Entity tutorial_next_btn;
+	Entity tutorial_back_btn;
 	Entity tutorial_skip_btn;
-	Entity tutorial_goal;
 	WorldMode world_mode = WorldMode::TUTORIAL;
 	vec2 tutorial_practice_start_position = {0.f, 0.f};
 	bool tutorial_rock_picked_up = false;
@@ -175,9 +175,8 @@ private:
 	bool tutorial_shoo_eater = false;
 	bool tutorial_sleep_digger = false;
 
+	void begin_tutorial_step();
 	void show_tutorial_ui();
-	void show_tutorial_goal();
-	void hide_tutorial_goal();
 
 	void initialize_inventory();
 
