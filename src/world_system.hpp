@@ -79,6 +79,7 @@ private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
 	void on_mouse_move(vec2 pos);
+	void on_scroll(double xoffset, double yoffset);
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
 	bool is_within_throw_range();
 	vec2 clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles);
@@ -214,6 +215,9 @@ private:
 
 	// crafting menu
 	bool crafting_open = false;
+	int first_visible_recipe = 0;
+	bool crafting_scrollbar_dragging = false;
+	float crafting_scrollbar_drag_offset = 0.f;
 
 	float time_left_ms = SESSION_LENGTH_MS;
 	bool results_open = false;
