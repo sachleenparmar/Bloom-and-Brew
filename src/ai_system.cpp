@@ -32,9 +32,11 @@ namespace
 	// movement
 	constexpr float EATER_SPEED = 90.f; // px/s (player is 100)
 	constexpr float FLEE_SPEED = 150.f; // faster than the player when fleeing
+	constexpr float NIGHT_SPEED_MULT = 0.7f;
 	constexpr float EAT_TIME_MS = 3000.f; // time to eat a plant
 	constexpr float EVAL_PAUSE_MS = 500.f; // thinking time between each decision
 	constexpr float COOLDOWN_MS = 5000.f; // time off map before respawning
+	constexpr float NIGHT_DELAY_MULT = 2.0f;
 	const vec2 OFFMAP_POS = {600.f, -1000.f}; // off map spot where eater waits when retreating
 	// hunger
 	constexpr float START_HUNGER = 0.7f; // starting hunger level
@@ -75,6 +77,7 @@ namespace
 	constexpr float DIG_TIME_MS = 2000.f;       // how long to dig
 	constexpr float IDLE_MIN_MS = 1500.f;       // min and max time it randomly idles
 	constexpr float IDLE_MAX_MS = 4000.f;
+	constexpr float NIGHT_DECISION_DELAY = 2.0f; // multiplier on idle time duration at night
 	constexpr float DIG_CHANCE = 0.25f;         // chance of digging instead of wandering each idle pause
 	constexpr int DIG_REACH_TILES = 2;          // rock lands within this many tiles of the creature
 	constexpr size_t MAX_OBSTACLES = 100;			// stops digging when there are this many obstacles
@@ -128,9 +131,10 @@ namespace
 // ===========================================================================
 
 // Stores the renderer. The obstacle creator needs it to spawn rocks.
-void AISystem::init(RenderSystem *renderer_arg)
+void AISystem::init(RenderSystem *renderer_arg, DayNightSystem *day_night_system_arg)
 {
 	this->renderer = renderer_arg;
+	this->day_night_system = day_night_system_arg;
 }
 
 // Called once per frame, after world.step and before physics.step.
@@ -602,6 +606,8 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 	PlantEater &eater = registry.plantEaters.get(e);
 	Motion &motion = registry.motions.get(e);
 	Path &path = registry.paths.get(e);
+	const float night_speed_multiplier = day_night_system->is_night ? NIGHT_SPEED_MULT : 1.f;
+	const float night_decision_multiplier = day_night_system->is_night ? NIGHT_DELAY_MULT : 1.f;
 
 	// Hunger builds while the eater is out in the garden
 	if (eater.state == EaterState::EVALUATING || eater.state == EaterState::MOVING ||
@@ -649,7 +655,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 		motion.velocity = {0.f, 0.f};
 		eater.hunger = START_HUNGER;
 		eater.confidence = 0.f;
-		eater.timer_ms = EVAL_PAUSE_MS;
+		eater.timer_ms = EVAL_PAUSE_MS * night_decision_multiplier;
 		set_state(eater, EaterState::EVALUATING);
 		break;
 
@@ -679,7 +685,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 			set_state(eater, EaterState::EVALUATING);
 			break;
 		}
-		if (follow_path(motion, path, EATER_SPEED, dt))
+		if (follow_path(motion, path, EATER_SPEED * night_speed_multiplier, dt))
 		{
 			eater.timer_ms = EAT_TIME_MS;
 			motion.position.y++;
@@ -711,7 +717,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 			eater.plant_id = 0;
 			eater.target_tile = {-1, -1};
 			eater.hunger = std::max(0.f, eater.hunger - MEAL_HUNGER);
-			eater.timer_ms = EVAL_PAUSE_MS;
+			eater.timer_ms = EVAL_PAUSE_MS * night_decision_multiplier;
 			set_state(eater, EaterState::EVALUATING);
 		}
 		break;
@@ -725,7 +731,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 			start_leaving(motion, eater, path); // re-route; falls back to retreat if cut off
 			break;
 		}
-		if (follow_path(motion, path, EATER_SPEED, dt))
+		if (follow_path(motion, path, EATER_SPEED * night_speed_multiplier, dt))
 			begin_retreat(motion, eater);
 		break;
 
@@ -745,7 +751,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 			start_fleeing(motion, eater, path);
 			break;
 		}
-		if (follow_path(motion, path, FLEE_SPEED, dt))
+		if (follow_path(motion, path, FLEE_SPEED * night_speed_multiplier, dt))
 			begin_retreat(motion, eater);
 		break;
 	}
@@ -1104,7 +1110,8 @@ void AISystem::update_creator(Entity e, float dt)
 void AISystem::enter_idle(Motion &motion, ObstacleCreator &creator)
 {
 	motion.velocity = {0.f, 0.f};
-	creator.timer_ms = rand_range(IDLE_MIN_MS, IDLE_MAX_MS);
+	const float decision_delay = day_night_system->is_night ? NIGHT_DECISION_DELAY : 1.f;
+	creator.timer_ms = rand_range(IDLE_MIN_MS, IDLE_MAX_MS) * decision_delay;
 	set_state(creator, CreatorState::IDLE);
 }
 
