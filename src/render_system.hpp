@@ -226,6 +226,8 @@ public:
 	std::string timer_text;					
 	std::vector<std::string> results_lines; //empty = hidden
 	std::array<int, 3> material_counts = {};
+	std::array<int, 4> crafting_seed_counts = {};
+	std::string crafting_hover_description = "Hover over a recipe for more information.";
 
 	/* day night */
 	float day_time = 0.5f; // 0-1 sunrise - sunset, starts at noon so the screen is bright

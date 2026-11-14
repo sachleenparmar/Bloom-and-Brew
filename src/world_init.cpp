@@ -302,6 +302,20 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 								TEXTURE_ASSET_ID::UI_PANEL_PLAIN, RENDER_LAYER::MENU_BG);
 	registry.craftingMenus.emplace(panel);
 
+	const TEXTURE_ASSET_ID resource_textures[] = {
+		TEXTURE_ASSET_ID::SEED_BAG_BLUE,
+		TEXTURE_ASSET_ID::SEED_BAG_RED,
+		TEXTURE_ASSET_ID::SEED_BAG_YELLOW,
+		TEXTURE_ASSET_ID::SEED_BAG_WHITE,
+		TEXTURE_ASSET_ID::ROCK,
+		TEXTURE_ASSET_ID::MUSHROOM,
+		TEXTURE_ASSET_ID::BRANCH};
+	for (int i = 0; i < 7; ++i)
+	{
+		const float y = center.y - 3.f * 48.f + i * 48.f;
+		addMenuIcon(renderer, {center.x - 500.f, y}, resource_textures[i], {1.f, 1.f, 1.f});
+	}
+
 	for (int i = first_recipe_index; i < first_recipe_index + CRAFTING_VISIBLE_RECIPES; i++)
 	{
 		const Recipe &r = RECIPES[i];
@@ -331,9 +345,11 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 		// resulting potion
 		addMenuIcon(renderer, {center.x + 100.f, y}, r.potion_texture, r.potion_tint);
 
-		// craft button: green if the player has enough seeds, grey if not
-		vec3 col = can_craft[i] ? vec3(0.3f, 0.8f, 0.3f) : vec3(0.7f, 0.7f, 0.7f);
-		Entity button = addMenuRect({center.x + 300.f, y}, {90.f, 50.f}, col);
+		// craft button: green when available and red when ingredients are missing
+		const TEXTURE_ASSET_ID button_texture = can_craft[i]
+			? TEXTURE_ASSET_ID::UI_BTN_GREEN
+			: TEXTURE_ASSET_ID::UI_BTN_RED;
+		Entity button = addMenuTexture(renderer, {center.x + 300.f, y}, {90.f, 50.f}, button_texture);
 		registry.craftingButtons.emplace(button, CraftingButton{i});
 	}
 

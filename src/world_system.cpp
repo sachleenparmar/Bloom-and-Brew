@@ -102,6 +102,35 @@ static bool is_potion_item(ItemType type)
 	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
 }
 
+static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
+{
+	switch (texture)
+	{
+	case TEXTURE_ASSET_ID::POTION_BLUE:
+		return "Water potion: Converts the ground to water, which water plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_RED:
+		return "Fire Potion: Turns the ground to fire, which fire plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_YELLOW:
+		return "Lightning Potion: Turns the ground to lightning, which lightning plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_WHITE:
+		return "Ice Potion: Turns the ground to ice, which ice plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_GREEN:
+		return "Repellant Potion: Coats the ground so enemies can’t walk on or through it.";
+	case TEXTURE_ASSET_ID::POTION_BLACK:
+		return "Clearing 'Potion': Destroys rocks, branches, and mushrooms in an area, leaving behind materials to collect.";
+	case TEXTURE_ASSET_ID::TORCH_RED:
+		return "Fire torch: A decorative torch that burns a firey red.";
+	case TEXTURE_ASSET_ID::TORCH_WHITE:
+		return "Ice torch: A decorative torch that glows with a frosty light.";
+	case TEXTURE_ASSET_ID::TORCH_BLUE:
+		return "Water Torch: A decorative torch that burns a cool blue.";
+	case TEXTURE_ASSET_ID::TORCH_YELLOW:
+		return "Lightning torch: A decorative torch that glows with sparks of electricity.";
+	default:
+		return {};
+	}
+}
+
 static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 position, Element element, bool follows_player)
 {
 	TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TORCH_RED;
@@ -1557,6 +1586,7 @@ void WorldSystem::on_scroll(double, double yoffset)
 	{
 		first_visible_recipe = next_first_recipe;
 		rebuild_crafting_menu();
+		on_mouse_move(mouse_pos);
 	}
 }
 
@@ -1603,6 +1633,28 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 			}
 		}
 
+		return;
+	}
+
+	if (crafting_open)
+	{
+		renderer->crafting_hover_description = "Hover over a recipe for more information.";
+		const vec2 hover = renderer->screenToWorldFlat(mouse_position);
+		const vec2 center = renderer->getCameraPosition();
+		const float first_row_y = center.y -
+			(CRAFTING_VISIBLE_RECIPES - 1) * CRAFTING_ROW_SPACING / 2.f;
+		for (int row = 0; row < CRAFTING_VISIBLE_RECIPES; ++row)
+		{
+			const float row_y = first_row_y + row * CRAFTING_ROW_SPACING;
+			if (hover.x >= center.x - 340.f && hover.x <= center.x + 350.f &&
+				glm::abs(hover.y - row_y) <= CRAFTING_ROW_SPACING / 2.f)
+			{
+				const int recipe_index = first_visible_recipe + row;
+				renderer->crafting_hover_description =
+					crafting_item_description(RECIPES[recipe_index].potion_texture);
+				break;
+			}
+		}
 		return;
 	}
 
@@ -2705,6 +2757,7 @@ void WorldSystem::open_crafting()
 	crafting_open = true;
 	first_visible_recipe = 0;
 	crafting_scrollbar_dragging = false;
+	renderer->crafting_hover_description = "Hover over a recipe for more information.";
 	rebuild_crafting_menu();
 }
 
@@ -2715,6 +2768,9 @@ void WorldSystem::rebuild_crafting_menu()
 		registry.remove_all_components_of(registry.craftingMenus.entities.back());
 
 	bool can_craft[NUM_RECIPES];
+	for (int i = 0; i < 4; ++i)
+		renderer->crafting_seed_counts[i] = ring.slots[i].count;
+	renderer->material_counts = material_counts;
 	for (int i = 0; i < NUM_RECIPES; i++)
 	{
 		can_craft[i] = true;
