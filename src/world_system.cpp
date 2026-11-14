@@ -1051,6 +1051,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 
 		const Entity tile_entity = grass_tile_lookup.at(key);
 		registry.grassTiles.get(tile_entity).element = saved_tile.element;
+		registry.grassTiles.get(tile_entity).charge = saved_tile.charge;
 	}
 
     // Player
@@ -3241,7 +3242,7 @@ GameSaveData WorldSystem::capture_game_state()
 		if (tile.element == Element::NEUTRAL)
 			continue;
 
-		data.grass_tiles.push_back({tile.row, tile.column, tile.element});
+		data.grass_tiles.push_back({tile.row, tile.column, tile.element, tile.charge});
 	}
 
     return data;

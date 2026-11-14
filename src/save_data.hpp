@@ -71,6 +71,7 @@ struct GrassTileSaveData
     int row = 0;
     int col = 0;
     Element element = Element::NEUTRAL;
+    float charge = 0.f;
 };
 
 /* ===================== Full Save Data ===================== */

@@ -116,7 +116,8 @@ namespace SaveSystem {
         for (const GrassTileSaveData& tile : data.grass_tiles)
         {
             std::cout << "Tile: (row=" << tile.row << ", col=" << tile.col
-                    << "), element=" << elementName(tile.element)
+                    << "), element = " << elementName(tile.element)
+                    << ", charge = " << tile.charge
                     << '\n';
         }
     }
@@ -211,7 +212,8 @@ namespace SaveSystem {
             result["grass_tiles"].push_back({
                 {"row", tile.row},
                 {"col", tile.col},
-                {"element", elementName(tile.element)}
+                {"element", elementName(tile.element)},
+                {"charge", tile.charge}
             });
         }
         
@@ -339,6 +341,12 @@ namespace SaveSystem {
             // Element Validity Check
             if (std::string(elementName(tile.element)) == "UNKNOWN_ELEMENT"){
                 error = "Invalid grass tile element";
+                return false;
+            }
+
+            // Charge Float Check
+            if (tile.charge < 0 || tile.charge > TILE_CHARGE_MAX){
+                error = "Grass tile charge is out of range";
                 return false;
             }
         }
@@ -724,6 +732,8 @@ namespace SaveSystem {
                     error = "Unknown grass tile element: " + element_name;
                     return false;
                 }
+
+                if (!readJsonFloat(entry.at("charge"), tile.charge, "grass_tiles.charge", error)) return false;
 
                 loaded.grass_tiles.push_back(tile);
             }
