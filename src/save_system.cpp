@@ -1,6 +1,8 @@
 #include "save_system.hpp"
 #include <iostream>
 #include <fstream>
+#include <utility>
+#include <unordered_set>
 
 namespace SaveSystem {
     const char* itemTypeName(ItemType type)
@@ -54,6 +56,61 @@ namespace SaveSystem {
         }
 
         return "UNKNOWN_ELEMENT";
+    }
+
+    const char* eaterStateName(EaterState state)
+    {
+        switch (state)
+        {
+            case EaterState::SPAWNING:   return "SPAWNING";
+            case EaterState::EVALUATING: return "EVALUATING";
+            case EaterState::MOVING:     return "MOVING";
+            case EaterState::EATING:     return "EATING";
+            case EaterState::LEAVING:    return "LEAVING";
+            case EaterState::FLEEING:    return "FLEEING";
+            case EaterState::RETREATING: return "RETREATING";
+        }
+
+        return "UNKNOWN_EATER_STATE";
+    }
+
+    const char* creatorStateName(CreatorState state)
+    {
+        switch (state)
+        {
+            case CreatorState::SPAWNING: return "SPAWNING";
+            case CreatorState::IDLE:     return "IDLE";
+            case CreatorState::WANDERING:return "WANDERING";
+            case CreatorState::DIGGING:  return "DIGGING";
+            case CreatorState::SLEEPING: return "SLEEPING";
+        }
+
+        return "UNKNOWN_CREATOR_STATE";
+    }
+
+    const char* flowerTextureName(TEXTURE_ASSET_ID texture)
+    {
+        switch (texture)
+        {
+            case TEXTURE_ASSET_ID::FLOWER_BLUE:     return "FLOWER_BLUE";
+            case TEXTURE_ASSET_ID::FLOWER_RED:      return "FLOWER_RED";
+            case TEXTURE_ASSET_ID::FLOWER_YELLOW:   return "FLOWER_YELLOW";
+            case TEXTURE_ASSET_ID::FLOWER_WHITE:    return "FLOWER_WHITE";
+        }
+
+        return "UNKNOWN_FLOWER_TEXTURE";
+    }
+
+    const char* growthStageName(GrowthStage stage)
+    {
+        switch (stage)
+        {
+            case GrowthStage::SPROUT:   return "SPROUT";
+            case GrowthStage::BUD:      return "BUD";
+            case GrowthStage::MATURE:   return "MATURE";
+        }
+
+        return "UNKNOWN_GROWTH_STAGE";
     }
 
     void printSaveData(const GameSaveData &data)
@@ -116,9 +173,153 @@ namespace SaveSystem {
         for (const GrassTileSaveData& tile : data.grass_tiles)
         {
             std::cout << "Tile: (row=" << tile.row << ", col=" << tile.col
-                    << "), element=" << elementName(tile.element)
+                    << "), element = " << elementName(tile.element)
+                    << ", charge = " << tile.charge
                     << '\n';
         }
+
+        // Day and Night
+        std::cout << "======== Current Time  ========\n";
+        std::cout
+            << "Day " << data.day_night.days_passed
+            << ", " << (data.day_night.is_night ? "Night" : "Day")
+            << ", Time: " << data.day_night.timer_ms
+            << '\n';
+
+        // Plant eaters and drainers
+        std::cout << "======== Plant Eaters / Drainers ========\n";
+        std::cout << "Count: " << data.ai.plant_eaters.size() << '\n';
+
+        for (const PlantEaterSaveData& eater : data.ai.plant_eaters){
+            std::cout
+                << (eater.drains ? "Drainer" : "Eater")
+                << ": position=(" << eater.position.x << ", " << eater.position.y << ")"
+                << ", state=" << eaterStateName(eater.state)
+                << ", timer_ms=" << eater.timer_ms
+                << ", spawn_offscreen=" << eater.spawn_offscreen
+                << '\n';
+
+            std::cout
+                << "  hunger=" << eater.hunger
+                << ", fear=" << eater.fear
+                << ", confidence=" << eater.confidence
+                << ", shooed=" << eater.shooed
+                << '\n';
+
+            std::cout
+                << "  target_flower_id=" << eater.target_flower_id
+                << ", target_tile=("<< eater.target_tile.x << ", " << eater.target_tile.y << ")"
+                << ", last_known_player_tile=("<< eater.last_known_player_tile.x << ", " << eater.last_known_player_tile.y << ")"
+                << '\n';
+
+            std::cout
+                << "  path index=" << eater.path.index
+                << ", tiles=" << eater.path.tiles.size() << ':';
+
+            for (const glm::ivec2& tile : eater.path.tiles){
+                std::cout << " (" << tile.x << ", " << tile.y << ")";
+            }
+            std::cout << '\n';
+        }
+
+        // Obstacle creators
+        std::cout << "======== Obstacle Creators ========\n";
+        std::cout << "Count: " << data.ai.obstacle_creators.size() << '\n';
+
+        for (const ObstacleCreatorSaveData& creator : data.ai.obstacle_creators){
+            std::cout
+                << "Creator: position=("
+                << creator.position.x << ", " << creator.position.y << ")"
+                << ", state=" << creatorStateName(creator.state)
+                << ", timer_ms=" << creator.timer_ms
+                << ", spawn_offscreen=" << creator.spawn_offscreen
+                << ", fed=" << creator.fed
+                << '\n';
+
+            std::cout
+                << "  path index=" << creator.path.index
+                << ", tiles=" << creator.path.tiles.size() << ':';
+
+            for (const glm::ivec2& tile : creator.path.tiles){
+                std::cout << " (" << tile.x << ", " << tile.y << ")";
+            }
+            std::cout << '\n';
+        }
+
+        // Shared AI memory
+        std::cout << "======== AI Memory ========\n";
+        std::cout << "Type preferences: " << data.ai.type_preferences.size() << " entries (non-zero values below)\n";
+
+        for (std::size_t i = 0; i < data.ai.type_preferences.size(); ++i){
+            if (data.ai.type_preferences[i] != 0.f){
+                std::cout
+                    << "  texture[" << i << "]="
+                    << data.ai.type_preferences[i] << '\n';
+            }
+        }
+
+        std::cout
+            << "Zone shoo memory: " << data.ai.zone_shoo_memory.size()
+            << " entries (non-zero values below)\n";
+
+        for (std::size_t i = 0; i < data.ai.zone_shoo_memory.size(); ++i){
+            if (data.ai.zone_shoo_memory[i] != 0.f){
+                std::cout
+                    << "  zone[" << i << "]="
+                    << data.ai.zone_shoo_memory[i] << '\n';
+            }
+        }
+
+        // Flowers
+        std::cout << "======== Flowers ========\n";
+        std::cout << "Count: " << data.flowers.size() << '\n';
+
+        for (const FlowerSaveData& flower : data.flowers){
+            std::cout
+                << "Flower: id=" << flower.id
+                << ", position=(" << flower.position.x << ", " << flower.position.y << ')'
+                << ", type=" << flowerTextureName(flower.mature_texture)
+                << ", stage=" << growthStageName(flower.stage)
+                << '\n';
+
+            std::cout
+                << "  growth_timer_ms=" << flower.growth_timer_ms
+                << ", seed_spawn_timer_ms=" << flower.seed_spawn_timer_ms
+                << ", growth_paused=" << flower.growth_paused
+                << '\n';
+        }
+
+        // Harvested seeds
+        std::cout << "======== Harvested Seeds ========\n";
+        std::cout << "Count: " << data.harvested_seeds.size() << '\n';
+
+        for (const HarvestedSeedSaveData& seed : data.harvested_seeds){
+            std::cout
+                << "Harvested seed: type=" << itemTypeName(seed.seed_type)
+                << ", amount=" << seed.amount
+                << ", position=(" << seed.position.x << ", " << seed.position.y << ')'
+                << '\n';
+
+            std::cout
+                << "  pickup_delay_ms=" << seed.pickup_delay_ms
+                << ", collecting=" << seed.collecting
+                << ", source_flower_id=" << seed.source_flower_id
+                << '\n';
+        }
+    }
+
+    nlohmann::json makePathJson(const PathSaveData& path)
+    {
+        nlohmann::json tiles = nlohmann::json::array();
+
+        for (const glm::ivec2& tile : path.tiles){
+            tiles.push_back({{"x", tile.x}, {"y", tile.y}});
+        }
+
+        return {
+            {"tiles", tiles},
+            {"index", path.index}
+        };
     }
 
     nlohmann::json makeSaveJson(const GameSaveData &data)
@@ -211,7 +412,92 @@ namespace SaveSystem {
             result["grass_tiles"].push_back({
                 {"row", tile.row},
                 {"col", tile.col},
-                {"element", elementName(tile.element)}
+                {"element", elementName(tile.element)},
+                {"charge", tile.charge}
+            });
+        }
+
+        // Day and Night
+        result["day_night"] = {
+            {"days_passed", data.day_night.days_passed},
+            {"is_night", data.day_night.is_night},
+            {"timer_ms", data.day_night.timer_ms}
+        };
+
+        // AI
+        result["ai"] = {
+            {"plant_eaters", nlohmann::json::array()},
+            {"obstacle_creators", nlohmann::json::array()},
+            {"type_preferences", data.ai.type_preferences},
+            {"zone_shoo_memory", data.ai.zone_shoo_memory}
+        };
+
+        auto& ai = result["ai"];
+
+        // Plant eaters and drainers
+        for (const PlantEaterSaveData& eater : data.ai.plant_eaters) {
+            ai["plant_eaters"].push_back({
+                {"position", {{"x", eater.position.x}, {"y", eater.position.y}}},
+
+                {"state", eaterStateName(eater.state)},
+                {"timer_ms", eater.timer_ms},
+                {"spawn_offscreen", eater.spawn_offscreen},
+                {"drains", eater.drains},
+
+                {"hunger", eater.hunger},
+                {"fear", eater.fear},
+
+                {"target_flower_id", eater.target_flower_id},
+                {"target_tile", {{"x", eater.target_tile.x}, {"y", eater.target_tile.y}}},
+
+                {"last_known_player_tile", {{"x", eater.last_known_player_tile.x}, {"y", eater.last_known_player_tile.y}}},
+                {"confidence", eater.confidence},
+
+                {"path", makePathJson(eater.path)},
+                {"shooed", eater.shooed}
+            });
+        }
+
+        // Obstacle creators
+        for (const ObstacleCreatorSaveData& creator : data.ai.obstacle_creators) {
+            ai["obstacle_creators"].push_back({
+                {"position", {{"x", creator.position.x}, {"y", creator.position.y}}},
+
+                {"state", creatorStateName(creator.state)},
+                {"timer_ms", creator.timer_ms},
+                {"spawn_offscreen", creator.spawn_offscreen},
+
+                {"path", makePathJson(creator.path)},
+                {"fed", creator.fed}
+            });
+        }
+
+        // Flowers
+        result["flowers"] = nlohmann::json::array();
+
+        for (const FlowerSaveData& flower : data.flowers) {
+            result["flowers"].push_back({
+                {"id", flower.id},
+                {"position", {{"x", flower.position.x}, {"y", flower.position.y}}},
+                {"mature_texture", flowerTextureName(flower.mature_texture)},
+                {"stage", growthStageName(flower.stage)},
+                {"growth_timer_ms", flower.growth_timer_ms},
+                {"seed_spawn_timer_ms", flower.seed_spawn_timer_ms},
+                {"growth_paused", flower.growth_paused}
+            });
+        }
+
+        // Harvested seeds
+        result["harvested_seeds"] = nlohmann::json::array();
+
+        for (const HarvestedSeedSaveData& seed : data.harvested_seeds){
+            result["harvested_seeds"].push_back({
+                {"position", {{"x", seed.position.x},{"y", seed.position.y}}},
+                {"seed_type", itemTypeName(seed.seed_type)},
+                {"amount", seed.amount},
+                {"pickup_delay_ms", seed.pickup_delay_ms},
+                {"collecting", seed.collecting},
+                {"source_flower_id", seed.source_flower_id}
             });
         }
         
@@ -230,6 +516,277 @@ namespace SaveSystem {
     bool validatePositions(const std::vector<glm::vec2>& positions, const char* field, std::string& error){
         for (const auto& position : positions) {
             if (!validatePosition(position, field, error)) return false;
+        }
+
+        return true;
+    }
+
+    bool validateGrassTiles(const std::vector<GrassTileSaveData> &tiles, std::string &error)
+    {
+        for (const GrassTileSaveData& tile : tiles){
+            // Row & column Range Check
+            if (tile.row < 0 || tile.row >= garden_rows ||
+                tile.col < 0 || tile.col >= garden_columns){
+                error = "Grass tile position out of range";
+                return false;
+            }
+
+            // Element Validity Check
+            if (std::string(elementName(tile.element)) == "UNKNOWN_ELEMENT"){
+                error = "Invalid grass tile element";
+                return false;
+            }
+
+            // Charge Float Check
+            if (tile.charge < 0 || tile.charge > TILE_CHARGE_MAX){
+                error = "Grass tile charge is out of range";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    bool validatePath(const PathSaveData& path, int grid_width, int grid_height, std::string& error)
+    {
+        if (path.index < 0 || static_cast<std::size_t>(path.index) > path.tiles.size()) {
+            error = "Invalid AI path index";
+            return false;
+        }
+
+        for (const glm::ivec2& tile : path.tiles) {
+            if (tile.x < 0 || tile.x >= grid_width || tile.y < 0 || tile.y >= grid_height) {
+                error = "AI path tile is out of range";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    bool validateUnitValue(float value, const char* field, std::string& error)
+    {
+        if (!std::isfinite(value) || value < 0.f || value > 1.f){
+            error = std::string("Invalid AI value: ") + field;
+            return false;
+        }
+
+        return true;
+    }
+
+    bool validateMemory(const std::vector<float>& values, std::size_t expected_size, const char* field, std::string& error)
+    {
+        // Empty memories are valid before the first AI update
+        if (!values.empty() && values.size() != expected_size){
+            error = std::string("Invalid AI memory size: ") + field;
+            return false;
+        }
+
+        for (float value : values){
+            if (!validateUnitValue(value, field, error))
+                return false;
+        }
+
+        return true;
+    }
+
+    bool validateAI(const AISaveData& ai, std::string& error)
+    {
+        // Match AISystem::rebuild_nav().
+        const int grid_width = static_cast<int>(std::floor((world_bounds.max.x - world_bounds.min.x) / ground_tile_size));
+        const int grid_height = static_cast<int>(std::floor((world_bounds.max.y - world_bounds.min.y) / ground_tile_size));
+
+        if (grid_width <= 0 || grid_height <= 0){
+            error = "Invalid AI grid dimensions";
+            return false;
+        }
+
+        // Plant eaters and drainers
+        for (const PlantEaterSaveData& eater : ai.plant_eaters){
+            if (!validatePosition(eater.position, "plant_eater.position", error))
+                return false;
+
+            if (std::string(eaterStateName(eater.state)) == "UNKNOWN_EATER_STATE"){
+                error = "Invalid plant eater state";
+                return false;
+            }
+
+            // Negative residual timers can occur after state transitions.
+            if (!std::isfinite(eater.timer_ms)){
+                error = "Invalid plant eater timer";
+                return false;
+            }
+
+            if (!validateUnitValue(eater.hunger, "plant_eater.hunger", error))
+                return false;
+
+            if (!validateUnitValue(eater.fear, "plant_eater.fear", error))
+                return false;
+
+            if (!validateUnitValue(eater.confidence, "plant_eater.confidence", error))
+                return false;
+
+            if (!validatePosition(eater.last_known_player_tile, "plant_eater.last_known_player_tile", error))
+                return false;
+        
+
+            if (eater.target_flower_id < 0){
+                error = "Invalid target flower ID";
+                return false;
+            }
+
+            const bool no_target_tile = eater.target_tile.x == -1 && eater.target_tile.y == -1;
+
+            const bool valid_target_tile =
+                eater.target_tile.x >= 0 && eater.target_tile.x < grid_width &&
+                eater.target_tile.y >= 0 && eater.target_tile.y < grid_height;
+
+            if (!no_target_tile && !valid_target_tile){
+                error = "Invalid plant eater target tile";
+                return false;
+            }
+
+            if (!validatePath(eater.path, grid_width, grid_height, error))
+                return false;
+        }
+
+        // Obstacle creators
+        for (const ObstacleCreatorSaveData& creator : ai.obstacle_creators){
+            if (!validatePosition(creator.position, "obstacle_creator.position", error))
+                return false;
+
+            if (std::string(creatorStateName(creator.state)) == "UNKNOWN_CREATOR_STATE"){
+                error = "Invalid obstacle creator state";
+                return false;
+            }
+
+            if (!std::isfinite(creator.timer_ms)){
+                error = "Invalid obstacle creator timer";
+                return false;
+            }
+
+            if (!validatePath(creator.path, grid_width, grid_height, error))
+                return false;
+        }
+
+        if (!validateMemory(ai.type_preferences, static_cast<std::size_t>(texture_count), "type_preferences", error))
+            return false;
+
+        const int zones_width = (grid_width + AI_ZONE_SIZE - 1) / AI_ZONE_SIZE;
+        const int zones_height = (grid_height + AI_ZONE_SIZE - 1) / AI_ZONE_SIZE;
+        const std::size_t zone_count = static_cast<std::size_t>(zones_width) * static_cast<std::size_t>(zones_height);
+
+        if (!validateMemory(ai.zone_shoo_memory, zone_count, "zone_shoo_memory", error))
+            return false;
+
+        return true;
+    }
+
+    bool validateFlowers(const GameSaveData &data, std::string &error)
+    {
+        std::unordered_set<int> flower_ids;
+
+        // Flowers
+        for (const FlowerSaveData& flower : data.flowers)
+        {
+            if (flower.id <= 0){
+                error = "Flower ID must be positive";
+                return false;
+            }
+
+            if (!flower_ids.insert(flower.id).second){
+                error = "Duplicate flower ID: " + std::to_string(flower.id);
+                return false;
+            }
+
+            if (!validatePosition(flower.position, "flower.position", error))
+                return false;
+
+            if (std::string(flowerTextureName(flower.mature_texture)) == "UNKNOWN_FLOWER_TEXTURE"){
+                error = "Invalid flower texture";
+                return false;
+            }
+
+            if (std::string(growthStageName(flower.stage)) == "UNKNOWN_GROWTH_STAGE"){
+                error = "Invalid flower growth stage";
+                return false;
+            }
+
+            if (!std::isfinite(flower.growth_timer_ms) || !std::isfinite(flower.seed_spawn_timer_ms)){
+                error = "Invalid flower timer";
+                return false;
+            }
+        }
+
+        // Harvested seeds
+        for (const HarvestedSeedSaveData& seed : data.harvested_seeds)
+        {
+            if (!validatePosition(seed.position, "harvested_seed.position", error)){
+                return false;
+            }
+
+            switch (seed.seed_type)
+            {
+                case ItemType::SEED_1:
+                case ItemType::SEED_2:
+                case ItemType::SEED_3:
+                case ItemType::SEED_4:
+                    break;
+
+                default:
+                    error = "Invalid harvested seed type";
+                    return false;
+            }
+
+            if (seed.amount <= 0) {
+                error = "Harvested seed amount must be positive";
+                return false;
+            }
+
+            if (!std::isfinite(seed.pickup_delay_ms)) {
+                error = "Invalid harvested seed pickup delay";
+                return false;
+            }
+
+            if (seed.source_flower_id < 0) {
+                error = "Invalid source flower ID";
+                return false;
+            }
+
+            // 0 is valid when the source flower no longer exists.
+            if (seed.source_flower_id != 0 && (flower_ids.find(seed.source_flower_id) == flower_ids.end())){
+                error = "Unknown source flower ID: " + std::to_string(seed.source_flower_id);
+                return false;
+            }
+        }
+
+        // AI targets and exclusive flower claims
+        std::unordered_set<int> claimed_flower_ids;
+
+        for (const PlantEaterSaveData& eater : data.ai.plant_eaters){
+            if (eater.target_flower_id < 0){
+                error = "Invalid target flower ID";
+                return false;
+            }
+
+            // A target may have disappeared before the next AI update
+            if (eater.target_flower_id == 0)
+                continue;
+
+            if (flower_ids.find(eater.target_flower_id) == flower_ids.end()){
+                error = "Unknown target flower ID: " + std::to_string(eater.target_flower_id);
+                return false;
+            }
+
+            if (eater.state != EaterState::MOVING && eater.state != EaterState::EATING){
+                error = "AI state cannot have a flower target";
+                return false;
+            }
+
+            if (!claimed_flower_ids.insert(eater.target_flower_id).second){
+                error = "Multiple AI claim flower ID: " + std::to_string(eater.target_flower_id);
+                return false;
+            }
         }
 
         return true;
@@ -323,25 +880,23 @@ namespace SaveSystem {
         // Garden tiles
         if (!validateGrassTiles(data.grass_tiles, error)) return false;
 
-        return true;
-    }
-
-    bool validateGrassTiles(const std::vector<GrassTileSaveData> &tiles, std::string &error)
-    {
-        for (const GrassTileSaveData& tile : tiles){
-            // Row & column Range Check
-            if (tile.row < 0 || tile.row >= garden_rows ||
-                tile.col < 0 || tile.col >= garden_columns){
-                error = "Grass tile position out of range";
-                return false;
-            }
-
-            // Element Validity Check
-            if (std::string(elementName(tile.element)) == "UNKNOWN_ELEMENT"){
-                error = "Invalid grass tile element";
-                return false;
-            }
+        // Day and Night
+        const DayNightSaveData& day_night = data.day_night;
+        if (day_night.days_passed < 0){
+            error = "Invalid day count";
+            return false;
         }
+
+        if (day_night.timer_ms < 0 || day_night.timer_ms > DAY_NIGHT_SWITCH_MS){
+            error = "Invalid day and night timer";
+            return false;
+        }
+
+        // AI
+        if (!validateAI(data.ai, error)) return false;
+
+        // Flowers, harvested seeds, and cross-references
+        if (!validateFlowers(data, error)) return false;
 
         return true;
     }
@@ -475,6 +1030,105 @@ namespace SaveSystem {
             out.push_back(position);
         }
 
+        return true;
+    }
+
+    bool readJsonBool(const nlohmann::json &value, bool &out, const char *field, std::string &error)
+    {
+        if (!value.is_boolean()){
+            error = std::string("Expected boolean: ") + field;
+            return false;
+        }
+
+        out = value.get<bool>();
+        return true;
+    }
+
+    bool readJsonTile(const nlohmann::json &value, glm::ivec2 &out, const char *field, std::string &error)
+    {
+        if (!value.is_object()){
+            error = std::string("Expected tile object: ") + field;
+            return false;
+        }
+
+        if (!value.contains("x") || !value.contains("y")){
+            error = std::string("Missing tile coordinates: ") + field;
+            return false;
+        }
+
+        glm::ivec2 tile{0, 0};
+        const std::string x_field = std::string(field) + ".x";
+        const std::string y_field = std::string(field) + ".y";
+
+        if (!readJsonInt(value.at("x"), tile.x, x_field.c_str(), error))
+            return false;
+
+        if (!readJsonInt(value.at("y"), tile.y, y_field.c_str(), error))
+            return false;
+
+        out = tile;
+        return true;
+    }
+
+    bool readJsonPath(const nlohmann::json &value, PathSaveData &out, const char *field, std::string &error)
+    {
+        if (!value.is_object()){
+            error = std::string("Expected path object: ") + field;
+            return false;
+        }
+
+        if (!value.contains("tiles") || !value.contains("index")){
+            error = std::string("Missing path fields: ") + field;
+            return false;
+        }
+
+        const auto& tiles = value.at("tiles");
+        if (!tiles.is_array()){
+            error = std::string("Expected array: ") + field + ".tiles";
+            return false;
+        }
+
+        PathSaveData path;
+        const std::string index_field = std::string(field) + ".index";
+
+        if (!readJsonInt(value.at("index"), path.index, index_field.c_str(), error)){
+            return false;
+        }
+
+        for (std::size_t i = 0; i < tiles.size(); ++i){
+            glm::ivec2 tile{0, 0};
+            const std::string tile_field = std::string(field) + ".tiles[" + std::to_string(i) + "]";
+
+            if (!readJsonTile(tiles.at(i), tile, tile_field.c_str(), error))
+                return false;
+
+            path.tiles.push_back(tile);
+        }
+
+        out = std::move(path);
+        return true;
+    }
+
+    bool readJsonFloatArray(const nlohmann::json &value, std::vector<float> &out, const char *field, std::string &error)
+    {
+        if (!value.is_array()){
+            error = std::string("Expected array: ") + field;
+            return false;
+        }
+
+        std::vector<float> values;
+
+        for (std::size_t i = 0; i < value.size(); ++i){
+            float number = 0.f;
+            const std::string item_field = std::string(field) + "[" + std::to_string(i) + "]";
+
+            if (!readJsonFloat(value.at(i), number, item_field.c_str(), error))
+                return false;
+
+            values.push_back(number);
+        }
+
+        out = std::move(values);
         return true;
     }
 
@@ -725,7 +1379,372 @@ namespace SaveSystem {
                     return false;
                 }
 
+                if (!readJsonFloat(entry.at("charge"), tile.charge, "grass_tiles.charge", error)) return false;
+
                 loaded.grass_tiles.push_back(tile);
+            }
+
+            // Day and Night Load
+            const auto& day_night = root.at("day_night");
+
+            if (!readJsonInt(day_night.at("days_passed"), loaded.day_night.days_passed, "day_night.days_passed", error))
+                return false;
+            
+            if (!day_night.at("is_night").is_boolean()){
+                error = "Expected boolean: day_night.is_night";
+                return false;
+            }
+            loaded.day_night.is_night = day_night.at("is_night").get<bool>();
+
+            if (!readJsonFloat(day_night.at("timer_ms"), loaded.day_night.timer_ms, "day_night.timer_ms", error))
+                return false;
+
+            // AI Load
+            const auto& ai = root.at("ai");
+
+            if (!ai.is_object()){
+                error = "Expected object: ai";
+                return false;
+            }
+
+            if (!ai.at("plant_eaters").is_array()) {
+                error = "Expected array: ai.plant_eaters";
+                return false;
+            }
+
+            if (!ai.at("obstacle_creators").is_array()){
+                error = "Expected array: ai.obstacle_creators";
+                return false;
+            }
+
+            const EaterState eater_states[] = {
+                EaterState::SPAWNING,
+                EaterState::EVALUATING,
+                EaterState::MOVING,
+                EaterState::EATING,
+                EaterState::LEAVING,
+                EaterState::FLEEING,
+                EaterState::RETREATING
+            };
+
+            const auto& plant_eaters = ai.at("plant_eaters");
+
+            for (const auto& entry : plant_eaters){
+                if (!entry.is_object()){
+                    error = "Expected object: ai.plant_eaters entry";
+                    return false;
+                }
+
+                PlantEaterSaveData eater;
+
+                // Position
+                if (!readJsonPosition(entry.at("position"), eater.position, "ai.plant_eaters.position", error))
+                    return false;
+
+                // State
+                const auto& state_value = entry.at("state");
+                if (!state_value.is_string()){
+                    error = "Expected string: ai.plant_eaters.state";
+                    return false;
+                }
+
+                const std::string state_name = state_value.get<std::string>();
+                bool found_state = false;
+
+                for (EaterState state : eater_states){
+                    if (state_name == eaterStateName(state)){
+                        eater.state = state;
+                        found_state = true;
+                        break;
+                    }
+                }
+
+                if (!found_state){
+                    error = "Unknown eater state: " + state_name;
+                    return false;
+                }
+
+                if (!readJsonFloat(entry.at("timer_ms"), eater.timer_ms, "ai.plant_eaters.timer_ms", error))
+                    return false;
+
+                if (!readJsonBool(entry.at("spawn_offscreen"), eater.spawn_offscreen, "ai.plant_eaters.spawn_offscreen", error))
+                    return false;
+
+                if (!readJsonBool(entry.at("drains"), eater.drains, "ai.plant_eaters.drains", error))
+                    return false;
+
+                // Drives
+                if (!readJsonFloat(entry.at("hunger"), eater.hunger, "ai.plant_eaters.hunger", error))
+                    return false;
+
+                if (!readJsonFloat(entry.at("fear"), eater.fear, "ai.plant_eaters.fear", error))
+                    return false;
+
+                // Target
+                if (!readJsonInt(entry.at("target_flower_id"), eater.target_flower_id, "ai.plant_eaters.target_flower_id", error))
+                    return false;
+
+                if (!readJsonTile(entry.at("target_tile"), eater.target_tile, "ai.plant_eaters.target_tile", error))
+                    return false;
+
+                // Awareness
+                if (!readJsonPosition(
+                        entry.at("last_known_player_tile"), eater.last_known_player_tile,
+                        "ai.plant_eaters.last_known_player_tile", error
+                    ))
+                    return false;
+
+                if (!readJsonFloat(entry.at("confidence"), eater.confidence, "ai.plant_eaters.confidence", error))
+                    return false;
+
+                // Movement
+                if (!readJsonPath(entry.at("path"), eater.path, "ai.plant_eaters.path", error))
+                    return false;
+
+                // Pending interaction
+                if (!readJsonBool(entry.at("shooed"), eater.shooed, "ai.plant_eaters.shooed", error))
+                    return false;
+
+                loaded.ai.plant_eaters.push_back(std::move(eater));
+            }
+
+            const auto& obstacle_creators = ai.at("obstacle_creators");
+
+            const CreatorState creator_states[] = {
+                CreatorState::SPAWNING,
+                CreatorState::IDLE,
+                CreatorState::WANDERING,
+                CreatorState::DIGGING,
+                CreatorState::SLEEPING
+            };
+
+            for (const auto& entry : obstacle_creators){
+                if (!entry.is_object()){
+                    error = "Expected object: ai.obstacle_creators entry";
+                    return false;
+                }
+
+                ObstacleCreatorSaveData creator;
+
+                // Position
+                if (!readJsonPosition(entry.at("position"), creator.position, "ai.obstacle_creators.position", error))
+                    return false;
+
+                // State
+                const auto& state_value = entry.at("state");
+                if (!state_value.is_string()){
+                    error = "Expected string: ai.obstacle_creators.state";
+                    return false;
+                }
+
+                const std::string state_name = state_value.get<std::string>();
+                bool found_state = false;
+
+                for (CreatorState state : creator_states){
+                    if (state_name == creatorStateName(state)){
+                        creator.state = state;
+                        found_state = true;
+                        break;
+                    }
+                }
+
+                if (!found_state){
+                    error = "Unknown creator state: " + state_name;
+                    return false;
+                }
+
+                if (!readJsonFloat(entry.at("timer_ms"), creator.timer_ms, "ai.obstacle_creators.timer_ms", error))
+                    return false;
+
+                if (!readJsonBool(
+                        entry.at("spawn_offscreen"), creator.spawn_offscreen,
+                        "ai.obstacle_creators.spawn_offscreen", error
+                    ))
+                    return false;
+
+                // Movement
+                if (!readJsonPath( entry.at("path"), creator.path, "ai.obstacle_creators.path", error))
+                    return false;
+
+                // Pending interaction
+                if (!readJsonBool(entry.at("fed"), creator.fed, "ai.obstacle_creators.fed", error))
+                    return false;
+
+                loaded.ai.obstacle_creators.push_back(std::move(creator));
+            }
+
+            // Shared AI memory
+            if (!readJsonFloatArray(ai.at("type_preferences"), loaded.ai.type_preferences,"ai.type_preferences", error))
+                return false;
+
+            if (!readJsonFloatArray(ai.at("zone_shoo_memory"), loaded.ai.zone_shoo_memory, "ai.zone_shoo_memory", error))
+                return false;
+
+            // Flowers Load
+            const auto& flowers = root.at("flowers");
+
+            if (!flowers.is_array()){
+                error = "Expected array: flowers";
+                return false;
+            }
+
+            const TEXTURE_ASSET_ID flower_textures[] = {
+                TEXTURE_ASSET_ID::FLOWER_BLUE,
+                TEXTURE_ASSET_ID::FLOWER_RED,
+                TEXTURE_ASSET_ID::FLOWER_YELLOW,
+                TEXTURE_ASSET_ID::FLOWER_WHITE
+            };
+
+            const GrowthStage growth_stages[] = {
+                GrowthStage::SPROUT,
+                GrowthStage::BUD,
+                GrowthStage::MATURE
+            };
+
+            for (const auto& entry : flowers){
+                if (!entry.is_object()){
+                    error = "Expected object: flowers entry";
+                    return false;
+                }
+
+                FlowerSaveData flower;
+
+                if (!readJsonInt(entry.at("id"), flower.id, "flowers.id", error)) return false;
+                if (!readJsonPosition(entry.at("position"), flower.position, "flowers.position", error)) return false;
+
+                // Flower type
+                const auto& texture_value = entry.at("mature_texture");
+                if (!texture_value.is_string()){
+                    error = "Expected string: flowers.mature_texture";
+                    return false;
+                }
+
+                const std::string texture_name = texture_value.get<std::string>();
+                bool found_texture = false;
+
+                for (TEXTURE_ASSET_ID texture : flower_textures){
+                    if (texture_name == flowerTextureName(texture)){
+                        flower.mature_texture = texture;
+                        found_texture = true;
+                        break;
+                    }
+                }
+
+                if (!found_texture){
+                    error = "Unknown flower texture: " + texture_name;
+                    return false;
+                }
+
+                // Growth stage
+                const auto& stage_value = entry.at("stage");
+                if (!stage_value.is_string()){
+                    error = "Expected string: flowers.stage";
+                    return false;
+                }
+
+                const std::string stage_name = stage_value.get<std::string>();
+                bool found_stage = false;
+
+                for (GrowthStage stage : growth_stages){
+                    if (stage_name == growthStageName(stage)){
+                        flower.stage = stage;
+                        found_stage = true;
+                        break;
+                    }
+                }
+
+                if (!found_stage){
+                    error = "Unknown flower growth stage: " + stage_name;
+                    return false;
+                }
+
+                // Timers and pause state
+                if (!readJsonFloat(
+                        entry.at("growth_timer_ms"), flower.growth_timer_ms,
+                        "flowers.growth_timer_ms", error))
+                    return false;
+
+                if (!readJsonFloat(
+                        entry.at("seed_spawn_timer_ms"), flower.seed_spawn_timer_ms,
+                        "flowers.seed_spawn_timer_ms", error))
+                    return false;
+
+                if (!readJsonBool(
+                        entry.at("growth_paused"), flower.growth_paused,
+                        "flowers.growth_paused", error))
+                    return false;
+
+                loaded.flowers.push_back(flower);
+            }
+
+            // Harvested Seeds Load
+            const auto& harvested_seeds = root.at("harvested_seeds");
+
+            if (!harvested_seeds.is_array()){
+                error = "Expected array: harvested_seeds";
+                return false;
+            }
+
+            const ItemType harvested_seed_types[] = {
+                ItemType::SEED_1,
+                ItemType::SEED_2,
+                ItemType::SEED_3,
+                ItemType::SEED_4
+            };
+
+            for (const auto& entry : harvested_seeds){
+                if (!entry.is_object()){
+                    error = "Expected object: harvested_seeds entry";
+                    return false;
+                }
+
+                HarvestedSeedSaveData seed;
+
+                if (!readJsonPosition(entry.at("position"), seed.position, "harvested_seeds.position", error))
+                    return false;
+
+                // Seed type
+                const auto& type_value = entry.at("seed_type");
+                if (!type_value.is_string()){
+                    error = "Expected string: harvested_seeds.seed_type";
+                    return false;
+                }
+
+                const std::string type_name = type_value.get<std::string>();
+                bool found_type = false;
+
+                for (ItemType type : harvested_seed_types){
+                    if (type_name == itemTypeName(type)){
+                        seed.seed_type = type;
+                        found_type = true;
+                        break;
+                    }
+                }
+
+                if (!found_type){
+                    error = "Unknown harvested seed type: " + type_name;
+                    return false;
+                }
+
+                if (!readJsonInt(entry.at("amount"), seed.amount, "harvested_seeds.amount", error))
+                    return false;
+
+                if (!readJsonFloat(
+                        entry.at("pickup_delay_ms"), seed.pickup_delay_ms,
+                        "harvested_seeds.pickup_delay_ms", error))
+                    return false;
+
+                if (!readJsonBool(
+                        entry.at("collecting"), seed.collecting,
+                        "harvested_seeds.collecting", error))
+                    return false;
+
+                if (!readJsonInt(
+                        entry.at("source_flower_id"), seed.source_flower_id,
+                        "harvested_seeds.source_flower_id", error))
+                    return false;
+
+                loaded.harvested_seeds.push_back(seed);
             }
 
             // Loaded data Validity Check

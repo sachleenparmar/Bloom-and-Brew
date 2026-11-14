@@ -161,6 +161,7 @@ bool FlowerSystem::produceSeed(Entity entity)
 	Entity seed = createSeed(renderer, position);
 
 	Seed& seed_bag = registry.seeds.get(seed);
+	seed_bag.is_harvested = true;
 	seed_bag.source_flower = entity;
 
 	Motion& seed_motion = registry.motions.get(seed);

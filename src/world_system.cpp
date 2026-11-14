@@ -14,6 +14,8 @@
 
 #include "ui_layout.hpp"
 
+#include "ai_system.hpp"
+
 //moved max rain to common
 const float RING_RADIUS = 140.f;
 const float RING_DEADZONE = 20.f;
@@ -269,12 +271,15 @@ GLFWwindow *WorldSystem::create_window()
 	return window;
 }
 
-void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg)
+void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
+	DayNightSystem *day_night_arg, AISystem* ai_arg)
 {
 	this->renderer = renderer_arg;
 	this->potion_system = potion_arg;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
+	this->ai_system = ai_arg;
+
 	// Playing background music indefinitely
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
@@ -1054,6 +1059,14 @@ void WorldSystem::restart_game()
 
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data)
 {
+	// Day and Night
+	days_passed = data.day_night.days_passed;
+	day_night_system->is_night = data.day_night.is_night;
+	day_night_system->timer_ms = data.day_night.timer_ms;
+
+	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
+	renderer->is_night = day_night_system->is_night;
+
 	// Grass Garden
 	createGarden();
 
@@ -1074,6 +1087,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 
 		const Entity tile_entity = grass_tile_lookup.at(key);
 		registry.grassTiles.get(tile_entity).element = saved_tile.element;
+		registry.grassTiles.get(tile_entity).charge = saved_tile.charge;
 	}
 
     // Player
@@ -1196,6 +1210,24 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 			spawned_tiles.push_back({column, row});
 			placed++;
 		}
+
+		/* AI */
+		createPlantEater(renderer, {10.f, 10.f});
+		createPlantEater(renderer, {9.f, 10.f});
+		createPlantEater(renderer, {8.f, 10.f});
+		createPlantEater(renderer, {7.f, 10.f});
+		createPlantEater(renderer, {6.f, 10.f});
+		createPlantEater(renderer, {5.f, 10.f});
+		createPlantEater(renderer, {4.f, 10.f});
+		createObstacleCreator(renderer, {1000.f, 900.f});
+		createObstacleCreator(renderer, {100.f, 500.f});
+		createObstacleCreator(renderer, {400.f, 100.f});
+		createObstacleCreator(renderer, {2000.f, 100.f});
+		createObstacleCreator(renderer, {700.f, 2000.f});
+		createObstacleCreator(renderer, {800.f, 1500.f});
+		createObstacleCreator(renderer, {1500.f, 850.f});
+		createObstacleCreator(renderer, {1500.f, 1500.f});
+		createObstacleCreator(renderer, {2000.f, 1800.f});
 	} else {
 		/* Restore Saved Data */
 		// Rocks
@@ -1233,25 +1265,130 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 			Entity branch = createBranch(renderer, position);
 			registry.motions.get(branch).position = position;
 		}
-	}										
 
-    /* AI */
-    createPlantEater(renderer, {10.f, 10.f});
-	createPlantEater(renderer, {9.f, 10.f});
-	createPlantEater(renderer, {8.f, 10.f});
-	createPlantEater(renderer, {7.f, 10.f});
-	createPlantEater(renderer, {6.f, 10.f});
-	createPlantEater(renderer, {5.f, 10.f});
-	createPlantEater(renderer, {4.f, 10.f});
-    createObstacleCreator(renderer, {1000.f, 900.f});
-	createObstacleCreator(renderer, {100.f, 500.f});
-	createObstacleCreator(renderer, {400.f, 100.f});
-	createObstacleCreator(renderer, {2000.f, 100.f});
-	createObstacleCreator(renderer, {700.f, 2000.f});
-	createObstacleCreator(renderer, {800.f, 1500.f});
-	createObstacleCreator(renderer, {1500.f, 850.f});
-	createObstacleCreator(renderer, {1500.f, 1500.f});
-	createObstacleCreator(renderer, {2000.f, 1800.f});
+		// Save-file flower ID -> newly created flower Entity
+		std::unordered_map<int, Entity> restored_flowers;
+
+		// Flowers
+		for (const FlowerSaveData& saved : data.flowers){
+			Entity entity = createFlower(renderer, saved.position, saved.mature_texture, saved.stage);
+
+			registry.motions.get(entity).position = saved.position;
+
+			Flower& flower = registry.flowers.get(entity);
+
+			flower.growth_timer_ms = saved.growth_timer_ms;
+			flower.seed_spawn_timer_ms = saved.seed_spawn_timer_ms;
+			flower.growth_paused = saved.growth_paused;
+
+			restored_flowers.emplace(saved.id, entity);
+		}
+
+		// Harvested seeds
+		for (const HarvestedSeedSaveData& saved : data.harvested_seeds){
+			Entity entity = createSeed(renderer, saved.position);
+
+			registry.motions.get(entity).position = saved.position;
+
+			Seed& seed = registry.seeds.get(entity);
+			seed.is_harvested = true;
+			seed.amount = saved.amount;
+			seed.pickup_delay_ms = saved.pickup_delay_ms;
+			seed.collecting = saved.collecting;
+
+			seed.source_flower = Entity{0};
+
+			if (saved.source_flower_id != 0){
+				seed.source_flower = restored_flowers.at(saved.source_flower_id);
+			}
+
+			const ItemDef def = get_item_def(saved.seed_type);
+
+			RenderRequest& request = registry.renderRequests.get(entity);
+			request.used_texture = def.texture;
+			request.layer = saved.collecting ? RENDER_LAYER::OVERLAY : RENDER_LAYER::WORLD;
+		}
+
+		// Plant eaters and drainers
+		for (const PlantEaterSaveData& saved : data.ai.plant_eaters)
+		{
+			Entity entity = saved.drains
+				? createPlantDrainer(renderer, saved.position)
+				: createPlantEater(renderer, saved.position);
+
+			Motion& motion = registry.motions.get(entity);
+			motion.position = saved.position;
+			motion.velocity = {0.f, 0.f};
+
+			PlantEater& eater = registry.plantEaters.get(entity);
+
+			eater.state = saved.state;
+			eater.timer_ms = saved.timer_ms;
+			eater.spawn_offscreen = saved.spawn_offscreen;
+			eater.drains = saved.drains;
+
+			eater.hunger = saved.hunger;
+			eater.fear = saved.fear;
+
+			eater.target_tile = saved.target_tile;
+			eater.plant_id = 0;
+			if (saved.target_flower_id != 0){
+				Entity target = restored_flowers.at(saved.target_flower_id);
+
+				eater.plant_id = static_cast<unsigned int>(target);
+
+				PlantClaim& claim = registry.plantClaims.emplace(target);
+				claim.claimed_by = static_cast<unsigned int>(entity);
+			}
+
+			eater.last_known_player_tile = saved.last_known_player_tile;
+			eater.confidence = saved.confidence;
+
+			Path& path = registry.paths.get(entity);
+			path.tiles = saved.path.tiles;
+			path.index = static_cast<std::size_t>(saved.path.index);
+
+			registry.shooables.get(entity).shooed = saved.shooed;
+
+			// Show the appropriate animation even while paused.
+			Animation& animation = registry.animations.get(entity);
+			animation.current_segment = eater.state == EaterState::FLEEING ? 1 : 0;
+
+			animation.play =
+				eater.state == EaterState::MOVING ||
+				eater.state == EaterState::EATING ||
+				eater.state == EaterState::LEAVING ||
+				eater.state == EaterState::FLEEING;
+		}
+
+		// Obstacle creators
+		for (const ObstacleCreatorSaveData& saved : data.ai.obstacle_creators)
+		{
+			const Entity entity = createObstacleCreator(renderer, saved.position);
+
+			Motion& motion = registry.motions.get(entity);
+			motion.position = saved.position;
+			motion.velocity = {0.f, 0.f};
+
+			ObstacleCreator& creator = registry.obstacleCreators.get(entity);
+			creator.state = saved.state;
+			creator.timer_ms = saved.timer_ms;
+			creator.spawn_offscreen = saved.spawn_offscreen;
+
+			Path& path = registry.paths.get(entity);
+			path.tiles = saved.path.tiles;
+			path.index = static_cast<std::size_t>(saved.path.index);
+
+			registry.feedables.get(entity).fed = saved.fed;
+
+			Animation& animation = registry.animations.get(entity);
+			animation.current_segment = creator.state == CreatorState::SLEEPING ? 1 : 0;
+
+			animation.play =
+				creator.state == CreatorState::WANDERING ||
+				creator.state == CreatorState::SLEEPING;
+		}
+	}										
 
 	// Recreate the runtime potion entity
 	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
@@ -2010,7 +2147,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 		}
 
 		Seed& cur_seed = registry.seeds.get(seed);
-		if (cur_seed.source_flower == Entity{0}) {
+		if (!cur_seed.is_harvested) {
 			continue;
 		}
 		
@@ -2139,7 +2276,7 @@ bool WorldSystem::pickUpObject()
 
 	for (Entity seed : registry.seeds.entities)
 	{
-		if (registry.seeds.get(seed).source_flower != Entity{0}) {
+		if (registry.seeds.get(seed).is_harvested) {
 			continue;
 		}
 
@@ -3235,48 +3372,81 @@ GameSaveData WorldSystem::capture_game_state()
 		data.world_objects.rocks.push_back(rock);
 	}
 
-	// World seed bags
-	for (Entity entity : registry.seeds.entities){
+	// Runtime flower Entity ID -> save-file flower ID
+	std::unordered_map<unsigned int, int> flower_save_ids;
+	int next_flower_id = 1;
+
+	// Flowers
+	for (Entity entity : registry.flowers.entities){
+		const Flower& flower = registry.flowers.get(entity);
+
+		FlowerSaveData saved;
+		saved.id = next_flower_id++;
+		saved.position = registry.motions.get(entity).position;
+		saved.mature_texture = flower.mature_texture;
+		saved.stage = flower.stage;
+		saved.growth_timer_ms = flower.growth_timer_ms;
+		saved.seed_spawn_timer_ms = flower.seed_spawn_timer_ms;
+		saved.growth_paused = flower.growth_paused;
+
+		flower_save_ids.emplace(static_cast<unsigned int>(entity), saved.id);
+
+		data.flowers.push_back(saved);
+	}
+
+	// Ordinary seed bags and harvested seeds
+	for (Entity entity : registry.seeds.entities)
+	{
 		if (is_holding_object && entity == held_object)
 			continue;
 
 		Seed& seed = registry.seeds.get(entity);
-
-		// Harvested seeds will be handled with plant saving later
-		if (seed.source_flower != Entity{0})
-			continue;
-
-		SeedBagSaveData bag;
-		bag.position = registry.motions.get(entity).position;
-		bag.amount = seed.amount;
-
+		const glm::vec2 position = registry.motions.get(entity).position;
 		const TEXTURE_ASSET_ID texture = registry.renderRequests.get(entity).used_texture;
 
-		switch (texture){
-			case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
-				bag.seed_type = ItemType::SEED_1;
-				break;
+		ItemType seed_type = ItemType::SEED_1;
 
-			case TEXTURE_ASSET_ID::SEED_BAG_RED:
-				bag.seed_type = ItemType::SEED_2;
+		switch (texture)
+		{
+			case TEXTURE_ASSET_ID::SEED_BAG_BLUE: seed_type = ItemType::SEED_1;
 				break;
-
-			case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
-				bag.seed_type = ItemType::SEED_3;
+			case TEXTURE_ASSET_ID::SEED_BAG_RED: seed_type = ItemType::SEED_2;
 				break;
-
-			case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
-				bag.seed_type = ItemType::SEED_4;
+			case TEXTURE_ASSET_ID::SEED_BAG_YELLOW: seed_type = ItemType::SEED_3;
+				break;
+			case TEXTURE_ASSET_ID::SEED_BAG_WHITE: seed_type = ItemType::SEED_4;
 				break;
 
 			default:
-				std::cerr << "[SAVE] Unsupported seed bag texture" << std::endl;
+				std::cerr << "[ERROR] Unsupported seed bag texture\n";
 				continue;
 		}
 
-		data.world_objects.seed_bags.push_back(bag);
-	}
+		if (seed.is_harvested) {
+			HarvestedSeedSaveData saved;
+			saved.position = position;
+			saved.seed_type = seed_type;
+			saved.amount = seed.amount;
+			saved.pickup_delay_ms = seed.pickup_delay_ms;
+			saved.collecting = seed.collecting;
 
+			const auto source = flower_save_ids.find(static_cast<unsigned int>(seed.source_flower));
+
+			if (source != flower_save_ids.end()){
+				saved.source_flower_id = source->second;
+			}
+			// Otherwise keep 0: the source flower no longer exists
+
+			data.harvested_seeds.push_back(saved);
+		} else {
+			SeedBagSaveData saved;
+			saved.position = position;
+			saved.seed_type = seed_type;
+			saved.amount = seed.amount;
+
+			data.world_objects.seed_bags.push_back(saved);
+		}
+	}
 	// World mushrooms
 	for (Entity entity : registry.mushrooms.entities){
 		if (is_holding_object && entity == held_object)
@@ -3303,8 +3473,87 @@ GameSaveData WorldSystem::capture_game_state()
 		if (tile.element == Element::NEUTRAL)
 			continue;
 
-		data.grass_tiles.push_back({tile.row, tile.column, tile.element});
+		data.grass_tiles.push_back({tile.row, tile.column, tile.element, tile.charge});
 	}
+
+	// Day and Night
+	data.day_night = {
+		days_passed,
+		day_night_system->is_night,
+		day_night_system->timer_ms
+	};
+
+	// AI
+	// Plant eaters and drainers
+	for (Entity entity : registry.plantEaters.entities)
+	{
+		const PlantEater& eater = registry.plantEaters.get(entity);
+		const Motion& motion = registry.motions.get(entity);
+		const Path& path = registry.paths.get(entity);
+
+		PlantEaterSaveData saved;
+		saved.position = motion.position;
+
+		// State
+		saved.state = eater.state;
+		saved.timer_ms = eater.timer_ms;
+		saved.spawn_offscreen = eater.spawn_offscreen;
+		saved.drains = eater.drains;
+
+		// Drives
+		saved.hunger = eater.hunger;
+		saved.fear = eater.fear;
+
+		// Target
+		saved.target_tile = eater.target_tile;
+		const auto target = flower_save_ids.find(eater.plant_id);
+
+		if (target != flower_save_ids.end()) {
+			saved.target_flower_id = target->second;
+		}
+		// Otherwise keep 0: no target or the target no longer exists
+
+		// Awareness
+		saved.last_known_player_tile = eater.last_known_player_tile;
+		saved.confidence = eater.confidence;
+
+		// Movement
+		saved.path.tiles = path.tiles;
+		saved.path.index = static_cast<int>(path.index);
+
+		// Pending interaction
+		saved.shooed = registry.shooables.has(entity) && registry.shooables.get(entity).shooed;
+
+		data.ai.plant_eaters.push_back(saved);
+	}
+
+	// Obstacle creators
+	for (Entity entity : registry.obstacleCreators.entities)
+	{
+		const ObstacleCreator& creator = registry.obstacleCreators.get(entity);
+		const Motion& motion = registry.motions.get(entity);
+		const Path& path = registry.paths.get(entity);
+
+		ObstacleCreatorSaveData saved;
+		saved.position = motion.position;
+
+		// State
+		saved.state = creator.state;
+		saved.timer_ms = creator.timer_ms;
+		saved.spawn_offscreen = creator.spawn_offscreen;
+
+		// Movement
+		saved.path.tiles = path.tiles;
+		saved.path.index = static_cast<int>(path.index);
+
+		// Pending interaction
+		saved.fed = registry.feedables.has(entity) && registry.feedables.get(entity).fed;
+
+		data.ai.obstacle_creators.push_back(saved);
+	}
+
+	// Shared AI memory
+	ai_system->capture_memory(data.ai);
 
     return data;
 }
@@ -3377,6 +3626,9 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 
 	// Construct the new world and apply saved data
 	setup_game_world(mode, data);
+
+	// Rebuild navigation now, then restore shared AI memory
+	ai_system->restore_memory(data.ai);
 	
     return true;
 }
@@ -3401,6 +3653,9 @@ GameSaveData WorldSystem::make_initial_game_state()
 
 	// Held Object
 	data.held_object.kind = HeldObjectKind::None;
+
+	// Day and Night
+	data.day_night.timer_ms = DAY_START_TIME * DAY_NIGHT_SWITCH_MS;
 
     return data;
 }

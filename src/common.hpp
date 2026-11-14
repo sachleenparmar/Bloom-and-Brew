@@ -38,6 +38,13 @@ inline std::string fonts_path(const std::string& name) { return data_path() + "/
 const int window_width_px = 1296;
 const int window_height_px = 768;
 
+/* Save and Load */
+// Day and Night
+const float DAY_NIGHT_SWITCH_MS = 30000.f; // day and night length
+
+// AI
+constexpr int AI_ZONE_SIZE = 5; // Navigation tiles per memory zone side
+
 // size of the garden
 const int garden_rows = 50;
 const int garden_columns = 50;

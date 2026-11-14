@@ -63,7 +63,7 @@ namespace
 	constexpr int TOP_N = 3; // pick among this many best candidates
 	constexpr float SELECT_TEMPERATURE = 0.1f; // higher = more random, lower = best plant wins
 	// learned memory
-	constexpr int ZONE_SIZE = 5;            // tiles per zone side
+	constexpr int ZONE_SIZE = AI_ZONE_SIZE;            // tiles per zone side
 	constexpr float SHOO_JUMP = 0.8f;       // added to the shoo zone (half to its neighbours)
 	constexpr float SHOO_DECAY_S = 30.f;    // decay time constant: after 30s about 37% remains
 	constexpr float TYPE_PREF_GAIN = 0.1f;  // how much adds to type preference (capped at 1)
@@ -173,6 +173,35 @@ void AISystem::step(float elapsed_ms)
 		registry.remove_all_components_of(p);
 	for (Entity e : registry.obstacleCreators.entities)
 		update_creator(e, dt);
+}
+
+void AISystem::capture_memory(AISaveData &out) const
+{
+	out.type_preferences = type_pref_;
+    out.zone_shoo_memory = zone_shoo_;
+}
+
+void AISystem::restore_memory(const AISaveData &data)
+{
+	// Build navigation and initialize zone dimensions first
+    rebuild_nav();
+    nav_signature_ = compute_nav_signature();
+
+    // Restore learned flower preferences
+    if (data.type_preferences.empty()){
+        type_pref_.assign(texture_count, 0.f);
+    } else {
+        type_pref_ = data.type_preferences;
+    }
+
+    // Restore remembered shoo locations
+    if (data.zone_shoo_memory.empty()){
+        const std::size_t zone_count = static_cast<std::size_t>(zones_w_) * static_cast<std::size_t>(zones_h_);
+
+        zone_shoo_.assign(zone_count, 0.f);
+    } else {
+        zone_shoo_ = data.zone_shoo_memory;
+    }
 }
 
 // ===========================================================================
