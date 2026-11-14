@@ -98,6 +98,7 @@ Entity createSeed(RenderSystem *renderer, vec2 pos)
 {
 	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, RENDER_LAYER::WORLD);
 	registry.seeds.emplace(entity);
+	registry.heights.emplace(entity);
 	registry.pulses.emplace(entity);
 	registry.pulses.get(entity).default_scale = {36.f, 42.f};
 	return entity;
@@ -123,6 +124,7 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 
 	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::WORLD);
 	registry.materials.emplace(entity, Material{type});
+	registry.heights.emplace(entity);
 	registry.pulses.emplace(entity);
 	registry.pulses.get(entity).default_scale = {36.f, 42.f};
 
@@ -169,6 +171,7 @@ Entity createRock(RenderSystem *renderer, vec2 pos, bool small)
 	registry.collisionMeshes.insert(e, makeRockMesh());
 	registry.breakables.emplace(e);
 	registry.obstacles.emplace(e);
+	registry.heights.emplace(e);
 	registry.obstacles.get(e).can_pickup = true;
 
 	return e;
@@ -182,6 +185,7 @@ Entity createMushroom(RenderSystem *renderer, vec2 pos)
 	registry.solids.emplace(e);
 	registry.breakables.emplace(e);
 	registry.obstacles.emplace(e);
+	registry.heights.emplace(e);
 	registry.obstacles.get(e).can_pickup = true;
 
 	return e;
@@ -216,6 +220,7 @@ Entity createBranch(RenderSystem *renderer, vec2 pos)
 	registry.solids.emplace(e);
 	registry.breakables.emplace(e);
 	registry.obstacles.emplace(e);
+	registry.heights.emplace(e);
 	registry.obstacles.get(e).can_pickup = true;
 
 	return e;
@@ -393,6 +398,7 @@ Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 {
 	Entity e = createSprite(renderer, pos, {POTION_BB_WIDTH, POTION_BB_HEIGHT}, texture, RENDER_LAYER::WORLD);
 	registry.potions.emplace(e);
+	registry.heights.emplace(e);
 	//registry.colliders.insert(e, {{POTION_BB_WIDTH, POTION_BB_HEIGHT}, {0.f, 8.f}}); potions dont need collider
 	/* KNX : No need to add solid component into potion*/
 	// registry.solids.emplace(e);

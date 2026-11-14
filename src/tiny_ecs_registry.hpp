@@ -64,6 +64,7 @@ public:
 	ComponentContainer<Selectable> selectables;
 	ComponentContainer<ScreenSpaceUI> screenSpaceUIs;
 	ComponentContainer<SortFollow> sortFollows;
+	ComponentContainer<Height> heights;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -123,6 +124,7 @@ public:
 		registry_list.push_back(&selectables);
 		registry_list.push_back(&screenSpaceUIs);
 		registry_list.push_back(&sortFollows);
+		registry_list.push_back(&heights);
 	}
 
 	void clear_all_components()

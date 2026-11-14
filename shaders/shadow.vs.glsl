@@ -14,6 +14,7 @@ uniform mat3 projection;
 uniform vec2 light_position;
 uniform float persp;
 uniform float shadow_length;
+uniform float shadow_lift;
 
 //for spritesheets (chooses sub rectangle in sprite sheet) standars is uv_offset(0,0) and uv_scale(1,1) for single sprites
 uniform vec2 uv_offset;
@@ -50,6 +51,7 @@ void main()
 
     mat3 shadow_transform = move_to_world * flatten * move_to_local;
     vec2 ground = (shadow_transform * vec3(in_position.xy, 1.0)).xy; // transform vertex into its shadow position
+    ground += direction * shadow_lift * shadow_length;//accounting for being lifted
 
     ground_position = ground;
 

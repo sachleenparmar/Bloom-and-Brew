@@ -17,11 +17,12 @@ uniform float shadow_alpha; // shadow intensity
 out vec4 color;
 
 void main()
-{
+{   
     if (ground_position.x < world_min.x || ground_position.x > world_max.x || ground_position.y < world_min.y || ground_position.y > world_max.y) {
         discard;
     } else {
         float alpha = texture(sampler0, texcoord).a;
+        if (alpha < 0.01) discard;//for shadow no overlap
         color = vec4(0.0, 0.0, 0.0, alpha * shadow_alpha);
     }
 
