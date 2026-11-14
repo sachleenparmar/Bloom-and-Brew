@@ -2,6 +2,7 @@
 #include <iostream>
 #include <fstream>
 #include <utility>
+#include <unordered_set>
 
 namespace SaveSystem {
     const char* itemTypeName(ItemType type)
@@ -85,6 +86,31 @@ namespace SaveSystem {
         }
 
         return "UNKNOWN_CREATOR_STATE";
+    }
+
+    const char* flowerTextureName(TEXTURE_ASSET_ID texture)
+    {
+        switch (texture)
+        {
+            case TEXTURE_ASSET_ID::FLOWER_BLUE:     return "FLOWER_BLUE";
+            case TEXTURE_ASSET_ID::FLOWER_RED:      return "FLOWER_RED";
+            case TEXTURE_ASSET_ID::FLOWER_YELLOW:   return "FLOWER_YELLOW";
+            case TEXTURE_ASSET_ID::FLOWER_WHITE:    return "FLOWER_WHITE";
+        }
+
+        return "UNKNOWN_FLOWER_TEXTURE";
+    }
+
+    const char* growthStageName(GrowthStage stage)
+    {
+        switch (stage)
+        {
+            case GrowthStage::SPROUT:   return "SPROUT";
+            case GrowthStage::BUD:      return "BUD";
+            case GrowthStage::MATURE:   return "MATURE";
+        }
+
+        return "UNKNOWN_GROWTH_STAGE";
     }
 
     void printSaveData(const GameSaveData &data)
@@ -236,14 +262,49 @@ namespace SaveSystem {
             << "Zone shoo memory: " << data.ai.zone_shoo_memory.size()
             << " entries (non-zero values below)\n";
 
-        for (std::size_t i = 0; i < data.ai.zone_shoo_memory.size(); ++i)
-        {
-            if (data.ai.zone_shoo_memory[i] != 0.f)
-            {
+        for (std::size_t i = 0; i < data.ai.zone_shoo_memory.size(); ++i){
+            if (data.ai.zone_shoo_memory[i] != 0.f){
                 std::cout
                     << "  zone[" << i << "]="
                     << data.ai.zone_shoo_memory[i] << '\n';
             }
+        }
+
+        // Flowers
+        std::cout << "======== Flowers ========\n";
+        std::cout << "Count: " << data.flowers.size() << '\n';
+
+        for (const FlowerSaveData& flower : data.flowers){
+            std::cout
+                << "Flower: id=" << flower.id
+                << ", position=(" << flower.position.x << ", " << flower.position.y << ')'
+                << ", type=" << flowerTextureName(flower.mature_texture)
+                << ", stage=" << growthStageName(flower.stage)
+                << '\n';
+
+            std::cout
+                << "  growth_timer_ms=" << flower.growth_timer_ms
+                << ", seed_spawn_timer_ms=" << flower.seed_spawn_timer_ms
+                << ", growth_paused=" << flower.growth_paused
+                << '\n';
+        }
+
+        // Harvested seeds
+        std::cout << "======== Harvested Seeds ========\n";
+        std::cout << "Count: " << data.harvested_seeds.size() << '\n';
+
+        for (const HarvestedSeedSaveData& seed : data.harvested_seeds){
+            std::cout
+                << "Harvested seed: type=" << itemTypeName(seed.seed_type)
+                << ", amount=" << seed.amount
+                << ", position=(" << seed.position.x << ", " << seed.position.y << ')'
+                << '\n';
+
+            std::cout
+                << "  pickup_delay_ms=" << seed.pickup_delay_ms
+                << ", collecting=" << seed.collecting
+                << ", source_flower_id=" << seed.source_flower_id
+                << '\n';
         }
     }
 
@@ -374,8 +435,7 @@ namespace SaveSystem {
         auto& ai = result["ai"];
 
         // Plant eaters and drainers
-        for (const PlantEaterSaveData& eater : data.ai.plant_eaters)
-        {
+        for (const PlantEaterSaveData& eater : data.ai.plant_eaters) {
             ai["plant_eaters"].push_back({
                 {"position", {{"x", eater.position.x}, {"y", eater.position.y}}},
 
@@ -399,8 +459,7 @@ namespace SaveSystem {
         }
 
         // Obstacle creators
-        for (const ObstacleCreatorSaveData& creator : data.ai.obstacle_creators)
-        {
+        for (const ObstacleCreatorSaveData& creator : data.ai.obstacle_creators) {
             ai["obstacle_creators"].push_back({
                 {"position", {{"x", creator.position.x}, {"y", creator.position.y}}},
 
@@ -410,6 +469,35 @@ namespace SaveSystem {
 
                 {"path", makePathJson(creator.path)},
                 {"fed", creator.fed}
+            });
+        }
+
+        // Flowers
+        result["flowers"] = nlohmann::json::array();
+
+        for (const FlowerSaveData& flower : data.flowers) {
+            result["flowers"].push_back({
+                {"id", flower.id},
+                {"position", {{"x", flower.position.x}, {"y", flower.position.y}}},
+                {"mature_texture", flowerTextureName(flower.mature_texture)},
+                {"stage", growthStageName(flower.stage)},
+                {"growth_timer_ms", flower.growth_timer_ms},
+                {"seed_spawn_timer_ms", flower.seed_spawn_timer_ms},
+                {"growth_paused", flower.growth_paused}
+            });
+        }
+
+        // Harvested seeds
+        result["harvested_seeds"] = nlohmann::json::array();
+
+        for (const HarvestedSeedSaveData& seed : data.harvested_seeds){
+            result["harvested_seeds"].push_back({
+                {"position", {{"x", seed.position.x},{"y", seed.position.y}}},
+                {"seed_type", itemTypeName(seed.seed_type)},
+                {"amount", seed.amount},
+                {"pickup_delay_ms", seed.pickup_delay_ms},
+                {"collecting", seed.collecting},
+                {"source_flower_id", seed.source_flower_id}
             });
         }
         
@@ -594,6 +682,116 @@ namespace SaveSystem {
         return true;
     }
 
+    bool validateFlowers(const GameSaveData &data, std::string &error)
+    {
+        std::unordered_set<int> flower_ids;
+
+        // Flowers
+        for (const FlowerSaveData& flower : data.flowers)
+        {
+            if (flower.id <= 0){
+                error = "Flower ID must be positive";
+                return false;
+            }
+
+            if (!flower_ids.insert(flower.id).second){
+                error = "Duplicate flower ID: " + std::to_string(flower.id);
+                return false;
+            }
+
+            if (!validatePosition(flower.position, "flower.position", error))
+                return false;
+
+            if (std::string(flowerTextureName(flower.mature_texture)) == "UNKNOWN_FLOWER_TEXTURE"){
+                error = "Invalid flower texture";
+                return false;
+            }
+
+            if (std::string(growthStageName(flower.stage)) == "UNKNOWN_GROWTH_STAGE"){
+                error = "Invalid flower growth stage";
+                return false;
+            }
+
+            if (!std::isfinite(flower.growth_timer_ms) || !std::isfinite(flower.seed_spawn_timer_ms)){
+                error = "Invalid flower timer";
+                return false;
+            }
+        }
+
+        // Harvested seeds
+        for (const HarvestedSeedSaveData& seed : data.harvested_seeds)
+        {
+            if (!validatePosition(seed.position, "harvested_seed.position", error)){
+                return false;
+            }
+
+            switch (seed.seed_type)
+            {
+                case ItemType::SEED_1:
+                case ItemType::SEED_2:
+                case ItemType::SEED_3:
+                case ItemType::SEED_4:
+                    break;
+
+                default:
+                    error = "Invalid harvested seed type";
+                    return false;
+            }
+
+            if (seed.amount <= 0) {
+                error = "Harvested seed amount must be positive";
+                return false;
+            }
+
+            if (!std::isfinite(seed.pickup_delay_ms)) {
+                error = "Invalid harvested seed pickup delay";
+                return false;
+            }
+
+            if (seed.source_flower_id < 0) {
+                error = "Invalid source flower ID";
+                return false;
+            }
+
+            // 0 is valid when the source flower no longer exists.
+            if (seed.source_flower_id != 0 && (flower_ids.find(seed.source_flower_id) == flower_ids.end())){
+                error = "Unknown source flower ID: " + std::to_string(seed.source_flower_id);
+                return false;
+            }
+        }
+
+        // AI targets and exclusive flower claims
+        std::unordered_set<int> claimed_flower_ids;
+
+        for (const PlantEaterSaveData& eater : data.ai.plant_eaters){
+            if (eater.target_flower_id < 0){
+                error = "Invalid target flower ID";
+                return false;
+            }
+
+            // A target may have disappeared before the next AI update
+            if (eater.target_flower_id == 0)
+                continue;
+
+            if (flower_ids.find(eater.target_flower_id) == flower_ids.end()){
+                error = "Unknown target flower ID: " + std::to_string(eater.target_flower_id);
+                return false;
+            }
+
+            if (eater.state != EaterState::MOVING && eater.state != EaterState::EATING){
+                error = "AI state cannot have a flower target";
+                return false;
+            }
+
+            if (!claimed_flower_ids.insert(eater.target_flower_id).second){
+                error = "Multiple AI claim flower ID: " + std::to_string(eater.target_flower_id);
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     bool validateSaveData(const GameSaveData &data, std::string &error)
     {
         error.clear();
@@ -695,8 +893,10 @@ namespace SaveSystem {
         }
 
         // AI
-        if (!validateAI(data.ai, error))
-            return false;
+        if (!validateAI(data.ai, error)) return false;
+
+        // Flowers, harvested seeds, and cross-references
+        if (!validateFlowers(data, error)) return false;
 
         return true;
     }

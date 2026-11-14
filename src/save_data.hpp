@@ -144,6 +144,35 @@ struct AISaveData
     std::vector<float> zone_shoo_memory;
 };
 
+/* ===================== Flower Save Data ===================== */
+
+struct FlowerSaveData
+{
+    // Save-file ID, not a runtime Entity ID.
+    int id = 0; // Capture assigns unique IDs starting from 1.
+
+    glm::vec2 position = {0.f, 0.f};
+    TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
+    GrowthStage stage = GrowthStage::SPROUT;
+
+    float growth_timer_ms = 0.f;
+    float seed_spawn_timer_ms = 0.f;
+    bool growth_paused = false;
+};
+
+struct HarvestedSeedSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    ItemType seed_type = ItemType::SEED_1;
+    int amount = 1;
+
+    float pickup_delay_ms = 0.f;
+    bool collecting = false;
+
+    // Save-file flower ID; 0 means the source flower no longer exists.
+    int source_flower_id = 0;
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
@@ -156,6 +185,9 @@ struct GameSaveData
     WorldObjectsSaveData world_objects;
     std::vector<GrassTileSaveData> grass_tiles;
     DayNightSaveData day_night;
+
+    std::vector<FlowerSaveData> flowers;
+    std::vector<HarvestedSeedSaveData> harvested_seeds;
 
     AISaveData ai;
 };

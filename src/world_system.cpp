@@ -3261,48 +3261,81 @@ GameSaveData WorldSystem::capture_game_state()
 		data.world_objects.rocks.push_back(rock);
 	}
 
-	// World seed bags
-	for (Entity entity : registry.seeds.entities){
+	// Runtime flower Entity ID -> save-file flower ID
+	std::unordered_map<unsigned int, int> flower_save_ids;
+	int next_flower_id = 1;
+
+	// Flowers
+	for (Entity entity : registry.flowers.entities){
+		const Flower& flower = registry.flowers.get(entity);
+
+		FlowerSaveData saved;
+		saved.id = next_flower_id++;
+		saved.position = registry.motions.get(entity).position;
+		saved.mature_texture = flower.mature_texture;
+		saved.stage = flower.stage;
+		saved.growth_timer_ms = flower.growth_timer_ms;
+		saved.seed_spawn_timer_ms = flower.seed_spawn_timer_ms;
+		saved.growth_paused = flower.growth_paused;
+
+		flower_save_ids.emplace(static_cast<unsigned int>(entity), saved.id);
+
+		data.flowers.push_back(saved);
+	}
+
+	// Ordinary seed bags and harvested seeds
+	for (Entity entity : registry.seeds.entities)
+	{
 		if (is_holding_object && entity == held_object)
 			continue;
 
 		Seed& seed = registry.seeds.get(entity);
-
-		// Harvested seeds will be handled with plant saving later
-		if (seed.source_flower != Entity{0})
-			continue;
-
-		SeedBagSaveData bag;
-		bag.position = registry.motions.get(entity).position;
-		bag.amount = seed.amount;
-
+		const glm::vec2 position = registry.motions.get(entity).position;
 		const TEXTURE_ASSET_ID texture = registry.renderRequests.get(entity).used_texture;
 
-		switch (texture){
-			case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
-				bag.seed_type = ItemType::SEED_1;
-				break;
+		ItemType seed_type = ItemType::SEED_1;
 
-			case TEXTURE_ASSET_ID::SEED_BAG_RED:
-				bag.seed_type = ItemType::SEED_2;
+		switch (texture)
+		{
+			case TEXTURE_ASSET_ID::SEED_BAG_BLUE: seed_type = ItemType::SEED_1;
 				break;
-
-			case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
-				bag.seed_type = ItemType::SEED_3;
+			case TEXTURE_ASSET_ID::SEED_BAG_RED: seed_type = ItemType::SEED_2;
 				break;
-
-			case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
-				bag.seed_type = ItemType::SEED_4;
+			case TEXTURE_ASSET_ID::SEED_BAG_YELLOW: seed_type = ItemType::SEED_3;
+				break;
+			case TEXTURE_ASSET_ID::SEED_BAG_WHITE: seed_type = ItemType::SEED_4;
 				break;
 
 			default:
-				std::cerr << "[SAVE] Unsupported seed bag texture" << std::endl;
+				std::cerr << "[ERROR] Unsupported seed bag texture\n";
 				continue;
 		}
 
-		data.world_objects.seed_bags.push_back(bag);
-	}
+		if (seed.source_flower != Entity{0}) {
+			HarvestedSeedSaveData saved;
+			saved.position = position;
+			saved.seed_type = seed_type;
+			saved.amount = seed.amount;
+			saved.pickup_delay_ms = seed.pickup_delay_ms;
+			saved.collecting = seed.collecting;
 
+			const auto source = flower_save_ids.find(static_cast<unsigned int>(seed.source_flower));
+
+			if (source != flower_save_ids.end()){
+				saved.source_flower_id = source->second;
+			}
+			// Otherwise keep 0: the source flower no longer exists
+
+			data.harvested_seeds.push_back(saved);
+		} else {
+			SeedBagSaveData saved;
+			saved.position = position;
+			saved.seed_type = seed_type;
+			saved.amount = seed.amount;
+
+			data.world_objects.seed_bags.push_back(saved);
+		}
+	}
 	// World mushrooms
 	for (Entity entity : registry.mushrooms.entities){
 		if (is_holding_object && entity == held_object)
@@ -3362,8 +3395,12 @@ GameSaveData WorldSystem::capture_game_state()
 
 		// Target
 		saved.target_tile = eater.target_tile;
-		// TODO: Map eater.plant_id to a flower save ID.
-		// target_flower_id remains 0 until flower saving is connected.
+		const auto target = flower_save_ids.find(eater.plant_id);
+
+		if (target != flower_save_ids.end()) {
+			saved.target_flower_id = target->second;
+		}
+		// Otherwise keep 0: no target or the target no longer exists
 
 		// Awareness
 		saved.last_known_player_tile = eater.last_known_player_tile;

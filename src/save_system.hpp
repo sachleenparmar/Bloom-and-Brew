@@ -17,6 +17,8 @@ namespace SaveSystem
     const char* elementName(Element element);
     const char* eaterStateName(EaterState state);
     const char* creatorStateName(CreatorState state);
+    const char* flowerTextureName(TEXTURE_ASSET_ID texture);
+    const char* growthStageName(GrowthStage stage);
 
     void printSaveData(const GameSaveData& data);
 
@@ -30,6 +32,7 @@ namespace SaveSystem
     bool validateUnitValue(float value, const char* field, std::string& error);
     bool validateMemory(const std::vector<float>& values, std::size_t expected_size, const char* field, std::string& error);
     bool validateAI(const AISaveData& ai, std::string& error);
+    bool validateFlowers(const GameSaveData& data, std::string& error);
     
     bool validateSaveData(const GameSaveData& data, std::string& error);
 
