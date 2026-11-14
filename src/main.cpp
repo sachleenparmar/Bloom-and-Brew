@@ -44,7 +44,7 @@ int main()
 	potion.init(&renderer);
 	world.init(&renderer, &potion, &physics, &day_night);
 	flower_system.init(&renderer, &world);
-	ai.init(&renderer, &day_night);
+	ai.init(&renderer, &day_night, &world);
 
 	// variable timestep loop
 	auto t = Clock::now();

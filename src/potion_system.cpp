@@ -83,6 +83,7 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                             nav_changed |= (tile.element == Element::REPELLANT) !=
                                            (potion.target_element == Element::REPELLANT);
                             tile.element = potion.target_element;
+                            tile.charge = TILE_CHARGE_MAX;
                         }
                     }
                 } //FOR SPLASH

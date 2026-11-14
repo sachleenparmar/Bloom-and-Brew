@@ -15,7 +15,7 @@ const float FLOWER_DRAW_OFFSET_Y = 17.f;
 const float FLOWER_GROWTH_TIME_MS = 2000.f;
 const float SEED_SPAWN_TIME_MS = 2000.f;
 const int SEED_CYCLE = 2;
-const int NUM_SEED_SPAWN = 5;
+const int NUM_SEED_SPAWN = 1;//changed due to current spawn single
 const float POTION_BB_WIDTH = 64.f;
 const float POTION_BB_HEIGHT = 64.f;
 const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
@@ -34,6 +34,8 @@ const float OBSTACLE_CREATOR_BB_WIDTH = 1.5f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 const int NUM_RECIPES = 10;
 const float SESSION_LENGTH_MS = 2.f * 60.f * 1000.f; // two minutes
+const int MAX_UNCOLLECTED_SEEDS = 3;
+
 inline vec2 rockSize(bool small)
 {
 	return small ? vec2(ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT) : vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT);
@@ -144,6 +146,7 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 /* AI System */
 // Create a Plant Eater
 Entity createPlantEater(RenderSystem *renderer, vec2 pos);
+Entity createPlantDrainer(RenderSystem *renderer, vec2 pos);
 Entity createObstacleCreator(RenderSystem *renderer, vec2 pos);
 
 /* Tutorial */

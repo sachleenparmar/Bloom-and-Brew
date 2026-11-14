@@ -457,6 +457,14 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 	return e;
 }
 
+Entity createPlantDrainer(RenderSystem *renderer, vec2 pos)
+{
+	Entity e = createPlantEater(renderer, pos);
+	registry.plantEaters.get(e).drains = true;
+	registry.renderRequests.get(e).used_texture = TEXTURE_ASSET_ID::SLIME_WHITE;
+	return e;
+}
+
 Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
 {
 	// Placeholder art

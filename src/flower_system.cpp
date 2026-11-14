@@ -17,17 +17,13 @@ void FlowerSystem::step(float elapsed_ms)
 	// Advance flower to next stage
 	for (Entity flower: registry.flowers.entities)
 	{
+		
 		Flower& current_flower = registry.flowers.get(flower);
 
 		if (current_flower.growth_paused) {
 			continue;
 		}
-
-		if (current_flower.stage == GrowthStage::MATURE && current_flower.seed_cycle == 0) {
-			flowers_to_remove.push_back(flower);
-			continue;
-		}
-
+		
 		vec2 local = registry.motions.get(flower).position - world_bounds.min;
 		if (local.x < 0.f || local.y < 0.f
 			|| local.x >= garden_columns * ground_tile_size
@@ -53,34 +49,24 @@ void FlowerSystem::step(float elapsed_ms)
 
 			current_flower.growth_timer_ms -= elapsed_ms;
 			if (current_flower.growth_timer_ms <= 0.f) {
-				tile.element = Element::NEUTRAL;
 				if (current_flower.stage == GrowthStage::SPROUT) {
+					tile.element = Element::NEUTRAL;
+					tile.charge = 0.f;//potion fully used
 					setFlowerStage(flower, GrowthStage::BUD);
 				} else {
+					tile.charge = TILE_CHARGE_MAX;//potion half used
 					setFlowerStage(flower, GrowthStage::MATURE);
 				}
 			}
 		}
-		// The first seed batch (no element check)
-		else if (current_flower.seed_cycle == 2) {
-			current_flower.seed_spawn_timer_ms -= elapsed_ms;
-			if (current_flower.seed_spawn_timer_ms <= 0.f) {
-				produceSeed(flower, current_flower.seed_cycle);
-				tile.element = Element::NEUTRAL;
-			}
-		}
-		// second batch (check element)
-		else if (current_flower.seed_cycle == 1) {
-			if (tile.element != current_flower.required_element) {
-				current_flower.seed_spawn_timer_ms = SEED_SPAWN_TIME_MS;
+		else // MATURE
+		{
+			if (tile.element != current_flower.required_element || tile.charge <= 0.f)
 				continue;
-			}
-
 			current_flower.seed_spawn_timer_ms -= elapsed_ms;
-			if (current_flower.seed_spawn_timer_ms <= 0.f) {
-				produceSeed(flower, current_flower.seed_cycle);
-				tile.element = Element::NEUTRAL;
-				flowers_to_remove.push_back(flower);
+			if (current_flower.seed_spawn_timer_ms <= 0.f && produceSeed(flower)) {
+				tile.charge -= 1.f;
+				if (tile.charge <= 0.f) { tile.charge = 0.f; tile.element = Element::NEUTRAL; }
 			}
 		}
 	}
@@ -101,7 +87,6 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 	if(stage == GrowthStage::MATURE) {
 		flower.growth_timer_ms = 0.f;
 		flower.seed_spawn_timer_ms = SEED_SPAWN_TIME_MS;
-		flower.seed_cycle = SEED_CYCLE;
 	} else {
 		flower.growth_timer_ms = FLOWER_GROWTH_TIME_MS;
 	}
@@ -133,12 +118,28 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 	}
 }
 
-void FlowerSystem::produceSeed(Entity entity, int cycle)
+static const vec2 SEED_SLOTS[MAX_UNCOLLECTED_SEEDS] = {
+	{-0.30f, 0.05f}, {0.30f, 0.05f}, {0.f, 0.30f}
+};//for seed spawn places
+
+bool FlowerSystem::produceSeed(Entity entity)
 {
 	Flower& flower = registry.flowers.get(entity);
-	if (flower.seed_cycle <= 0 || flower.growth_paused || flower.stage != GrowthStage::MATURE) {
-		return;
+	if (flower.growth_paused || flower.stage != GrowthStage::MATURE) return false;
+	vec2 base = registry.motions.get(entity).position;
+
+	int free_slot = -1;
+	for (int i = 0; i < MAX_UNCOLLECTED_SEEDS && free_slot < 0; i++) {
+		vec2 p = base + SEED_SLOTS[i] * ground_tile_size;
+		bool taken = false;
+		for (Entity s : registry.seeds.entities) {
+			if (registry.seeds.get(s).source_flower == entity &&
+				glm::distance(registry.motions.get(s).position, p) < ground_tile_size * 0.2f)
+				taken = true;
+		}
+		if (!taken) free_slot = i;
 	}
+	if (free_slot < 0) return false; 
 
 	TEXTURE_ASSET_ID seed_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
 	switch (flower.required_element) {
@@ -155,9 +156,8 @@ void FlowerSystem::produceSeed(Entity entity, int cycle)
 			break;
 	}
 
-	float direction = cycle == 2 ? 1.f : -1.f;
 	// Positive x is right; negative y is up.
-	vec2 position = registry.motions.get(entity).position + vec2(direction * ground_tile_size / 3.f, -ground_tile_size / 3.f);
+	vec2 position = base + SEED_SLOTS[free_slot] * ground_tile_size;
 	Entity seed = createSeed(renderer, position);
 
 	Seed& seed_bag = registry.seeds.get(seed);
@@ -171,6 +171,6 @@ void FlowerSystem::produceSeed(Entity entity, int cycle)
 	registry.renderRequests.get(seed).used_texture = seed_texture;
 	registry.renderRequests.get(seed).layer = RENDER_LAYER::WORLD;
 
-	flower.seed_cycle--;
 	flower.seed_spawn_timer_ms = SEED_SPAWN_TIME_MS;
+	return true;
 }

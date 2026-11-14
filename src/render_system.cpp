@@ -232,6 +232,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 		GrassTile &tile = registry.grassTiles.components[i];
 		Element display_element = tile.element;
 		float tint_opacity = 0.7f;
+		tint_opacity *= 0.3f + 0.7f * clamp(tile.charge / TILE_CHARGE_MAX, 0.f, 1.f);
 		if (registry.previewThrowing.has(entity)) {
 					display_element = registry.previewThrowing.get(entity).element;
 					tint_opacity = 0.35f;

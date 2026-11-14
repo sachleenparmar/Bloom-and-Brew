@@ -70,6 +70,7 @@ struct PlantEater
 	float detection_radius = 5.f;
 	vec2 last_known_player_tile = {-1.f, -1.f};
 	float confidence = 0.f;
+	bool drains = false;
 };
 
 struct ObstacleCreator
@@ -340,6 +341,7 @@ struct GrassTile
 	int column = 0;
 	Element element = Element::NEUTRAL;
 	bool plantable = true;
+	float charge = 0.f;
 };
 
 enum class RENDER_LAYER
@@ -387,8 +389,9 @@ enum class TEXTURE_ASSET_ID
 	SEED_BAG_YELLOW = SEED_BAG_RED + 1,
 	SEED_BAG_WHITE = SEED_BAG_YELLOW + 1,
 	SLIME = SEED_BAG_WHITE+ 1,
+	SLIME_WHITE = SLIME + 1,
 	
-	FLOWER_BLUE_BUD = SLIME + 1,
+	FLOWER_BLUE_BUD = SLIME_WHITE + 1,
 	FLOWER_RED_SPROUTS = FLOWER_BLUE_BUD + 1,
 	FLOWER_YELLOW_SPROUTS = FLOWER_RED_SPROUTS + 1,
 	FLOWER_WHITE_SPROUTS = FLOWER_YELLOW_SPROUTS + 1,

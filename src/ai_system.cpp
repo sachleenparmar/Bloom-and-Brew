@@ -1,6 +1,7 @@
 // internal
 #include "ai_system.hpp"
 #include "world_init.hpp" // ground_tile_size, garden_rows, garden_columns
+#include "world_system.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -43,6 +44,8 @@ namespace
 	constexpr float MEAL_HUNGER = 0.35f;  // hunger removed by one meal
 	constexpr float FULL_HUNGER = 0.1f; // at or below this it's full and leaves
 	constexpr float HUNGER_RATE = 0.015f; // passive hunger increase per second while in garden
+	//Drain
+	constexpr float DRAIN_PER_SEC = 2.f;//how much the eater takes form element 
 	// scoring rewards
 	constexpr float W_GROWTH = 0.5f; // weight of growth stage (more mature, higher score)
 	constexpr float W_CLUSTER = 0.2f; // weight of how many neighbours (more is better)
@@ -131,10 +134,11 @@ namespace
 // ===========================================================================
 
 // Stores the renderer. The obstacle creator needs it to spawn rocks.
-void AISystem::init(RenderSystem *renderer_arg, DayNightSystem *day_night_system_arg)
+void AISystem::init(RenderSystem *renderer_arg, DayNightSystem *day_night_system_arg, WorldSystem *world_arg)
 {
 	this->renderer = renderer_arg;
 	this->day_night_system = day_night_system_arg;
+	this->world = world_arg;
 }
 
 // Called once per frame, after world.step and before physics.step.
@@ -704,6 +708,20 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 			set_state(eater, EaterState::EVALUATING);
 			break;
 		}
+		//EATER BEHAVIOR
+		if (eater.drains){
+			GrassTile *t = tile_under(Entity(eater.plant_id));
+			if (t) t->charge = std::max(0.f, t->charge - DRAIN_PER_SEC * dt / 1000.f);
+			if (!t || t->charge <= 0.f)
+			{
+				if (t) t->element = Element::NEUTRAL;
+				release_target(eater);                      // plant stays, no to_destroy
+				eater.hunger = std::max(0.f, eater.hunger - MEAL_HUNGER);
+				eater.timer_ms = EVAL_PAUSE_MS * night_decision_multiplier;
+				set_state(eater, EaterState::EVALUATING);
+			}
+			break;
+		}
 		eater.timer_ms -= dt;
 		if (eater.timer_ms <= 0.f)
 		{
@@ -832,6 +850,10 @@ bool AISystem::choose_target(Entity self, Motion &motion, PlantEater &eater, Pat
 	candidates_.clear();
 	for (Entity f : registry.flowers.entities)
 	{
+		if (eater.drains) {
+			GrassTile *t = tile_under(f);
+			if (!t || t->charge <= 0.f) continue;
+		}
 		if (!plant_valid((unsigned int)f) || registry.plantClaims.has(f))
 			continue; // hard filters: invalid, held, or claimed
 		ivec2 t = world_to_tile(plant_anchor(f));
@@ -1286,4 +1308,37 @@ bool AISystem::try_dig(vec2 creature_pos)
 	}
 	// printf("[creator] dig found no valid spot for the selected obstacle\n");
 	return false;
+}
+
+GrassTile *AISystem::tile_under(Entity plant) const
+{
+	if (!world) { printf("[ai] tile_under: world is null\n"); return nullptr; }
+	vec2 local = plant_anchor(plant) - world_bounds.min;
+	if (local.x < 0.f || local.y < 0.f) return nullptr;
+	int col = (int)(local.x / ground_tile_size), row = (int)(local.y / ground_tile_size);
+	auto &lookup = world->getGrassTileLookup();
+	auto it = lookup.find(row * garden_columns + col);
+	return it == lookup.end() ? nullptr : &registry.grassTiles.get(it->second);
+}
+
+void AISystem::mark_flowers_under_attack()
+{
+	for (Entity f : registry.flowers.entities)
+		registry.flowers.get(f).growth_paused = false;
+
+	for (Entity e : registry.plantEaters.entities)
+	{
+		const PlantEater &eater = registry.plantEaters.get(e);
+		if (eater.state != EaterState::EATING || eater.plant_id == 0)
+			continue;
+		if (!eater.drains)//eater target is a flower  
+		{
+			if (registry.flowers.has(Entity(eater.plant_id)))
+				registry.flowers.get(Entity(eater.plant_id)).growth_paused = true;
+			continue;
+		}
+		for (Entity f : registry.flowers.entities)//drainer target is a tile
+			if (world_to_tile(plant_anchor(f)) == eater.target_tile)
+				registry.flowers.get(f).growth_paused = true;
+	}
 }

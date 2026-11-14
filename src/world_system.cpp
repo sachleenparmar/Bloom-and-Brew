@@ -26,6 +26,7 @@ const int MAX_OBSTACLE_PLACEMENT_RANGE_TILES = 3;
 const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
 const float RAIN_MARGIN = 300.f;
 const int MAX_PLANT_EATERS = 6;
+const int MAX_PLANT_DRAINERS = 6;
 const int MAX_OBSTACLE_CREATORS = 3;
 const int FLOWERS_PER_DIFFICULTY_STEP = 5;
 
@@ -1126,7 +1127,6 @@ void WorldSystem::setup_game_world()
 		spawned_tiles.push_back({column, row});
 		placed++;
 	}
-	
 }
 
 void WorldSystem::setup_tutorial_world()
@@ -1179,13 +1179,24 @@ void WorldSystem::spawn_enemies_for_new_day()
 	const int flower_count = static_cast<int>(registry.flowers.entities.size());
 	const int difficulty_steps = std::min(days_passed / 2, flower_count / FLOWERS_PER_DIFFICULTY_STEP);
 	const int desired_eaters = std::min(MAX_PLANT_EATERS, difficulty_steps /2);
+	const int desired_drainers = std::min(MAX_PLANT_DRAINERS, difficulty_steps /2 -1);
 	const int desired_creators = std::min(MAX_OBSTACLE_CREATORS, difficulty_steps / 3);
 	const vec2 spawn_position = renderer->getCameraPosition();
-
-	while (static_cast<int>(registry.plantEaters.entities.size()) < desired_eaters)
+	int eaters = 0;
+	int drainers = 0;
+	for (Entity e : registry.plantEaters.entities)
+		(registry.plantEaters.get(e).drains ? drainers : eaters)++;
+	while (eaters < desired_eaters)
 	{
 		Entity eater = createPlantEater(renderer, spawn_position);
 		registry.plantEaters.get(eater).spawn_offscreen = true;
+		eaters++;
+	}
+	while (drainers < desired_drainers)
+	{
+		Entity d = createPlantEater(renderer, spawn_position);
+		registry.plantEaters.get(d).spawn_offscreen = true;
+		drainers++;
 	}
 	while (static_cast<int>(registry.obstacleCreators.entities.size()) < desired_creators)
 	{

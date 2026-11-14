@@ -45,6 +45,7 @@ const float ground_tile_size = 48.f;
 
 const size_t MAX_RAIN_DROPS = 1000;
 const float HELD_ITEM_HEIGHT = 59.f;
+const float TILE_CHARGE_MAX = 5.f;
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
