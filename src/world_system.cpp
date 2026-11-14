@@ -1194,8 +1194,8 @@ void WorldSystem::spawn_enemies_for_new_day()
 	}
 	while (drainers < desired_drainers)
 	{
-		Entity d = createPlantEater(renderer, spawn_position);
-		registry.plantEaters.get(d).spawn_offscreen = true;
+		Entity drainer = createPlantDrainer(renderer, spawn_position);
+		registry.plantEaters.get(drainer).spawn_offscreen = true;
 		drainers++;
 	}
 	while (static_cast<int>(registry.obstacleCreators.entities.size()) < desired_creators)

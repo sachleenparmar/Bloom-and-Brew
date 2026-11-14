@@ -101,7 +101,7 @@ namespace
 	{
 		static const char *names[] = {"SPAWNING", "EVALUATING", "MOVING", "EATING",
 									  "LEAVING", "FLEEING", "RETREATING", "REPELLED"};
-		printf("[eater] %s -> %s\n", names[(int)eater.state], names[(int)s]);
+		printf("[%s] %s -> %s\n", eater.drains? "drainer":"eater", names[(int)eater.state], names[(int)s]);
 		eater.state = s;
 	}
 	void set_state(ObstacleCreator &c, CreatorState s)
