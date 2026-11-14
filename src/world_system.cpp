@@ -961,6 +961,7 @@ void WorldSystem::restart_game()
 	has_valid_throwing_target = false;
 	initialize_inventory();	   // reset the ring and inventory counts to their starting values
 	tutorial_hidden_seed_collected = false;
+	tutorial_harvested = false;
 	tutorial_planted_seed = Entity{0};
 
 	createGarden();
@@ -1846,8 +1847,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 				slot.count += cur_seed.amount;
 
 				// Check the player harvesting successfully in tutorial
-				if (cur_seed.source_flower == tutorial_planted_seed && tutorial.current_step_index() == 8
-					&& tutorial.is_practicing()) {
+				if (tutorial.is_active() && cur_seed.source_flower == tutorial_planted_seed) {
 					tutorial_harvested = true;
 				}
 				collected_seeds.push_back(seed);
@@ -2808,9 +2808,6 @@ void WorldSystem::begin_tutorial_step()
 			tutorial.show_instruction();
 			return;
 		}
-		case 8 :
-			tutorial_harvested = false;
-			break;
 		case 9 :
 			tutorial_crafted = false;
 			break;
