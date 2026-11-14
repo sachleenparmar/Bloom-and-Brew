@@ -2139,6 +2139,48 @@ bool WorldSystem::pickUpObject()
 		}
 	}
 
+	for (Entity torch : registry.torches.entities)
+	{
+		// Torch light entities have a large hitbox, but are not inventory items.
+		if (registry.renderRequests.get(torch).used_effect == EFFECT_ASSET_ID::TORCH)
+			continue;
+
+		if (is_mouse_over(torch))
+		{
+			if (physics_system->isWithinInteractionRange(player, torch))
+			{
+				// Add the torch to its matching inventory slot.
+				for (InventorySlot& slot : ring.slots)
+				{
+					if (get_item_def(slot.type).texture == registry.renderRequests.get(torch).used_texture)
+					{
+						const vec2 torch_position = registry.motions.get(torch).position;
+						const Element element = registry.torches.get(torch).element;
+						std::optional<Entity> torch_glow;
+						for (Entity candidate : registry.torches.entities)
+						{
+							if (registry.renderRequests.get(candidate).used_effect == EFFECT_ASSET_ID::TORCH &&
+								registry.torches.get(candidate).element == element &&
+								glm::distance(registry.motions.get(candidate).position, torch_position) <= 1.f)
+							{
+								torch_glow = candidate;
+								break;
+							}
+						}
+
+						slot.count++;
+						registry.remove_all_components_of(torch);
+						if (torch_glow.has_value())
+							registry.remove_all_components_of(torch_glow.value());
+						is_aiming = false;
+						return true;
+					}
+				}
+			}
+			return true;
+		}
+	}
+
 	// for (Entity flower : registry.flowers.entities)
 	// {
 	// 	if (is_mouse_over(flower) && physics_system->isWithinInteractionRange(player, flower))
