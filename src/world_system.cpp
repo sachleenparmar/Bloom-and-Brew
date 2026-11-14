@@ -1098,6 +1098,10 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 	ring = RingState();
 	ring.slots.clear();
 
+	// Owned materials
+	material_counts = data.material_counts;
+	renderer->material_counts = material_counts;
+
 	for (const InventorySlotSaveData& slot : data.inventory.slots){
 		ring.slots.push_back({slot.type, slot.count});
 	}
@@ -1390,6 +1394,18 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 		// Placed torches
 		for (const TorchSaveData& saved : data.torches){
 			create_torch(renderer, saved.position, saved.element, false);
+		}
+
+		// Dropped materials
+		for (const MaterialSaveData& saved : data.materials){
+			Entity entity = createMaterial(renderer, saved.position, saved.type);
+
+			registry.motions.get(entity).position = saved.position;
+
+			Material& material = registry.materials.get(entity);
+			material.amount = saved.amount;
+			material.pickup_delay_ms = saved.pickup_delay_ms;
+			material.collecting = saved.collecting;
 		}
 	}										
 
@@ -3595,6 +3611,23 @@ GameSaveData WorldSystem::capture_game_state()
 
 	// Shared AI memory
 	ai_system->capture_memory(data.ai);
+
+	// Owned materials
+	data.material_counts = material_counts;
+
+	// Dropped materials
+	for (Entity entity : registry.materials.entities){
+		const Material& material = registry.materials.get(entity);
+
+		MaterialSaveData saved;
+		saved.position = registry.motions.get(entity).position;
+		saved.type = material.type;
+		saved.amount = material.amount;
+		saved.pickup_delay_ms = material.pickup_delay_ms;
+		saved.collecting = material.collecting;
+
+		data.materials.push_back(saved);
+	}
 
     return data;
 }

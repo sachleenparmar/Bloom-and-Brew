@@ -1,6 +1,7 @@
 #pragma once
 
 #include "components.hpp"
+#include <array>
 
 // Player Data
 struct PlayerSaveData
@@ -173,10 +174,23 @@ struct HarvestedSeedSaveData
     int source_flower_id = 0;
 };
 
+/* ===================== Torches Save Data ===================== */
+
 struct TorchSaveData
 {
     glm::vec2 position = {0.f, 0.f};
     Element element = Element::FIRE;
+};
+
+/* ===================== Torches Save Data ===================== */
+struct MaterialSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    MaterialType type = MaterialType::STONE;
+    int amount = 1;
+    
+    float pickup_delay_ms = 0.f;
+    bool collecting = false;
 };
 
 /* ===================== Full Save Data ===================== */
@@ -198,4 +212,8 @@ struct GameSaveData
     std::vector<HarvestedSeedSaveData> harvested_seeds;
 
     std::vector<TorchSaveData> torches;
+
+    // Order matches MaterialType: STONE, MUSHROOM, WOOD.
+    std::array<int, 3> material_counts{};
+    std::vector<MaterialSaveData> materials;
 };

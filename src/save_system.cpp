@@ -113,6 +113,18 @@ namespace SaveSystem {
         return "UNKNOWN_GROWTH_STAGE";
     }
 
+    const char *materialTypeName(MaterialType type)
+    {
+        switch (type)
+        {
+            case MaterialType::STONE:    return "STONE";
+            case MaterialType::MUSHROOM: return "MUSHROOM";
+            case MaterialType::WOOD:     return "WOOD";
+        }
+
+        return "UNKNOWN_MATERIAL_TYPE";
+    }
+
     void printSaveData(const GameSaveData &data)
     {
         std::cout << "======== CURRENT DATA ========" << '\n';
@@ -317,6 +329,29 @@ namespace SaveSystem {
                 << ", element=" << elementName(torch.element)
                 << '\n';
         }
+
+        // Owned materials
+        std::cout << "======== Material Counts ========\n";
+
+        std::cout
+            << "STONE=" << data.material_counts[static_cast<std::size_t>(MaterialType::STONE)]
+            << ", MUSHROOM=" << data.material_counts[static_cast<std::size_t>(MaterialType::MUSHROOM)]
+            << ", WOOD=" << data.material_counts[static_cast<std::size_t>(MaterialType::WOOD)]
+            << '\n';
+
+        // Dropped materials
+        std::cout << "======== Dropped Materials ========\n";
+        std::cout << "Count: " << data.materials.size() << '\n';
+
+        for (const MaterialSaveData& material : data.materials){
+            std::cout
+                << "Material: type=" << materialTypeName(material.type)
+                << ", amount=" << material.amount
+                << ", position=(" << material.position.x << ", " << material.position.y << ')'
+                << ", pickup_delay_ms=" << material.pickup_delay_ms
+                << ", collecting=" << material.collecting
+                << '\n';
+        }
     }
 
     nlohmann::json makePathJson(const PathSaveData& path)
@@ -519,6 +554,22 @@ namespace SaveSystem {
             result["torches"].push_back({
                 {"position", {{"x", torch.position.x},{"y", torch.position.y}}},
                 {"element", elementName(torch.element)}
+            });
+        }
+
+        // Owned materials: [STONE, MUSHROOM, WOOD]
+        result["material_counts"] = data.material_counts;
+
+        // Dropped materials
+        result["materials"] = nlohmann::json::array();
+
+        for (const MaterialSaveData& material : data.materials){
+            result["materials"].push_back({
+                {"position", {{"x", material.position.x}, {"y", material.position.y}}},
+                {"type", materialTypeName(material.type)},
+                {"amount", material.amount},
+                {"pickup_delay_ms", material.pickup_delay_ms},
+                {"collecting", material.collecting}
             });
         }
         
@@ -835,6 +886,38 @@ namespace SaveSystem {
         return true;
     }
 
+    bool validateMaterials(const GameSaveData &data, std::string &error)
+    {
+        for (int count : data.material_counts){
+            if (count < 0){
+                error = "Material count cannot be negative";
+                return false;
+            }
+        }
+
+        for (const MaterialSaveData& material : data.materials){
+            if (!validatePosition(material.position, "material.position", error))
+                return false;
+
+            if (std::string(materialTypeName(material.type)) == "UNKNOWN_MATERIAL_TYPE"){
+                error = "Invalid material type";
+                return false;
+            }
+
+            if (material.amount <= 0){
+                error = "Dropped material amount must be positive";
+                return false;
+            }
+
+            if (!std::isfinite(material.pickup_delay_ms)){
+                error = "Invalid material pickup delay";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     bool validateSaveData(const GameSaveData &data, std::string &error)
     {
         error.clear();
@@ -972,6 +1055,9 @@ namespace SaveSystem {
 
         // Placed torches
         if (!validateTorches(data.torches, error)) return false;
+
+        // Materials
+        if (!validateMaterials(data, error)) return false;
 
         return true;
     }
@@ -1872,6 +1958,76 @@ namespace SaveSystem {
                 }
 
                 loaded.torches.push_back(torch);
+            }
+
+            // Owned Materials Load
+            const auto& counts = root.at("material_counts");
+
+            if (!counts.is_array() || counts.size() != loaded.material_counts.size()){
+                error = "Expected material_counts array with 3 entries";
+                return false;
+            }
+
+            for (std::size_t i = 0; i < counts.size(); ++i){
+                const std::string field = "material_counts[" + std::to_string(i) + "]";
+
+                if (!readJsonInt(counts.at(i), loaded.material_counts[i], field.c_str(), error)) return false;
+            }
+
+            // Dropped Materials Load
+            const auto& materials = root.at("materials");
+
+            if (!materials.is_array()){
+                error = "Expected array: materials";
+                return false;
+            }
+
+            const MaterialType material_types[] = {
+                MaterialType::STONE,
+                MaterialType::MUSHROOM,
+                MaterialType::WOOD
+            };
+
+            for (const auto& entry : materials){
+                if (!entry.is_object()){
+                    error = "Expected object: materials entry";
+                    return false;
+                }
+
+                MaterialSaveData material;
+
+                if (!readJsonPosition(entry.at("position"), material.position, "materials.position", error)) return false;
+
+                const auto& type_value = entry.at("type");
+
+                if (!type_value.is_string()) {
+                    error = "Expected string: materials.type";
+                    return false;
+                }
+
+                const std::string type_name = type_value.get<std::string>();
+                bool found_type = false;
+
+                for (MaterialType type : material_types){
+                    if (type_name == materialTypeName(type)){
+                        material.type = type;
+                        found_type = true;
+                        break;
+                    }
+                }
+
+                if (!found_type){
+                    error = "Unknown material type: " + type_name;
+                    return false;
+                }
+
+                if (!readJsonInt(entry.at("amount"), material.amount, "materials.amount", error)) return false;
+                if (!readJsonFloat(entry.at("pickup_delay_ms"), material.pickup_delay_ms, "materials.pickup_delay_ms", error))
+                    return false;
+                if (!readJsonBool(entry.at("collecting"), material.collecting, "materials.collecting", error))
+                    return false;
+
+                loaded.materials.push_back(material);
             }
 
             // Loaded data Validity Check

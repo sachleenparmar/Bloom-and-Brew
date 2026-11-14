@@ -19,6 +19,7 @@ namespace SaveSystem
     const char* creatorStateName(CreatorState state);
     const char* flowerTextureName(TEXTURE_ASSET_ID texture);
     const char* growthStageName(GrowthStage stage);
+    const char* materialTypeName(MaterialType type);
 
     void printSaveData(const GameSaveData& data);
 
@@ -34,6 +35,7 @@ namespace SaveSystem
     bool validateAI(const AISaveData& ai, std::string& error);
     bool validateFlowers(const GameSaveData& data, std::string& error);
     bool validateTorches(const std::vector<TorchSaveData>& torches,std::string& error);
+    bool validateMaterials(const GameSaveData& data, std::string& error);
     
     bool validateSaveData(const GameSaveData& data, std::string& error);
 
