@@ -18,6 +18,7 @@
 #include "potion_system.hpp"
 #include "physics_system.hpp"
 #include "day_night_system.hpp"
+#include "score_system.hpp"
 #include "tutorial_system.hpp"
 #include "world_init.hpp"
 #include "save_data.hpp"
@@ -44,7 +45,7 @@ public:
 	GLFWwindow *create_window();
 
 	// starts the game
-	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg);
+	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg, ScoreSystem *score_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -130,6 +131,9 @@ private:
 	void update_day_night(float elapsed_ms);
 	void spawn_enemies_for_new_day();
 	int days_passed = 0;
+
+	// score system
+	ScoreSystem *score_system;
 
 	// OpenGL window handle
 	GLFWwindow *window;

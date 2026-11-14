@@ -254,12 +254,13 @@ GLFWwindow *WorldSystem::create_window()
 	return window;
 }
 
-void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg)
+void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg, ScoreSystem *score_arg)
 {
 	this->renderer = renderer_arg;
 	this->potion_system = potion_arg;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
+	this->score_system = score_arg;
 	// Playing background music indefinitely
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
@@ -1186,8 +1187,8 @@ void WorldSystem::handle_collisions()
 	for (uint i = 0; i < collisionsRegistry.components.size(); i++)
 	{
 		// The entity and its collider
-		Entity entity = collisionsRegistry.entities[i];
-		Entity entity_other = collisionsRegistry.components[i].other;	
+		// Entity entity = collisionsRegistry.entities[i];
+		// Entity entity_other = collisionsRegistry.components[i].other;	
 	}
 
 	// Remove all collisions from this simulation step
@@ -1685,7 +1686,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		is_holding_object = false;
 		registry.sortFollows.remove(held_object);
 
-		Potion& potion = registry.potions.get(throwing_potion);
+		// Potion& potion = registry.potions.get(throwing_potion);
 
 		use_held_item();
 	}
@@ -2394,41 +2395,21 @@ void WorldSystem::open_results()
 	if (ring.open)
 		close_ring();
 
-	int blue = 0, red = 0, yellow = 0, white = 0;
-	for (Entity f : registry.flowers.entities)
-	{
-		const Flower &fl = registry.flowers.get(f);
-		if (fl.stage != GrowthStage::MATURE)
-			continue; // only fully grown flowers score
-		if (is_holding_object && f == held_object)
-			continue; // held 
-		switch (fl.required_element)
-		{
-		case Element::WATER:blue++;break;
-		case Element::FIRE:red++;break;
-		case Element::LIGHTNING:yellow++;break;
-		case Element::ICE:white++;break;
-		default: break;
-		}
-	}
-	int flowers = blue + red + yellow + white;
-	int elements = (blue > 0) + (red > 0) + (yellow > 0) + (white > 0);
-	int debris = (int)registry.rocks.size();//MAYBE CAN USE LATER BUT RIGHT NOW IGNORED
-	int score = flowers * elements;
+	score_system->calculate(is_holding_object, held_object);
 
 	results_open = true;
 	session_over = true;
 	createResultsMenu(renderer->getCameraPosition());
 	renderer->results_lines = {
-		"Score: " + std::to_string(score),
-		"Flowers: " + std::to_string(flowers),
-		"Different elements: " + std::to_string(elements),
+		"Score: " + std::to_string(score_system->score),
+		"Flowers: " + std::to_string(score_system->flowers),
+		"Different elements: " + std::to_string(score_system->elements),
 		"Plants (per color):",
-		"Blue: " + std::to_string(blue) +
-			"  Red: " + std::to_string(red) +
-			"  Yellow: " + std::to_string(yellow) +
-			"  White: " + std::to_string(white),
-		"Debris: " + std::to_string(debris)};
+		"Blue: " + std::to_string(score_system->blue) +
+			"  Red: " + std::to_string(score_system->red) +
+			"  Yellow: " + std::to_string(score_system->yellow) +
+			"  White: " + std::to_string(score_system->white),
+		"Debris: " + std::to_string(score_system->debris)};
 }
 
 void WorldSystem::close_crafting()
@@ -2916,16 +2897,20 @@ GameSaveData WorldSystem::captureGameState()
 const char* itemTypeName(ItemType type)
 {
     switch (type){
-		case ItemType::SEED_1:   return "SEED_1";
-		case ItemType::SEED_2:   return "SEED_2";
-		case ItemType::SEED_3:   return "SEED_3";
-		case ItemType::SEED_4:   return "SEED_4";
-		case ItemType::POTION_1: return "POTION_1";
-		case ItemType::POTION_2: return "POTION_2";
-		case ItemType::POTION_3: return "POTION_3";
-		case ItemType::POTION_4: return "POTION_4";
-		case ItemType::POTION_5: return "POTION_5";
-		case ItemType::POTION_6: return "POTION_6";
+		case ItemType::SEED_1:   	return "SEED_1";
+		case ItemType::SEED_2:   	return "SEED_2";
+		case ItemType::SEED_3:   	return "SEED_3";
+		case ItemType::SEED_4:   	return "SEED_4";
+		case ItemType::POTION_1: 	return "POTION_1";
+		case ItemType::POTION_2: 	return "POTION_2";
+		case ItemType::POTION_3: 	return "POTION_3";
+		case ItemType::POTION_4: 	return "POTION_4";
+		case ItemType::POTION_5: 	return "POTION_5";
+		case ItemType::POTION_6: 	return "POTION_6";
+		case ItemType::TORCH_FIRE:  return "TORCH_FIRE";
+		case ItemType::TORCH_ICE: 	return "TORCH_ICE";
+		case ItemType::TORCH_WATER: return "TORCH_WATER";
+		case ItemType::TORCH_LIGHTNING: return "TORCH_LIGHTNING";
     }
 
     return "UNKNOWN_ITEM_TYPE";
