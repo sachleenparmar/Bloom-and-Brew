@@ -708,12 +708,22 @@ void RenderSystem::draw()
 			break;
 		}
 	}
+	vec3 w_color = vec3(1.);
+	std::string w_msg = " (white boost)";
+	if(current_weather == "RAIN"){
+		w_color = vec3(0.216, 0.424, 0.871);
+		w_msg = " (blue boost)";
+	} else if(current_weather == "SUNNY"){
+		w_color = vec3(0.890, 0.812, 0.373);
+		w_msg = " (yellow boost)";
+	}
 
 	// countdown top right like fps counter
 	if (!timer_text.empty())
 	{
 		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT" : "DAY ") + std::to_string(current_day) + " - WEATHER: " + current_weather, 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT" : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 340.f, window_height_px - 55.f, 0.4f,w_color);
 		if (!crafting_menu_visible)
 		{
 			renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
