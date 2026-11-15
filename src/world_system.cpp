@@ -119,7 +119,7 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 	case TEXTURE_ASSET_ID::POTION_WHITE:
 		return "Ice Potion: Turns the ground to ice, which ice plants absorb to grow.";
 	case TEXTURE_ASSET_ID::POTION_GREEN:
-		return "Repellant Potion: Coats the ground so enemies can’t walk on or through it.";
+		return "Repellant Potion: Coats the ground so enemies can't walk on or through it.";
 	case TEXTURE_ASSET_ID::POTION_BLACK:
 		return "Clearing 'Potion': Destroys rocks, branches, and mushrooms in an area, leaving behind materials to collect.";
 	case TEXTURE_ASSET_ID::TORCH_RED:
@@ -3186,14 +3186,6 @@ void WorldSystem::open_ring()
 		registry.pulses.get(e).intensity = 0.12f;
 
 		// counter: one pip per item, rows of 5 under the icon
-		int pips = slot.count < MAX_PIPS ? slot.count : MAX_PIPS;
-		for (int p = 0; p < pips; p++)
-		{
-			int col = p % 5;
-			int row = p / 5;
-			vec2 pip_offset = offset + vec2((col - 2) * 8.f, 32.f + row * 8.f);
-			spawn_ring_dot(player_pos, pip_offset, 5.f);
-		}
 	}
 
 	if (tutorial.is_practicing() && !tutorial_open_inventory){
