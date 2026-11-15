@@ -1236,6 +1236,10 @@ vec2 AISystem::obstacle_center_for(ivec2 anchor, vec2 size) const
 // True if an obstacle can be placed here without covering blocked tiles or overlapping entities.
 bool AISystem::obstacle_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const
 {
+	if (!nav_.in_bounds(lo.x, lo.y) || !nav_.in_bounds(hi.x, hi.y) ||
+		lo.x == 0 || lo.y == 0 || hi.x == nav_.width - 1 || hi.y == nav_.height - 1)
+		return false;
+
 	constexpr int OBSTACLE_SPACING_TILES = 1; // keep this many empty tiles between obstacles
 	for (int ty = lo.y - OBSTACLE_SPACING_TILES; ty <= hi.y + OBSTACLE_SPACING_TILES; ty++)
 		for (int tx = lo.x - OBSTACLE_SPACING_TILES; tx <= hi.x + OBSTACLE_SPACING_TILES; tx++)

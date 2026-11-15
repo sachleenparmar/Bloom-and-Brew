@@ -39,6 +39,10 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	{
 		float h = (render_request.used_effect == EFFECT_ASSET_ID::SHADOW) ? 0.f
 				: registry.heights.get(entity).h;
+				
+		if (registry.mushrooms.has(entity)) {
+			h += glm::abs(motion.scale.x)/3.f;
+		}
 		transform.translate(motion.position - glm::vec2(0, h));
 	}
 	else if (registry.flowers.has(entity))
@@ -742,8 +746,8 @@ void RenderSystem::draw()
 	if (!timer_text.empty())
 	{
 		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT" : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 340.f, window_height_px - 55.f, 0.4f,w_color);
+		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 365.f, window_height_px - 55.f, 0.4f,w_color);
 		if (!crafting_menu_visible)
 		{
 			renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
