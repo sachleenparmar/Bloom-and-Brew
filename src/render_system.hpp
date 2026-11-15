@@ -48,7 +48,21 @@ enum class SaveDialogState
     ConfirmOverwrite,
     SaveSucceeded,
     SaveFailed,
-    LoadFailed
+    LoadFailed,
+    SaveUnavailableInTutorial,
+    LoadUnavailableInTutorial,
+    ConfirmSaveAndReturnHome,
+    ConfirmReturnHomeWithoutSave
+};
+
+enum class ManualPage
+{
+    GettingStarted,
+    Controls,
+    Gardening,
+    Potions,
+    Crafting,
+    Creatures
 };
 
 struct GrassInstance
@@ -165,6 +179,15 @@ class RenderSystem
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),
 		textures_path("circle.png"),
+		
+		textures_path("manuals/ui-manual-1-getting-started-panel.png"),
+		textures_path("manuals/ui-manual-2-controls-panel.png"),
+		textures_path("manuals/ui-manual-3-gardening-panel.png"),
+		textures_path("manuals/ui-manual-4-potions-panel.png"),
+		textures_path("manuals/ui-manual-5-crafting-panel.png"),
+		textures_path("manuals/ui-manual-6-creatures-panel.png"),
+		
+		textures_path("home/ui-home-bglogo.png"),
 
 	};
 
@@ -253,6 +276,11 @@ public:
 	/* UI */
 	bool menu_button_hovered = false;
 	bool menu_open = false;
+	bool home_open = false;
+	bool score_history_open = false;
+	std::string score_history_text = "No scores yet";
+	bool manual_open = false;
+	ManualPage manual_page = ManualPage::GettingStarted;
 
 	/*  0 → Resume
         1 → Manual
@@ -338,6 +366,9 @@ private:
 		TEXTURE_ASSET_ID texture,
 		NineSliceBorder source_border, NineSliceBorder display_border);
 	void drawMenuPanel();
+	void drawManualPanel();
+	void drawHomePage();
+	void drawScoreHistoryPanel();
 	void drawSaveDialog();
 };
 

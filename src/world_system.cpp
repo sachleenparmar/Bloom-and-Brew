@@ -325,8 +325,9 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
 
-	// Set all states to default
-	restart_game();
+	// Create the world only after Start New Game or a successful load
+	setMenuOpen(true);
+	renderer->home_open = true;
 }
 
 // Update our game world
@@ -1085,8 +1086,17 @@ void WorldSystem::spawn_tutorial_crafting_table()
 // Reset the world state to its initial state
 void WorldSystem::restart_game()
 {
-	if (world_mode == WorldMode::GAME)
-	{
+	close_crafting();
+	renderer->save_dialog = SaveDialogState::None;
+	renderer->save_dialog_hovered = -1;
+	save_dialog_pressed = -1;
+	save_dialog_from_home = false;
+	setMenuOpen(false);
+	first_visible_recipe = 0;
+	crafting_scrollbar_dragging = false;
+	crafting_scrollbar_drag_offset = 0.f;
+
+	if (world_mode == WorldMode::GAME) {
 		const GameSaveData initial = make_initial_game_state();
 		std::string setup_error;
 		bool game_restart_success = restore_game_state(WorldSetupMode::NEW_GAME, initial, setup_error);
@@ -1121,19 +1131,33 @@ void WorldSystem::restart_game()
 
 	/* Reset the flags & Inventory */
 	is_holding_object = false;
+	held_object = Entity{0};
+	throwing_target_soil = Entity{0};
+	placement_preview.reset();
 	crafting_open = false; // don't automatically open the crafting ui
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
 	session_over = false;
 	days_passed = 0;
 	day_night_system->reset();
+	is_raining = true;
+	renderer->fog_amount = 0.f;
+	renderer->day_time = 0.5f;
+	renderer->is_night = false;
+	renderer->night_darkness = 0.f;
 	score_system->reset();
 	renderer->results_lines.clear();
+
+	// Potion Flags
 	is_aiming = false;
 	is_in_garden = false;
 	has_valid_throwing_target = false;
-	initialize_inventory(); // reset the ring and inventory counts to their starting values
+	initialize_inventory();	   // reset the ring and inventory counts to their starting values
+
+	// Tutorial Flags
 	tutorial_hidden_seed_collected = false;
+	tutorial_open_inventory = false;
+	tutorial_crafted = false;
 	tutorial_seed_plant = false;
 	tutorial_harvested = false;
 	tutorial_rock_placed = false;
@@ -1176,11 +1200,13 @@ void WorldSystem::restart_game()
 	/* M1 : Create a potion for testing potion trajectory calculation */
 	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 
-	for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++)
-	{
-		float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
-		createPreviewDot(vec2(5, 5), time_fraction);
-	}
+    for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++)
+    {
+        float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
+        createPreviewDot(vec2(5, 5), time_fraction);
+    }
+    ai_system->restore_memory(AISaveData{});
+    update_timer_text();
 }
 
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data)
@@ -1734,18 +1760,23 @@ bool WorldSystem::is_over() const
 
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
-{
+{	
+	if (renderer->home_open && !renderer->manual_open && !renderer->score_history_open && renderer->save_dialog == SaveDialogState::None) return;
 	// ESC key to pause the game
-	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
-	{
-		if (renderer->save_dialog != SaveDialogState::None)
-			close_save_dialog();
-		else if (renderer->menu_open)
-			setMenuOpen(false);
-		else if (crafting_open)
-			close_crafting();
-		else if (!results_open)
+	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
+		if (renderer->save_dialog != SaveDialogState::None) close_save_dialog();
+		else if (renderer->score_history_open) {
 			setMenuOpen(true);
+			renderer->home_open = true;
+		}
+		else if (renderer->manual_open) {
+			const bool return_home = renderer->home_open;
+			setMenuOpen(true);
+			renderer->home_open = return_home;
+		}
+		else if (renderer->menu_open) setMenuOpen(false);
+		else if (crafting_open) close_crafting();
+		else if (!results_open) setMenuOpen(true);
 
 		return;
 	}
@@ -1872,6 +1903,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 void WorldSystem::on_scroll(double, double yoffset)
 {
+	if (renderer->home_open) return;
 	if (!crafting_open || renderer->menu_open || results_open || crafting_scrollbar_dragging || yoffset == 0.0)
 		return;
 
@@ -1892,8 +1924,14 @@ void WorldSystem::on_scroll(double, double yoffset)
 void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
 	mouse_pos = mouse_position;
+	if (renderer->home_open && renderer->save_dialog == SaveDialogState::None) return;
+	if (renderer->manual_open) {
+		renderer->menu_button_hovered = false;
+		renderer->menu_item_hovered = -1;
+		return;
+	}
 
-	if (crafting_open && crafting_scrollbar_dragging)
+	if (!renderer->home_open && crafting_open && crafting_scrollbar_dragging)
 	{
 		const vec2 center = renderer->getCameraPosition();
 		const vec2 mouse_world = renderer->screenToWorldFlat(mouse_position);
@@ -1926,7 +1964,9 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 		const bool confirmation =
 			renderer->save_dialog == SaveDialogState::ConfirmLoad ||
-			renderer->save_dialog == SaveDialogState::ConfirmOverwrite;
+			renderer->save_dialog == SaveDialogState::ConfirmOverwrite ||
+			renderer->save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
+			renderer->save_dialog == SaveDialogState::ConfirmReturnHomeWithoutSave;
 
 		const int button_count = confirmation ? 2 : 1;
 
@@ -2106,7 +2146,54 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
-	if (crafting_open && button == GLFW_MOUSE_BUTTON_LEFT)
+	if (renderer->score_history_open) {
+		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+			const bool inside = getScoreHistoryBackRect().contains(mouse_pos);
+			if (action == GLFW_PRESS) {
+				score_history_back_pressed = inside;
+			} else if (action == GLFW_RELEASE) {
+				const bool activate = score_history_back_pressed && inside;
+				score_history_back_pressed = false;
+				if (activate) {
+					setMenuOpen(true);
+					renderer->home_open = true;
+				}
+			}
+		}
+		return;
+	}
+
+	// Manual
+	if (renderer->manual_open) {
+		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+			int hit_item = -1;
+			for (int index = 0; index <= MANUAL_BACK_INDEX; ++index) {
+				if (getManualButtonRect(index).contains(mouse_pos)) {
+					hit_item = index;
+					break;
+				}
+			}
+
+			if (action == GLFW_PRESS) {
+				manual_item_pressed = hit_item;
+			} else if (action == GLFW_RELEASE) {
+				const int pressed_item = manual_item_pressed;
+				manual_item_pressed = -1;
+				if (pressed_item >= 0 && pressed_item == hit_item) {
+					if (hit_item == MANUAL_BACK_INDEX) {
+						const bool return_home = renderer->home_open;
+						setMenuOpen(true);
+						renderer->home_open = return_home;
+					} else
+						renderer->manual_page = static_cast<ManualPage>(hit_item);
+				}
+			}
+		}
+		return;
+	}
+
+	// Crafting Menu
+	if (!renderer->home_open && crafting_open && button == GLFW_MOUSE_BUTTON_LEFT)
 	{
 		if (action == GLFW_RELEASE && crafting_scrollbar_dragging)
 		{
@@ -2151,14 +2238,14 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	/* UI */
-	// Handle the dialog before the menu underneath.
-	if (renderer->save_dialog != SaveDialogState::None)
-	{
-		if (button == GLFW_MOUSE_BUTTON_LEFT)
-		{
+	// Handle the dialog before the menu underneath
+	if (renderer->save_dialog != SaveDialogState::None) {
+		if (button == GLFW_MOUSE_BUTTON_LEFT) {
 			const bool confirmation =
 				renderer->save_dialog == SaveDialogState::ConfirmLoad ||
-				renderer->save_dialog == SaveDialogState::ConfirmOverwrite;
+				renderer->save_dialog == SaveDialogState::ConfirmOverwrite ||
+				renderer->save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
+				renderer->save_dialog == SaveDialogState::ConfirmReturnHomeWithoutSave;
 
 			const int button_count = confirmation ? 2 : 1;
 			int hit_button = -1;
@@ -2192,6 +2279,69 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		// Block every mouse button from reaching the menu or game
 		return;
 	}
+
+	// Home Buttons
+	if (renderer->home_open) {
+		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+			int hit_item = -1;
+			for (int index = 0; index < 5; ++index) {
+				if (getHomeButtonRect(index).contains(mouse_pos)) {
+					hit_item = index;
+					break;
+				}
+			}
+			if (action == GLFW_PRESS) {
+				home_item_pressed = hit_item;
+			} else if (action == GLFW_RELEASE) {
+				const int pressed_item = home_item_pressed;
+				home_item_pressed = -1;
+				
+				if (pressed_item >= 0 && pressed_item == hit_item) {
+					if (hit_item == 0) {
+						// Start New Game
+						world_mode = WorldMode::TUTORIAL;
+						restart_game();
+					}
+					else if (hit_item == 1){
+						// Load
+						open_save_dialog(SaveDialogState::ConfirmLoad);
+					}
+					else if (hit_item == 2){
+						// Score History
+						std::vector<ScoreSaveData> scores;
+						std::string error;
+						
+						if (!SaveSystem::loadScore(scores, SCORE_PATH, error)) {
+							renderer->score_history_text = "Could not load scores";
+							std::cerr << "[ERROR] Score load: " << error << '\n';
+						} else if (scores.empty()) {
+							renderer->score_history_text = "No scores yet";
+						} else {
+							int maximum = scores.front().total_score;
+							for (const ScoreSaveData& score : scores)
+								maximum = std::max(maximum, score.total_score);
+							renderer->score_history_text = "Highest Score: " + std::to_string(maximum);
+						}
+
+						renderer->score_history_open = true;
+						score_history_back_pressed = false;
+					}
+					else if (hit_item == 3){
+						// Manual overlays Home and returns here when closed.
+						renderer->manual_page = ManualPage::GettingStarted;
+						renderer->manual_open = true;
+						manual_item_pressed = -1;
+					}
+					else if (hit_item == 4){
+						// Quit
+						glfwSetWindowShouldClose(window, GLFW_TRUE);
+					}
+				}
+			}
+		}
+		return;
+	}
+
 	// Menu Panel Click
 	if (renderer->menu_open)
 	{
@@ -2227,14 +2377,29 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						setMenuOpen(false);
 					}
 
-					if (hit_item == 2)
-					{
+					if (hit_item == 1) {
+						renderer->manual_page = ManualPage::GettingStarted;
+						renderer->manual_open = true;
+						manual_item_pressed = -1;
+						renderer->menu_item_hovered = -1;
+					}
+
+					if (hit_item == 2) {
+						if (tutorial.is_active()) {
+							open_save_dialog(SaveDialogState::LoadUnavailableInTutorial);
+							return;
+						}
+
 						// Ask before replacing the current game
 						open_save_dialog(SaveDialogState::ConfirmLoad);
 					}
 
-					if (hit_item == 3)
-					{
+					if (hit_item == 3) {
+						if (tutorial.is_active()) {
+							open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
+							return;
+						}
+
 						std::error_code error;
 						const bool save_exists = std::filesystem::exists(SAVE_PATH, error);
 
@@ -2253,9 +2418,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						}
 					}
 
-					if (hit_item == 4)
-					{
-						glfwSetWindowShouldClose(window, GLFW_TRUE);
+					if (hit_item == 4){
+						open_save_dialog(tutorial.is_active()
+							? SaveDialogState::ConfirmReturnHomeWithoutSave
+							: SaveDialogState::ConfirmSaveAndReturnHome);
 					}
 				}
 			}
@@ -3284,7 +3450,8 @@ void WorldSystem::craft(int recipe)
 
 void WorldSystem::open_results()
 {
-	close_crafting();
+	if (results_open || session_over) return;
+	close_crafting(); 
 	if (ring.open)
 		close_ring();
 
@@ -3305,6 +3472,17 @@ void WorldSystem::open_results()
 		"All Colours Bonus: " + std::to_string(score_system->colour_bonus()), 
 		"Total Score: " + std::to_string(score_system->total_score()),
 	};
+
+	// Save Score
+	ScoreSaveData score;
+	score.total_score = score_system->total_score();
+	std::string error;
+	if (SaveSystem::saveScore(score, SCORE_PATH, error)) {
+		SaveSystem::printScoreData(score);
+	} else {
+		std::cerr << "[ERROR] Score save: " << error << '\n';
+		renderer->results_lines.back() += " (history not saved)";
+	}
 }
 
 void WorldSystem::update_timer_text()
@@ -3780,11 +3958,18 @@ void WorldSystem::setMenuOpen(bool open)
 	if (open && ring.open)
 		close_ring();
 
-	renderer->menu_open = open;
+    renderer->menu_open = open;
+    renderer->home_open = false;
+    renderer->score_history_open = false;
+    renderer->manual_open = false;
+    renderer->manual_page = ManualPage::GettingStarted;
 
-	menu_button_pressed = false;
-	menu_item_pressed = -1;
-	renderer->menu_item_hovered = -1;
+    menu_button_pressed = false;
+    menu_item_pressed = -1;
+    manual_item_pressed = -1;
+    home_item_pressed = -1;
+    score_history_back_pressed = false;
+    renderer->menu_item_hovered = -1;
 
 	renderer->menu_button_hovered = !open && getMenuButtonRect().contains(mouse_pos);
 }
@@ -4186,8 +4371,12 @@ GameSaveData WorldSystem::make_initial_game_state()
 
 void WorldSystem::open_save_dialog(SaveDialogState state)
 {
-	// Keep the game paused behind the dialog
-	setMenuOpen(true);
+    const bool from_home = renderer->home_open ||
+        (renderer->save_dialog != SaveDialogState::None && save_dialog_from_home);
+    // Keep the game paused behind the dialog
+    setMenuOpen(true);
+    renderer->home_open = from_home;
+    save_dialog_from_home = from_home;
 
 	renderer->save_dialog = state;
 	renderer->save_dialog_hovered = -1;
@@ -4196,30 +4385,41 @@ void WorldSystem::open_save_dialog(SaveDialogState state)
 
 void WorldSystem::close_save_dialog()
 {
-	renderer->save_dialog = SaveDialogState::None;
-	renderer->save_dialog_hovered = -1;
-	save_dialog_pressed = -1;
+    const bool return_home = save_dialog_from_home;
+    save_dialog_from_home = false;
+    renderer->save_dialog = SaveDialogState::None;
+    renderer->save_dialog_hovered = -1;
+    save_dialog_pressed = -1;
 
-	// Return to the pause menu.
-	setMenuOpen(true);
+    // Return to the screen that opened the dialog.
+    setMenuOpen(true);
+    renderer->home_open = return_home;
 }
 
-void WorldSystem::save_game_from_menu()
+void WorldSystem::save_game_from_menu(bool return_home_on_success)
 {
-	const GameSaveData data = capture_game_state();
-	std::string error;
+    if (tutorial.is_active()) {
+        open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
+        return;
+    }
+
+    const GameSaveData data = capture_game_state();
+    std::string error;
 
 	if (SaveSystem::saveGame(data, SAVE_PATH, error))
 	{
 		SaveSystem::printSaveData(data);
 		std::cout << "[INFO] Data save successful\n";
 
-		open_save_dialog(SaveDialogState::SaveSucceeded);
-	}
-	else
-	{
-		std::cerr << "[ERROR] Data save error: "
-				  << error << '\n';
+        if (return_home_on_success) {
+            close_save_dialog();
+            renderer->home_open = true;
+        } else {
+            open_save_dialog(SaveDialogState::SaveSucceeded);
+        }
+    } else {
+        std::cerr << "[ERROR] Data save error: "
+                  << error << '\n';
 
 		open_save_dialog(SaveDialogState::SaveFailed);
 	}
@@ -4242,25 +4442,36 @@ void WorldSystem::handle_save_dialog_button(int index)
 	if (index != 1)
 		return;
 
-	switch (state)
-	{
-	case SaveDialogState::ConfirmOverwrite:
-		save_game_from_menu();
-		break;
+    switch (state) {
+        case SaveDialogState::ConfirmSaveAndReturnHome:
+            save_game_from_menu(true);
+            break;
 
-	case SaveDialogState::ConfirmLoad:
-	{
-		std::string error;
+        case SaveDialogState::ConfirmReturnHomeWithoutSave:
+            close_save_dialog();
+            renderer->home_open = true;
+            break;
 
-		if (load_game(SAVE_PATH, error))
-		{
-			std::cout << "[INFO] Data load successful\n";
-			close_save_dialog();
-		}
-		else
-		{
-			std::cerr << "[ERROR] Data load error: "
-					  << error << '\n';
+        case SaveDialogState::ConfirmOverwrite:
+            save_game_from_menu();
+            break;
+
+        case SaveDialogState::ConfirmLoad: {
+            const bool from_home = save_dialog_from_home;
+            if (tutorial.is_active() && !from_home) {
+                open_save_dialog(SaveDialogState::LoadUnavailableInTutorial);
+                return;
+            }
+
+            std::string error;
+
+            if (load_game(SAVE_PATH, error)) {
+                std::cout << "[INFO] Data load successful\n";
+                close_save_dialog();
+                if (from_home) setMenuOpen(false);
+            } else {
+                std::cerr << "[ERROR] Data load error: "
+                          << error << '\n';
 
 			open_save_dialog(SaveDialogState::LoadFailed);
 		}

@@ -205,6 +205,10 @@ private:
 	/* UI */
 	bool menu_button_pressed = false;
 	int menu_item_pressed = -1;
+	int manual_item_pressed = -1;
+	int home_item_pressed = -1;
+	bool score_history_back_pressed = false;
+	bool save_dialog_from_home = false;
 	void setMenuOpen(bool open);
 
 	// Tile Lookup
@@ -291,6 +295,7 @@ private:
 	/* Save and Load */
 	GameSaveData capture_game_state();
 	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
+	std::string SCORE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_score.json";
 
 	bool load_game(const std::filesystem::path &path, std::string &error);
 	bool restore_game_state(WorldSetupMode mode, const GameSaveData &data, std::string &error);
@@ -301,6 +306,6 @@ private:
 
 	void open_save_dialog(SaveDialogState state);
 	void close_save_dialog();
-	void save_game_from_menu();
+	void save_game_from_menu(bool return_home_on_success = false);
 	void handle_save_dialog_button(int index);
 };
