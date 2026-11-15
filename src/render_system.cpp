@@ -1327,7 +1327,9 @@ void RenderSystem::drawSaveDialog()
 
     const bool confirmation =
         save_dialog == SaveDialogState::ConfirmLoad ||
-        save_dialog == SaveDialogState::ConfirmOverwrite;
+        save_dialog == SaveDialogState::ConfirmOverwrite ||
+        save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
+        save_dialog == SaveDialogState::ConfirmReturnHomeWithoutSave;
 
     switch (save_dialog) {
         case SaveDialogState::ConfirmLoad:
@@ -1341,6 +1343,20 @@ void RenderSystem::drawSaveDialog()
             message = "This will replace your existing";
             second_line = "save file.";
             confirm_label = "Overwrite";
+            break;
+
+        case SaveDialogState::ConfirmSaveAndReturnHome:
+            title = "Save & Return Home?";
+            message = "Save progress and return home.";
+            second_line = "Any existing save will be replaced.";
+            confirm_label = "OK";
+            break;
+
+        case SaveDialogState::ConfirmReturnHomeWithoutSave:
+            title = "Return Home?";
+            message = "Tutorial progress cannot be saved.";
+            second_line = "Return home without saving?";
+            confirm_label = "OK";
             break;
 
         case SaveDialogState::SaveSucceeded:

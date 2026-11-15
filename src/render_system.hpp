@@ -50,7 +50,9 @@ enum class SaveDialogState
     SaveFailed,
     LoadFailed,
     SaveUnavailableInTutorial,
-    LoadUnavailableInTutorial
+    LoadUnavailableInTutorial,
+    ConfirmSaveAndReturnHome,
+    ConfirmReturnHomeWithoutSave
 };
 
 enum class ManualPage

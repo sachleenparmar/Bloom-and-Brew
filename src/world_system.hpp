@@ -301,6 +301,6 @@ private:
 
 	void open_save_dialog(SaveDialogState state);
 	void close_save_dialog();
-	void save_game_from_menu();
+	void save_game_from_menu(bool return_home_on_success = false);
 	void handle_save_dialog_button(int index);
 };

@@ -1846,7 +1846,9 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 		const bool confirmation =
 			renderer->save_dialog == SaveDialogState::ConfirmLoad ||
-			renderer->save_dialog == SaveDialogState::ConfirmOverwrite;
+			renderer->save_dialog == SaveDialogState::ConfirmOverwrite ||
+			renderer->save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
+			renderer->save_dialog == SaveDialogState::ConfirmReturnHomeWithoutSave;
 
 		const int button_count = confirmation ? 2 : 1;
 
@@ -2086,7 +2088,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		if (button == GLFW_MOUSE_BUTTON_LEFT) {
 			const bool confirmation =
 				renderer->save_dialog == SaveDialogState::ConfirmLoad ||
-				renderer->save_dialog == SaveDialogState::ConfirmOverwrite;
+				renderer->save_dialog == SaveDialogState::ConfirmOverwrite ||
+				renderer->save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
+				renderer->save_dialog == SaveDialogState::ConfirmReturnHomeWithoutSave;
 
 			const int button_count = confirmation ? 2 : 1;
 			int hit_button = -1;
@@ -2221,8 +2225,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					}
 
 					if (hit_item == 4){
-						setMenuOpen(true);
-						renderer->home_open = true;
+						open_save_dialog(tutorial.is_active()
+							? SaveDialogState::ConfirmReturnHomeWithoutSave
+							: SaveDialogState::ConfirmSaveAndReturnHome);
 					}
 				}
 			}
@@ -4090,7 +4095,7 @@ void WorldSystem::close_save_dialog()
     renderer->home_open = return_home;
 }
 
-void WorldSystem::save_game_from_menu()
+void WorldSystem::save_game_from_menu(bool return_home_on_success)
 {
     if (tutorial.is_active()) {
         open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
@@ -4104,7 +4109,12 @@ void WorldSystem::save_game_from_menu()
         SaveSystem::printSaveData(data);
         std::cout << "[INFO] Data save successful\n";
 
-        open_save_dialog(SaveDialogState::SaveSucceeded);
+        if (return_home_on_success) {
+            close_save_dialog();
+            renderer->home_open = true;
+        } else {
+            open_save_dialog(SaveDialogState::SaveSucceeded);
+        }
     } else {
         std::cerr << "[ERROR] Data save error: "
                   << error << '\n';
@@ -4129,6 +4139,15 @@ void WorldSystem::handle_save_dialog_button(int index)
         return;
 
     switch (state) {
+        case SaveDialogState::ConfirmSaveAndReturnHome:
+            save_game_from_menu(true);
+            break;
+
+        case SaveDialogState::ConfirmReturnHomeWithoutSave:
+            close_save_dialog();
+            renderer->home_open = true;
+            break;
+
         case SaveDialogState::ConfirmOverwrite:
             save_game_from_menu();
             break;
