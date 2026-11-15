@@ -848,6 +848,16 @@ void RenderSystem::drawUI()
 	// Menu Panel
 	if (home_open) {
 		drawHomePage();
+		if (manual_open) {
+			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
+				glm::vec4(0.f, 0.f, 0.f, 0.7f));
+			drawManualPanel();
+		}
+		if (save_dialog != SaveDialogState::None) {
+			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
+				glm::vec4(0.f, 0.f, 0.f, 0.4f));
+			drawSaveDialog();
+		}
 		return;
 	}
 

@@ -203,6 +203,8 @@ private:
 	bool menu_button_pressed = false;
 	int menu_item_pressed = -1;
 	int manual_item_pressed = -1;
+	int home_item_pressed = -1;
+	bool save_dialog_from_home = false;
 	void setMenuOpen(bool open);
 
 	// Tile Lookup
