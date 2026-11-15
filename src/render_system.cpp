@@ -703,7 +703,7 @@ void RenderSystem::draw()
 		line_y -= 60.f;
 	}
 	if (!results_lines.empty())
-		renderText(FontId::PixelifyRegular, "Continue :)", 595.f, 150.f, 0.6f, glm::vec3(0.f, 0.f, 0.f));
+		renderText(FontId::PixelifyRegular, "Continue :)", 595.f, 153.f, 0.6f, glm::vec3(0.f, 0.f, 0.f));
 
 	/* UI Screen */
     drawUI();
