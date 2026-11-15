@@ -59,6 +59,7 @@ struct PlantEater
 	// state
 	EaterState state = EaterState::SPAWNING;
 	float timer_ms = 0.f;
+	bool spawn_offscreen = false;
 	// drives
 	float hunger = 0.5f, fear = 0.f;
 	// target
@@ -69,12 +70,14 @@ struct PlantEater
 	float detection_radius = 5.f;
 	vec2 last_known_player_tile = {-1.f, -1.f};
 	float confidence = 0.f;
+	bool drains = false;
 };
 
 struct ObstacleCreator
 {
 	CreatorState state = CreatorState::SPAWNING;
 	float timer_ms = 0.f; // idle wait / dig time left / sleep time left
+	bool spawn_offscreen = false;
 };
 
 // On plants, so eaters can reserve them
@@ -89,7 +92,25 @@ struct Path
 	size_t index = 0;
 };
 
+struct Obstacle
+{
+	bool can_pickup = false;
+};
+
 struct Rock
+{
+	bool small = false;   
+};
+
+struct Mushroom
+{
+};
+
+struct Branch
+{
+};
+
+struct Tree
 {
 };
 
@@ -102,7 +123,24 @@ struct Seed
 	float pickup_delay_ms = 500.f;
 	bool collecting = false;
 	int amount = 1;
+
+	bool is_harvested = false; // Flower-produced, automatically collected seed
 	Entity source_flower{0};
+};
+
+enum class MaterialType
+{
+	STONE,
+	MUSHROOM,
+	WOOD
+};
+
+struct Material
+{
+	MaterialType type = MaterialType::STONE;
+	float pickup_delay_ms = 500.f;
+	bool collecting = false;
+	int amount = 1;
 };
 
 struct RainDrop
@@ -275,7 +313,16 @@ enum class ItemType
 	POTION_3,
 	POTION_4,
 	POTION_5,
-	POTION_6
+	POTION_6,
+	TORCH_FIRE,
+	TORCH_ICE,
+	TORCH_WATER,
+	TORCH_LIGHTNING
+};
+
+struct Torch
+{
+	Element element = Element::NEUTRAL;
 };
 
 struct RadialSlot
@@ -296,18 +343,20 @@ struct GrassTile
 	int column = 0;
 	Element element = Element::NEUTRAL;
 	bool plantable = true;
+	float charge = 0.f;
 };
 
 enum class RENDER_LAYER
 {
-	BACKGROUND,
+	GRASS,
 	GROUND,
 	WORLD,
 	PLAYER,
+	LIGHT,
+	RAIN,
 	OVERLAY, // For later added objects
 
-	FLAT_START, //EVERYTHING BELOW THIS RENDERED WITHOUT PERSPECTIVE
-
+	FLAT_START, //EVERYTHING BELOW THIS RENDERED WITHOUT PERSPECTIVE and overlaps above
 	TUTORIAL_PANEL,
 	TUTORIAL_BUTTON,
 	MENU_BG, // menu backgrounds
@@ -332,14 +381,19 @@ enum class TEXTURE_ASSET_ID
 	POTION_GREEN = POTION_WHITE + 1,
 	POTION_BLACK = POTION_GREEN + 1,
 	ROCK = POTION_BLACK + 1,
-	SEED_BAG_BLUE = ROCK + 1,
+	ROCK_SMALL = ROCK + 1,                 
+	MUSHROOM = ROCK_SMALL + 1,
+	TREE = MUSHROOM + 1,
+	BRANCH = TREE + 1,
+	SEED_BAG_BLUE = BRANCH + 1,
 	FLOWER_BLUE_SPROUTS = SEED_BAG_BLUE + 1,
 	SEED_BAG_RED = FLOWER_BLUE_SPROUTS + 1,
 	SEED_BAG_YELLOW = SEED_BAG_RED + 1,
 	SEED_BAG_WHITE = SEED_BAG_YELLOW + 1,
 	SLIME = SEED_BAG_WHITE+ 1,
+	SLIME_WHITE = SLIME + 1,
 	
-	FLOWER_BLUE_BUD = SLIME + 1,
+	FLOWER_BLUE_BUD = SLIME_WHITE + 1,
 	FLOWER_RED_SPROUTS = FLOWER_BLUE_BUD + 1,
 	FLOWER_YELLOW_SPROUTS = FLOWER_RED_SPROUTS + 1,
 	FLOWER_WHITE_SPROUTS = FLOWER_YELLOW_SPROUTS + 1,
@@ -384,8 +438,14 @@ enum class TEXTURE_ASSET_ID
 	UI_BTN_RED,
 	UI_BTN_WOOD,
 
-	MUSHROOM = UI_BTN_WOOD + 1,
-	TEXTURE_COUNT = MUSHROOM + 1,
+	MUSHROOM_ENEMY = UI_BTN_WOOD + 1,
+	TORCH_RED = MUSHROOM_ENEMY + 1,
+	TORCH_BLUE = TORCH_RED + 1,
+	TORCH_YELLOW = TORCH_BLUE + 1,
+	TORCH_WHITE = TORCH_YELLOW + 1,
+	TUTORIAL_BACK = TORCH_WHITE + 1,
+	TUTORIAL_GOAL_TICK = TUTORIAL_BACK + 1,
+	TEXTURE_COUNT = TUTORIAL_GOAL_TICK + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -400,7 +460,9 @@ enum class EFFECT_ASSET_ID
 	// WATER = SOIL + 1,
 	GRASS = TEXTURED + 1,
 	WATER = GRASS + 1,
-	EFFECT_COUNT = WATER + 1
+	TORCH = WATER + 1,
+	SHADOW = TORCH + 1,
+	EFFECT_COUNT = SHADOW + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
 
@@ -455,7 +517,6 @@ struct Potion
 	// Properties for trajectory calculation
 	vec2 start_pos = {0, 0};	 // Where the potion start its launching
 	float elapsed_seconds = 0.f; // Flight elapsed time in seconds
-	float height = 0.f;			 // Height of potion while flying
 
 	Entity target_soil;
 	Element target_element;
@@ -466,6 +527,7 @@ struct Potion
 struct ThrowingDotPreview
 {
 	float time_fraction = 0;
+	float ground_y = 0;
 };
 
 struct ThrowingElementPreview
@@ -525,3 +587,21 @@ struct Animation
 };
 
 struct Selectable {};
+
+struct SortFollow// helps to sort rendering right in front of specific entity
+{
+	Entity target;
+	float bias = 0.1f; 
+};
+
+struct Height { 
+	float h = 0.f; //height from grount, motion.position is ground point (basically z value)
+};
+
+struct OcclusionFade
+{
+    float alpha = 1.f; // current opacity 
+    float zone_top = -0.5f, zone_bottom = 0.1f;// trigger area, as fractions of sprite height from its centre (tree default)
+    float zone_half_width = 0.4f;
+    float min_alpha = 0.35f; // how see-through when triggered
+};

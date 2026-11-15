@@ -28,13 +28,19 @@ public:
 	ComponentContainer<GrassTile> grassTiles;
 	// ComponentContainer<SoilTile> soilTiles;
 	ComponentContainer<Potion> potions;
+	ComponentContainer<Torch> torches;
 	ComponentContainer<Flower> flowers;
+	ComponentContainer<Obstacle> obstacles;
 	ComponentContainer<Rock> rocks;
+	ComponentContainer<Mushroom> mushrooms;
+	ComponentContainer<Tree> trees;
+	ComponentContainer<Branch> branches;
 	ComponentContainer<Breakable> breakables;
 	ComponentContainer<Collider> colliders;
 	ComponentContainer<Solid> solids;
 	ComponentContainer<Pulse> pulses;
 	ComponentContainer<Seed> seeds;
+	ComponentContainer<Material> materials;
 	ComponentContainer<RainDrop> rainDrops;
 	ComponentContainer<CraftingTable> craftingTables;
 	ComponentContainer<CraftingMenu> craftingMenus;
@@ -57,6 +63,9 @@ public:
 	ComponentContainer<Animation> animations;
 	ComponentContainer<Selectable> selectables;
 	ComponentContainer<ScreenSpaceUI> screenSpaceUIs;
+	ComponentContainer<SortFollow> sortFollows;
+	ComponentContainer<Height> heights;
+	ComponentContainer<OcclusionFade> occlusionFades;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -80,13 +89,19 @@ public:
 		registry_list.push_back(&grassTiles);
 		// registry_list.push_back(&soilTiles);
 		registry_list.push_back(&potions);
+		registry_list.push_back(&torches);
 		registry_list.push_back(&flowers);
+		registry_list.push_back(&obstacles);
 		registry_list.push_back(&rocks);
+		registry_list.push_back(&mushrooms);
+		registry_list.push_back(&trees);
+		registry_list.push_back(&branches);
 		registry_list.push_back(&breakables);
 		registry_list.push_back(&colliders);
 		registry_list.push_back(&solids);
 		registry_list.push_back(&pulses);
 		registry_list.push_back(&seeds);
+		registry_list.push_back(&materials);
 		registry_list.push_back(&rainDrops);
 		registry_list.push_back(&craftingTables);
 		registry_list.push_back(&craftingMenus);
@@ -109,6 +124,9 @@ public:
 		registry_list.push_back(&animations);
 		registry_list.push_back(&selectables);
 		registry_list.push_back(&screenSpaceUIs);
+		registry_list.push_back(&sortFollows);
+		registry_list.push_back(&heights);
+		registry_list.push_back(&occlusionFades);
 	}
 
 	void clear_all_components()

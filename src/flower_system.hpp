@@ -12,7 +12,7 @@ public:
 	void init(RenderSystem *renderer_arg, WorldSystem *world_arg);
 	void step(float elapsed_ms);
 	static void setFlowerStage(Entity entity, GrowthStage stage);
-	void produceSeed(Entity entity, int cycle);
+	bool produceSeed(Entity entity);
 
 private:
 	RenderSystem *renderer;

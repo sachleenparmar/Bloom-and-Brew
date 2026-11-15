@@ -4,6 +4,7 @@
 #include "common.hpp"
 
 // stlib
+#include <array>
 #include <vector>
 #include <random>
 
@@ -16,14 +17,19 @@
 #include "render_system.hpp"
 #include "potion_system.hpp"
 #include "physics_system.hpp"
+#include "day_night_system.hpp"
 #include "tutorial_system.hpp"
 #include "world_init.hpp"
+#include "save_data.hpp"
+#include "save_system.hpp"
+
 #include <optional>
 
 const int NO_ITEM_EQUIPPED = -1;
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
+class AISystem;
 
 /* Seperate tutorial world and game world */
 enum class WorldMode {
@@ -41,15 +47,19 @@ public:
 	GLFWwindow *create_window();
 
 	// starts the game
-	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg);
+	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
+		DayNightSystem *day_night_arg, AISystem* ai_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
 
 	// Steps the game ahead by ms milliseconds
     bool step(float elapsed_ms);
+	void post_physics_step(float elapsed_ms); //might have to refactor stuff later but solves some lagging behind
 
     void complete_tutorial_step();
+
+	void update_occlusion_fade(float elapsed_ms);
 
     // Check for collisions
 	void handle_collisions();
@@ -91,7 +101,8 @@ private:
 	void holdObject(Entity object);
     void placeHoldingObject(vec2 position);
     bool canPlantAt(glm::vec2 &position);
-    bool canPlaceRock(glm::vec2 &position);
+    bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
+                          std::optional<Entity> ignored_obstacle = std::nullopt);
     void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
     void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
@@ -102,13 +113,19 @@ private:
     bool pickUpObject();
 	bool findPickupTarget(Entity& out);
 	void collectSeed(float elapsed_ms);
+	void collectMaterial(float elapsed_ms);
 
 	// restart level
     void restart_game();
 
 	/* World Setup */
+	enum class WorldSetupMode {
+		NEW_GAME,
+		LOAD_GAME
+	};
+
 	// Game World Setup
-    void setup_game_world();
+    void setup_game_world(WorldSetupMode mode, const GameSaveData& data);
 
 	// Tutorial World Setup
 	void setup_tutorial_world();
@@ -118,6 +135,12 @@ private:
 	void update_rain();
 	void spawn_rain_drop(float y);
 	bool is_raining = true;
+
+	// day night cycle
+	DayNightSystem *day_night_system;
+	void update_day_night(float elapsed_ms);
+	void spawn_enemies_for_new_day();
+	int days_passed = 0;
 
 	// OpenGL window handle
 	GLFWwindow *window;
@@ -134,6 +157,8 @@ private:
 	// Potion State
 	PotionSystem *potion_system;
 	Entity throwing_potion;
+	std::optional<Entity> held_torch;
+	std::optional<Entity> held_torch_light;
 	bool is_aiming = false;
 	bool is_in_garden = false;
 	Entity throwing_target_soil;
@@ -147,12 +172,14 @@ private:
 	TutorialSystem tutorial;
 	Entity tutorial_panel;
 	Entity tutorial_next_btn;
+	Entity tutorial_back_btn;
 	Entity tutorial_skip_btn;
 	Entity tutorial_goal;
+	Entity tutorial_tick;
 	WorldMode world_mode = WorldMode::TUTORIAL;
 	vec2 tutorial_practice_start_position = {0.f, 0.f};
-	bool tutorial_rock_picked_up = false;
-	int tutorial_initial_seed_count = 0;
+	bool tutorial_rock_placed = false;
+	bool tutorial_hidden_seed_collected = false;
 	bool tutorial_open_inventory = false;
 	bool tutorial_seed_plant = false;
 	Entity tutorial_planted_seed{0};
@@ -161,15 +188,16 @@ private:
 	bool tutorial_shoo_eater = false;
 	bool tutorial_sleep_digger = false;
 
+	void begin_tutorial_step();
 	void show_tutorial_ui();
-	void show_tutorial_goal();
-	void hide_tutorial_goal();
+	void show_tutorial_tick();
 
 	void initialize_inventory();
 
 	/* UI */
 	bool menu_button_pressed = false;
 	int menu_item_pressed = -1;
+	void setMenuOpen(bool open);
 
 	// Tile Lookup
 	std::unordered_map<int, Entity> grass_tile_lookup;
@@ -194,6 +222,7 @@ private:
 	bool session_over = false;
 	
 	void open_results();
+	void update_timer_text();
 
 	void open_crafting();
 	void close_crafting();
@@ -214,7 +243,7 @@ private:
 		bool open = false;
 		int hovered = NO_ITEM_EQUIPPED;
 		int held = NO_ITEM_EQUIPPED;
-		// slots 0-3 seeds, 4-7 potions, with starting counts
+		// slots 0-3 seeds, 4-9 potions, 10-13 torches
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 0}, 
 			{ItemType::SEED_2, 0}, 
@@ -225,15 +254,42 @@ private:
 			{ItemType::POTION_3, 2}, 
 			{ItemType::POTION_4, 2}, 
 			{ItemType::POTION_5, 2},
-			{ItemType::POTION_6, 2}};
+			{ItemType::POTION_6, 2},
+			{ItemType::TORCH_FIRE, 1},
+			{ItemType::TORCH_ICE, 1},
+			{ItemType::TORCH_WATER, 1},
+			{ItemType::TORCH_LIGHTNING, 1}};
 	} ring;
+	std::array<int, 3> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();
 	void use_held_item();
 	bool holding_usable(bool want_seed);
 	void empty_hands();
+	void update_torches();
+	void place_held_torch(vec2 position);
+	bool canPlaceTorch(vec2 position);
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
 	int get_facing_direction(vec2 mouse);
+
+	/* AI */
+	AISystem* ai_system = nullptr;
+
+	/* Save and Load */
+	GameSaveData capture_game_state();
+	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
+
+	bool load_game(const std::filesystem::path& path, std::string& error);
+	bool restore_game_state(WorldSetupMode mode, const GameSaveData& data, std::string& error);
+
+	GameSaveData make_initial_game_state();
+
+	int save_dialog_pressed = -1;
+
+	void open_save_dialog(SaveDialogState state);
+	void close_save_dialog();
+	void save_game_from_menu();
+	void handle_save_dialog_button(int index);
 };

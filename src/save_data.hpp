@@ -1,0 +1,222 @@
+#pragma once
+
+#include "components.hpp"
+#include <array>
+
+// Player Data
+struct PlayerSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    int facing = 4;
+};
+
+// Inventory Data
+struct InventorySlotSaveData
+{
+    ItemType type;
+    int count = 0;
+};
+
+struct InventorySaveData
+{
+    std::vector<InventorySlotSaveData> slots;
+    int selected_slot = -1;
+};
+
+// Held Object Data
+enum class HeldObjectKind
+{
+    None,
+    Rock,
+    Seed,
+    Potion,
+    Mushroom,
+    Branch
+};
+
+struct HeldObjectSaveData
+{
+    HeldObjectKind kind = HeldObjectKind::None;
+    bool small = false; // Only for rock
+};
+
+/* ===================== World Object Data ===================== */
+// Rock placed in the world
+struct RockSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    bool small = false;
+};
+
+// Seed bags placed in the world
+struct SeedBagSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    ItemType seed_type = ItemType::SEED_1;
+    int amount = 1;
+};
+
+struct WorldObjectsSaveData
+{
+    std::vector<RockSaveData> rocks;
+    std::vector<SeedBagSaveData> seed_bags;
+
+    std::vector<glm::vec2> mushrooms;
+    std::vector<glm::vec2> trees;
+    std::vector<glm::vec2> branches;
+};
+
+// Grass Element 
+struct GrassTileSaveData
+{
+    int row = 0;
+    int col = 0;
+    Element element = Element::NEUTRAL;
+    float charge = 0.f;
+};
+
+// Day and Night Cycle
+struct DayNightSaveData{
+    int days_passed = 0;
+    bool is_night = false;
+    float timer_ms = 0.f; // time since the current day or night started
+};
+
+/* ===================== AI Save Data ===================== */
+
+struct PathSaveData
+{
+    std::vector<glm::ivec2> tiles;
+    int index = 0; // Next waypoint index; tiles.size() means finished
+};
+
+struct PlantEaterSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+
+    // State
+    EaterState state = EaterState::SPAWNING;
+    float timer_ms = 0.f;
+    bool spawn_offscreen = false;
+    bool drains = false;
+
+    // Drives
+    float hunger = 0.5f;
+    float fear = 0.f;
+
+    // Target: save-file ID, not a runtime Entity ID
+    int target_flower_id = 0; // 0 = no target
+    glm::ivec2 target_tile = {-1, -1};
+
+    // Awareness
+    glm::vec2 last_known_player_tile = {-1.f, -1.f};
+    float confidence = 0.f;
+
+    // Movement
+    PathSaveData path;
+
+    // Pending interaction
+    bool shooed = false;
+};
+
+struct ObstacleCreatorSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+
+    // State
+    CreatorState state = CreatorState::SPAWNING;
+    float timer_ms = 0.f;
+    bool spawn_offscreen = false;
+
+    // Movement
+    PathSaveData path;
+
+    // Pending interaction
+    bool fed = false;
+};
+
+struct AISaveData
+{
+    std::vector<PlantEaterSaveData> plant_eaters;
+    std::vector<ObstacleCreatorSaveData> obstacle_creators;
+
+    // Shared learned behavior
+    std::vector<float> type_preferences;
+    std::vector<float> zone_shoo_memory;
+};
+
+/* ===================== Flower Save Data ===================== */
+
+struct FlowerSaveData
+{
+    // Save-file ID, not a runtime Entity ID.
+    int id = 0; // Capture assigns unique IDs starting from 1.
+
+    glm::vec2 position = {0.f, 0.f};
+    TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
+    GrowthStage stage = GrowthStage::SPROUT;
+
+    float growth_timer_ms = 0.f;
+    float seed_spawn_timer_ms = 0.f;
+    bool growth_paused = false;
+};
+
+struct HarvestedSeedSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    ItemType seed_type = ItemType::SEED_1;
+    int amount = 1;
+
+    float pickup_delay_ms = 0.f;
+    bool collecting = false;
+
+    // Save-file flower ID; 0 means the source flower no longer exists.
+    int source_flower_id = 0;
+};
+
+/* ===================== Torches Save Data ===================== */
+
+struct TorchSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    Element element = Element::FIRE;
+};
+
+/* ===================== Torches Save Data ===================== */
+struct MaterialSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    MaterialType type = MaterialType::STONE;
+    int amount = 1;
+
+    float pickup_delay_ms = 0.f;
+    bool collecting = false;
+};
+
+/* ===================== Full Save Data ===================== */
+struct GameSaveData
+{
+    int version = 1;
+
+    // Game Timer
+    float time_left_ms = 0.f;
+
+    PlayerSaveData player;
+    InventorySaveData inventory;
+    HeldObjectSaveData held_object;
+
+    WorldObjectsSaveData world_objects;
+    std::vector<GrassTileSaveData> grass_tiles;
+    DayNightSaveData day_night;
+
+    AISaveData ai;
+
+    std::vector<FlowerSaveData> flowers;
+    std::vector<HarvestedSeedSaveData> harvested_seeds;
+
+    std::vector<TorchSaveData> torches;
+
+    // Order matches MaterialType: STONE, MUSHROOM, WOOD.
+    std::array<int, 3> material_counts{};
+    std::vector<MaterialSaveData> materials;
+};

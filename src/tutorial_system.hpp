@@ -9,7 +9,11 @@ class TutorialSystem{
     public:
         void start();
         void next();
+        void back();
         void skip();
+        void mark_done(); // mark current step done
+        bool is_done() const;  // if current step is done
+        bool ready_to_advance(float elapsed_ms); // timer to next step
 
         // Getters
         bool is_active() const;
@@ -60,7 +64,11 @@ class TutorialSystem{
             TEXTURE_ASSET_ID::TUTORIAL_GOAL_START,
         };
 
+        std::array<bool, 12> done = {};
+        float advance_timer_ms = 0.f;
         bool active = false;
         int step_index = 0;
         TutorialPhase phase = TutorialPhase::INSTRUCTION;
+
+        float ADVANCE_TIMER_MS = 1300.f; // time it takes to advance to next step
 };

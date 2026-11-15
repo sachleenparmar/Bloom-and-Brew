@@ -1,11 +1,30 @@
 // internal
 #include "render_system.hpp"
 #include <SDL.h>
+#include <iostream>
 
 #include "tiny_ecs_registry.hpp"
 #include "ui_layout.hpp"
+#include "day_night_system.hpp"
 
-const float PERSPECTIVE = 0.6f;
+const float PERSPECTIVE = 0.65f;
+
+static vec3 torch_light_color(Element element)
+{
+	switch (element)
+	{
+	case Element::FIRE:
+		return {1.f, 0.f, 0.f};
+	case Element::ICE:
+		return {0.6f, 0.9f, 1.f};
+	case Element::WATER:
+		return {0.2f, 0.4f, 1.f};
+	case Element::LIGHTNING:
+		return {1.f, 0.9f, 0.2f};
+	default:
+		return {1.f, 1.f, 1.f};
+	}
+}
 
 void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 									Motion &motion, const mat3 &projection)
@@ -15,19 +34,22 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	// thus ORDER IS IMPORTANT
 	Transform transform;
 
-	/* Offset the potion sprite upward by its height without changing its ground position */
-	if (registry.potions.has(entity))
+	/* Offset the held item sprite upward by its height without changing its ground position */
+	if (registry.heights.has(entity))
 	{
-		Potion &potion = registry.potions.get(entity);
-		transform.translate(motion.position - glm::vec2(0, potion.height));
+		float h = (render_request.used_effect == EFFECT_ASSET_ID::SHADOW) ? 0.f
+				: registry.heights.get(entity).h;
+		transform.translate(motion.position - glm::vec2(0, h));
 	}
 	else if (registry.flowers.has(entity))
 	{
 		// Offset the flower sprite to stays at its tile centre.
 		transform.translate(motion.position - vec2(0.f, registry.flowers.get(entity).sprite_offset_y));
-	}
-	else
-	{
+	} 
+	else if (registry.mushrooms.has(entity) || (registry.previewPlacement.has(entity) && render_request.used_texture == TEXTURE_ASSET_ID::MUSHROOM)) {
+		transform.translate(motion.position - vec2(0.f, glm::abs(motion.scale.x)/3.f));
+	} 
+	else {
 		transform.translate(motion.position);
 	}
 	transform.rotate(motion.angle); // used by the angled debug lines of collision meshes
@@ -39,11 +61,15 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 	// Setting shaders
 	glUseProgram(program);
+	const UniformLocs &u_loc = uniform_locs[used_effect_enum];
 
 	// menus and UI stay flat, everything else gets the perspective
-	float persp = (render_request.layer >= RENDER_LAYER::FLAT_START|| registry.rainDrops.has(entity)) ? 0.f : PERSPECTIVE;
-	glUniform1f(glGetUniformLocation(program, "persp"), persp);
-
+	float persp = (render_request.layer >= RENDER_LAYER::FLAT_START) ? 0.f : PERSPECTIVE;
+	glUniform1f(u_loc.persp, persp);
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
+    	glUniform1f(u_loc.ground_warp, render_request.layer == RENDER_LAYER::GROUND ? 1.f : 0.f);
+		glUniform1f(u_loc.alpha_mul, registry.occlusionFades.has(entity)? registry.occlusionFades.get(entity).alpha : 1.f);
+		
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
 	const GLuint ibo = index_buffers[(GLuint)render_request.used_geometry];
@@ -53,7 +79,9 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
 
 	// Input data location as in the vertex buffer
-	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED || render_request.used_effect == EFFECT_ASSET_ID::GRASS)
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
+		render_request.used_effect == EFFECT_ASSET_ID::TORCH 	||
+		render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
 		GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
@@ -74,8 +102,9 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 		GLuint texture_id = texture_gl_handles[(GLuint)render_request.used_texture];
 		glBindTexture(GL_TEXTURE_2D, texture_id);
-		
-		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
+
+		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
+			render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 		{
 			vec2 uv_scale = {1.f, 1.f};//default
 			vec2 uv_offset = {0.f, 0.f};
@@ -105,51 +134,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 					anim.row * uv_scale.y
 				);
 			}
-			glUniform2f(glGetUniformLocation(program, "uv_scale"), uv_scale.x, uv_scale.y);
-			glUniform2f(glGetUniformLocation(program, "uv_offset"), uv_offset.x, uv_offset.y);
-		}
-
-		if (render_request.used_effect == EFFECT_ASSET_ID::GRASS)
-		{
-			GrassTile &tile = registry.grassTiles.get(entity);
-
-			Element display_element = tile.element;
-			float tint_opacity = 0.7f;
-
-			if (registry.previewThrowing.has(entity)) {
-				display_element = registry.previewThrowing.get(entity).element;
-				tint_opacity = 0.35f;
-			}
-
-			vec3 element_colour = {1.f, 1.f, 1.f};
-
-			switch (display_element)
-			{
-			case Element::FIRE:
-				element_colour = {1.f, 0.0f, 0.0f};
-				break;
-			case Element::ICE:
-				element_colour = {0.6f, 0.9f, 1.f};
-				break;
-			case Element::WATER:
-				element_colour = {0.2f, 0.4f, 1.f};
-				break;
-			case Element::LIGHTNING:
-				element_colour = {1.f, 0.9f, 0.2f};
-				break;
-			case Element::REPELLANT:
-				element_colour = {0.5f, 0.5f, 0.5f};
-				break;
-			case Element::NEUTRAL:
-				tint_opacity = 0.f;
-				break;
-			}
-
-			GLint element_colour_uloc = glGetUniformLocation(program, "element_colour");
-			glUniform3f(element_colour_uloc, element_colour.x, element_colour.y, element_colour.z);
-
-			GLint tint_opacity_uloc = glGetUniformLocation(program, "tint_opacity");
-			glUniform1f(tint_opacity_uloc, tint_opacity);
+			glUniform2f(u_loc.uv_scale, uv_scale.x, uv_scale.y);
+			glUniform2f(u_loc.uv_offset, uv_offset.x, uv_offset.y);
 		}
 	}
 	else if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER || render_request.used_effect == EFFECT_ASSET_ID::EGG)
@@ -168,8 +154,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER)
 		{
 			// Light up?
-			GLint light_up_uloc = glGetUniformLocation(program, "light_up");
-			assert(light_up_uloc >= 0);
+			assert(u_loc.light_up >= 0);
 
 			// !!! TODO A1: set the light_up shader variable using glUniform1i,
 			// similar to the glUniform1f call below. The 1f or 1i specified the type, here a single int.
@@ -181,8 +166,10 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	}
 
 	// Getting uniform locations for glUniform* calls
-	GLint color_uloc = glGetUniformLocation(program, "fcolor");
+	GLint color_uloc = u_loc.fcolor;
 	vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1.f);
+	if (render_request.used_effect == EFFECT_ASSET_ID::TORCH && registry.torches.has(entity))
+		color = torch_light_color(registry.torches.get(entity).element);
 
 	/* Preview Color Change */
 	bool use_preview_tint = false;
@@ -215,9 +202,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	}
 
 	glUniform3fv(color_uloc, 1, (float *)&color);
-
-	GLint preview_uloc = glGetUniformLocation(program, "use_preview_tint");
-	glUniform1i(preview_uloc, use_preview_tint ? 1 : 0);
+	glUniform1i(u_loc.use_preview_tint, use_preview_tint ? 1 : 0);
 
 	// Get number of indices from index buffer, which has elements uint16_t
 	// index count per geometry looked up once now
@@ -231,12 +216,95 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	}
 	GLsizei num_indices = cached;
 	// Setting uniform values to the currently bound program
-	GLuint transform_loc = glGetUniformLocation(program, "transform");
-	glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
-	GLuint projection_loc = glGetUniformLocation(program, "projection");
-	glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&projection);
+	glUniformMatrix3fv(u_loc.transform, 1, GL_FALSE, (float *)&transform.mat);
+	glUniformMatrix3fv(u_loc.projection, 1, GL_FALSE, (float *)&projection);
 	// Drawing of num_indices/3 triangles specified in the index buffer
+	draw_calls_this_frame++;
 	glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
+}
+
+void RenderSystem::GrassInstancedDraw(const mat3 &projection)
+{	
+	std::vector<GrassInstance> g_instances;
+	for (size_t i = 0; i < registry.grassTiles.entities.size(); ++i)
+	{
+		Entity entity = registry.grassTiles.entities[i];
+		GrassTile &tile = registry.grassTiles.components[i];
+		Element display_element = tile.element;
+		float tint_opacity = 0.7f;
+		tint_opacity *= 0.3f + 0.7f * clamp(tile.charge / TILE_CHARGE_MAX, 0.f, 1.f);
+		if (registry.previewThrowing.has(entity)) {
+					display_element = registry.previewThrowing.get(entity).element;
+					tint_opacity = 0.35f;
+		}
+		vec3 element_colour = {1.f, 1.f, 1.f};
+		switch (display_element)
+		{
+		case Element::FIRE:
+			element_colour = {1.f, 0.0f, 0.0f};
+			break;
+		case Element::ICE:
+			element_colour = {0.6f, 0.9f, 1.f};
+			break;
+		case Element::WATER:
+			element_colour = {0.2f, 0.4f, 1.f};
+			break;
+		case Element::LIGHTNING:
+			element_colour = {1.f, 0.9f, 0.2f};
+			break;
+		case Element::REPELLANT:
+			element_colour = {0.5f, 0.5f, 0.5f};
+			break;
+		case Element::NEUTRAL:
+			tint_opacity = 0.f;
+			break;
+		}
+		GrassInstance g = {registry.motions.get(entity).position, element_colour, tint_opacity};
+		g_instances.push_back(g);
+	}
+	glUseProgram(effects[(int)EFFECT_ASSET_ID::GRASS]);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GRASS]);
+
+	const UniformLocs &u = uniform_locs[(int)EFFECT_ASSET_ID::GRASS];
+	glUniformMatrix3fv(u.projection, 1, GL_FALSE, (float *)&projection);
+	glUniform1f(u.persp, PERSPECTIVE);
+	glUniform1f(m_grass_tile_size_loc, ground_tile_size);
+
+	glBindBuffer(GL_ARRAY_BUFFER, m_grass_instance_vbo);
+	glBufferSubData(GL_ARRAY_BUFFER, 0, g_instances.size()* sizeof(GrassInstance), g_instances.data());
+
+	// TODO 4: ONE call that draws the 6-index quad 3 times
+	glBindVertexArray(m_grass_vao);
+	glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr, (GLsizei)g_instances.size());
+	draw_calls_this_frame++;
+	glBindVertexArray(default_vao);
+}
+
+void RenderSystem::RainInstancedDraw(const mat3 &projection)
+{	
+	std::vector<RainInstance> r_instances;
+	for (size_t i = 0; i < registry.rainDrops.entities.size(); ++i)
+	{
+		Entity entity = registry.rainDrops.entities[i];
+		Motion &m = registry.motions.get(entity);
+		RainInstance r = {m.position, m.scale};
+		r_instances.push_back(r);
+	}
+	if (r_instances.empty()) return;
+
+	glUseProgram(m_rain_program);
+
+	glUniformMatrix3fv(m_rain_projection_loc, 1, GL_FALSE, (float *)&projection);
+	glUniform3f(m_rain_fcolor_loc, 0.6f, 0.75f, 1.f);
+
+	glBindBuffer(GL_ARRAY_BUFFER, m_rain_instance_vbo);
+	glBufferSubData(GL_ARRAY_BUFFER, 0, r_instances.size()* sizeof(RainInstance), r_instances.data());
+
+	glBindVertexArray(m_rain_vao);
+	glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr, (GLsizei)r_instances.size());
+	draw_calls_this_frame++;
+	glBindVertexArray(default_vao);
 }
 
 // draw the intermediate texture to the screen, with some distortion to simulate
@@ -269,10 +337,16 @@ void RenderSystem::drawToScreen()
 	const GLuint water_program = effects[(GLuint)EFFECT_ASSET_ID::WATER];
 	// Set clock
 	GLuint time_uloc = glGetUniformLocation(water_program, "time");
-	GLuint dead_timer_uloc = glGetUniformLocation(water_program, "darken_screen_factor");
 	glUniform1f(time_uloc, (float)(glfwGetTime() * 10.0f));
-	ScreenState &screen = registry.screenStates.get(screen_state_entity);
-	glUniform1f(dead_timer_uloc, screen.darken_screen_factor);
+
+	// brighten and darken at 25% of the day start and end; fully dark at night;
+	night_darkness = 1.f;
+	if (!is_night) {
+		night_darkness = 1.f - glm::smoothstep(0.f, 0.25f, glm::min(day_time, 1.f - day_time));
+	}
+	
+	GLint night_loc = glGetUniformLocation(water_program, "night_darkness");
+	glUniform1f(night_loc, night_darkness);
 	// Set the vertex position and vertex texture coordinates (both stored in the
 	// same VBO)
 	GLint in_position_loc = glGetAttribLocation(water_program, "in_position");
@@ -288,12 +362,120 @@ void RenderSystem::drawToScreen()
 		GL_TRIANGLES, 3, GL_UNSIGNED_SHORT,
 		nullptr); // one triangle = 3 vertices; nullptr indicates that there is
 				  // no offset from the bound index buffer
+	draw_calls_this_frame++;
 }
 
 // Render our game world
 // http://www.opengl-tutorial.org/intermediate-tutorials/tutorial-14-render-to-texture/
+static float compare_y(Entity e)
+{
+	if (registry.previewDots.has(e))
+		return registry.previewDots.get(e).ground_y;
+
+	if (registry.sortFollows.has(e))
+	{
+		const SortFollow &s = registry.sortFollows.get(e);
+		const Motion &m = registry.motions.get(s.target);
+		return m.position.y + m.scale.y * 0.45f + s.bias;//0.45 matches TILT now
+	}
+	const Motion &m = registry.motions.get(e);
+	float y = m.position.y + m.scale.y * 0.45f;
+	if (registry.flowers.has(e))//take into account flower shift
+		y -= registry.flowers.get(e).sprite_offset_y;
+	return y;
+}
+
+void RenderSystem::drawShadow(const mat3& projection)
+{	
+	// night time
+	vec2 day_light_pos = world_bounds.max + vec2(300.f, 500.f); 
+	float shadow_length = 1.f;
+	float intensity = 1.f;//1 = full, 0 = none
+	if (is_night) {
+		intensity = 0.3f;
+	}
+	
+	vec2 world_center = world_bounds.max / 2.f;
+	vec2 sunrise_pos = world_center + vec2(20000.f, 8000.f);
+	vec2 sunset_pos = world_center + vec2(-20000.f, 8000.f);
+
+	day_light_pos = glm::mix(sunrise_pos, sunset_pos, day_time);
+
+	float low_sun = glm::abs(day_time - 0.5f) * 2.f; // 1 - 0 - 1
+	shadow_length = 0.7f + 0.6f * low_sun * low_sun; // shadow length change according to time
+
+	// fade in after sunrise and out before sunset
+	float shadow_alpha = intensity* 0.4f * glm::smoothstep(0.f, 0.15f, glm::min(day_time, 1.f - day_time));
+
+	GLuint shadow_program = effects[static_cast<int>(EFFECT_ASSET_ID::SHADOW)];
+	glUseProgram(shadow_program);
+
+	GLint alpha_loc = glGetUniformLocation(shadow_program, "shadow_alpha");
+	glUniform1f(alpha_loc, shadow_alpha);
+
+	GLint length_loc = glGetUniformLocation(shadow_program, "shadow_length");
+	glUniform1f(length_loc, shadow_length);
+
+	GLint light_loc = glGetUniformLocation(shadow_program, "light_position");
+	glUniform2f(light_loc, day_light_pos.x, day_light_pos.y);
+
+	GLint bounds_min_loc = glGetUniformLocation(shadow_program, "world_min");
+	GLint bounds_max_loc = glGetUniformLocation(shadow_program, "world_max");
+	glUniform2f(bounds_min_loc, world_bounds.min.x, world_bounds.min.y);
+	glUniform2f(bounds_max_loc, world_bounds.max.x, world_bounds.max.y);
+
+	GLint lift_loc = glGetUniformLocation(shadow_program, "shadow_lift");
+
+	glEnable(GL_DEPTH_TEST);//so shadows dont overlap
+	glDepthFunc(GL_LESS);
+	glDepthMask(GL_TRUE);
+	for (Entity entity: registry.renderRequests.entities)
+	{
+		const RenderRequest &request = registry.renderRequests.get(entity);
+		
+		if(!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED 
+			|| request.layer == RENDER_LAYER::TUTORIAL_PANEL || request.layer == RENDER_LAYER::TUTORIAL_BUTTON) {
+			continue;
+		}
+
+		if (registry.previewPlacement.has(entity))
+		{
+			continue;
+		}
+
+		if (registry.potions.has(entity)) {
+			const Potion& potion = registry.potions.get(entity);
+			if (!potion.is_visible) {
+				continue;
+			}
+		}
+
+		if (registry.flowers.has(entity) && registry.flowers.get(entity).stage == GrowthStage::SPROUT) {
+			continue;  // no shadow for sprouts
+		}
+
+
+		Motion& motion = registry.motions.get(entity);
+		vec2 distance = glm::abs(motion.position - camera_position); //exclude drawing shadow for objects far outside the screen
+		vec2 scale = glm::abs(motion.scale);
+		
+		if(distance.x > window_width_px / 2.f + scale.x + scale.y || distance.y > window_height_px / 2.f + scale.y * 2.f) {
+			continue;
+		}
+
+		float lift = registry.heights.has(entity)? registry.heights.get(entity).h : 0.f;
+		glUniform1f(lift_loc, lift);
+
+		RenderRequest shadow = request;
+		shadow.used_effect = EFFECT_ASSET_ID::SHADOW;
+		drawTexturedMesh(entity, shadow, motion, projection);
+	}
+	glDisable(GL_DEPTH_TEST);//stops everything from breaking (looked so crazy)
+}
+
 void RenderSystem::draw()
 {
+	draw_calls_this_frame = 0;
 	// Getting size of window
 	int w, h;
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
@@ -303,7 +485,7 @@ void RenderSystem::draw()
 	// Clearing backbuffer
 	glViewport(0, 0, w, h);
 	glDepthRange(0.00001, 10);
-	glClearColor(GLfloat(172 / 255), GLfloat(216 / 255), GLfloat(255 / 255), 1.0);
+	glClearColor(0.09f, 0.16f, 0.10f, 1.f);
 	glClearDepth(10.f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	glEnable(GL_BLEND);
@@ -312,52 +494,125 @@ void RenderSystem::draw()
 							  // and alpha blending, one would have to sort
 							  // sprites back to front
 	mat3 projection_2D = createProjectionMatrix();
+
 	const mat3 projection_ui = {
 		{2.f / window_width_px, 0.f, 0.f},
 		{0.f, -2.f / window_height_px, 0.f},
 		{-1.f, 1.f, 1.f}
 	};
 
-	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
-	// Draw all textured meshes that have a position and size component by layer
-	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
+	for (EFFECT_ASSET_ID id : {EFFECT_ASSET_ID::TEXTURED, EFFECT_ASSET_ID::GRASS})// fog
 	{
-		auto &requests = registry.renderRequests;
-		for (size_t i = 0; i < requests.entities.size(); ++i)
+		glUseProgram(effects[(int)id]);
+		glUniform1f(uniform_locs[(int)id].fog_amount, fog_amount);
+	}
+	
+	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
+
+	auto y_sorted_layer = [](int layer)
+	{ 
+		return layer == static_cast<int>(RENDER_LAYER::WORLD) ||
+		layer == static_cast<int>(RENDER_LAYER::GROUND) ||
+		layer == static_cast<int>(RENDER_LAYER::LIGHT); 
+
+	};
+
+	struct DrawData
+	{
+		float y;	
+		unsigned int id; 
+		size_t index;	
+	};
+
+	static std::vector<DrawData> entities_by_layer[(int)RENDER_LAYER::COUNT];
+	for (auto &v : entities_by_layer)
+		v.clear();
+
+	auto &requests = registry.renderRequests;
+	for (size_t i = 0; i < requests.entities.size(); ++i){
+		int layer = static_cast<int>(requests.components[i].layer);
+		if (layer == (int)RENDER_LAYER::GRASS || layer == (int)RENDER_LAYER::RAIN) continue;// handled by the instanced rendering now
+		Entity entity = requests.entities[i];
+		if (!registry.motions.has(entity))
+			continue;
+		Motion &motion = registry.motions.get(entity);
+		
+
+		if (layer < static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL))
 		{
-			if (static_cast<int>(requests.components[i].layer) != layer)
-				continue;
-			Entity entity = requests.entities[i];
-			if (!registry.motions.has(entity))
-				continue;
-			if (registry.grassTiles.has(entity) || registry.rocks.has(entity) || registry.flowers.has(entity))
-			{
-				Motion &motion = registry.motions.get(entity);
-				vec2 distance = glm::abs(motion.position - camera_position);
-				vec2 half_size = glm::abs(motion.scale) / 2.f;
-				if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
-				{
-					continue;
-				}
+			vec2 draw_position = motion.position;
+			if (registry.mushrooms.has(entity)) {
+				draw_position.y -= glm::abs(motion.scale.x) / 3.f;
 			}
-
-			if (registry.potions.has(entity))
-			{
-				Potion &potion = registry.potions.get(entity);
-				if (!potion.is_visible)
-					continue;
+			if (registry.flowers.has(entity)) {
+				draw_position.y -= registry.flowers.get(entity).sprite_offset_y;
 			}
-			// Note, its not very efficient to access elements indirectly via the entity
-			// albeit iterating through all Sprites in sequence. A good point to optimize
-			const bool screen_space = registry.screenSpaceUIs.has(entity);
+			vec2 distance = glm::abs(draw_position - camera_position);
+			vec2 half_size = glm::abs(motion.scale) / 2.f;
+			if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
+			{
+				continue;
+			}
+		}
+		if (registry.potions.has(entity))
+		{
+			if (!registry.potions.get(entity).is_visible)
+				continue;
+		}
+		float y = y_sorted_layer(layer)? compare_y(entity) :0.f;
+		entities_by_layer[layer].push_back({y, (unsigned int)entity, i});
+	}
+	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::OVERLAY); ++layer)
+	{	
+		if (layer == static_cast<int>(RENDER_LAYER::LIGHT))
+    		continue;
+		// Render shadow before rendering objects
+		if (layer == static_cast<int>(RENDER_LAYER::WORLD)) {
+			drawShadow(projection_2D); //use the same projection to shadow
+		}
+		auto& layer_entities = entities_by_layer[layer];
+		if (y_sorted_layer(layer)){
+			std::sort(layer_entities.begin(), layer_entities.end(), 
+			[](const DrawData &a, const DrawData &b){return a.y != b.y ? a.y < b.y : a.id < b.id;});
+		}
+		for (const DrawData &data: layer_entities){
+			Entity entity = requests.entities[data.index];
+			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), projection_2D);
+		}
+		if (layer == static_cast<int>(RENDER_LAYER::RAIN))
+			RainInstancedDraw(projection_2D); 
 
-			drawTexturedMesh(entity, requests.components[i], registry.motions.get(entity),
-				screen_space ? projection_ui : projection_2D);
+		if (layer == static_cast<int>(RENDER_LAYER::GRASS))
+			GrassInstancedDraw(projection_2D);
+	}
+			
+		
+	// Truely render to the screen
+	world_calls_this_frame = draw_calls_this_frame;
+	drawToScreen();
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   // drawToScreen turned blending off
+	glDisable(GL_DEPTH_TEST);
+
+	for (const DrawData &data : entities_by_layer[(int)RENDER_LAYER::LIGHT])
+	{
+		Entity entity = requests.entities[data.index];
+		drawTexturedMesh(entity, requests.components[data.index],
+						registry.motions.get(entity), projection_2D);
+	}
+	
+	for (int layer = static_cast<int>(RENDER_LAYER::OVERLAY);
+		layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
+	{
+		for (const DrawData &data : entities_by_layer[layer])
+		{
+			Entity entity = requests.entities[data.index];
+			const bool tutorial_layer = layer == static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL) || layer == static_cast<int>(RENDER_LAYER::TUTORIAL_BUTTON);
+			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), tutorial_layer ? projection_ui : projection_2D);
 		}
 	}
-	// Truely render to the screen
-	drawToScreen();
-	
+
 	// FPS
 	fps_frame_count++;
 	double now = glfwGetTime();
@@ -369,6 +624,13 @@ void RenderSystem::draw()
 	}
 	if (show_fps) {
 		renderText(FontId::PressStart2PRegular, "FPS: "+ std::to_string(fps_display), 20.f, window_height_px -55.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
+		renderText(FontId::PressStart2PRegular, "[drawCalls] world: "+ std::to_string((int) world_calls_display) +" | total(world+UI):" +std::to_string((int) total_calls_display), 20.f, window_height_px -100.f, 0.4f, glm::vec3(1.f,1.f,0.f));
+
+		/* debug: time of the day, for checking the day/night cycle */
+		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + 
+			" time: " + std::to_string(day_time).substr(0, 4) + " darkness: " + 
+			std::to_string(night_darkness).substr(0, 4), 20.f, window_height_px - 130.f, 0.25f, 
+			glm::vec3(1.f, 1.f, 0.f));
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
@@ -376,7 +638,14 @@ void RenderSystem::draw()
 
 	// countdown top right like fps counter
 	if (!timer_text.empty())
+	{
 		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+
+		renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, "Stone: " + std::to_string(material_counts[0]), 24.f, 80.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, "Mushroom: " + std::to_string(material_counts[1]), 24.f, 52.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, "Wood: " + std::to_string(material_counts[2]), 24.f, 24.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+	}
 
 	// result screen txt
 	float line_y = 600.f;
@@ -388,10 +657,10 @@ void RenderSystem::draw()
 	if (!results_lines.empty())
 		renderText(FontId::PixelifyRegular, "Continue :)", 535.f, 170.f, 0.4f, glm::vec3(0.f, 0.f, 0.f));
 
-
 	/* UI Screen */
     drawUI();
-
+	world_calls_display = world_calls_this_frame; 
+	total_calls_display = draw_calls_this_frame;
     glfwSwapBuffers(window);
 	gl_has_errors();
 }
@@ -402,11 +671,14 @@ mat3 RenderSystem::createProjectionMatrix()
 	{
 		Entity player = registry.players.entities[0];
 		camera_position = registry.motions.get(player).position;
+		camera_position.y -= window_height_px * 0.25f * PERSPECTIVE / (1.f + 0.5f * PERSPECTIVE);//fixed perspective making player look higher up 
 	}
 
-	// Keep the camera inside the garden so the area outside the grass is never shown.
-	vec2 half_screen = vec2(window_width_px, window_height_px) / 2.f;
-	camera_position = clamp(camera_position, world_bounds.min + half_screen, world_bounds.max - half_screen);
+	const vec2 half_screen = vec2(window_width_px, window_height_px) / 2.f;
+	const vec2 camera_inset = {410.f, half_screen.y};
+	const vec2 camera_min = world_bounds.min + camera_inset - vec2(0.f, 50.f);
+	const vec2 camera_max = world_bounds.max - camera_inset;
+	camera_position = clamp(camera_position, camera_min, camera_max);
 
 	// Fake projection matrix, scales with respect to window coordinates
 	float left = camera_position.x - window_width_px / 2.f;
@@ -509,6 +781,7 @@ void RenderSystem::renderText(FontId font_id, const std::string &text, float x, 
 
 		// render quad
 		glDrawArrays(GL_TRIANGLES, 0, 6);
+		draw_calls_this_frame++;
 
 		// advance position for next glyph (note that advance is number of 1/64 pixels)
 		x += (ch.Advance >> 6) * scale; // bitshift by 6 to get value in pixels (2^6 = 64)
@@ -525,16 +798,29 @@ void RenderSystem::drawUI()
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 	// Menu Panel
-	if (menu_open){
+	if (menu_open) {
+		// Dim the game behind the menu
 		drawUIRect(
 			glm::vec2(0, 0),
 			glm::vec2(window_width_px, window_height_px),
 			glm::vec4(0.f, 0.f, 0.f, 0.7f)
 		);
 
-        drawMenuPanel();
-        return;
-    }
+		drawMenuPanel();
+
+		if (save_dialog != SaveDialogState::None) {
+			// Dim the menu behind the dialog
+			drawUIRect(
+				glm::vec2(0, 0),
+				glm::vec2(window_width_px, window_height_px),
+				glm::vec4(0.f, 0.f, 0.f, 0.4f)
+			);
+
+			drawSaveDialog();
+		}
+
+		return;
+	}
 
 	// Hover
 	const glm::vec3 menu_text_color = menu_button_hovered ?
@@ -577,6 +863,7 @@ void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 colo
 
 	glBindVertexArray(m_ui_vao);
 	glDrawArrays(GL_TRIANGLES, 0, 6);
+	draw_calls_this_frame++;
 	glBindVertexArray(default_vao);
 }
 
@@ -614,7 +901,7 @@ void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET
 
     glBindVertexArray(m_ui_vao);
     glDrawArrays(GL_TRIANGLES, 0, 6);
-
+	draw_calls_this_frame++;
     glBindVertexArray(default_vao);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
@@ -818,4 +1105,139 @@ void RenderSystem::drawMenuPanel()
             NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE}
         );
 	}
+}
+
+void RenderSystem::drawSaveDialog()
+{
+    if (save_dialog == SaveDialogState::None)
+        return;
+
+    std::string title;
+    std::string message;
+    std::string second_line;
+    std::string confirm_label;
+
+    const bool confirmation =
+        save_dialog == SaveDialogState::ConfirmLoad ||
+        save_dialog == SaveDialogState::ConfirmOverwrite;
+
+    switch (save_dialog) {
+        case SaveDialogState::ConfirmLoad:
+            title = "Load Game?";
+            message = "Any unsaved progress will be lost.";
+            confirm_label = "Load";
+            break;
+
+        case SaveDialogState::ConfirmOverwrite:
+            title = "Overwrite Save?";
+            message = "This will replace your existing";
+            second_line = "save file.";
+            confirm_label = "Overwrite";
+            break;
+
+        case SaveDialogState::SaveSucceeded:
+            title = "Game Saved!";
+            message = "Your progress has been saved.";
+            break;
+
+        case SaveDialogState::SaveFailed:
+            title = "Save Failed";
+            message = "Could not save your progress.";
+            second_line = "See the console for details.";
+            break;
+
+        case SaveDialogState::LoadFailed:
+            title = "Load Failed";
+            message = "Could not load the saved game.";
+            second_line = "See the console for details.";
+            break;
+
+        case SaveDialogState::None:
+            return;
+    }
+
+	// Panel
+    const UIRect panel = getSaveDialogPanelRect();
+
+    drawNineSliceUI(
+        panel.position,
+        panel.size,
+        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+        NineSliceBorder{28.f, 28.f, 28.f, 28.f}
+    );
+
+	// Main Body
+    const glm::vec3 text_color(0.3f, 0.2f, 0.1f);
+    const float text_x = panel.position.x + 48.f;
+
+    // renderText uses Y measured from the bottom of the screen.
+    renderText(
+        FontId::PressStart2PRegular,
+        title,
+        text_x,
+        window_height_px - (panel.position.y + 68.f),
+        0.5f,
+        text_color
+    );
+
+    renderText(
+        FontId::PressStart2PRegular,
+        message,
+        text_x,
+        window_height_px - (panel.position.y + 120.f),
+        0.3f,
+        text_color
+    );
+
+    if (!second_line.empty()) {
+        renderText(
+            FontId::PressStart2PRegular,
+            second_line,
+            text_x,
+            window_height_px - (panel.position.y + 150.f),
+            0.3f,
+            text_color
+        );
+    }
+
+	// Button
+    const int button_count = confirmation ? 2 : 1;
+
+    for (int index = 0; index < button_count; ++index) {
+        const UIRect button = getSaveDialogButtonRect(index, confirmation);
+
+        const bool cancel_button = confirmation && index == 0;
+        const bool overwrite_button =
+            save_dialog == SaveDialogState::ConfirmOverwrite &&
+            index == 1;
+
+        std::string label;
+        if (cancel_button) label = "Cancel";
+        else if (confirmation) label = confirm_label;
+        else label = "OK";
+
+        TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::UI_BTN_GREEN;
+
+        if (cancel_button) texture = TEXTURE_ASSET_ID::UI_BTN_PAPER;
+        else if (overwrite_button) texture = TEXTURE_ASSET_ID::UI_BTN_RED;
+
+        glm::vec3 button_text_color = cancel_button
+            ? glm::vec3(0.4f, 0.3f, 0.2f)		// Brown
+            : glm::vec3(1.f, 0.9f, 0.9f);		// White
+
+        if (save_dialog_hovered == index) {
+            button_text_color = cancel_button
+                ? glm::vec3(0.2f, 0.1f, 0.1f)	// Black
+                : glm::vec3(0.9f, 0.9f, 0.1f);	// White
+        }
+
+        drawUIButton(
+            button.position, button.size,
+			label, 0.35f, button_text_color,
+            FontId::PressStart2PRegular, texture,
+            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+            NineSliceBorder{16.f, 16.f, 16.f, 20.f}
+        );
+    }
 }

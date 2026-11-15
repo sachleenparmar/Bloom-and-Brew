@@ -4,6 +4,8 @@ static const int STEP_COUNT = 12;
 
 void TutorialSystem::start()
 {
+    done.fill(false);
+    advance_timer_ms = 0.f;
     step_index = 0;
     active = true;
     phase = TutorialPhase::INSTRUCTION;
@@ -11,7 +13,10 @@ void TutorialSystem::start()
 
 void TutorialSystem::next()
 {
-    if (!active) return;
+    if (!active) {
+        return;
+    }
+    advance_timer_ms = 0.f;
     if (step_index >= STEP_COUNT - 1){
         skip();
         return;
@@ -20,8 +25,19 @@ void TutorialSystem::next()
     }
 }
 
+void TutorialSystem::back()
+{
+    if (!active || step_index == 0) {
+        return;
+    }
+
+    advance_timer_ms = 0.f;
+    --step_index;
+}
+
 void TutorialSystem::skip()
 {
+    advance_timer_ms = 0.f;
     active = false;
 }
 
@@ -63,4 +79,29 @@ void TutorialSystem::begin_practice()
 void TutorialSystem::show_instruction()
 {
     phase = TutorialPhase::INSTRUCTION;
+}
+
+void TutorialSystem::mark_done()
+{
+    if (!active || done[step_index]) {
+        return;
+    } else {
+        done[step_index] = true;
+        advance_timer_ms = ADVANCE_TIMER_MS;
+    }
+}
+
+bool TutorialSystem::is_done() const
+{
+    return done[step_index];
+}
+
+bool TutorialSystem::ready_to_advance(float elapsed_ms)
+{
+    if (!active || advance_timer_ms <= 0.f) {
+        return false;
+    } else {
+        advance_timer_ms -= elapsed_ms;
+        return advance_timer_ms <= 0.f;
+    }
 }

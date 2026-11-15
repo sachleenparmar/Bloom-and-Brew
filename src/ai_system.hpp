@@ -6,16 +6,25 @@
 #include "tiny_ecs_registry.hpp"
 #include "common.hpp"
 #include "render_system.hpp"
+#include "day_night_system.hpp"
+#include "world_system.hpp"
+#include "save_data.hpp"
 
 class AISystem
 {
 public:
-	void init(RenderSystem *renderer);
+	void init(RenderSystem *renderer, DayNightSystem *day_night_system, WorldSystem *world);
 	void step(float elapsed_ms);
 	void mark_nav_dirty() { nav_dirty_ = true; } // escape hatch; rock changes are auto-detected
 
+	// For save and load
+	void capture_memory(AISaveData& out) const;
+	void restore_memory(const AISaveData& data);
+
 private:
 	RenderSystem *renderer = nullptr;
+	DayNightSystem *day_night_system = nullptr;
+	WorldSystem *world = nullptr;
 	// ---- Navigation (only rebuild_nav and compute_nav_signature read the registry) ----
 	struct NavGrid
 	{
@@ -71,7 +80,7 @@ private:
 	int zone_index(ivec2 t) const;
 	float zone_shoo_at(ivec2 t) const;
 	void add_shoo_memory(ivec2 t);
-
+	
 	void update_eater(Entity e, float dt_ms, std::vector<Entity> &to_destroy);
 	vec2 plant_anchor(Entity plant) const;         // tile-center position, corrected for the collider offset
 	bool is_planted(vec2 p) const;                 // sits on a tile center (so not held)
@@ -86,14 +95,19 @@ private:
 	void update_perception(PlantEater &eater, const Motion &motion, float dt_ms);
 	bool player_tile_pos(vec2 &out) const; // player position in fractional tile coordinates
 	ivec2 random_edge_tile() const;               // random walkable tile on the map border (spawn point)
+	ivec2 random_spawn_tile() const;              // random walkable tile outside the camera view when possible
 	ivec2 nearest_edge_tile(ivec2 from) const;    // closest walkable border tile (exit point)
 
 	// ---- Obstacle creator ----
 	void update_creator(Entity e, float dt_ms);
 	void enter_idle(Motion &motion, ObstacleCreator &creator);
 	bool start_wandering(const Motion &motion, Path &path);	// false if boxed in
-	bool try_dig_rock(vec2 creature_pos);                   // true if a rock was spawned
+	bool try_dig(vec2 creature_pos);                   // true if an obstacle was spawned
 	void box_tiles(vec2 center, vec2 size, ivec2 &lo, ivec2 &hi) const;
-	vec2 rock_center_for(ivec2 anchor) const; // world center whose footprint is exactly the rock's tile size
-	bool rock_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const;
+	vec2 obstacle_center_for(ivec2 anchor, vec2 size) const;
+	bool obstacle_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) const;
+	
+	// ---- Plant Drainer ----
+	GrassTile *tile_under(Entity plant) const;
+	void mark_flowers_under_attack();
 };

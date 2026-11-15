@@ -13,12 +13,20 @@
 #include "ai_system.hpp"
 #include "flower_system.hpp"
 #include "animation_system.hpp"
+#include "day_night_system.hpp"
+
+// random seed
+#include <cstdlib>
+#include <random>
 
 using Clock = std::chrono::high_resolution_clock;
 
 // Entry point
 int main()
 {
+	// New Seed
+	std::srand(std::random_device{}());
+
 	// Global systems
 	WorldSystem world;
 	AISystem ai;
@@ -27,6 +35,7 @@ int main()
 	PotionSystem potion;
 	FlowerSystem flower_system;
 	AnimationSystem animation_system;
+	DayNightSystem day_night;
 
 	// Initializing window
 	GLFWwindow* window = world.create_window();
@@ -39,9 +48,10 @@ int main()
 
 	// initialize the main systems
 	renderer.init(window);
-	world.init(&renderer, &potion, &physics);
+	potion.init(&renderer);
+	world.init(&renderer, &potion, &physics, &day_night, &ai);
 	flower_system.init(&renderer, &world);
-	ai.init(&renderer);
+	ai.init(&renderer, &day_night, &world);
 
 	// variable timestep loop
 	auto t = Clock::now();
@@ -67,7 +77,7 @@ int main()
 		// double after_potions = 0.f;
 		// double after_collisions = 0.f;
 
-		if(!world.is_tutorial_instruction_showing() && !renderer.menu_open){
+		if(!renderer.menu_open){
 		// double start = glfwGetTime();
 			world.step(elapsed_ms);
 			// double after_world = glfwGetTime();
@@ -82,6 +92,8 @@ int main()
 			if (potion.step(elapsed_ms))
 				ai.mark_nav_dirty();
 			// double after_potions = glfwGetTime();
+			world.post_physics_step(elapsed_ms);
+			
 			world.handle_collisions();
 			// double after_collisions = glfwGetTime();
 		}

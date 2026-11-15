@@ -1,7 +1,13 @@
 #include "tiny_ecs_registry.hpp"
 #include "potion_system.hpp"
+#include "world_init.hpp"
 #include <cmath>
 #include <iostream>
+
+void PotionSystem::init(RenderSystem *renderer_arg)
+{
+	this->renderer = renderer_arg;
+}
 
 bool PotionSystem::step(float elapsed_ms_since_last_update)
 {
@@ -27,7 +33,7 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
             // Calculate ground position and height above the ground
             TrajectoryPoint potion_trajectory = calculate_trajectory_point(potion.start_pos, motion.velocity, potion.elapsed_seconds);
             motion.position = potion_trajectory.position;
-            potion.height = potion_trajectory.height;
+            registry.heights.get(potion_entity).h = potion_trajectory.height;
 
             // /* Debug log: Print elapsed flight time, ground position, and height */
             // std::cout << "Potion Flying: { Elapsed Time: " << potion.elapsed_seconds
@@ -38,7 +44,7 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
             if (potion.elapsed_seconds >= FLIGHT_DURATION_SECONDS){
                 potion.is_flying = false;
                 motion.velocity = vec2(0, 0);
-                potion.height = 0.f;
+                registry.heights.get(potion_entity).h = 0.f;
                 potion.is_visible = false;
 
                 //if (registry.grassTiles.has(potion.target_soil)){
@@ -57,7 +63,16 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                     {
                         std::vector<Entity> obstacles_to_destroy = find_breakable_targets(targets);
                         for (Entity obstacle : obstacles_to_destroy)
+                        {
+                            const vec2 position = registry.motions.get(obstacle).position;
+                            if (registry.rocks.has(obstacle))
+                                createMaterial(renderer, position, MaterialType::STONE);
+                            else if (registry.mushrooms.has(obstacle))
+                                createMaterial(renderer, position, MaterialType::MUSHROOM);
+                            else if (registry.branches.has(obstacle))
+                                createMaterial(renderer, position, MaterialType::WOOD);
                             registry.remove_all_components_of(obstacle);
+                        }
                         nav_changed |= !obstacles_to_destroy.empty();
                     }
                     else
@@ -68,14 +83,15 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                             nav_changed |= (tile.element == Element::REPELLANT) !=
                                            (potion.target_element == Element::REPELLANT);
                             tile.element = potion.target_element;
+                            tile.charge = TILE_CHARGE_MAX;
                         }
                     }
                 } //FOR SPLASH
 
-                /* Debug log: Print landing position, height, and flight status */
+                /* Debug log: Print landing position, height, and flight status 
                 std::cout << "Potion Landed: { Ground Position: (" << motion.position.x << ", " << motion.position.y
                     << ") / Height: " << potion.height
-                    << " / Is Flying: " << std::boolalpha << potion.is_flying << " }" << std::endl;
+                    << " / Is Flying: " << std::boolalpha << potion.is_flying << " }" << std::endl;*/
             }
         }
     }
@@ -139,7 +155,7 @@ PotionSystem::TrajectoryPoint PotionSystem::calculate_trajectory_point(glm::vec2
 {
     float initial_velocity_z = 0.5f * GRAVITY * FLIGHT_DURATION_SECONDS;
     vec2 potion_pos = start_pos + initial_velocity * elapsed_seconds;
-    float potion_height = initial_velocity_z * elapsed_seconds - 0.5f * GRAVITY * (elapsed_seconds * elapsed_seconds);
+    float potion_height = initial_velocity_z * elapsed_seconds - 0.5f * GRAVITY * (elapsed_seconds * elapsed_seconds) + HELD_ITEM_HEIGHT * (1.f - elapsed_seconds / FLIGHT_DURATION_SECONDS);
     return {potion_pos, potion_height};
 }
 

@@ -2,9 +2,11 @@
 
 #include "common.hpp"
 #include "tiny_ecs.hpp"
+#include "render_system.hpp"
 
 class PotionSystem{
 public:
+    void init(RenderSystem *renderer);
     /* Update flying potions' positions and handle landing */
     bool step(float elapsed_ms_since_last_update); // true if landing changed repellent coverage
 
@@ -21,7 +23,8 @@ public:
     /* Initialize the potion's launch state and begin flight toward the target */
     void launchPotion(Entity potion_entity, vec2 target_pos);
 
-    static constexpr float FLIGHT_DURATION_SECONDS = 1.5f;
+    static constexpr float FLIGHT_DURATION_SECONDS = 0.8f;
 private:
-    const float GRAVITY = 300.f;
+    RenderSystem *renderer = nullptr;
+    const float GRAVITY = 900.f;
 };

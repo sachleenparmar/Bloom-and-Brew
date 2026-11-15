@@ -60,6 +60,8 @@ bool RenderSystem::init(GLFWwindow *window_arg)
 	initializeGlGeometryBuffers();
 	fontInit();//font chosen
 	uiInit();
+	GrassInstancedInit();
+	RainInstancedInit();
 
 	return true;
 }
@@ -105,6 +107,23 @@ void RenderSystem::initializeGlEffects()
 
 		bool is_valid = loadEffectFromFile(vertex_shader_name, fragment_shader_name, effects[i]);
 		assert(is_valid && (GLuint)effects[i] != 0);
+		const GLuint g = effects[i];
+		uniform_locs[i] = {
+			glGetUniformLocation(g, "transform"), 
+			glGetUniformLocation(g, "projection"),
+			glGetUniformLocation(g, "persp"), 
+			glGetUniformLocation(g, "fcolor"),
+			glGetUniformLocation(g, "uv_scale"), 
+			glGetUniformLocation(g, "uv_offset"),
+			glGetUniformLocation(g, "element_colour"), 
+			glGetUniformLocation(g, "tint_opacity"),
+			glGetUniformLocation(g, "shadow_alpha"),
+			glGetUniformLocation(g, "use_preview_tint"),
+			glGetUniformLocation(g, "light_up"),
+			glGetUniformLocation(g, "fog_amount"),
+			glGetUniformLocation(g, "ground_warp"),
+			glGetUniformLocation(g, "alpha_mul")
+		};
 	}
 }
 
@@ -153,6 +172,88 @@ void RenderSystem::uiInit()
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(default_vao);
+}
+
+void RenderSystem::GrassInstancedInit()
+{	
+
+	bool ok = loadEffectFromFile(shader_path("grass.vs.glsl"), shader_path("grass.fs.glsl"), effects[(int)EFFECT_ASSET_ID::GRASS]);
+	assert(ok);
+	m_grass_tile_size_loc = glGetUniformLocation(effects[(int)EFFECT_ASSET_ID::GRASS], "tile_size");
+
+	glGenVertexArrays(1, &m_grass_vao);
+	glGenBuffers(1, &m_grass_instance_vbo);
+
+	glBindVertexArray(m_grass_vao);
+
+	//buffer 1, borrow current sprite data
+	glBindBuffer(GL_ARRAY_BUFFER, vertex_buffers[(int)GEOMETRY_BUFFER_ID::SPRITE]);
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(TexturedVertex), (void *)0);
+	glEnableVertexAttribArray (1);
+	glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(TexturedVertex), (void*)12);
+
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffers[(int)GEOMETRY_BUFFER_ID::SPRITE]);
+
+	//buffer 2, new per-instance buffer
+	glBindBuffer(GL_ARRAY_BUFFER, m_grass_instance_vbo);
+	glBufferData(GL_ARRAY_BUFFER, garden_rows * garden_columns * sizeof(GrassInstance), nullptr, GL_DYNAMIC_DRAW);
+
+
+	glEnableVertexAttribArray (2);
+	glVertexAttribPointer(2,2,GL_FLOAT,GL_FALSE,sizeof(GrassInstance), (void*)0);
+	glEnableVertexAttribArray (3);
+	glVertexAttribPointer(3,3,GL_FLOAT,GL_FALSE,sizeof(GrassInstance), (void*)8);
+	glEnableVertexAttribArray (4);
+	glVertexAttribPointer(4,1,GL_FLOAT,GL_FALSE,sizeof(GrassInstance), (void*)20);
+
+	//divisor is the key to instance based in this case, setting "1" handles the offset for each tile 
+	glVertexAttribDivisor(2, 1);
+	glVertexAttribDivisor(3, 1);
+	glVertexAttribDivisor(4, 1);
+
+	glBindVertexArray(default_vao);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	gl_has_errors();
+}
+
+void RenderSystem::RainInstancedInit()
+{	
+
+	bool ok = loadEffectFromFile(shader_path("rain.vs.glsl"), shader_path("rain.fs.glsl"),m_rain_program);
+	assert(ok);
+
+	m_rain_projection_loc = glGetUniformLocation(m_rain_program, "projection");
+	m_rain_fcolor_loc = glGetUniformLocation(m_rain_program, "fcolor");
+
+	glGenVertexArrays(1, &m_rain_vao);
+	glGenBuffers(1, &m_rain_instance_vbo);
+
+	glBindVertexArray(m_rain_vao);
+
+	//buffer 1, borrow current sprite data
+	glBindBuffer(GL_ARRAY_BUFFER, vertex_buffers[(int)GEOMETRY_BUFFER_ID::RAIN_DROP]);
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(ColoredVertex), (void *)0);
+
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffers[(int)GEOMETRY_BUFFER_ID::RAIN_DROP]);
+
+	//buffer 2, new per-instance buffer
+	glBindBuffer(GL_ARRAY_BUFFER, m_rain_instance_vbo);
+	glBufferData(GL_ARRAY_BUFFER, MAX_RAIN_DROPS *sizeof(RainInstance), nullptr, GL_DYNAMIC_DRAW);
+
+	glEnableVertexAttribArray (1);
+	glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(RainInstance), (void*)0);
+	glEnableVertexAttribArray (2);
+	glVertexAttribPointer(2,2,GL_FLOAT,GL_FALSE,sizeof(RainInstance), (void*)8);
+
+	//divisor is the key to instance based in this case, setting "1" handles the offset for each tile 
+	glVertexAttribDivisor(1, 1);
+	glVertexAttribDivisor(2, 1);
+	
+	glBindVertexArray(default_vao);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	gl_has_errors();
 }
 
 void RenderSystem::initializeGlMeshes()

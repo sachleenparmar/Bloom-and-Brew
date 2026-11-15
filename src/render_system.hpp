@@ -41,6 +41,28 @@ struct FontData
     std::map<char, Character> characters;
 };
 
+enum class SaveDialogState
+{
+    None,
+    ConfirmLoad,
+    ConfirmOverwrite,
+    SaveSucceeded,
+    SaveFailed,
+    LoadFailed
+};
+
+struct GrassInstance
+{
+	vec2 position; 
+	vec3 element_colour;  
+	float tint_opacity;
+};
+
+struct RainInstance { 
+	vec2 position; 
+	vec2 size; 
+};
+
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem
@@ -75,15 +97,20 @@ class RenderSystem
 		textures_path("potion_red.png"),
 		textures_path("potion_yellow.png"),
 		textures_path("potion_white.png"),
-		textures_path("potion_green.png"),
-		textures_path("slime.png"), // Placeholder
+		textures_path("protect.png"), // Placeholder for enemy repellant
+		textures_path("rock_break.png"), // Placeholder for obstacle destroying potion
 		textures_path("rock.png"),
+		textures_path("smol_rock.png"),
+		textures_path("PLACEHOLDER_mushroom.png"), // Placeholder for mushroom obstacle
+		textures_path("PLACEHOLDER_tree.png"), // Placeholder for tree obstacle
+		textures_path("PLACEHOLDER_branch.png"), // Placeholder for branch obstacle
 		textures_path("blue_flower_seed_bag.png"),
 		textures_path("blue_flower_sprouts.png"),
 		textures_path("red_flower_seed_bag.png"),
 		textures_path("yellow_flower_seed_bag.png"),
 		textures_path("white_flower_seed_bag.png"),
 		textures_path("slime.png"),
+		textures_path("slime_white.png"),
 		
 		textures_path("Blue_Flower_Bud.png"),
 		textures_path("red_flower_sprouts.png"),
@@ -111,18 +138,18 @@ class RenderSystem
 		textures_path("tutorials/tutorial_goal.png"),
 		textures_path("tutorials/tutorial_btn_final.png"),
 
-		textures_path("tutorials/tutorial_goal_move.png"),
-		textures_path("tutorials/tutorial_goal_rock.png"),
-		textures_path("tutorials/tutorial_goal_seed_reveal.png"),
-		textures_path("tutorials/tutorial_goal_inventory.png"),
-		textures_path("tutorials/tutorial_goal_seed_plant.png"),
-		textures_path("tutorials/tutorial_goal_element_matching.png"),
-		textures_path("tutorials/tutorial_goal_potion_throwing.png"),
-		textures_path("tutorials/tutorial_goal_growth_stage.png"),
-		textures_path("tutorials/tutorial_goal_harvesting.png"),
-		textures_path("tutorials/tutorial_goal_crafting_potion.png"),
-		textures_path("tutorials/tutorial_goal_enemies.png"),
-		textures_path("tutorials/tutorial_goal_start.png"),
+		textures_path("tutorials/tutorial_goal_bar_move.png"),
+		textures_path("tutorials/tutorial_goal_bar_rock.png"),
+		textures_path("tutorials/tutorial_goal_bar_seed_reveal.png"),
+		textures_path("tutorials/tutorial_goal_bar_inventory.png"),
+		textures_path("tutorials/tutorial_goal_bar_seed_plant.png"),
+		textures_path("tutorials/tutorial_goal_bar_element_matching.png"),
+		textures_path("tutorials/tutorial_goal_bar_potion_throwing.png"),
+		textures_path("tutorials/tutorial_goal_bar_growth_stage.png"),
+		textures_path("tutorials/tutorial_goal_bar_harvesting.png"),
+		textures_path("tutorials/tutorial_goal_bar_crafting_potion.png"),
+		textures_path("tutorials/tutorial_goal_bar_enemies.png"),
+		textures_path("tutorials/tutorial_goal_bar_start.png"),
 
 		textures_path("ui/ui_9slice_panel.png"),
 		textures_path("ui/ui_9slice_btn_green.png"),
@@ -130,7 +157,13 @@ class RenderSystem
 		textures_path("ui/ui_9slice_btn_red.png"),
 		textures_path("ui/ui_9slice_btn_wood.png"),
 
-		textures_path("mushroom.png")
+		textures_path("mushroom.png"),
+		textures_path("torch_red.png"),
+		textures_path("torch_blue.png"),
+		textures_path("torch_yellow.png"),
+		textures_path("torch_white.png"), // Temporary placeholder until torch artwork is added
+		textures_path("tutorials/tutorial_btn_back.png"),
+		textures_path("tutorials/tutorial_goal_tick.png")
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -142,7 +175,16 @@ class RenderSystem
 		shader_path("textured"),
 		// shader_path("soil"),
 		shader_path("grass"),
-		shader_path("water")};
+		shader_path("water"),
+		shader_path("torch"),
+		shader_path("shadow")
+	};
+	
+	struct UniformLocs
+	{
+		GLint transform, projection, persp, fcolor, uv_scale, uv_offset, element_colour, tint_opacity, shadow_alpha, use_preview_tint, light_up, fog_amount, ground_warp, alpha_mul;
+	};
+	std::array<UniformLocs, effect_count> uniform_locs;
 
 	std::array<GLuint, geometry_count> vertex_buffers;
 	std::array<GLuint, geometry_count> index_buffers;
@@ -151,7 +193,7 @@ class RenderSystem
 public:
 	// Initialize the window
 	bool init(GLFWwindow *window);
-
+	
 	template <class T>
 	void bindVBOandIBO(GEOMETRY_BUFFER_ID gid, std::vector<T> vertices, std::vector<uint16_t> indices);
 
@@ -189,8 +231,16 @@ public:
 
 	bool show_fps = false;
 
+	float fog_amount = 0.f;
+
 	std::string timer_text;					
 	std::vector<std::string> results_lines; //empty = hidden
+	std::array<int, 3> material_counts = {};
+
+	/* day night */
+	float day_time = 0.5f; // 0-1 sunrise - sunset, starts at noon so the screen is bright
+	bool is_night = false;
+	float night_darkness = 0.f; // 0 = full day, 1 = full night, kept for the debug overlay
 
 	/* UI */
 	bool menu_button_hovered = false;
@@ -203,11 +253,15 @@ public:
         4 → Save & Return to Home    */
 	int menu_item_hovered = -1;
 
+	SaveDialogState save_dialog = SaveDialogState::None;
+	int save_dialog_hovered = -1;
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 						  Motion &motion, const mat3 &projection);
 	void drawToScreen();
+	void drawShadow(const mat3& projection);
 
 	// Window handle
 	GLFWwindow *window;
@@ -220,12 +274,31 @@ private:
 	GLuint m_font_VBO = 0;
 	GLuint default_vao = 0;
 
+	GLuint m_grass_vao = 0;
+	GLuint m_grass_instance_vbo = 0;
+	GLuint m_grass_tile_size_loc = -1;
+	void GrassInstancedInit();
+	void GrassInstancedDraw(const mat3 &projection);
+
+	GLuint m_rain_program = 0;
+	GLuint m_rain_vao = 0;
+	GLuint m_rain_instance_vbo = 0;
+	GLuint m_rain_projection_loc;
+	GLuint m_rain_fcolor_loc;
+	void RainInstancedInit();
+	void RainInstancedDraw(const mat3 &projection);
+
 	bool initFontRendering();
 	bool loadFont(FontId id, const std::string& filename, unsigned int pixel_size);
 
 	double fps_last_time = 0.0;
 	int fps_frame_count = 0;
 	int fps_display = 0;
+
+	int draw_calls_this_frame = 0; //for performance
+	int world_calls_this_frame = 0;
+	int world_calls_display = 0;
+	int total_calls_display = 0;
 
 	// Screen texture handles
 	GLuint frame_buffer;
@@ -253,6 +326,7 @@ private:
 		TEXTURE_ASSET_ID texture,
 		NineSliceBorder source_border, NineSliceBorder display_border);
 	void drawMenuPanel();
+	void drawSaveDialog();
 };
 
 bool loadEffectFromFile(
