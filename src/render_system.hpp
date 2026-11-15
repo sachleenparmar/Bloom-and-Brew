@@ -41,6 +41,16 @@ struct FontData
     std::map<char, Character> characters;
 };
 
+enum class SaveDialogState
+{
+    None,
+    ConfirmLoad,
+    ConfirmOverwrite,
+    SaveSucceeded,
+    SaveFailed,
+    LoadFailed
+};
+
 struct GrassInstance
 {
 	vec2 position; 
@@ -232,6 +242,8 @@ public:
 	std::string timer_text;					
 	std::vector<std::string> results_lines; //empty = hidden
 	std::array<int, 3> material_counts = {};
+	std::array<int, 4> crafting_seed_counts = {};
+	std::string crafting_hover_description = "Hover over a recipe for more information.";
 
 	/* day night */
 	float day_time = 0.5f; // 0-1 sunrise - sunset, starts at noon so the screen is bright
@@ -248,6 +260,9 @@ public:
         3 → Save
         4 → Save & Return to Home    */
 	int menu_item_hovered = -1;
+
+	SaveDialogState save_dialog = SaveDialogState::None;
+	int save_dialog_hovered = -1;
 
 private:
 	// Internal drawing functions for each entity type
@@ -319,6 +334,7 @@ private:
 		TEXTURE_ASSET_ID texture,
 		NineSliceBorder source_border, NineSliceBorder display_border);
 	void drawMenuPanel();
+	void drawSaveDialog();
 };
 
 bool loadEffectFromFile(

@@ -5,6 +5,7 @@
 // stlib
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <sstream>
 #include <map>
 
@@ -13,6 +14,10 @@
 #include <iostream>
 
 #include "ui_layout.hpp"
+#include <filesystem>
+#include <system_error>
+
+#include "ai_system.hpp"
 
 //moved max rain to common
 const float RING_RADIUS = 140.f;
@@ -99,6 +104,35 @@ static Element get_torch_element(ItemType type)
 static bool is_potion_item(ItemType type)
 {
 	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
+}
+
+static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
+{
+	switch (texture)
+	{
+	case TEXTURE_ASSET_ID::POTION_BLUE:
+		return "Water potion: Converts the ground to water, which water plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_RED:
+		return "Fire Potion: Turns the ground to fire, which fire plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_YELLOW:
+		return "Lightning Potion: Turns the ground to lightning, which lightning plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_WHITE:
+		return "Ice Potion: Turns the ground to ice, which ice plants absorb to grow.";
+	case TEXTURE_ASSET_ID::POTION_GREEN:
+		return "Repellant Potion: Coats the ground so enemies can’t walk on or through it.";
+	case TEXTURE_ASSET_ID::POTION_BLACK:
+		return "Clearing 'Potion': Destroys rocks, branches, and mushrooms in an area, leaving behind materials to collect.";
+	case TEXTURE_ASSET_ID::TORCH_RED:
+		return "Fire torch: A decorative torch that burns a firey red.";
+	case TEXTURE_ASSET_ID::TORCH_WHITE:
+		return "Ice torch: A decorative torch that glows with a frosty light.";
+	case TEXTURE_ASSET_ID::TORCH_BLUE:
+		return "Water Torch: A decorative torch that burns a cool blue.";
+	case TEXTURE_ASSET_ID::TORCH_YELLOW:
+		return "Lightning torch: A decorative torch that glows with sparks of electricity.";
+	default:
+		return {};
+	}
 }
 
 static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 position, Element element, bool follows_player)
@@ -236,9 +270,12 @@ GLFWwindow *WorldSystem::create_window()
 	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_mouse_move({_0, _1}); };
 	auto mouse_button_redirect = [](GLFWwindow *wnd, int _0, int _1, int _2)
 	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_mouse_button(_0, _1, _2); };
+	auto scroll_redirect = [](GLFWwindow *wnd, double _0, double _1)
+	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_scroll(_0, _1); };
 	glfwSetKeyCallback(window, key_redirect);
 	glfwSetCursorPosCallback(window, cursor_pos_redirect);
 	glfwSetMouseButtonCallback(window, mouse_button_redirect);
+	glfwSetScrollCallback(window, scroll_redirect);
 
 	//////////////////////////////////////
 	// Loading music and sounds with SDL
@@ -269,12 +306,15 @@ GLFWwindow *WorldSystem::create_window()
 	return window;
 }
 
-void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg)
+void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
+	DayNightSystem *day_night_arg, AISystem* ai_arg)
 {
 	this->renderer = renderer_arg;
 	this->potion_system = potion_arg;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
+	this->ai_system = ai_arg;
+
 	// Playing background music indefinitely
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
@@ -300,8 +340,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	}
 	if (world_mode == WorldMode::GAME)
 	{
-		int secs = (int)((time_left_ms + 999.f) / 1000.f); 
-		renderer->timer_text = std::to_string(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + std::to_string(secs % 60);
+		update_timer_text();
 	}
 	else
 		renderer->timer_text = "";
@@ -1054,6 +1093,18 @@ void WorldSystem::restart_game()
 
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data)
 {
+	// Remaining session time
+    time_left_ms = data.time_left_ms;
+    update_timer_text();
+
+	// Day and Night
+	days_passed = data.day_night.days_passed;
+	day_night_system->is_night = data.day_night.is_night;
+	day_night_system->timer_ms = data.day_night.timer_ms;
+
+	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
+	renderer->is_night = day_night_system->is_night;
+
 	// Grass Garden
 	createGarden();
 
@@ -1074,6 +1125,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 
 		const Entity tile_entity = grass_tile_lookup.at(key);
 		registry.grassTiles.get(tile_entity).element = saved_tile.element;
+		registry.grassTiles.get(tile_entity).charge = saved_tile.charge;
 	}
 
     // Player
@@ -1083,6 +1135,10 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 	// Inventory
 	ring = RingState();
 	ring.slots.clear();
+
+	// Owned materials
+	material_counts = data.material_counts;
+	renderer->material_counts = material_counts;
 
 	for (const InventorySlotSaveData& slot : data.inventory.slots){
 		ring.slots.push_back({slot.type, slot.count});
@@ -1196,6 +1252,24 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 			spawned_tiles.push_back({column, row});
 			placed++;
 		}
+
+		/* AI */
+		createPlantEater(renderer, {10.f, 10.f});
+		createPlantEater(renderer, {9.f, 10.f});
+		createPlantEater(renderer, {8.f, 10.f});
+		createPlantEater(renderer, {7.f, 10.f});
+		createPlantEater(renderer, {6.f, 10.f});
+		createPlantEater(renderer, {5.f, 10.f});
+		createPlantEater(renderer, {4.f, 10.f});
+		createObstacleCreator(renderer, {1000.f, 900.f});
+		createObstacleCreator(renderer, {100.f, 500.f});
+		createObstacleCreator(renderer, {400.f, 100.f});
+		createObstacleCreator(renderer, {2000.f, 100.f});
+		createObstacleCreator(renderer, {700.f, 2000.f});
+		createObstacleCreator(renderer, {800.f, 1500.f});
+		createObstacleCreator(renderer, {1500.f, 850.f});
+		createObstacleCreator(renderer, {1500.f, 1500.f});
+		createObstacleCreator(renderer, {2000.f, 1800.f});
 	} else {
 		/* Restore Saved Data */
 		// Rocks
@@ -1233,25 +1307,145 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 			Entity branch = createBranch(renderer, position);
 			registry.motions.get(branch).position = position;
 		}
-	}										
 
-    /* AI */
-    createPlantEater(renderer, {10.f, 10.f});
-	createPlantEater(renderer, {9.f, 10.f});
-	createPlantEater(renderer, {8.f, 10.f});
-	createPlantEater(renderer, {7.f, 10.f});
-	createPlantDrainer(renderer, {6.f, 10.f});
-	createPlantDrainer(renderer, {5.f, 10.f});
-	createPlantDrainer(renderer, {4.f, 10.f});
-    createObstacleCreator(renderer, {1000.f, 900.f});
-	createObstacleCreator(renderer, {100.f, 500.f});
-	createObstacleCreator(renderer, {400.f, 100.f});
-	createObstacleCreator(renderer, {2000.f, 100.f});
-	createObstacleCreator(renderer, {700.f, 2000.f});
-	createObstacleCreator(renderer, {800.f, 1500.f});
-	createObstacleCreator(renderer, {1500.f, 850.f});
-	createObstacleCreator(renderer, {1500.f, 1500.f});
-	createObstacleCreator(renderer, {2000.f, 1800.f});
+		// Save-file flower ID -> newly created flower Entity
+		std::unordered_map<int, Entity> restored_flowers;
+
+		// Flowers
+		for (const FlowerSaveData& saved : data.flowers){
+			Entity entity = createFlower(renderer, saved.position, saved.mature_texture, saved.stage);
+
+			registry.motions.get(entity).position = saved.position;
+
+			Flower& flower = registry.flowers.get(entity);
+
+			flower.growth_timer_ms = saved.growth_timer_ms;
+			flower.seed_spawn_timer_ms = saved.seed_spawn_timer_ms;
+			flower.growth_paused = saved.growth_paused;
+
+			restored_flowers.emplace(saved.id, entity);
+		}
+
+		// Harvested seeds
+		for (const HarvestedSeedSaveData& saved : data.harvested_seeds){
+			Entity entity = createSeed(renderer, saved.position);
+
+			registry.motions.get(entity).position = saved.position;
+
+			Seed& seed = registry.seeds.get(entity);
+			seed.is_harvested = true;
+			seed.amount = saved.amount;
+			seed.pickup_delay_ms = saved.pickup_delay_ms;
+			seed.collecting = saved.collecting;
+
+			seed.source_flower = Entity{0};
+
+			if (saved.source_flower_id != 0){
+				seed.source_flower = restored_flowers.at(saved.source_flower_id);
+			}
+
+			const ItemDef def = get_item_def(saved.seed_type);
+
+			RenderRequest& request = registry.renderRequests.get(entity);
+			request.used_texture = def.texture;
+			request.layer = saved.collecting ? RENDER_LAYER::OVERLAY : RENDER_LAYER::WORLD;
+		}
+
+		// Plant eaters and drainers
+		for (const PlantEaterSaveData& saved : data.ai.plant_eaters){
+			Entity entity = saved.drains
+				? createPlantDrainer(renderer, saved.position)
+				: createPlantEater(renderer, saved.position);
+
+			Motion& motion = registry.motions.get(entity);
+			motion.position = saved.position;
+			motion.velocity = {0.f, 0.f};
+
+			PlantEater& eater = registry.plantEaters.get(entity);
+
+			eater.state = saved.state;
+			eater.timer_ms = saved.timer_ms;
+			eater.spawn_offscreen = saved.spawn_offscreen;
+			eater.drains = saved.drains;
+
+			eater.hunger = saved.hunger;
+			eater.fear = saved.fear;
+
+			eater.target_tile = saved.target_tile;
+			eater.plant_id = 0;
+			if (saved.target_flower_id != 0){
+				Entity target = restored_flowers.at(saved.target_flower_id);
+
+				eater.plant_id = static_cast<unsigned int>(target);
+
+				PlantClaim& claim = registry.plantClaims.emplace(target);
+				claim.claimed_by = static_cast<unsigned int>(entity);
+			}
+
+			eater.last_known_player_tile = saved.last_known_player_tile;
+			eater.confidence = saved.confidence;
+
+			Path& path = registry.paths.get(entity);
+			path.tiles = saved.path.tiles;
+			path.index = static_cast<std::size_t>(saved.path.index);
+
+			registry.shooables.get(entity).shooed = saved.shooed;
+
+			// Show the appropriate animation even while paused.
+			Animation& animation = registry.animations.get(entity);
+			animation.current_segment = eater.state == EaterState::FLEEING ? 1 : 0;
+
+			animation.play =
+				eater.state == EaterState::MOVING ||
+				eater.state == EaterState::EATING ||
+				eater.state == EaterState::LEAVING ||
+				eater.state == EaterState::FLEEING;
+		}
+
+		// Obstacle creators
+		for (const ObstacleCreatorSaveData& saved : data.ai.obstacle_creators){
+			const Entity entity = createObstacleCreator(renderer, saved.position);
+
+			Motion& motion = registry.motions.get(entity);
+			motion.position = saved.position;
+			motion.velocity = {0.f, 0.f};
+
+			ObstacleCreator& creator = registry.obstacleCreators.get(entity);
+			creator.state = saved.state;
+			creator.timer_ms = saved.timer_ms;
+			creator.spawn_offscreen = saved.spawn_offscreen;
+
+			Path& path = registry.paths.get(entity);
+			path.tiles = saved.path.tiles;
+			path.index = static_cast<std::size_t>(saved.path.index);
+
+			registry.feedables.get(entity).fed = saved.fed;
+
+			Animation& animation = registry.animations.get(entity);
+			animation.current_segment = creator.state == CreatorState::SLEEPING ? 1 : 0;
+
+			animation.play =
+				creator.state == CreatorState::WANDERING ||
+				creator.state == CreatorState::SLEEPING;
+		}
+
+		// Placed torches
+		for (const TorchSaveData& saved : data.torches){
+			create_torch(renderer, saved.position, saved.element, false);
+		}
+
+		// Dropped materials
+		for (const MaterialSaveData& saved : data.materials){
+			Entity entity = createMaterial(renderer, saved.position, saved.type);
+
+			registry.motions.get(entity).position = saved.position;
+
+			Material& material = registry.materials.get(entity);
+			material.amount = saved.amount;
+			material.pickup_delay_ms = saved.pickup_delay_ms;
+			material.collecting = saved.collecting;
+		}
+	}										
 
 	// Recreate the runtime potion entity
 	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
@@ -1286,6 +1480,24 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 		holdObject(restored_object.value());
 		update_Holding_Object_Position();
 	}
+
+	const int selected = data.inventory.selected_slot;
+
+    if (selected >= 0){
+        const InventorySlot& slot = ring.slots[selected];
+
+        if (is_torch_item(slot.type) && slot.count > 0 && !is_holding_object){
+            ring.held = selected;
+
+            const std::pair<Entity, Entity> torch = 
+				create_torch(renderer, registry.motions.get(player).position, get_torch_element(slot.type), true);
+
+            held_torch = torch.first;
+            held_torch_light = torch.second;
+
+            update_torches();
+        }
+    }
 }
 
 void WorldSystem::setup_tutorial_world()
@@ -1418,7 +1630,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 {	
 	// ESC key to pause the game
 	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
-		if (renderer->menu_open) setMenuOpen(false);
+		if (renderer->save_dialog != SaveDialogState::None) close_save_dialog();
+		else if (renderer->menu_open) setMenuOpen(false);
 		else if (crafting_open) close_crafting();
 		else if (!results_open) setMenuOpen(true);
 
@@ -1538,13 +1751,75 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	}
 }
 
+void WorldSystem::on_scroll(double, double yoffset)
+{
+	if (!crafting_open || renderer->menu_open || results_open || crafting_scrollbar_dragging || yoffset == 0.0)
+		return;
+
+	const int max_first_recipe = NUM_RECIPES - CRAFTING_VISIBLE_RECIPES;
+	const int wheel_steps = static_cast<int>(std::round(yoffset));
+	if (wheel_steps == 0)
+		return;
+
+	const int next_first_recipe = std::max(0, std::min(max_first_recipe, first_visible_recipe - wheel_steps));
+	if (next_first_recipe != first_visible_recipe)
+	{
+		first_visible_recipe = next_first_recipe;
+		rebuild_crafting_menu();
+		on_mouse_move(mouse_pos);
+	}
+}
+
 void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
 	mouse_pos = mouse_position;
 
+	if (crafting_open && crafting_scrollbar_dragging)
+	{
+		const vec2 center = renderer->getCameraPosition();
+		const vec2 mouse_world = renderer->screenToWorldFlat(mouse_position);
+		const float thumb_height = CRAFTING_SCROLLBAR_HEIGHT * CRAFTING_VISIBLE_RECIPES / NUM_RECIPES;
+		const float thumb_travel = CRAFTING_SCROLLBAR_HEIGHT - thumb_height;
+		const float min_thumb_center = center.y - CRAFTING_SCROLLBAR_HEIGHT / 2.f + thumb_height / 2.f;
+		const float max_thumb_center = min_thumb_center + thumb_travel;
+		const float thumb_center = glm::clamp(mouse_world.y - crafting_scrollbar_drag_offset,
+											  min_thumb_center, max_thumb_center);
+		const float progress = (thumb_center - min_thumb_center) / thumb_travel;
+		const int max_first_recipe = NUM_RECIPES - CRAFTING_VISIBLE_RECIPES;
+		const int next_first_recipe = static_cast<int>(std::round(progress * max_first_recipe));
+		if (next_first_recipe != first_visible_recipe)
+		{
+			first_visible_recipe = next_first_recipe;
+			rebuild_crafting_menu();
+		}
+		return;
+	}
+
 	// vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
 	/* UI */
+	// Save dialog hover check
+	if (renderer->save_dialog != SaveDialogState::None) {
+		renderer->menu_button_hovered = false;
+		renderer->menu_item_hovered = -1;
+		renderer->save_dialog_hovered = -1;
+
+		const bool confirmation =
+			renderer->save_dialog == SaveDialogState::ConfirmLoad ||
+			renderer->save_dialog == SaveDialogState::ConfirmOverwrite;
+
+		const int button_count = confirmation ? 2 : 1;
+
+		for (int index = 0; index < button_count; ++index) {
+			if (getSaveDialogButtonRect(index, confirmation).contains(mouse_pos)) {
+				renderer->save_dialog_hovered = index;
+				break;
+			}
+		}
+
+		return;
+	}
+
 	// Menu button hover check
 	renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_position);
 
@@ -1560,6 +1835,28 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 			}
 		}
 
+		return;
+	}
+
+	if (crafting_open)
+	{
+		renderer->crafting_hover_description = "Hover over a recipe for more information.";
+		const vec2 hover = renderer->screenToWorldFlat(mouse_position);
+		const vec2 center = renderer->getCameraPosition();
+		const float first_row_y = center.y -
+			(CRAFTING_VISIBLE_RECIPES - 1) * CRAFTING_ROW_SPACING / 2.f;
+		for (int row = 0; row < CRAFTING_VISIBLE_RECIPES; ++row)
+		{
+			const float row_y = first_row_y + row * CRAFTING_ROW_SPACING;
+			if (hover.x >= center.x - 340.f && hover.x <= center.x + 350.f &&
+				glm::abs(hover.y - row_y) <= CRAFTING_ROW_SPACING / 2.f)
+			{
+				const int recipe_index = first_visible_recipe + row;
+				renderer->crafting_hover_description =
+					crafting_item_description(RECIPES[recipe_index].potion_texture);
+				break;
+			}
+		}
 		return;
 	}
 
@@ -1669,7 +1966,84 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	if (crafting_open && button == GLFW_MOUSE_BUTTON_LEFT)
+	{
+		if (action == GLFW_RELEASE && crafting_scrollbar_dragging)
+		{
+			crafting_scrollbar_dragging = false;
+			return;
+		}
+
+		if (action == GLFW_PRESS)
+		{
+			const vec2 center = renderer->getCameraPosition();
+			const vec2 click = renderer->screenToWorldFlat(mouse_pos);
+			const float track_x = center.x + CRAFTING_SCROLLBAR_X_OFFSET;
+			const float track_top = center.y - CRAFTING_SCROLLBAR_HEIGHT / 2.f;
+			const float track_bottom = center.y + CRAFTING_SCROLLBAR_HEIGHT / 2.f;
+			if (std::abs(click.x - track_x) <= CRAFTING_SCROLLBAR_WIDTH / 2.f &&
+				click.y >= track_top && click.y <= track_bottom)
+			{
+				const float thumb_height = CRAFTING_SCROLLBAR_HEIGHT * CRAFTING_VISIBLE_RECIPES / NUM_RECIPES;
+				const float thumb_travel = CRAFTING_SCROLLBAR_HEIGHT - thumb_height;
+				const int max_first_recipe = NUM_RECIPES - CRAFTING_VISIBLE_RECIPES;
+				const float scroll_progress = max_first_recipe > 0
+					? static_cast<float>(first_visible_recipe) / max_first_recipe
+					: 0.f;
+				const float thumb_center = track_top + thumb_height / 2.f + scroll_progress * thumb_travel;
+				if (std::abs(click.y - thumb_center) <= thumb_height / 2.f)
+				{
+					crafting_scrollbar_drag_offset = click.y - thumb_center;
+				}
+				else
+				{
+					const float min_thumb_center = track_top + thumb_height / 2.f;
+					const float target_center = glm::clamp(click.y, min_thumb_center, min_thumb_center + thumb_travel);
+					const float progress = (target_center - min_thumb_center) / thumb_travel;
+					first_visible_recipe = static_cast<int>(std::round(progress * max_first_recipe));
+					crafting_scrollbar_drag_offset = 0.f;
+					rebuild_crafting_menu();
+				}
+				crafting_scrollbar_dragging = true;
+				return;
+			}
+		}
+	}
+
 	/* UI */
+	// Handle the dialog before the menu underneath.
+	if (renderer->save_dialog != SaveDialogState::None) {
+		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+			const bool confirmation =
+				renderer->save_dialog == SaveDialogState::ConfirmLoad ||
+				renderer->save_dialog == SaveDialogState::ConfirmOverwrite;
+
+			const int button_count = confirmation ? 2 : 1;
+			int hit_button = -1;
+
+			for (int index = 0; index < button_count; ++index) {
+				if (getSaveDialogButtonRect(index, confirmation).contains(mouse_pos)) {
+					hit_button = index;
+					break;
+				}
+			}
+
+			if (action == GLFW_PRESS) {
+				save_dialog_pressed = hit_button;
+			} else if (action == GLFW_RELEASE) {
+				const int pressed_button = save_dialog_pressed;
+				save_dialog_pressed = -1;
+
+				// Only activate when pressed and released on the same button
+				if (pressed_button >= 0 && pressed_button == hit_button) {
+					handle_save_dialog_button(pressed_button);
+				}
+			}
+		}
+
+		// Block every mouse button from reaching the menu or game
+		return;
+	}
 	// Menu Panel Click
 	if (renderer->menu_open){
 		if (button == GLFW_MOUSE_BUTTON_LEFT){
@@ -1697,30 +2071,22 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						setMenuOpen(false);
 					}
 
-					if (hit_item == 2){
-						// Load
-						std::string error;
-
-						bool load_success = WorldSystem::load_game(SAVE_PATH, error);
-						if(load_success){
-							std::cout << "[INFO] Data load successful" << error << std::endl;
-						} else {
-							std::cout << "[ERROR] Data load error : " << error << std::endl;
-						}
-						
+					if (hit_item == 2) {
+						// Ask before replacing the current game
+						open_save_dialog(SaveDialogState::ConfirmLoad);
 					}
 
-					if (hit_item == 3){
-						// Save
-						const GameSaveData data = capture_game_state();
-						std::string error;
+					if (hit_item == 3) {
+						std::error_code error;
+						const bool save_exists = std::filesystem::exists(SAVE_PATH, error);
 
-						bool save_success = SaveSystem::saveGame(data, SAVE_PATH, error);
-						if(save_success){
-							SaveSystem::printSaveData(data);
-							std::cout << "[INFO] Data save successful"<< std::endl;
+						if (error) {
+							std::cerr << "[ERROR] Could not check save file: " << error.message() << '\n';
+							open_save_dialog(SaveDialogState::SaveFailed);
+						} else if (save_exists) {
+							open_save_dialog(SaveDialogState::ConfirmOverwrite);
 						} else {
-							std::cout << "[ERROR] Data save error : " << error << std::endl;
+							save_game_from_menu();
 						}
 					}
 
@@ -2010,7 +2376,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 		}
 
 		Seed& cur_seed = registry.seeds.get(seed);
-		if (cur_seed.source_flower == Entity{0}) {
+		if (!cur_seed.is_harvested) {
 			continue;
 		}
 		
@@ -2139,7 +2505,7 @@ bool WorldSystem::pickUpObject()
 
 	for (Entity seed : registry.seeds.entities)
 	{
-		if (registry.seeds.get(seed).source_flower != Entity{0}) {
+		if (registry.seeds.get(seed).is_harvested) {
 			continue;
 		}
 
@@ -2616,6 +2982,9 @@ void WorldSystem::open_crafting()
 	if (crafting_open)
 		return;
 	crafting_open = true;
+	first_visible_recipe = 0;
+	crafting_scrollbar_dragging = false;
+	renderer->crafting_hover_description = "Hover over a recipe for more information.";
 	rebuild_crafting_menu();
 }
 
@@ -2626,6 +2995,9 @@ void WorldSystem::rebuild_crafting_menu()
 		registry.remove_all_components_of(registry.craftingMenus.entities.back());
 
 	bool can_craft[NUM_RECIPES];
+	for (int i = 0; i < 4; ++i)
+		renderer->crafting_seed_counts[i] = ring.slots[i].count;
+	renderer->material_counts = material_counts;
 	for (int i = 0; i < NUM_RECIPES; i++)
 	{
 		can_craft[i] = true;
@@ -2642,7 +3014,7 @@ void WorldSystem::rebuild_crafting_menu()
 		}
 	}
 
-	createCraftingMenu(renderer, renderer->getCameraPosition(), can_craft);
+	createCraftingMenu(renderer, renderer->getCameraPosition(), can_craft, first_visible_recipe);
 }
 
 // Consume recipe ingredients and add the resulting potion to inventory.
@@ -2724,6 +3096,21 @@ void WorldSystem::open_results()
 		"Debris: " + std::to_string(debris)};
 }
 
+void WorldSystem::update_timer_text()
+{
+	if (world_mode != WorldMode::GAME){
+        renderer->timer_text.clear();
+        return;
+    }
+
+    const int seconds = static_cast<int>(std::ceil(static_cast<double>(time_left_ms) / 1000.0));
+
+    renderer->timer_text =
+        std::to_string(seconds / 60) + ":" +
+        (seconds % 60 < 10 ? "0" : "") +
+        std::to_string(seconds % 60);
+}
+
 void WorldSystem::close_crafting()
 {
 	if (!crafting_open)
@@ -2731,6 +3118,8 @@ void WorldSystem::close_crafting()
 	while (registry.craftingMenus.entities.size() > 0)
 		registry.remove_all_components_of(registry.craftingMenus.entities.back());
 	crafting_open = false;
+	first_visible_recipe = 0;
+	crafting_scrollbar_dragging = false;
 	printf("Crafting menu closed\n");
 }
 // finding the sector of the hotbar ring being used
@@ -3193,12 +3582,14 @@ GameSaveData WorldSystem::capture_game_state()
 {
 	GameSaveData data;
 
+	data.time_left_ms = time_left_ms;
+
 	// Player
 	data.player.position = registry.motions.get(player).position;
     data.player.facing = registry.players.get(player).facing;
 
 	// Inventory
-	data.inventory.selected_slot = NO_ITEM_EQUIPPED;
+	data.inventory.selected_slot = held_torch.has_value() ? ring.held : NO_ITEM_EQUIPPED;
 
     for (const InventorySlot& slot : ring.slots){
         data.inventory.slots.push_back(InventorySlotSaveData{slot.type, slot.count});
@@ -3235,48 +3626,81 @@ GameSaveData WorldSystem::capture_game_state()
 		data.world_objects.rocks.push_back(rock);
 	}
 
-	// World seed bags
-	for (Entity entity : registry.seeds.entities){
+	// Runtime flower Entity ID -> save-file flower ID
+	std::unordered_map<unsigned int, int> flower_save_ids;
+	int next_flower_id = 1;
+
+	// Flowers
+	for (Entity entity : registry.flowers.entities){
+		const Flower& flower = registry.flowers.get(entity);
+
+		FlowerSaveData saved;
+		saved.id = next_flower_id++;
+		saved.position = registry.motions.get(entity).position;
+		saved.mature_texture = flower.mature_texture;
+		saved.stage = flower.stage;
+		saved.growth_timer_ms = flower.growth_timer_ms;
+		saved.seed_spawn_timer_ms = flower.seed_spawn_timer_ms;
+		saved.growth_paused = flower.growth_paused;
+
+		flower_save_ids.emplace(static_cast<unsigned int>(entity), saved.id);
+
+		data.flowers.push_back(saved);
+	}
+
+	// Ordinary seed bags and harvested seeds
+	for (Entity entity : registry.seeds.entities)
+	{
 		if (is_holding_object && entity == held_object)
 			continue;
 
 		Seed& seed = registry.seeds.get(entity);
-
-		// Harvested seeds will be handled with plant saving later
-		if (seed.source_flower != Entity{0})
-			continue;
-
-		SeedBagSaveData bag;
-		bag.position = registry.motions.get(entity).position;
-		bag.amount = seed.amount;
-
+		const glm::vec2 position = registry.motions.get(entity).position;
 		const TEXTURE_ASSET_ID texture = registry.renderRequests.get(entity).used_texture;
 
-		switch (texture){
-			case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
-				bag.seed_type = ItemType::SEED_1;
-				break;
+		ItemType seed_type = ItemType::SEED_1;
 
-			case TEXTURE_ASSET_ID::SEED_BAG_RED:
-				bag.seed_type = ItemType::SEED_2;
+		switch (texture)
+		{
+			case TEXTURE_ASSET_ID::SEED_BAG_BLUE: seed_type = ItemType::SEED_1;
 				break;
-
-			case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
-				bag.seed_type = ItemType::SEED_3;
+			case TEXTURE_ASSET_ID::SEED_BAG_RED: seed_type = ItemType::SEED_2;
 				break;
-
-			case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
-				bag.seed_type = ItemType::SEED_4;
+			case TEXTURE_ASSET_ID::SEED_BAG_YELLOW: seed_type = ItemType::SEED_3;
+				break;
+			case TEXTURE_ASSET_ID::SEED_BAG_WHITE: seed_type = ItemType::SEED_4;
 				break;
 
 			default:
-				std::cerr << "[SAVE] Unsupported seed bag texture" << std::endl;
+				std::cerr << "[ERROR] Unsupported seed bag texture\n";
 				continue;
 		}
 
-		data.world_objects.seed_bags.push_back(bag);
-	}
+		if (seed.is_harvested) {
+			HarvestedSeedSaveData saved;
+			saved.position = position;
+			saved.seed_type = seed_type;
+			saved.amount = seed.amount;
+			saved.pickup_delay_ms = seed.pickup_delay_ms;
+			saved.collecting = seed.collecting;
 
+			const auto source = flower_save_ids.find(static_cast<unsigned int>(seed.source_flower));
+
+			if (source != flower_save_ids.end()){
+				saved.source_flower_id = source->second;
+			}
+			// Otherwise keep 0: the source flower no longer exists
+
+			data.harvested_seeds.push_back(saved);
+		} else {
+			SeedBagSaveData saved;
+			saved.position = position;
+			saved.seed_type = seed_type;
+			saved.amount = seed.amount;
+
+			data.world_objects.seed_bags.push_back(saved);
+		}
+	}
 	// World mushrooms
 	for (Entity entity : registry.mushrooms.entities){
 		if (is_holding_object && entity == held_object)
@@ -3303,7 +3727,123 @@ GameSaveData WorldSystem::capture_game_state()
 		if (tile.element == Element::NEUTRAL)
 			continue;
 
-		data.grass_tiles.push_back({tile.row, tile.column, tile.element});
+		data.grass_tiles.push_back({tile.row, tile.column, tile.element, tile.charge});
+	}
+
+	// Day and Night
+	data.day_night = {
+		days_passed,
+		day_night_system->is_night,
+		day_night_system->timer_ms
+	};
+
+	// AI
+	// Plant eaters and drainers
+	for (Entity entity : registry.plantEaters.entities)
+	{
+		const PlantEater& eater = registry.plantEaters.get(entity);
+		const Motion& motion = registry.motions.get(entity);
+		const Path& path = registry.paths.get(entity);
+
+		PlantEaterSaveData saved;
+		saved.position = motion.position;
+
+		// State
+		saved.state = eater.state;
+		saved.timer_ms = eater.timer_ms;
+		saved.spawn_offscreen = eater.spawn_offscreen;
+		saved.drains = eater.drains;
+
+		// Drives
+		saved.hunger = eater.hunger;
+		saved.fear = eater.fear;
+
+		// Target
+		saved.target_tile = eater.target_tile;
+		const auto target = flower_save_ids.find(eater.plant_id);
+
+		if (target != flower_save_ids.end()) {
+			saved.target_flower_id = target->second;
+		}
+		// Otherwise keep 0: no target or the target no longer exists
+
+		// Awareness
+		saved.last_known_player_tile = eater.last_known_player_tile;
+		saved.confidence = eater.confidence;
+
+		// Movement
+		saved.path.tiles = path.tiles;
+		saved.path.index = static_cast<int>(path.index);
+
+		// Pending interaction
+		saved.shooed = registry.shooables.has(entity) && registry.shooables.get(entity).shooed;
+
+		data.ai.plant_eaters.push_back(saved);
+	}
+
+	// Obstacle creators
+	for (Entity entity : registry.obstacleCreators.entities)
+	{
+		const ObstacleCreator& creator = registry.obstacleCreators.get(entity);
+		const Motion& motion = registry.motions.get(entity);
+		const Path& path = registry.paths.get(entity);
+
+		ObstacleCreatorSaveData saved;
+		saved.position = motion.position;
+
+		// State
+		saved.state = creator.state;
+		saved.timer_ms = creator.timer_ms;
+		saved.spawn_offscreen = creator.spawn_offscreen;
+
+		// Movement
+		saved.path.tiles = path.tiles;
+		saved.path.index = static_cast<int>(path.index);
+
+		// Pending interaction
+		saved.fed = registry.feedables.has(entity) && registry.feedables.get(entity).fed;
+
+		data.ai.obstacle_creators.push_back(saved);
+	}
+
+	// Placed torches
+	for (Entity entity : registry.torches.entities)
+	{
+		const RenderRequest& request = registry.renderRequests.get(entity);
+
+		// Exclude glow entities, UI icons, and the equipped torch
+		if (request.used_effect == EFFECT_ASSET_ID::TORCH ||
+			request.layer != RENDER_LAYER::WORLD ||
+			(held_torch.has_value() && entity == held_torch.value()))
+			{
+			continue;
+		}
+
+		TorchSaveData saved;
+		saved.position = registry.motions.get(entity).position;
+		saved.element = registry.torches.get(entity).element;
+
+		data.torches.push_back(saved);
+	}
+
+	// Shared AI memory
+	ai_system->capture_memory(data.ai);
+
+	// Owned materials
+	data.material_counts = material_counts;
+
+	// Dropped materials
+	for (Entity entity : registry.materials.entities){
+		const Material& material = registry.materials.get(entity);
+
+		MaterialSaveData saved;
+		saved.position = registry.motions.get(entity).position;
+		saved.type = material.type;
+		saved.amount = material.amount;
+		saved.pickup_delay_ms = material.pickup_delay_ms;
+		saved.collecting = material.collecting;
+
+		data.materials.push_back(saved);
 	}
 
     return data;
@@ -3371,12 +3911,13 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	placement_preview.reset();
 	tutorial_planted_seed = Entity{0};
 
-	// Temporary defaults until time/material saving is implemented
-	time_left_ms = SESSION_LENGTH_MS;
 	initialize_inventory();
 
 	// Construct the new world and apply saved data
 	setup_game_world(mode, data);
+
+	// Rebuild navigation now, then restore shared AI memory
+	ai_system->restore_memory(data.ai);
 	
     return true;
 }
@@ -3386,6 +3927,7 @@ GameSaveData WorldSystem::make_initial_game_state()
 	GameSaveData data;
 
     data.version = SaveSystem::CURRENT_SAVE_VERSION;
+	data.time_left_ms = SESSION_LENGTH_MS;
 
 	// Player 
 	data.player.position = {world_bounds.max.x / 2, world_bounds.max.y / 2};
@@ -3402,7 +3944,90 @@ GameSaveData WorldSystem::make_initial_game_state()
 	// Held Object
 	data.held_object.kind = HeldObjectKind::None;
 
+	// Day and Night
+	data.day_night.timer_ms = DAY_START_TIME * DAY_NIGHT_SWITCH_MS;
+
     return data;
+}
+
+void WorldSystem::open_save_dialog(SaveDialogState state)
+{
+    // Keep the game paused behind the dialog
+    setMenuOpen(true);
+
+    renderer->save_dialog = state;
+    renderer->save_dialog_hovered = -1;
+    save_dialog_pressed = -1;
+}
+
+void WorldSystem::close_save_dialog()
+{
+    renderer->save_dialog = SaveDialogState::None;
+    renderer->save_dialog_hovered = -1;
+    save_dialog_pressed = -1;
+
+    // Return to the pause menu.
+    setMenuOpen(true);
+}
+
+void WorldSystem::save_game_from_menu()
+{
+    const GameSaveData data = capture_game_state();
+    std::string error;
+
+    if (SaveSystem::saveGame(data, SAVE_PATH, error)) {
+        SaveSystem::printSaveData(data);
+        std::cout << "[INFO] Data save successful\n";
+
+        open_save_dialog(SaveDialogState::SaveSucceeded);
+    } else {
+        std::cerr << "[ERROR] Data save error: "
+                  << error << '\n';
+
+        open_save_dialog(SaveDialogState::SaveFailed);
+    }
+}
+
+void WorldSystem::handle_save_dialog_button(int index)
+{
+    const SaveDialogState state = renderer->save_dialog;
+
+    if (state == SaveDialogState::None) return;
+
+    // Cancel or OK
+    if (index == 0) {
+        close_save_dialog();
+        return;
+    }
+
+    if (index != 1)
+        return;
+
+    switch (state) {
+        case SaveDialogState::ConfirmOverwrite:
+            save_game_from_menu();
+            break;
+
+        case SaveDialogState::ConfirmLoad: {
+            std::string error;
+
+            if (load_game(SAVE_PATH, error)) {
+                std::cout << "[INFO] Data load successful\n";
+                close_save_dialog();
+            } else {
+                std::cerr << "[ERROR] Data load error: "
+                          << error << '\n';
+
+                open_save_dialog(SaveDialogState::LoadFailed);
+            }
+
+            break;
+        }
+
+        default:
+            // One-button dialogs only accept index 0
+            break;
+    }
 }
 
 void WorldSystem::update_occlusion_fade(float elapsed_ms)

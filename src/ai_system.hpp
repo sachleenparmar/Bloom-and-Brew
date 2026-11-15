@@ -8,6 +8,7 @@
 #include "render_system.hpp"
 #include "day_night_system.hpp"
 #include "world_system.hpp"
+#include "save_data.hpp"
 
 class AISystem
 {
@@ -15,6 +16,10 @@ public:
 	void init(RenderSystem *renderer, DayNightSystem *day_night_system, WorldSystem *world);
 	void step(float elapsed_ms);
 	void mark_nav_dirty() { nav_dirty_ = true; } // escape hatch; rock changes are auto-detected
+
+	// For save and load
+	void capture_memory(AISaveData& out) const;
+	void restore_memory(const AISaveData& data);
 
 private:
 	RenderSystem *renderer = nullptr;

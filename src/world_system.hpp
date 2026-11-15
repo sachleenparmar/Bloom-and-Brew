@@ -29,6 +29,7 @@ const int NO_ITEM_EQUIPPED = -1;
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
+class AISystem;
 
 /* Seperate tutorial world and game world */
 enum class WorldMode {
@@ -46,7 +47,8 @@ public:
 	GLFWwindow *create_window();
 
 	// starts the game
-	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg, DayNightSystem *day_night_arg);
+	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
+		DayNightSystem *day_night_arg, AISystem* ai_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -79,6 +81,7 @@ private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
 	void on_mouse_move(vec2 pos);
+	void on_scroll(double xoffset, double yoffset);
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
 	bool is_within_throw_range();
 	vec2 clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles);
@@ -214,12 +217,16 @@ private:
 
 	// crafting menu
 	bool crafting_open = false;
+	int first_visible_recipe = 0;
+	bool crafting_scrollbar_dragging = false;
+	float crafting_scrollbar_drag_offset = 0.f;
 
 	float time_left_ms = SESSION_LENGTH_MS;
 	bool results_open = false;
 	bool session_over = false;
 	
 	void open_results();
+	void update_timer_text();
 
 	void open_crafting();
 	void close_crafting();
@@ -271,6 +278,9 @@ private:
 	int get_ring_sector(vec2 mouse);
 	int get_facing_direction(vec2 mouse);
 
+	/* AI */
+	AISystem* ai_system = nullptr;
+
 	/* Save and Load */
 	GameSaveData capture_game_state();
 	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
@@ -279,4 +289,11 @@ private:
 	bool restore_game_state(WorldSetupMode mode, const GameSaveData& data, std::string& error);
 
 	GameSaveData make_initial_game_state();
+
+	int save_dialog_pressed = -1;
+
+	void open_save_dialog(SaveDialogState state);
+	void close_save_dialog();
+	void save_game_from_menu();
+	void handle_save_dialog_button(int index);
 };

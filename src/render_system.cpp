@@ -608,6 +608,52 @@ void RenderSystem::draw()
 		for (const DrawData &data : entities_by_layer[layer])
 		{
 			Entity entity = requests.entities[data.index];
+			const RenderRequest &request = requests.components[data.index];
+			const bool is_crafting_panel =
+				layer == static_cast<int>(RENDER_LAYER::MENU_BG) &&
+				request.used_texture == TEXTURE_ASSET_ID::UI_PANEL_PLAIN;
+			const bool is_crafting_button =
+				layer == static_cast<int>(RENDER_LAYER::UI) &&
+				registry.craftingButtons.has(entity) &&
+				(request.used_texture == TEXTURE_ASSET_ID::UI_BTN_GREEN ||
+				 request.used_texture == TEXTURE_ASSET_ID::UI_BTN_RED);
+			const bool is_crafting_scrollbar =
+				layer == static_cast<int>(RENDER_LAYER::UI) &&
+				registry.craftingMenus.has(entity) &&
+				(request.used_texture == TEXTURE_ASSET_ID::UI_BTN_WOOD ||
+				 request.used_texture == TEXTURE_ASSET_ID::UI_BTN_PAPER);
+			if (is_crafting_panel || is_crafting_button || is_crafting_scrollbar)
+			{
+				const Motion &motion = registry.motions.get(entity);
+				const glm::vec2 size = glm::abs(motion.scale);
+				const glm::vec2 position =
+					glm::vec2(window_width_px, window_height_px) * 0.5f +
+					(motion.position - camera_position) - size * 0.5f;
+				const NineSliceBorder source_border = is_crafting_panel
+					? NineSliceBorder{56.f, 56.f, 56.f, 56.f}
+					: NineSliceBorder{24.f, 24.f, 24.f, 32.f};
+				const NineSliceBorder display_border = is_crafting_panel
+					? NineSliceBorder{28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE}
+					: NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE};
+				if (is_crafting_button)
+				{
+					drawUIButton(
+						position,
+						size,
+						"Craft",
+						0.25f,
+						glm::vec3(1.f, 0.9f, 0.9f),
+						FontId::PressStart2PRegular,
+						request.used_texture,
+						source_border,
+						display_border);
+				}
+				else
+				{
+					drawNineSliceUI(position, size, request.used_texture, source_border, display_border);
+				}
+				continue;
+			}
 			const bool tutorial_layer = layer == static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL) || layer == static_cast<int>(RENDER_LAYER::TUTORIAL_BUTTON);
 			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), tutorial_layer ? projection_ui : projection_2D);
 		}
