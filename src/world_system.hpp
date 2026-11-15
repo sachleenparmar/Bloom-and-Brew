@@ -23,6 +23,7 @@
 #include "world_init.hpp"
 #include "save_data.hpp"
 #include "save_system.hpp"
+#include "particle_system.hpp"
 
 #include <optional>
 
@@ -33,7 +34,8 @@ const int NO_ITEM_EQUIPPED = -1;
 class AISystem;
 
 /* Seperate tutorial world and game world */
-enum class WorldMode {
+enum class WorldMode
+{
 	TUTORIAL,
 	GAME
 };
@@ -42,32 +44,32 @@ class WorldSystem
 {
 public:
 	WorldSystem();
-	const std::unordered_map<int, Entity>& getGrassTileLookup() const { return grass_tile_lookup; }
+	const std::unordered_map<int, Entity> &getGrassTileLookup() const { return grass_tile_lookup; }
 
 	// Creates a window
 	GLFWwindow *create_window();
 
 	// starts the game
 	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
-		DayNightSystem *day_night_arg, AISystem* ai_arg, ScoreSystem *score_arg);
+		DayNightSystem *day_night_arg, AISystem* ai_arg, ScoreSystem *score_arg, ParticleSystem *particle_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
 
 	// Steps the game ahead by ms milliseconds
-    bool step(float elapsed_ms);
-	void post_physics_step(float elapsed_ms); //might have to refactor stuff later but solves some lagging behind
+	bool step(float elapsed_ms);
+	void post_physics_step(float elapsed_ms); // might have to refactor stuff later but solves some lagging behind
 
-    void complete_tutorial_step();
+	void complete_tutorial_step();
 
 	void update_occlusion_fade(float elapsed_ms);
 
-    // Check for collisions
+	// Check for collisions
 	void handle_collisions();
 
 	// Should the game be over ?
 	bool is_over() const;
-	
+
 	bool is_mouse_over(Entity e);
 
 	bool find_click_target(Entity &out);
@@ -84,14 +86,15 @@ private:
 	void on_mouse_move(vec2 pos);
 	void on_scroll(double xoffset, double yoffset);
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
+	bool find_garden_tile_near(vec2 world_pos, Entity &out_tile) const; // clamps to the garden's edge
 	bool is_within_throw_range();
 	vec2 clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles);
 	void resolve_throw_target();
-    void on_mouse_button(int button, int action, int mod);
+	void on_mouse_button(int button, int action, int mod);
 
-    void hide_tutorial_ui();
+	void hide_tutorial_ui();
 
-    // Keep Mouse Position
+	// Keep Mouse Position
 	vec2 mouse_pos;
 	vec2 mouse_aiming_pos;
 
@@ -101,42 +104,42 @@ private:
 	Entity held_object;
 
 	void holdObject(Entity object);
-    void placeHoldingObject(vec2 position);
-    bool canPlantAt(glm::vec2 &position);
-    bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
-                          std::optional<Entity> ignored_obstacle = std::nullopt);
-    void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
-    void update_Holding_Object_Position();
+	void placeHoldingObject(vec2 position);
+	bool canPlantAt(glm::vec2 &position);
+	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
+						  std::optional<Entity> ignored_obstacle = std::nullopt);
+	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
+	void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);
 	bool shooCreature();
-    bool feedCreature(int button, int action);
-    bool findFeedTarget(Entity& target);
-    bool pickUpObject();
-	bool findPickupTarget(Entity& out);
+	bool feedCreature(int button, int action);
+	bool findFeedTarget(Entity &target);
+	bool pickUpObject();
+	bool findPickupTarget(Entity &out);
 	void collectSeed(float elapsed_ms);
 	void collectMaterial(float elapsed_ms);
 
 	// restart level
-    void restart_game();
+	void restart_game();
 
 	/* World Setup */
-	enum class WorldSetupMode {
+	enum class WorldSetupMode
+	{
 		NEW_GAME,
 		LOAD_GAME
 	};
 
 	// Game World Setup
-    void setup_game_world(WorldSetupMode mode, const GameSaveData& data);
+	void setup_game_world(WorldSetupMode mode, const GameSaveData &data);
 
 	// Tutorial World Setup
 	void setup_tutorial_world();
 	void spawn_tutorial_crafting_table();
 
-    // rain stuff
-	void update_rain();
-	void spawn_rain_drop(float y);
-	bool is_raining = true;
+	// weather particles (rain)
+	ParticleSystem *particle_system;
+	bool is_skidding = false; // player let go of the keys and is sliding on wet ground
 
 	// day night cycle
 	DayNightSystem *day_night_system;
@@ -228,7 +231,7 @@ private:
 	float time_left_ms = SESSION_LENGTH_MS;
 	bool results_open = false;
 	bool session_over = false;
-	
+
 	void open_results();
 	void update_timer_text();
 
@@ -253,14 +256,14 @@ private:
 		int held = NO_ITEM_EQUIPPED;
 		// slots 0-3 seeds, 4-9 potions, 10-13 torches
 		std::vector<InventorySlot> slots = {
-			{ItemType::SEED_1, 0}, 
-			{ItemType::SEED_2, 0}, 
-			{ItemType::SEED_3, 0}, 
-			{ItemType::SEED_4, 0}, 
-			{ItemType::POTION_1, 2}, 
-			{ItemType::POTION_2, 2}, 
-			{ItemType::POTION_3, 2}, 
-			{ItemType::POTION_4, 2}, 
+			{ItemType::SEED_1, 0},
+			{ItemType::SEED_2, 0},
+			{ItemType::SEED_3, 0},
+			{ItemType::SEED_4, 0},
+			{ItemType::POTION_1, 2},
+			{ItemType::POTION_2, 2},
+			{ItemType::POTION_3, 2},
+			{ItemType::POTION_4, 2},
 			{ItemType::POTION_5, 2},
 			{ItemType::POTION_6, 2},
 			{ItemType::TORCH_FIRE, 1},
@@ -283,14 +286,14 @@ private:
 	int get_facing_direction(vec2 mouse);
 
 	/* AI */
-	AISystem* ai_system = nullptr;
+	AISystem *ai_system = nullptr;
 
 	/* Save and Load */
 	GameSaveData capture_game_state();
 	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
 
-	bool load_game(const std::filesystem::path& path, std::string& error);
-	bool restore_game_state(WorldSetupMode mode, const GameSaveData& data, std::string& error);
+	bool load_game(const std::filesystem::path &path, std::string &error);
+	bool restore_game_state(WorldSetupMode mode, const GameSaveData &data, std::string &error);
 
 	GameSaveData make_initial_game_state();
 

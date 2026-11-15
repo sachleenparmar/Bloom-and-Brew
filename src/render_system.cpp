@@ -281,28 +281,39 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	glBindVertexArray(default_vao);
 }
 
+// Weather particles: rain drops, then wind streaks. Both are plain colored rectangles,
+// so they share the rain shader and instance buffer and only differ in color.
 void RenderSystem::RainInstancedDraw(const mat3 &projection)
-{	
+{
+	ParticleInstancedDraw(projection, registry.rainDrops.entities, vec3(0.6f, 0.75f, 1.f)); // light blue
+	ParticleInstancedDraw(projection, registry.windStreaks.entities, vec3(0.78f, 0.78f, 0.8f)); // light grey
+}
+
+void RenderSystem::ParticleInstancedDraw(const mat3 &projection, const std::vector<Entity> &entities, vec3 color)
+{
 	std::vector<RainInstance> r_instances;
-	for (size_t i = 0; i < registry.rainDrops.entities.size(); ++i)
+	r_instances.reserve(entities.size());
+	for (Entity entity : entities)
 	{
-		Entity entity = registry.rainDrops.entities[i];
 		Motion &m = registry.motions.get(entity);
 		RainInstance r = {m.position, m.scale};
 		r_instances.push_back(r);
 	}
 	if (r_instances.empty()) return;
 
+	// the instance buffer only holds MAX_RAIN_DROPS; writing past it is a GL error
+	const size_t count = std::min(r_instances.size(), MAX_RAIN_DROPS);
+
 	glUseProgram(m_rain_program);
 
 	glUniformMatrix3fv(m_rain_projection_loc, 1, GL_FALSE, (float *)&projection);
-	glUniform3f(m_rain_fcolor_loc, 0.6f, 0.75f, 1.f);
+	glUniform3f(m_rain_fcolor_loc, color.r, color.g, color.b);
 
 	glBindBuffer(GL_ARRAY_BUFFER, m_rain_instance_vbo);
-	glBufferSubData(GL_ARRAY_BUFFER, 0, r_instances.size()* sizeof(RainInstance), r_instances.data());
+	glBufferSubData(GL_ARRAY_BUFFER, 0, count * sizeof(RainInstance), r_instances.data());
 
 	glBindVertexArray(m_rain_vao);
-	glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr, (GLsizei)r_instances.size());
+	glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr, (GLsizei)count);
 	draw_calls_this_frame++;
 	glBindVertexArray(default_vao);
 }
