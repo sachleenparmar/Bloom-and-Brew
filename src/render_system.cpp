@@ -713,7 +713,7 @@ void RenderSystem::draw()
 	if (!timer_text.empty())
 	{
 		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, "DAY " + std::to_string(current_day) + " - WEATHER: " + current_weather, 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT" : "DAY ") + std::to_string(current_day) + " - WEATHER: " + current_weather, 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
 		if (!crafting_menu_visible)
 		{
 			renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
