@@ -1259,9 +1259,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 		createPlantEater(renderer, {9.f, 10.f});
 		createPlantEater(renderer, {8.f, 10.f});
 		createPlantEater(renderer, {7.f, 10.f});
-		createPlantEater(renderer, {6.f, 10.f});
-		createPlantEater(renderer, {5.f, 10.f});
-		createPlantEater(renderer, {4.f, 10.f});
+		createPlantDrainer(renderer, {6.f, 10.f});
+		createPlantDrainer(renderer, {5.f, 10.f});
+		createPlantDrainer(renderer, {4.f, 10.f});
 		createObstacleCreator(renderer, {1000.f, 900.f});
 		createObstacleCreator(renderer, {100.f, 500.f});
 		createObstacleCreator(renderer, {400.f, 100.f});
