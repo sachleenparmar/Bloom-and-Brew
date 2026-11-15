@@ -175,6 +175,12 @@ bool PhysicsSystem::isWithinInteractionRange(Entity player_entity, Entity object
 	obj.min -= 24;
 	obj.max += 24;
 
+	if (registry.plantEaters.has(object_entity))
+	{
+		obj.min -= 48;
+		obj.max += 48;
+	}
+
 	return overlaps(p, obj);
 }
 
@@ -227,13 +233,13 @@ void PhysicsSystem::step(float elapsed_ms)
 	// Check for collisions between all moving entities
 	ComponentContainer<Motion> &motion_container = registry.motions;
 
-	// Pass 1: only keep the items you can collide with (no rainDrops and grassTiles)
+	// Pass 1: only keep the items you can collide with (no rainDrops, windStreaks and grassTiles)
 	static std::vector<uint> collidable;
 	collidable.clear();
 	for (uint i = 0; i < motion_container.components.size(); i++)
 	{
 		Entity e = motion_container.entities[i];
-		if (!registry.rainDrops.has(e) && !registry.grassTiles.has(e))
+		if (!registry.rainDrops.has(e) && !registry.windStreaks.has(e) && !registry.grassTiles.has(e))
 			collidable.push_back(i);
 	}
 

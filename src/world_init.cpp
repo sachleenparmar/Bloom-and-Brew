@@ -23,12 +23,10 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos)
 	Animation &anim = registry.animations.emplace(entity);
 	anim.columns = PLAYER_SHEET_FRAMES;
 	anim.rows = PLAYER_SHEET_ROWS;
-	
-	anim.segments.push_back({
-		{1,0,1,2},
-		140.f,
-		true
-	});
+
+	anim.segments.push_back({{1, 0, 1, 2},
+							 140.f,
+							 true});
 
 	// create an empty Player component for our character
 	registry.players.emplace(entity);
@@ -164,12 +162,12 @@ static CollisionMesh makeRockMesh()
 }
 
 Entity createRock(RenderSystem *renderer, vec2 pos, bool small)
-{	
+{
 	vec2 size = rockSize(small);
 	Entity e = createSprite(renderer, pos, size, small ? TEXTURE_ASSET_ID::ROCK_SMALL : TEXTURE_ASSET_ID::ROCK, RENDER_LAYER::WORLD);
 	registry.rocks.emplace(e);
 	registry.rocks.get(e).small = small;
-	
+
 	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
 	registry.collisionMeshes.insert(e, makeRockMesh());
@@ -185,7 +183,7 @@ Entity createMushroom(RenderSystem *renderer, vec2 pos)
 {
 	Entity e = createSprite(renderer, pos, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM, RENDER_LAYER::WORLD);
 	registry.mushrooms.emplace(e);
-	registry.colliders.insert(e, {{MUSHROOM_BB_WIDTH/1.5, MUSHROOM_BB_WIDTH/1.5}, {0.f, 0.f}});
+	registry.colliders.insert(e, {{MUSHROOM_BB_WIDTH / 1.5, MUSHROOM_BB_WIDTH / 1.5}, {0.f, 0.f}});
 	registry.solids.emplace(e);
 	registry.breakables.emplace(e);
 	registry.obstacles.emplace(e);
@@ -197,9 +195,9 @@ Entity createMushroom(RenderSystem *renderer, vec2 pos)
 
 Entity createTree(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos -vec2(0,TREE_BB_WIDTH/2 + 15), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos - vec2(0, TREE_BB_WIDTH / 2 + 15), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
 	registry.trees.emplace(e);
-	registry.colliders.insert(e, {{TREE_BB_WIDTH/5.3, TREE_BB_WIDTH/5.3}, {0.f, TREE_BB_WIDTH/2 +15}});
+	registry.colliders.insert(e, {{TREE_BB_WIDTH / 5.3, TREE_BB_WIDTH / 5.3}, {0.f, TREE_BB_WIDTH / 2 + 15}});
 	registry.solids.emplace(e);
 	registry.obstacles.emplace(e);
 	registry.obstacles.get(e).can_pickup = false;
@@ -207,19 +205,17 @@ Entity createTree(RenderSystem *renderer, vec2 pos)
 	Animation &anim = registry.animations.emplace(e);
 	anim.columns = 3;
 	anim.rows = 1;
-	anim.segments.push_back({
-		{0},
-		140.f,
-		true
-	});
-	anim.direction = (int) e %2;
+	anim.segments.push_back({{0},
+							 140.f,
+							 true});
+	anim.direction = (int)e % 2;
 
 	return e;
 }
 
 Entity createBranch(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos-vec2(0., ground_tile_size/2), {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos - vec2(0., ground_tile_size / 2), {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
 	registry.branches.emplace(e);
 	registry.colliders.insert(e, {{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
@@ -234,7 +230,7 @@ Entity createBranch(RenderSystem *renderer, vec2 pos)
 Entity createCraftingTable(RenderSystem *renderer, vec2 pos)
 {
 	vec2 size = {100.f, 96.f}; // keeps the image's 778x744 shape
-	Entity e = createSprite(renderer, pos - vec2(0,15), size, TEXTURE_ASSET_ID::CRAFTING_TABLE, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos - vec2(0, 15), size, TEXTURE_ASSET_ID::CRAFTING_TABLE, RENDER_LAYER::WORLD);
 	registry.colliders.insert(e, {size, {0.f, 15.f}});
 	registry.solids.emplace(e);
 	registry.craftingTables.emplace(e);
@@ -262,18 +258,18 @@ static Entity addMenuRect(vec2 pos, vec2 size, vec3 color, RENDER_LAYER layer = 
 // sprite that belongs to the crafting menu
 static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, vec3 tint, int count = 0)
 {
-    Entity e = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::UI);
+	Entity e = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::UI);
 
-    if (texture == TEXTURE_ASSET_ID::TORCH_RED ||
-        texture == TEXTURE_ASSET_ID::TORCH_BLUE ||
-        texture == TEXTURE_ASSET_ID::TORCH_YELLOW ||
-        texture == TEXTURE_ASSET_ID::TORCH_WHITE)
-    {
-        Animation &anim = registry.animations.emplace(e);
-        anim.columns = 1;
-        anim.rows = 8;
-        anim.row = 0;
-    }
+	if (texture == TEXTURE_ASSET_ID::TORCH_RED ||
+		texture == TEXTURE_ASSET_ID::TORCH_BLUE ||
+		texture == TEXTURE_ASSET_ID::TORCH_YELLOW ||
+		texture == TEXTURE_ASSET_ID::TORCH_WHITE)
+	{
+		Animation &anim = registry.animations.emplace(e);
+		anim.columns = 1;
+		anim.rows = 8;
+		anim.row = 0;
+	}
 
     registry.colors.insert(e, tint);
     registry.craftingMenus.emplace(e).count = count;
@@ -342,8 +338,8 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 
 		// craft button: green when available and red when ingredients are missing
 		const TEXTURE_ASSET_ID button_texture = can_craft[i]
-			? TEXTURE_ASSET_ID::UI_BTN_GREEN
-			: TEXTURE_ASSET_ID::UI_BTN_RED;
+													? TEXTURE_ASSET_ID::UI_BTN_GREEN
+													: TEXTURE_ASSET_ID::UI_BTN_RED;
 		Entity button = addMenuTexture(renderer, {center.x + 300.f, y}, {90.f, 50.f}, button_texture);
 		registry.craftingButtons.emplace(button, CraftingButton{i});
 	}
@@ -351,8 +347,8 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 	const float thumb_height = CRAFTING_SCROLLBAR_HEIGHT * CRAFTING_VISIBLE_RECIPES / NUM_RECIPES;
 	const float thumb_travel = CRAFTING_SCROLLBAR_HEIGHT - thumb_height;
 	const float scroll_progress = max_first_recipe > 0
-		? static_cast<float>(first_recipe_index) / max_first_recipe
-		: 0.f;
+									  ? static_cast<float>(first_recipe_index) / max_first_recipe
+									  : 0.f;
 	const float thumb_y = center.y - CRAFTING_SCROLLBAR_HEIGHT / 2.f + thumb_height / 2.f +
 						  scroll_progress * thumb_travel;
 	addMenuTexture(renderer, {center.x + CRAFTING_SCROLLBAR_X_OFFSET, center.y},
@@ -382,24 +378,6 @@ Entity createLine(vec2 position, vec2 scale)
 
 	registry.debugComponents.emplace(entity);
 	return entity;
-}
-
-Entity createRainDrop(vec2 pos, vec2 velocity, vec2 size)
-{
-	Entity e = Entity();
-
-	Motion &m = registry.motions.emplace(e);
-	m.position = pos;
-	m.velocity = velocity;
-	m.scale = size;
-
-	registry.rainDrops.emplace(e);
-	registry.colors.insert(e, {0.6f, 0.75f, 1.f});
-	registry.renderRequests.insert(e, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
-									   EFFECT_ASSET_ID::EGG,
-									   GEOMETRY_BUFFER_ID::RAIN_DROP,
-									   RENDER_LAYER::RAIN});
-	return e;
 }
 
 Entity createGrassTile(vec2 position, int row, int column)
@@ -451,7 +429,7 @@ Entity createPotion(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture)
 	Entity e = createSprite(renderer, pos, {POTION_BB_WIDTH, POTION_BB_HEIGHT}, texture, RENDER_LAYER::WORLD);
 	registry.potions.emplace(e);
 	registry.heights.emplace(e);
-	//registry.colliders.insert(e, {{POTION_BB_WIDTH, POTION_BB_HEIGHT}, {0.f, 8.f}}); potions dont need collider
+	// registry.colliders.insert(e, {{POTION_BB_WIDTH, POTION_BB_HEIGHT}, {0.f, 8.f}}); potions dont need collider
 	/* KNX : No need to add solid component into potion*/
 	// registry.solids.emplace(e);
 	return e;
@@ -483,7 +461,7 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 	registry.plantEaters.emplace(e);
 	registry.paths.emplace(e);
 	registry.shooables.emplace(e);
-	registry.colliders.insert(e, {{PLANT_EATER_BB_WIDTH/8, PLANT_EATER_BB_WIDTH/8}, {0.f, PLANT_EATER_BB_HEIGHT/2}});
+	registry.colliders.insert(e, {{PLANT_EATER_BB_WIDTH / 8, PLANT_EATER_BB_WIDTH / 8}, {0.f, PLANT_EATER_BB_HEIGHT / 2}});
 	registry.solids.emplace(e);
 	Animation &anim = registry.animations.emplace(e);
 
@@ -491,20 +469,16 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 	anim.rows = 2;
 
 	// Walking: 2 frames, columns 0–3
-	anim.segments.push_back({
-		{0, 1},
-		200.f,
-		true,
-		0
-	});
+	anim.segments.push_back({{0, 1},
+							 200.f,
+							 true,
+							 0});
 
 	// Sleeping: 2 frames, columns 4–7
-	anim.segments.push_back({
-		{0, 1},
-		400.f,
-		true,
-		4
-	});
+	anim.segments.push_back({{0, 1},
+							 400.f,
+							 true,
+							 4});
 	return e;
 }
 
@@ -521,7 +495,7 @@ Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
 	// Placeholder art
 	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM_ENEMY, RENDER_LAYER::WORLD);
 	registry.obstacleCreators.emplace(e);
-	registry.colliders.insert(e, {{OBSTACLE_CREATOR_BB_WIDTH/2, OBSTACLE_CREATOR_BB_WIDTH/2}, {0.f, OBSTACLE_CREATOR_BB_HEIGHT/3}});
+	registry.colliders.insert(e, {{OBSTACLE_CREATOR_BB_WIDTH / 2, OBSTACLE_CREATOR_BB_WIDTH / 2}, {0.f, OBSTACLE_CREATOR_BB_HEIGHT / 3}});
 	registry.solids.emplace(e);
 	registry.paths.emplace(e);
 	registry.feedables.emplace(e);
@@ -531,51 +505,46 @@ Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
 	anim.rows = 3;
 
 	// Walking: 3 frames, columns 0–3
-	anim.segments.push_back({
-		{0, 1, 2},
-		200.f,
-		true,
-		0
-	});
+	anim.segments.push_back({{0, 1, 2},
+							 200.f,
+							 true,
+							 0});
 
 	// Sleeping: 2 frames, columns 4–7
-	anim.segments.push_back({
-		{0, 1},
-		400.f,
-		true,
-		4
-	});
+	anim.segments.push_back({{0, 1},
+							 400.f,
+							 true,
+							 4});
 
 	return e;
 }
-
 
 /* Tutorial */
 TutorialUI createTutorialUI(RenderSystem *renderer)
 {
 	const UIRect instruction = getTutorialInstructionRect();
 	Entity panel = createSprite(renderer, instruction.position + instruction.size / 2.f, instruction.size,
-		TEXTURE_ASSET_ID::TUTORIAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL);
+								TEXTURE_ASSET_ID::TUTORIAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL);
 
 	const UIRect next = getTutorialNextRect();
 	Entity next_btn = createSprite(renderer, next.position + next.size / 2.f, next.size,
-		TEXTURE_ASSET_ID::TUTORIAL_NEXT, RENDER_LAYER::TUTORIAL_BUTTON);
+								   TEXTURE_ASSET_ID::TUTORIAL_NEXT, RENDER_LAYER::TUTORIAL_BUTTON);
 
 	const UIRect back = getTutorialBackRect();
 	Entity back_btn = createSprite(renderer, back.position + back.size / 2.f, back.size,
-		TEXTURE_ASSET_ID::TUTORIAL_BACK, RENDER_LAYER::TUTORIAL_BUTTON);
+								   TEXTURE_ASSET_ID::TUTORIAL_BACK, RENDER_LAYER::TUTORIAL_BUTTON);
 
 	const UIRect skip = getTutorialSkipRect();
 	Entity skip_btn = createSprite(renderer, skip.position + skip.size / 2.f, skip.size,
-		TEXTURE_ASSET_ID::TUTORIAL_SKIP, RENDER_LAYER::TUTORIAL_BUTTON);
+								   TEXTURE_ASSET_ID::TUTORIAL_SKIP, RENDER_LAYER::TUTORIAL_BUTTON);
 
 	const UIRect goal_rect = getTutorialGoalRect();
 	Entity goal = createSprite(renderer, goal_rect.position + goal_rect.size / 2.f, goal_rect.size,
-		TEXTURE_ASSET_ID::TUTORIAL_GOAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL);
+							   TEXTURE_ASSET_ID::TUTORIAL_GOAL_MOVE, RENDER_LAYER::TUTORIAL_PANEL);
 
 	const UIRect tick_rect = getTutorialTickRect();
 	Entity tick = createSprite(renderer, tick_rect.position + tick_rect.size / 2.f, tick_rect.size,
-		TEXTURE_ASSET_ID::TUTORIAL_GOAL_TICK, RENDER_LAYER::TUTORIAL_BUTTON);
+							   TEXTURE_ASSET_ID::TUTORIAL_GOAL_TICK, RENDER_LAYER::TUTORIAL_BUTTON);
 	registry.renderRequests.remove(tick);
 
 	return {panel, next_btn, back_btn, skip_btn, goal, tick};
@@ -593,43 +562,46 @@ Entity createResultsMenu(vec2 center)
 
 Entity createPreviewEntity(Entity source, vec2 position)
 {
-    Motion motion = registry.motions.get(source);
-    RenderRequest render_request = registry.renderRequests.get(source);
+	Motion motion = registry.motions.get(source);
+	RenderRequest render_request = registry.renderRequests.get(source);
 
-    motion.position = position;
-    motion.velocity = vec2(0.f);
-    render_request.layer = RENDER_LAYER::WORLD;
+	motion.position = position;
+	motion.velocity = vec2(0.f);
+	render_request.layer = RENDER_LAYER::WORLD;
 
-	if (registry.seeds.has(source)) {
-        motion.scale = vec2(42.f, 42.f);
+	if (registry.seeds.has(source))
+	{
+		motion.scale = vec2(42.f, 42.f);
 
-        render_request.used_texture = getSproutTexture(render_request.used_texture);
-		render_request.layer = RENDER_LAYER::GROUND;//flat
-    }
+		render_request.used_texture = getSproutTexture(render_request.used_texture);
+		render_request.layer = RENDER_LAYER::GROUND; // flat
+	}
 
-    Entity preview_entity;
+	Entity preview_entity;
 
-    registry.motions.insert(preview_entity, motion);
-    registry.renderRequests.insert(preview_entity, render_request);
-    registry.previewPlacement.emplace(preview_entity);
+	registry.motions.insert(preview_entity, motion);
+	registry.renderRequests.insert(preview_entity, render_request);
+	registry.previewPlacement.emplace(preview_entity);
 
-    return preview_entity;
+	return preview_entity;
 }
 
-TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture){
-	switch(seed_bag_texture){
-		case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
-            return TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
+TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture)
+{
+	switch (seed_bag_texture)
+	{
+	case TEXTURE_ASSET_ID::SEED_BAG_BLUE:
+		return TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
 
-        case TEXTURE_ASSET_ID::SEED_BAG_RED:
-            return TEXTURE_ASSET_ID::FLOWER_RED_SPROUTS;
+	case TEXTURE_ASSET_ID::SEED_BAG_RED:
+		return TEXTURE_ASSET_ID::FLOWER_RED_SPROUTS;
 
-        case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
-            return TEXTURE_ASSET_ID::FLOWER_YELLOW_SPROUTS;
+	case TEXTURE_ASSET_ID::SEED_BAG_YELLOW:
+		return TEXTURE_ASSET_ID::FLOWER_YELLOW_SPROUTS;
 
-        case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
-            return TEXTURE_ASSET_ID::FLOWER_WHITE_SPROUTS;
-        default:
-            return seed_bag_texture;
+	case TEXTURE_ASSET_ID::SEED_BAG_WHITE:
+		return TEXTURE_ASSET_ID::FLOWER_WHITE_SPROUTS;
+	default:
+		return seed_bag_texture;
 	}
 }

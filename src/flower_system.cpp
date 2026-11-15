@@ -50,19 +50,11 @@ void FlowerSystem::step(float elapsed_ms)
 				continue;
 			}
 
-			if (tile.element != current_flower.required_element)
-			{
-				current_flower.growth_timer_ms = FLOWER_GROWTH_TIME_MS;
-				continue;
-			}
-
 			// plants don't grow at night: hold the timer where it is
 			if (is_night)
 			{
 				continue;
 			}
-
-			current_flower.growth_timer_ms -= elapsed_ms;
 
 			current_flower.growth_timer_ms -= elapsed_ms;
 			if (current_flower.growth_timer_ms <= 0.f)
@@ -82,9 +74,14 @@ void FlowerSystem::step(float elapsed_ms)
 		}
 		else // MATURE
 		{
-			if (tile.element != current_flower.required_element || tile.charge <= 0.f)
-				continue;
-			current_flower.seed_spawn_timer_ms -= elapsed_ms;
+		if (tile.element != current_flower.required_element || tile.charge <= 0.f)
+			continue;
+
+		//no seed production at night
+		if (is_night)
+			continue;
+
+		current_flower.seed_spawn_timer_ms -= elapsed_ms;
 			if (current_flower.seed_spawn_timer_ms <= 0.f && produceSeed(flower))
 			{
 				tile.charge -= 1.f;
@@ -146,6 +143,58 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 			registry.pulses.emplace(entity);
 		}
 		registry.pulses.get(entity).default_scale = flower_motion.scale;
+	}
+}
+
+// ---- Rain boost ----
+
+// plants that need this element get the free growth stage when rain starts
+const Element RAIN_BOOST_ELEMENT = Element::WATER;
+
+void FlowerSystem::set_raining(bool raining)
+{
+	is_raining = raining;
+
+	if (is_raining)
+	{
+		// every frame: catches plants already growing when the rain starts and seeds planted during it
+		apply_rain_boost();
+	}
+	else
+	{
+		// rain is over: the next rain can boost every plant again
+		for (Flower &flower : registry.flowers.components)
+			flower.rain_boosted = false;
+	}
+}
+
+// Each water plant that hasn't been boosted during this rain grows one stage right away:
+// sprouts become buds and buds become mature. The tile's element isn't used up.
+void FlowerSystem::apply_rain_boost()
+{
+	for (Entity flower : registry.flowers.entities)
+	{
+		Flower &current_flower = registry.flowers.get(flower);
+
+		// skip other elements, plants already boosted this rain, and plants being eaten or drained
+		// (those get their boost once they're let go, if it's still raining)
+		if (current_flower.required_element != RAIN_BOOST_ELEMENT || current_flower.rain_boosted || current_flower.growth_paused)
+		{
+			continue;
+		}
+
+		current_flower.rain_boosted = true;
+
+		if (current_flower.stage == GrowthStage::SPROUT)
+		{
+			setFlowerStage(flower, GrowthStage::BUD);
+			printf("[Weather] Rain grew a water sprout into a bud\n");
+		}
+		else if (current_flower.stage == GrowthStage::BUD)
+		{
+			setFlowerStage(flower, GrowthStage::MATURE);
+			printf("[Weather] Rain grew a water bud into a mature flower\n");
+		}
 	}
 }
 

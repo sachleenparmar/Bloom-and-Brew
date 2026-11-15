@@ -1,8 +1,14 @@
 #include "tiny_ecs_registry.hpp"
 #include "potion_system.hpp"
 #include "world_init.hpp"
+#include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <map>
+
+// ---- Rain splatter tuning ----
+// In the rain the splash keeps its plus shape, but each of the 4 arms may slip by one tile.
+const float SPLATTER_SLIP_CHANCE = 0.5f; // chance each arm slips (0 = normal plus, 1 = every arm slips)
 
 void PotionSystem::init(RenderSystem *renderer_arg, ScoreSystem *score_system_arg)
 {
@@ -33,7 +39,10 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
 
             // Calculate ground position and height above the ground
             TrajectoryPoint potion_trajectory = calculate_trajectory_point(potion.start_pos, motion.velocity, potion.elapsed_seconds);
-            motion.position = potion_trajectory.position;
+
+            // wind pushes the potion sideways more and more as it flies, so its path curves downwind
+            const float flight_progress = potion.elapsed_seconds / FLIGHT_DURATION_SECONDS;
+            motion.position = potion_trajectory.position + potion.wind_offset * flight_progress * flight_progress;
             registry.heights.get(potion_entity).h = potion_trajectory.height;
 
             // /* Debug log: Print elapsed flight time, ground position, and height */
@@ -57,7 +66,9 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                 {
                     const GrassTile& target = registry.grassTiles.get(potion.target_soil);
 
-                    std::vector<Entity> targets = find_target_soils(target);
+                    // in the rain the potion splatters: same centre tile, random tiles around it
+                    std::vector<Entity> targets = potion.splatters ? find_splatter_soils(target)
+                                                                   : find_target_soils(target);
 
                     // Destroy obstacles if the potion has the destroys_obstacles property set to true
                     if (potion.destroys_obstacles)
@@ -120,6 +131,61 @@ std::vector<Entity> PotionSystem::find_target_soils(const GrassTile &target)
     return targets;
 }
 
+// The normal plus (centre + the 4 tiles next to it), except each arm has SPLATTER_SLIP_CHANCE
+// to slip one tile: further out, or onto one of the two diagonals beside it.
+// The centre tile is always hit.
+std::vector<Entity> PotionSystem::find_splatter_soils(const GrassTile &target)
+{
+    // tiles within 2 of the centre, by offset from it
+    std::map<std::pair<int, int>, Entity> nearby;
+    for (Entity e : registry.grassTiles.entities)
+    {
+        const GrassTile &tile = registry.grassTiles.get(e);
+        const int dr = tile.row - target.row;
+        const int dc = tile.column - target.column;
+        if (abs(dr) <= 2 && abs(dc) <= 2)
+            nearby[{dr, dc}] = e;
+    }
+
+    std::vector<Entity> targets;
+    auto add_tile = [&](int dr, int dc)
+    {
+        auto it = nearby.find({dr, dc});
+        if (it == nearby.end())
+            return;
+        // two arms can slip onto the same diagonal: only splash it once
+        for (Entity t : targets)
+            if ((unsigned int)t == (unsigned int)it->second)
+                return;
+        targets.push_back(it->second);
+    };
+
+    add_tile(0, 0); // centre
+
+    std::uniform_real_distribution<float> chance(0.f, 1.f);
+    std::uniform_int_distribution<int> pick_slip(0, 2);
+    const int ARMS[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}}; // up, down, left, right
+    for (const auto &arm : ARMS)
+    {
+        int dr = arm[0];
+        int dc = arm[1];
+        if (chance(rng) < SPLATTER_SLIP_CHANCE)
+        {
+            const int side_r = arm[1]; // perpendicular to the arm
+            const int side_c = arm[0];
+            switch (pick_slip(rng))
+            {
+            case 0: dr += arm[0]; dc += arm[1]; break; // one tile further out
+            case 1: dr += side_r; dc += side_c; break; // diagonal on one side
+            case 2: dr -= side_r; dc -= side_c; break; // diagonal on the other side
+            }
+        }
+        add_tile(dr, dc);
+    }
+
+    return targets;
+}
+
 std::vector<Entity> PotionSystem::find_breakable_targets(const std::vector<Entity> &tiles)
 {
     std::vector<Entity> targets;
@@ -161,7 +227,7 @@ PotionSystem::TrajectoryPoint PotionSystem::calculate_trajectory_point(glm::vec2
     return {potion_pos, potion_height};
 }
 
-void PotionSystem::launchPotion(Entity potion_entity, vec2 target_pos)
+void PotionSystem::launchPotion(Entity potion_entity, vec2 target_pos, vec2 wind_offset)
 {
     Potion& potion = registry.potions.get(potion_entity);
 
@@ -172,6 +238,7 @@ void PotionSystem::launchPotion(Entity potion_entity, vec2 target_pos)
         potion.is_flying = true;
         potion.start_pos = motion.position;
         potion.elapsed_seconds = 0.f;
+        potion.wind_offset = wind_offset;
         motion.velocity = (target_pos - potion.start_pos) / FLIGHT_DURATION_SECONDS;
 
         /* Debug log: Print launch position, target position, and initial ground velocity */
