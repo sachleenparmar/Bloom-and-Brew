@@ -433,8 +433,12 @@ void RenderSystem::drawShadow(const mat3& projection)
 	{
 		const RenderRequest &request = registry.renderRequests.get(entity);
 		
-		if(!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED 
-			|| request.layer == RENDER_LAYER::TUTORIAL_PANEL || request.layer == RENDER_LAYER::TUTORIAL_BUTTON) {
+		if(!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED) {
+			continue;
+		}
+
+		// no shadow for any ui 
+		if (request.layer >= RENDER_LAYER::FLAT_START) {
 			continue;
 		}
 
