@@ -857,6 +857,16 @@ void RenderSystem::drawUI()
             drawManualPanel();
         else
             drawMenuPanel();
+
+        if (save_dialog != SaveDialogState::None) {
+            // Dim the menu behind the dialog.
+            drawUIRect(
+                glm::vec2(0, 0),
+                glm::vec2(window_width_px, window_height_px),
+                glm::vec4(0.f, 0.f, 0.f, 0.4f)
+            );
+            drawSaveDialog();
+        }
         return;
     }
 
@@ -1216,4 +1226,151 @@ void RenderSystem::drawCountLabels()
 		vec2 p = c + vec2(0.5f, 0.5f) * glm::abs(m.scale);
 		drawBadgeNumber(p, "x" + std::to_string(count), 1.f, vec3(0.2f), false);
 	}
+}
+
+void RenderSystem::drawSaveDialog()
+{
+    if (save_dialog == SaveDialogState::None)
+        return;
+
+    std::string title;
+    std::string message;
+    std::string second_line;
+    std::string confirm_label;
+
+    const bool confirmation =
+        save_dialog == SaveDialogState::ConfirmLoad ||
+        save_dialog == SaveDialogState::ConfirmOverwrite;
+
+    switch (save_dialog) {
+        case SaveDialogState::ConfirmLoad:
+            title = "Load Game?";
+            message = "Any unsaved progress will be lost.";
+            confirm_label = "Load";
+            break;
+
+        case SaveDialogState::ConfirmOverwrite:
+            title = "Overwrite Save?";
+            message = "This will replace your existing";
+            second_line = "save file.";
+            confirm_label = "Overwrite";
+            break;
+
+        case SaveDialogState::SaveSucceeded:
+            title = "Game Saved!";
+            message = "Your progress has been saved.";
+            break;
+
+        case SaveDialogState::SaveUnavailableInTutorial:
+            title = "Cannot Save Yet";
+            message = "Saving is unavailable during";
+            second_line = "the tutorial. Finish or skip it first.";
+            break;
+
+        case SaveDialogState::LoadUnavailableInTutorial:
+            title = "Cannot Load Yet";
+            message = "Loading is unavailable during";
+            second_line = "the tutorial. Finish or skip it first.";
+            break;
+
+        case SaveDialogState::SaveFailed:
+            title = "Save Failed";
+            message = "Could not save your progress.";
+            second_line = "See the console for details.";
+            break;
+
+        case SaveDialogState::LoadFailed:
+            title = "Load Failed";
+            message = "Could not load the saved game.";
+            second_line = "See the console for details.";
+            break;
+
+        case SaveDialogState::None:
+            return;
+    }
+
+	// Panel
+    const UIRect panel = getSaveDialogPanelRect();
+
+    drawNineSliceUI(
+        panel.position,
+        panel.size,
+        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+        NineSliceBorder{28.f, 28.f, 28.f, 28.f}
+    );
+
+	// Main Body
+    const glm::vec3 text_color(0.3f, 0.2f, 0.1f);
+    const float text_x = panel.position.x + 48.f;
+
+    // renderText uses Y measured from the bottom of the screen.
+    renderText(
+        FontId::PressStart2PRegular,
+        title,
+        text_x,
+        window_height_px - (panel.position.y + 68.f),
+        0.5f,
+        text_color
+    );
+
+    renderText(
+        FontId::PressStart2PRegular,
+        message,
+        text_x,
+        window_height_px - (panel.position.y + 120.f),
+        0.3f,
+        text_color
+    );
+
+    if (!second_line.empty()) {
+        renderText(
+            FontId::PressStart2PRegular,
+            second_line,
+            text_x,
+            window_height_px - (panel.position.y + 150.f),
+            0.3f,
+            text_color
+        );
+    }
+
+	// Button
+    const int button_count = confirmation ? 2 : 1;
+
+    for (int index = 0; index < button_count; ++index) {
+        const UIRect button = getSaveDialogButtonRect(index, confirmation);
+
+        const bool cancel_button = confirmation && index == 0;
+        const bool overwrite_button =
+            save_dialog == SaveDialogState::ConfirmOverwrite &&
+            index == 1;
+
+        std::string label;
+        if (cancel_button) label = "Cancel";
+        else if (confirmation) label = confirm_label;
+        else label = "OK";
+
+        TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::UI_BTN_GREEN;
+
+        if (cancel_button) texture = TEXTURE_ASSET_ID::UI_BTN_PAPER;
+        else if (overwrite_button) texture = TEXTURE_ASSET_ID::UI_BTN_RED;
+
+        glm::vec3 button_text_color = cancel_button
+            ? glm::vec3(0.4f, 0.3f, 0.2f)		// Brown
+            : glm::vec3(1.f, 0.9f, 0.9f);		// White
+
+        if (save_dialog_hovered == index) {
+            button_text_color = cancel_button
+                ? glm::vec3(0.2f, 0.1f, 0.1f)	// Black
+                : glm::vec3(0.9f, 0.9f, 0.1f);	// White
+        }
+
+        drawUIButton(
+            button.position, button.size,
+			label, 0.35f, button_text_color,
+            FontId::PressStart2PRegular, texture,
+            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+            NineSliceBorder{16.f, 16.f, 16.f, 20.f}
+        );
+    }
 }

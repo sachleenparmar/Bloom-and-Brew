@@ -48,7 +48,9 @@ enum class SaveDialogState
     ConfirmOverwrite,
     SaveSucceeded,
     SaveFailed,
-    LoadFailed
+    LoadFailed,
+    SaveUnavailableInTutorial,
+    LoadUnavailableInTutorial
 };
 
 enum class ManualPage

@@ -2088,11 +2088,21 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					}
 
 					if (hit_item == 2) {
+						if (tutorial.is_active()) {
+							open_save_dialog(SaveDialogState::LoadUnavailableInTutorial);
+							return;
+						}
+
 						// Ask before replacing the current game
 						open_save_dialog(SaveDialogState::ConfirmLoad);
 					}
 
 					if (hit_item == 3) {
+						if (tutorial.is_active()) {
+							open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
+							return;
+						}
+
 						std::error_code error;
 						const bool save_exists = std::filesystem::exists(SAVE_PATH, error);
 
@@ -3967,6 +3977,11 @@ void WorldSystem::close_save_dialog()
 
 void WorldSystem::save_game_from_menu()
 {
+    if (tutorial.is_active()) {
+        open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
+        return;
+    }
+
     const GameSaveData data = capture_game_state();
     std::string error;
 
@@ -4004,6 +4019,11 @@ void WorldSystem::handle_save_dialog_button(int index)
             break;
 
         case SaveDialogState::ConfirmLoad: {
+            if (tutorial.is_active()) {
+                open_save_dialog(SaveDialogState::LoadUnavailableInTutorial);
+                return;
+            }
+
             std::string error;
 
             if (load_game(SAVE_PATH, error)) {
