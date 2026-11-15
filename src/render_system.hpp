@@ -263,6 +263,9 @@ public:
 
 	SaveDialogState save_dialog = SaveDialogState::None;
 	int save_dialog_hovered = -1;
+	
+	int current_day = 1;
+	std::string current_weather = "SUNNY";
 
 private:
 	// Internal drawing functions for each entity type

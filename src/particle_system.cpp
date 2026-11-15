@@ -81,7 +81,7 @@ void ParticleSystem::choose_random_weather()
 void ParticleSystem::set_weather(WeatherType new_weather)
 {
     weather = new_weather;
-
+    renderer->current_weather = weather_name(weather);
     if (weather == WeatherType::WIND)
     {
         // each windy day blows left or right at random

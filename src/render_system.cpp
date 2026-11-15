@@ -686,8 +686,8 @@ void RenderSystem::draw()
 		fps_last_time = now;												// moves frame
 	}
 	if (show_fps) {
-		renderText(FontId::PressStart2PRegular, "FPS: "+ std::to_string(fps_display), 20.f, window_height_px -55.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
-		renderText(FontId::PressStart2PRegular, "[drawCalls] world: "+ std::to_string((int) world_calls_display) +" | total(world+UI):" +std::to_string((int) total_calls_display), 20.f, window_height_px -100.f, 0.4f, glm::vec3(1.f,1.f,0.f));
+		renderText(FontId::PressStart2PRegular, "FPS: "+ std::to_string(fps_display), 20.f, window_height_px -110.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
+		renderText(FontId::PressStart2PRegular, "[drawCalls] world: "+ std::to_string((int) world_calls_display) +" | total(world+UI):" +std::to_string((int) total_calls_display), 20.f, window_height_px -155.f, 0.4f, glm::vec3(1.f,1.f,0.f));
 
 		/* debug: time of the day, for checking the day/night cycle */
 		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + 
@@ -713,7 +713,7 @@ void RenderSystem::draw()
 	if (!timer_text.empty())
 	{
 		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-
+		renderText(FontId::PressStart2PRegular, "DAY " + std::to_string(current_day) + " - WEATHER: " + current_weather, 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
 		if (!crafting_menu_visible)
 		{
 			renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
