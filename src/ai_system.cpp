@@ -33,23 +33,23 @@ namespace
 	// movement
 	constexpr float EATER_SPEED = 90.f; // px/s (player is 100)
 	constexpr float FLEE_SPEED = 150.f; // faster than the player when fleeing
-	constexpr float NIGHT_SPEED_MULT = 0.7f;
-	constexpr float EAT_TIME_MS = 3000.f; // time to eat a plant
+	constexpr float NIGHT_SPEED_MULT = 0.5f;
+	constexpr float EAT_TIME_MS = 3000.f;  // time to eat a plant
 	constexpr float EVAL_PAUSE_MS = 500.f; // thinking time between each decision
-	constexpr float COOLDOWN_MS = 5000.f; // time off map before respawning
+	constexpr float COOLDOWN_MS = 5000.f;  // time off map before respawning
 	constexpr float NIGHT_DELAY_MULT = 2.0f;
 	const vec2 OFFMAP_POS = {600.f, -1000.f}; // off map spot where eater waits when retreating
 	// hunger
-	constexpr float START_HUNGER = 0.7f; // starting hunger level
+	constexpr float START_HUNGER = 0.7f;  // starting hunger level
 	constexpr float MEAL_HUNGER = 0.35f;  // hunger removed by one meal
-	constexpr float FULL_HUNGER = 0.1f; // at or below this it's full and leaves
+	constexpr float FULL_HUNGER = 0.1f;	  // at or below this it's full and leaves
 	constexpr float HUNGER_RATE = 0.015f; // passive hunger increase per second while in garden
-	//Drain
-	constexpr float DRAIN_PER_SEC = 2.f;//how much the eater takes form element 
+	// Drain
+	constexpr float DRAIN_PER_SEC = 2.f; // how much the eater takes form element
 	// scoring rewards
-	constexpr float W_GROWTH = 0.5f; // weight of growth stage (more mature, higher score)
+	constexpr float W_GROWTH = 0.5f;  // weight of growth stage (more mature, higher score)
 	constexpr float W_CLUSTER = 0.2f; // weight of how many neighbours (more is better)
-	constexpr float W_TYPE = 0.2f; // weight of preferred plant (the more it eats that type, the more it likes it)
+	constexpr float W_TYPE = 0.2f;	  // weight of preferred plant (the more it eats that type, the more it likes it)
 	// scoring penalties
 	constexpr float W_PATH = 0.3f; // weight of distance (longer distance is worse)
 	constexpr float W_SHOO = 0.4f; // weight of shoo zone memory (remembers where it got shooed)
@@ -59,32 +59,32 @@ namespace
 	constexpr float GROWTH_BUD = 0.6f;
 	constexpr float GROWTH_MATURE = 1.0f;
 	// selection tuning
-	constexpr float MIN_SCORE = 0.0f; // plants need to score at least this to be considered
-	constexpr int TOP_N = 3; // pick among this many best candidates
+	constexpr float MIN_SCORE = 0.0f;		   // plants need to score at least this to be considered
+	constexpr int TOP_N = 3;				   // pick among this many best candidates
 	constexpr float SELECT_TEMPERATURE = 0.1f; // higher = more random, lower = best plant wins
 	// learned memory
-	constexpr int ZONE_SIZE = AI_ZONE_SIZE;            // tiles per zone side
-	constexpr float SHOO_JUMP = 0.8f;       // added to the shoo zone (half to its neighbours)
-	constexpr float SHOO_DECAY_S = 30.f;    // decay time constant: after 30s about 37% remains
-	constexpr float TYPE_PREF_GAIN = 0.1f;  // how much adds to type preference (capped at 1)
+	constexpr int ZONE_SIZE = AI_ZONE_SIZE; // tiles per zone side
+	constexpr float SHOO_JUMP = 0.8f;		// added to the shoo zone (half to its neighbours)
+	constexpr float SHOO_DECAY_S = 30.f;	// decay time constant: after 30s about 37% remains
+	constexpr float TYPE_PREF_GAIN = 0.1f;	// how much adds to type preference (capped at 1)
 	// fear of player
-	constexpr float PROX_RADIUS_TILES = 8.f;  // plants farther than this from the player aren't penalized
-	constexpr float FEAR_RISE = 0.3f;         // fear gained per second when player is in detection radius
-	constexpr float FEAR_DECAY = 0.05f;       // fear lost per second otherwise
-	constexpr float CONFIDENCE_DECAY = 0.1f;  // how fast it forgets player's last position
-	
+	constexpr float PROX_RADIUS_TILES = 8.f; // plants farther than this from the player aren't penalized
+	constexpr float FEAR_RISE = 0.3f;		 // fear gained per second when player is in detection radius
+	constexpr float FEAR_DECAY = 0.05f;		 // fear lost per second otherwise
+	constexpr float CONFIDENCE_DECAY = 0.1f; // how fast it forgets player's last position
+
 	/* Obstacle creator tuning */
 
-	constexpr float CREATOR_SPEED = 25.f;       // px/s, slower than the eater
+	constexpr float CREATOR_SPEED = 25.f;		// px/s, slower than the eater
 	constexpr float CREATOR_SLEEP_MS = 60000.f; // how long it sleeps when fed
-	constexpr float DIG_TIME_MS = 2000.f;       // how long to dig
-	constexpr float IDLE_MIN_MS = 1500.f;       // min and max time it randomly idles
+	constexpr float DIG_TIME_MS = 2000.f;		// how long to dig
+	constexpr float IDLE_MIN_MS = 1500.f;		// min and max time it randomly idles
 	constexpr float IDLE_MAX_MS = 4000.f;
 	constexpr float NIGHT_DECISION_DELAY = 2.0f; // multiplier on idle time duration at night
-	constexpr float DIG_CHANCE = 0.25f;         // chance of digging instead of wandering each idle pause
-	constexpr int DIG_REACH_TILES = 2;          // rock lands within this many tiles of the creature
-	constexpr size_t MAX_OBSTACLES = 100;			// stops digging when there are this many obstacles
-	constexpr int PLAYER_CLEARANCE_TILES = 1;   // keep rocks this far from the player
+	constexpr float DIG_CHANCE = 0.25f;			 // chance of digging instead of wandering each idle pause
+	constexpr int DIG_REACH_TILES = 2;			 // rock lands within this many tiles of the creature
+	constexpr size_t MAX_OBSTACLES = 100;		 // stops digging when there are this many obstacles
+	constexpr int PLAYER_CLEARANCE_TILES = 1;	 // keep rocks this far from the player
 	// Obstacle weights
 	constexpr float ROCK_WEIGHT = 0.34f;
 	const float SMALL_ROCK_WEIGHT = 0.26f;
@@ -101,7 +101,7 @@ namespace
 	{
 		static const char *names[] = {"SPAWNING", "EVALUATING", "MOVING", "EATING",
 									  "LEAVING", "FLEEING", "RETREATING", "REPELLED"};
-		printf("[%s] %s -> %s\n", eater.drains? "drainer":"eater", names[(int)eater.state], names[(int)s]);
+		printf("[%s] %s -> %s\n", eater.drains ? "drainer" : "eater", names[(int)eater.state], names[(int)s]);
 		eater.state = s;
 	}
 	void set_state(ObstacleCreator &c, CreatorState s)
@@ -123,9 +123,12 @@ namespace
 	{
 		switch (f.stage)
 		{
-		case GrowthStage::SPROUT: return GROWTH_SPROUT;
-		case GrowthStage::BUD:    return GROWTH_BUD;
-		default:                  return GROWTH_MATURE;
+		case GrowthStage::SPROUT:
+			return GROWTH_SPROUT;
+		case GrowthStage::BUD:
+			return GROWTH_BUD;
+		default:
+			return GROWTH_MATURE;
 		}
 	}
 }
@@ -146,7 +149,11 @@ void AISystem::init(RenderSystem *renderer_arg, DayNightSystem *day_night_system
 void AISystem::step(float elapsed_ms)
 {
 	static bool once = false;
-	if (!once) { printf("[ai] step running, eaters: %d\n", (int)registry.plantEaters.size()); once = true; }
+	if (!once)
+	{
+		printf("[ai] step running, eaters: %d\n", (int)registry.plantEaters.size());
+		once = true;
+	}
 
 	float dt = std::min(elapsed_ms, 100.f); // a lag spike shouldn't teleport creatures
 
@@ -178,30 +185,36 @@ void AISystem::step(float elapsed_ms)
 void AISystem::capture_memory(AISaveData &out) const
 {
 	out.type_preferences = type_pref_;
-    out.zone_shoo_memory = zone_shoo_;
+	out.zone_shoo_memory = zone_shoo_;
 }
 
 void AISystem::restore_memory(const AISaveData &data)
 {
 	// Build navigation and initialize zone dimensions first
-    rebuild_nav();
-    nav_signature_ = compute_nav_signature();
+	rebuild_nav();
+	nav_signature_ = compute_nav_signature();
 
-    // Restore learned flower preferences
-    if (data.type_preferences.empty()){
-        type_pref_.assign(texture_count, 0.f);
-    } else {
-        type_pref_ = data.type_preferences;
-    }
+	// Restore learned flower preferences
+	if (data.type_preferences.empty())
+	{
+		type_pref_.assign(texture_count, 0.f);
+	}
+	else
+	{
+		type_pref_ = data.type_preferences;
+	}
 
-    // Restore remembered shoo locations
-    if (data.zone_shoo_memory.empty()){
-        const std::size_t zone_count = static_cast<std::size_t>(zones_w_) * static_cast<std::size_t>(zones_h_);
+	// Restore remembered shoo locations
+	if (data.zone_shoo_memory.empty())
+	{
+		const std::size_t zone_count = static_cast<std::size_t>(zones_w_) * static_cast<std::size_t>(zones_h_);
 
-        zone_shoo_.assign(zone_count, 0.f);
-    } else {
-        zone_shoo_ = data.zone_shoo_memory;
-    }
+		zone_shoo_.assign(zone_count, 0.f);
+	}
+	else
+	{
+		zone_shoo_ = data.zone_shoo_memory;
+	}
 }
 
 // ===========================================================================
@@ -708,8 +721,8 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 
 	// Walks the path to the target. Re-evaluates if the plant disappears or a rock blocks the path.
 	case EaterState::MOVING:
-		anim.current_segment = 0; 
-   		anim.play = true;
+		anim.current_segment = 0;
+		anim.play = true;
 		if (!plant_valid(eater.plant_id) || !path_clear(path))
 		{
 			motion.velocity = {0.f, 0.f};
@@ -737,14 +750,17 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 			set_state(eater, EaterState::EVALUATING);
 			break;
 		}
-		//EATER BEHAVIOR
-		if (eater.drains){
+		// EATER BEHAVIOR
+		if (eater.drains)
+		{
 			GrassTile *t = tile_under(Entity(eater.plant_id));
-			if (t) t->charge = std::max(0.f, t->charge - DRAIN_PER_SEC * dt / 1000.f);
+			if (t)
+				t->charge = std::max(0.f, t->charge - DRAIN_PER_SEC * dt / 1000.f);
 			if (!t || t->charge <= 0.f)
 			{
-				if (t) t->element = Element::NEUTRAL;
-				release_target(eater);                      // plant stays, no to_destroy
+				if (t)
+					t->element = Element::NEUTRAL;
+				release_target(eater); // plant stays, no to_destroy
 				eater.hunger = std::max(0.f, eater.hunger - MEAL_HUNGER);
 				eater.timer_ms = EVAL_PAUSE_MS * night_decision_multiplier;
 				set_state(eater, EaterState::EVALUATING);
@@ -771,8 +787,8 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 
 	// Calmly walks to the exit, then retreats. Re-routes if a rock blocks the way.
 	case EaterState::LEAVING:
-		anim.current_segment = 0; 
-   		anim.play = true;
+		anim.current_segment = 0;
+		anim.play = true;
 		if (!path_clear(path))
 		{
 			start_leaving(motion, eater, path); // re-route; falls back to retreat if cut off
@@ -791,8 +807,8 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 
 	// Runs to the exit at FLEE_SPEED after being shooed. Re-routes if a rock blocks the way.
 	case EaterState::FLEEING:
-		anim.current_segment = 1; 
-   		anim.play = true;
+		anim.current_segment = 1;
+		anim.play = true;
 		if (!path_clear(path))
 		{
 			start_fleeing(motion, eater, path);
@@ -862,8 +878,8 @@ bool AISystem::choose_target(Entity self, Motion &motion, PlantEater &eater, Pat
 	flood(world_to_tile(motion.position), EATER_MAX_WALKING_COST); // true walking cost to every tile in range
 
 	const float reward_scale = 0.5f + eater.hunger; // hungry: food is worth more
-	const float dist_scale = 1.5f - eater.hunger;   // hungry: distance matters less
-	const float risk_scale = 0.5f + eater.fear;     // scared: risks matter more
+	const float dist_scale = 1.5f - eater.hunger;	// hungry: distance matters less
+	const float risk_scale = 0.5f + eater.fear;		// scared: risks matter more
 
 	// Which tiles hold a valid plant (for the cluster bonus)
 	std::vector<char> has_plant(nav_.width * nav_.height, 0);
@@ -879,9 +895,11 @@ bool AISystem::choose_target(Entity self, Motion &motion, PlantEater &eater, Pat
 	candidates_.clear();
 	for (Entity f : registry.flowers.entities)
 	{
-		if (eater.drains) {
+		if (eater.drains)
+		{
 			GrassTile *t = tile_under(f);
-			if (!t || t->charge <= 0.f) continue;
+			if (!t || t->charge <= 0.f)
+				continue;
 		}
 		if (!plant_valid((unsigned int)f) || registry.plantClaims.has(f))
 			continue; // hard filters: invalid, held, or claimed
@@ -917,16 +935,15 @@ bool AISystem::choose_target(Entity self, Motion &motion, PlantEater &eater, Pat
 			c.prox = std::clamp(1.f - d / PROX_RADIUS_TILES, 0.f, 1.f) * eater.confidence;
 		}
 
-		c.score = reward_scale * (W_GROWTH * c.growth + W_CLUSTER * c.cluster + W_TYPE * c.type)
-				  - dist_scale * W_PATH * c.path
-				  - risk_scale * (W_PROX * c.prox + W_SHOO * c.shoo);
+		c.score = reward_scale * (W_GROWTH * c.growth + W_CLUSTER * c.cluster + W_TYPE * c.type) - dist_scale * W_PATH * c.path - risk_scale * (W_PROX * c.prox + W_SHOO * c.shoo);
 		candidates_.push_back(c);
 	}
 
 	if (candidates_.empty())
 		return false;
 	std::sort(candidates_.begin(), candidates_.end(),
-			  [](const Candidate &a, const Candidate &b) { return a.score > b.score; });
+			  [](const Candidate &a, const Candidate &b)
+			  { return a.score > b.score; });
 
 	if (DEBUG_SCORES)
 	{
@@ -1093,8 +1110,8 @@ void AISystem::update_creator(Entity e, float dt)
 	// Snaps to the nearest tile center, then starts idling
 	case CreatorState::SPAWNING:
 		motion.position = tile_center(creator.spawn_offscreen
-			? random_spawn_tile()
-			: world_to_tile(motion.position));
+										  ? random_spawn_tile()
+										  : world_to_tile(motion.position));
 		enter_idle(motion, creator);
 		break;
 
@@ -1119,7 +1136,7 @@ void AISystem::update_creator(Entity e, float dt)
 	// Walks to a random nearby tile, then idles. Gives up and idles if a rock blocks the path.
 	case CreatorState::WANDERING:
 		anim.current_segment = 0; // Wandering anim
-   		anim.play = true;
+		anim.play = true;
 		if (!path_clear(path))
 		{
 			enter_idle(motion, creator); // a rock got in the way, pick again later
@@ -1144,7 +1161,7 @@ void AISystem::update_creator(Entity e, float dt)
 	// Sleeps after being fed, then wakes up and wanders.
 	case CreatorState::SLEEPING:
 		anim.current_segment = 1; // Wandering anim
-   		anim.play = true;
+		anim.play = true;
 		motion.velocity = {0.f, 0.f};
 		creator.timer_ms -= dt;
 		if (creator.timer_ms > 0.f)
@@ -1283,7 +1300,7 @@ bool AISystem::try_dig(vec2 creature_pos)
 		kind = ObstacleKind::ROCK;
 		size = {ROCK_BB_WIDTH, ROCK_BB_HEIGHT};
 	}
-	else if (roll < ROCK_WEIGHT + SMALL_ROCK_WEIGHT)           
+	else if (roll < ROCK_WEIGHT + SMALL_ROCK_WEIGHT)
 	{
 		kind = ObstacleKind::SMALL_ROCK;
 		size = rockSize(true);
@@ -1320,7 +1337,7 @@ bool AISystem::try_dig(vec2 creature_pos)
 		case ObstacleKind::ROCK:
 			createRock(renderer, center);
 			break;
-		case ObstacleKind::SMALL_ROCK:         
+		case ObstacleKind::SMALL_ROCK:
 			createRock(renderer, center, true);
 			break;
 		case ObstacleKind::MUSHROOM:
@@ -1341,9 +1358,14 @@ bool AISystem::try_dig(vec2 creature_pos)
 
 GrassTile *AISystem::tile_under(Entity plant) const
 {
-	if (!world) { printf("[ai] tile_under: world is null\n"); return nullptr; }
+	if (!world)
+	{
+		printf("[ai] tile_under: world is null\n");
+		return nullptr;
+	}
 	vec2 local = plant_anchor(plant) - world_bounds.min;
-	if (local.x < 0.f || local.y < 0.f) return nullptr;
+	if (local.x < 0.f || local.y < 0.f)
+		return nullptr;
 	int col = (int)(local.x / ground_tile_size), row = (int)(local.y / ground_tile_size);
 	auto &lookup = world->getGrassTileLookup();
 	auto it = lookup.find(row * garden_columns + col);
@@ -1360,13 +1382,13 @@ void AISystem::mark_flowers_under_attack()
 		const PlantEater &eater = registry.plantEaters.get(e);
 		if (eater.state != EaterState::EATING || eater.plant_id == 0)
 			continue;
-		if (!eater.drains)//eater target is a flower  
+		if (!eater.drains) // eater target is a flower
 		{
 			if (registry.flowers.has(Entity(eater.plant_id)))
 				registry.flowers.get(Entity(eater.plant_id)).growth_paused = true;
 			continue;
 		}
-		for (Entity f : registry.flowers.entities)//drainer target is a tile
+		for (Entity f : registry.flowers.entities) // drainer target is a tile
 			if (world_to_tile(plant_anchor(f)) == eater.target_tile)
 				registry.flowers.get(f).growth_paused = true;
 	}
