@@ -2,6 +2,9 @@
 
 void DayNightSystem::step(float elapsed_ms)
 {
+	if (is_night)
+		elapsed_ms *= 2.f;
+
 	timer_ms += elapsed_ms;
 	if (timer_ms >= DAY_NIGHT_SWITCH_MS)
 	{
