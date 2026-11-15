@@ -29,7 +29,7 @@ void main()
 		color = vec4(fcolor, 1.0) * tex;
 	}
 	// Subtle blue tint while raining
-    color.rgb = mix(color.rgb,OVERHEAD_COLOUR , 0.6 * OVERHEAD_STRENGTH);
+    color.rgb = mix(color.rgb,OVERHEAD_COLOUR , 0.4 * OVERHEAD_STRENGTH);
 
     // Existing fog gradient (unchanged)
     color.rgb = mix(color.rgb, FOG_COLOUR, fog * FOG_STRENGTH * fog_amount);
