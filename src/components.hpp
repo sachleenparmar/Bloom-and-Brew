@@ -520,7 +520,7 @@ struct Flower
 	float growth_timer_ms = 0.f;
 	float sprite_offset_y = 0.f;
 	int seed_cycle = 2;
-	bool rain_boosted = false; // already got its free growth stage from the current rain
+	bool weather_boosted = false; // already got its free growth stage from the current rain
 	TEXTURE_ASSET_ID sprout_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
 	TEXTURE_ASSET_ID bud_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_BUD;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;

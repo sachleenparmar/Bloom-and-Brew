@@ -16,7 +16,7 @@ public:
 	void set_night(bool night) { is_night = night; }
 
 	// call every frame; while it rains, each water (blue) plant grows one stage (once per rain)
-	void set_raining(bool raining);
+	void set_boost(WeatherType weather);
 
 private:
 	RenderSystem *renderer;
@@ -24,5 +24,5 @@ private:
 	bool is_night = false;
 	bool is_raining = false;
 
-	void apply_rain_boost();
+	void apply_weather_boost(Element boosted_element, const char* weather_name);
 };

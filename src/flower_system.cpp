@@ -151,51 +151,50 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 // plants that need this element get the free growth stage when rain starts
 const Element RAIN_BOOST_ELEMENT = Element::WATER;
 
-void FlowerSystem::set_raining(bool raining)
+void FlowerSystem::set_boost(WeatherType weather)
 {
-	is_raining = raining;
-
-	if (is_raining)
-	{
-		// every frame: catches plants already growing when the rain starts and seeds planted during it
-		apply_rain_boost();
-	}
+	if (weather == WeatherType::RAIN)
+		apply_weather_boost(Element::WATER, "Rain");
+	else if (weather == WeatherType::SUNNY)
+		apply_weather_boost(Element::LIGHTNING, "Sun");
+	else if (weather == WeatherType::WIND)
+		apply_weather_boost(Element::ICE, "Wind");
 	else
 	{
 		// rain is over: the next rain can boost every plant again
 		for (Flower &flower : registry.flowers.components)
-			flower.rain_boosted = false;
+			flower.weather_boosted = false;
 	}
 }
 
-// Each water plant that hasn't been boosted during this rain grows one stage right away:
+// Each  plant that hasn't been boosted during this rain grows one stage right away:
 // sprouts become buds and buds become mature. The tile's element isn't used up.
-void FlowerSystem::apply_rain_boost()
+void FlowerSystem::apply_weather_boost(Element boosted_element, const char* weather_name)
 {
-	for (Entity flower : registry.flowers.entities)
-	{
-		Flower &current_flower = registry.flowers.get(flower);
+    for (Entity flower : registry.flowers.entities)
+    {
+        Flower &current_flower = registry.flowers.get(flower);
 
-		// skip other elements, plants already boosted this rain, and plants being eaten or drained
-		// (those get their boost once they're let go, if it's still raining)
-		if (current_flower.required_element != RAIN_BOOST_ELEMENT || current_flower.rain_boosted || current_flower.growth_paused)
-		{
-			continue;
-		}
+        if (current_flower.required_element != boosted_element ||
+            current_flower.weather_boosted ||
+            current_flower.growth_paused)
+        {
+            continue;
+        }
 
-		current_flower.rain_boosted = true;
+        current_flower.weather_boosted = true;
 
-		if (current_flower.stage == GrowthStage::SPROUT)
-		{
-			setFlowerStage(flower, GrowthStage::BUD);
-			printf("[Weather] Rain grew a water sprout into a bud\n");
-		}
-		else if (current_flower.stage == GrowthStage::BUD)
-		{
-			setFlowerStage(flower, GrowthStage::MATURE);
-			printf("[Weather] Rain grew a water bud into a mature flower\n");
-		}
-	}
+        if (current_flower.stage == GrowthStage::SPROUT)
+        {
+            setFlowerStage(flower, GrowthStage::BUD);
+            printf("[Weather] %s grew a sprout into a bud\n", weather_name);
+        }
+        else if (current_flower.stage == GrowthStage::BUD)
+        {
+            setFlowerStage(flower, GrowthStage::MATURE);
+            printf("[Weather] %s grew a bud into a mature flower\n", weather_name);
+        }
+    }
 }
 
 static const vec2 SEED_SLOTS[MAX_UNCOLLECTED_SEEDS] = {
