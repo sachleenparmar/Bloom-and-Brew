@@ -184,6 +184,8 @@ class RenderSystem
 		textures_path("manuals/ui-manual-4-potions-panel.png"),
 		textures_path("manuals/ui-manual-5-crafting-panel.png"),
 		textures_path("manuals/ui-manual-6-creatures-panel.png"),
+		
+		textures_path("home/ui-home-bglogo.png"),
 
 	};
 
@@ -272,6 +274,7 @@ public:
 	/* UI */
 	bool menu_button_hovered = false;
 	bool menu_open = false;
+	bool home_open = false;
 	bool manual_open = false;
 	ManualPage manual_page = ManualPage::GettingStarted;
 
@@ -356,6 +359,7 @@ private:
 		NineSliceBorder source_border, NineSliceBorder display_border);
 	void drawMenuPanel();
 	void drawManualPanel();
+	void drawHomePage();
 	void drawSaveDialog();
 };
 

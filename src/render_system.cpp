@@ -846,6 +846,11 @@ void RenderSystem::drawUI()
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 	// Menu Panel
+	if (home_open) {
+		drawHomePage();
+		return;
+	}
+
 	if (menu_open){
 		drawUIRect(
 			glm::vec2(0, 0),
@@ -1102,6 +1107,40 @@ void RenderSystem::drawUIButton(
     renderText(font_id, text, text_x, text_y, text_scale, text_color);
 }
 
+void RenderSystem::drawHomePage()
+{
+	// Draw Home Background
+	drawUIImage(
+		{0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
+		TEXTURE_ASSET_ID::HOME_BACKGROUND, {0.f, 0.f}, {1.f, 1.f}
+	);
+
+	// Draw Home Button Panel
+	const UIRect panel = getHomePanelRect();
+	const float scale = panel.size.x / 672.f;
+	drawNineSliceUI(
+		panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+		NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+		NineSliceBorder{28.f * scale, 28.f * scale, 28.f * scale, 28.f * scale}
+	);
+
+	// Draw Home Buttons
+	const char* labels[] = {"Start New Game", "Load Game", "Score History", "Manual", "Quit"};
+	for (int index = 0; index < 5; ++index) {
+		const UIRect button = getHomeButtonRect(index);
+		
+		const bool primary = index == 0;
+		const glm::vec3 text_color = primary ? glm::vec3(1.f, 0.9f, 0.9f) : glm::vec3(0.4f, 0.3f, 0.2f);
+		const TEXTURE_ASSET_ID texture = primary ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
+
+		drawUIButton(button.position, button.size, labels[index], 0.5f * scale,
+			text_color, FontId::PressStart2PRegular, texture,
+			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale}
+		);
+	}
+}
+
 void RenderSystem::drawManualPanel()
 {
 	const std::array<TEXTURE_ASSET_ID, MANUAL_PAGE_COUNT> page_textures = {
@@ -1170,7 +1209,7 @@ void RenderSystem::drawMenuPanel()
         "Manual",
         "Load Game",
         "Save",
-        "Save & Return to Home"
+        "Return to Home Page"
     };
 
 	for (int i = 0; i < 5; i++){

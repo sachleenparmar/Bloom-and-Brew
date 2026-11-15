@@ -157,3 +157,30 @@ inline UIRect getManualButtonRect(int index)
 
     return {panel.position + glm::vec2(88.f, y) * scale, glm::vec2(360.f, 88.f) * scale};
 }
+
+/* Home Page */
+inline UIRect getHomePanelRect()
+{
+    const glm::vec2 screen(window_width_px, window_height_px);
+    const glm::vec2 panel_position_ratio(0.325f, 0.255f);
+    const glm::vec2 panel_size_ratio(0.35f, 0.64f);
+
+    return {
+        screen * panel_position_ratio,
+        screen * panel_size_ratio
+    };
+}
+
+inline UIRect getHomeButtonRect(int index)
+{
+    if (index < 0 || index >= 5)
+        return {glm::vec2(0.f), glm::vec2(0.f)};
+
+    const UIRect panel = getHomePanelRect();
+    const glm::vec2 padding = panel.size * glm::vec2(0.1f, 0.08f);
+    const float height = panel.size.y * 0.14f;
+    const float gap = panel.size.y * 0.035f;
+
+    return {panel.position + padding + glm::vec2(0.f, index * (height + gap)),
+            glm::vec2(panel.size.x - padding.x * 2.f, height)};
+}

@@ -2,7 +2,6 @@
 #include "common.hpp"
 #include <vector>
 #include <unordered_map>
-#include "../ext/stb_image/stb_image.h"
 
 // Player component
 struct Player
@@ -456,7 +455,9 @@ enum class TEXTURE_ASSET_ID
 	MANUAL_CRAFTING = MANUAL_POTIONS + 1,
 	MANUAL_CREATURES = MANUAL_CRAFTING + 1,
 	
-	TEXTURE_COUNT = MANUAL_CREATURES + 1,
+	HOME_BACKGROUND = MANUAL_CREATURES + 1,
+	
+	TEXTURE_COUNT = HOME_BACKGROUND + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
