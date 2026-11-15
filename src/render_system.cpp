@@ -480,6 +480,22 @@ void RenderSystem::draw()
 	int w, h;
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
 
+	if (home_open) {
+		// Home and its overlays do not require a world or player.
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		glViewport(0, 0, w, h);
+		glDepthMask(GL_TRUE);
+		glClearColor(0.f, 0.f, 0.f, 1.f);
+		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+		drawUI();
+		world_calls_this_frame = 0;
+		world_calls_display = 0;
+		total_calls_display = draw_calls_this_frame;
+		glfwSwapBuffers(window);
+		gl_has_errors();
+		return;
+	}
+
 	// First render to the custom framebuffer
 	glBindFramebuffer(GL_FRAMEBUFFER, frame_buffer);
 	// Clearing backbuffer

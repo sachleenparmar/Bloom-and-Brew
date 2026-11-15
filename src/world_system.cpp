@@ -319,8 +319,9 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
 
-	// Set all states to default
-	restart_game();
+	// Create the world only after Start New Game or a successful load
+	setMenuOpen(true);
+	renderer->home_open = true;
 }
 
 // Update our game world
