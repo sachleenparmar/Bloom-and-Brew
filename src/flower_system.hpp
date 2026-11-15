@@ -15,14 +15,12 @@ public:
 	bool produceSeed(Entity entity);
 	void set_night(bool night) { is_night = night; }
 
-	// call every frame; while it rains, each water (blue) plant grows one stage (once per rain)
+	// Update which plants produce twice as many seeds per bag in the current weather.
 	void set_boost(WeatherType weather);
 
 private:
 	RenderSystem *renderer;
 	WorldSystem *world;
 	bool is_night = false;
-	bool is_raining = false;
-
-	void apply_weather_boost(Element boosted_element, const char* weather_name);
+	Element boosted_element = Element::NEUTRAL;
 };

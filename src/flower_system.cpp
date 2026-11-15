@@ -146,55 +146,18 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 	}
 }
 
-// ---- Rain boost ----
-
-// plants that need this element get the free growth stage when rain starts
-const Element RAIN_BOOST_ELEMENT = Element::WATER;
+// ---- Weather seed yield boost ----
 
 void FlowerSystem::set_boost(WeatherType weather)
 {
 	if (weather == WeatherType::RAIN)
-		apply_weather_boost(Element::WATER, "Rain");
+		boosted_element = Element::WATER;
 	else if (weather == WeatherType::SUNNY)
-		apply_weather_boost(Element::LIGHTNING, "Sun");
+		boosted_element = Element::LIGHTNING;
 	else if (weather == WeatherType::WIND)
-		apply_weather_boost(Element::ICE, "Wind");
+		boosted_element = Element::ICE;
 	else
-	{
-		// rain is over: the next rain can boost every plant again
-		for (Flower &flower : registry.flowers.components)
-			flower.weather_boosted = false;
-	}
-}
-
-// Each  plant that hasn't been boosted during this rain grows one stage right away:
-// sprouts become buds and buds become mature. The tile's element isn't used up.
-void FlowerSystem::apply_weather_boost(Element boosted_element, const char* weather_name)
-{
-    for (Entity flower : registry.flowers.entities)
-    {
-        Flower &current_flower = registry.flowers.get(flower);
-
-        if (current_flower.required_element != boosted_element ||
-            current_flower.weather_boosted ||
-            current_flower.growth_paused)
-        {
-            continue;
-        }
-
-        current_flower.weather_boosted = true;
-
-        if (current_flower.stage == GrowthStage::SPROUT)
-        {
-            setFlowerStage(flower, GrowthStage::BUD);
-            printf("[Weather] %s grew a sprout into a bud\n", weather_name);
-        }
-        else if (current_flower.stage == GrowthStage::BUD)
-        {
-            setFlowerStage(flower, GrowthStage::MATURE);
-            printf("[Weather] %s grew a bud into a mature flower\n", weather_name);
-        }
-    }
+		boosted_element = Element::NEUTRAL;
 }
 
 static const vec2 SEED_SLOTS[MAX_UNCOLLECTED_SEEDS] = {
@@ -252,7 +215,9 @@ bool FlowerSystem::produceSeed(Entity entity)
 	vec2 half_size = glm::abs(seed_motion.scale) / 2.f;
 	seed_motion.position = glm::clamp(seed_motion.position, half_size, world_bounds.max - half_size);
 
-	registry.seeds.get(seed).amount = NUM_SEED_SPAWN;
+	int seed_multiplier = (boosted_element != Element::NEUTRAL && flower.required_element == boosted_element
+		? 2 : 1);
+	seed_bag.amount = NUM_SEED_SPAWN * seed_multiplier;
 	registry.renderRequests.get(seed).used_texture = seed_texture;
 	registry.renderRequests.get(seed).layer = RENDER_LAYER::WORLD;
 

@@ -655,6 +655,7 @@ namespace SaveSystem {
             {"is_night", data.day_night.is_night},
             {"timer_ms", data.day_night.timer_ms}
         };
+        result["weather"] = data.weather;
 
         // AI
         result["ai"] = {
@@ -1247,6 +1248,11 @@ namespace SaveSystem {
             return false;
         }
 
+        if (data.weather != "SUNNY" && data.weather != "RAIN" && data.weather != "WIND") {
+            error = "Invalid weather";
+            return false;
+        }
+
         // AI
         if (!validateAI(data.ai, error)) return false;
 
@@ -1764,6 +1770,15 @@ namespace SaveSystem {
 
             if (!readJsonFloat(day_night.at("timer_ms"), loaded.day_night.timer_ms, "day_night.timer_ms", error))
                 return false;
+
+            // Older version-1 saves have no weather field and retain the SUNNY default.
+            if (root.contains("weather")) {
+                if (!root.at("weather").is_string()) {
+                    error = "Expected string: weather";
+                    return false;
+                }
+                loaded.weather = root.at("weather").get<std::string>();
+            }
 
             // AI Load
             const auto& ai = root.at("ai");
