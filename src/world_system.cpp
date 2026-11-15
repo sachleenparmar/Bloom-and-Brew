@@ -1676,6 +1676,7 @@ void WorldSystem::update_day_night(float elapsed_ms)
 		renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	}
 	renderer->is_night = day_night_system->is_night;
+	renderer->current_day = days_passed + 1;
 }
 
 void WorldSystem::spawn_enemies_for_new_day()
