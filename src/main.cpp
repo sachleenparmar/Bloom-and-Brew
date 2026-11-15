@@ -40,8 +40,9 @@ int main()
 	ScoreSystem score;
 
 	// Initializing window
-	GLFWwindow* window = world.create_window();
-	if (!window) {
+	GLFWwindow *window = world.create_window();
+	if (!window)
+	{
 		// Time to read the error message
 		printf("Press any key to exit");
 		getchar();
@@ -61,7 +62,8 @@ int main()
 	// Debug: print 1 per second
 	double last_print_time = glfwGetTime();
 
-	while (!world.is_over()) {
+	while (!world.is_over())
+	{
 		// Processes system messages, if this wasn't present the window would become unresponsive
 		glfwPollEvents();
 
@@ -79,10 +81,12 @@ int main()
 		// double after_potions = 0.f;
 		// double after_collisions = 0.f;
 
-		if(!renderer.menu_open){
-		// double start = glfwGetTime();
+		if (!renderer.menu_open)
+		{
+			// double start = glfwGetTime();
 			world.step(elapsed_ms);
 			// double after_world = glfwGetTime();
+			flower_system.set_night(day_night.is_night);
 			flower_system.step(elapsed_ms);
 			// double after_flowers = glfwGetTime();
 			ai.step(elapsed_ms);
@@ -95,7 +99,7 @@ int main()
 				ai.mark_nav_dirty();
 			// double after_potions = glfwGetTime();
 			world.post_physics_step(elapsed_ms);
-			
+
 			world.handle_collisions();
 			// double after_collisions = glfwGetTime();
 		}

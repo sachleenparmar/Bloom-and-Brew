@@ -33,6 +33,11 @@ const float PLANT_EATER_BB_WIDTH = 1.2f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_WIDTH = 1.5f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 const int NUM_RECIPES = 10;
+const int CRAFTING_VISIBLE_RECIPES = 5;
+const float CRAFTING_ROW_SPACING = 88.f;
+const float CRAFTING_SCROLLBAR_X_OFFSET = 500.f;
+const float CRAFTING_SCROLLBAR_WIDTH = 36.f;
+const float CRAFTING_SCROLLBAR_HEIGHT = 430.f;
 const float SESSION_LENGTH_MS = 5.f * 60.f * 1000.f; // five minutes
 const int MAX_UNCOLLECTED_SEEDS = 3;
 
@@ -141,7 +146,7 @@ const Recipe RECIPES[NUM_RECIPES] = {
       {Recipe::Ingredient::Type::SEED, 2, 1, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}},
         TEXTURE_ASSET_ID::TORCH_YELLOW, {1.f, 1.f, 1.f}}
 };
-Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES]);
+Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES], int first_recipe_index);
 
 /* AI System */
 // Create a Plant Eater

@@ -608,8 +608,54 @@ void RenderSystem::draw()
 		for (const DrawData &data : entities_by_layer[layer])
 		{
 			Entity entity = requests.entities[data.index];
+			const RenderRequest &request = requests.components[data.index];
+			const bool is_crafting_panel =
+				layer == static_cast<int>(RENDER_LAYER::MENU_BG) &&
+				request.used_texture == TEXTURE_ASSET_ID::UI_PANEL_PLAIN;
+			const bool is_crafting_button =
+				layer == static_cast<int>(RENDER_LAYER::UI) &&
+				registry.craftingButtons.has(entity) &&
+				(request.used_texture == TEXTURE_ASSET_ID::UI_BTN_GREEN ||
+				 request.used_texture == TEXTURE_ASSET_ID::UI_BTN_RED);
+			const bool is_crafting_scrollbar =
+				layer == static_cast<int>(RENDER_LAYER::UI) &&
+				registry.craftingMenus.has(entity) &&
+				(request.used_texture == TEXTURE_ASSET_ID::UI_BTN_WOOD ||
+				 request.used_texture == TEXTURE_ASSET_ID::UI_BTN_PAPER);
+			if (is_crafting_panel || is_crafting_button || is_crafting_scrollbar)
+			{
+				const Motion &motion = registry.motions.get(entity);
+				const glm::vec2 size = glm::abs(motion.scale);
+				const glm::vec2 position =
+					glm::vec2(window_width_px, window_height_px) * 0.5f +
+					(motion.position - camera_position) - size * 0.5f;
+				const NineSliceBorder source_border = is_crafting_panel
+					? NineSliceBorder{56.f, 56.f, 56.f, 56.f}
+					: NineSliceBorder{24.f, 24.f, 24.f, 32.f};
+				const NineSliceBorder display_border = is_crafting_panel
+					? NineSliceBorder{28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE}
+					: NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE};
+				if (is_crafting_button)
+				{
+					drawUIButton(
+						position,
+						size,
+						"Craft",
+						0.25f,
+						glm::vec3(1.f, 0.9f, 0.9f),
+						FontId::PressStart2PRegular,
+						request.used_texture,
+						source_border,
+						display_border);
+				}
+				else
+				{
+					drawNineSliceUI(position, size, request.used_texture, source_border, display_border);
+				}
+				continue;
+			}
 			const bool tutorial_layer = layer == static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL) || layer == static_cast<int>(RENDER_LAYER::TUTORIAL_BUTTON);
-			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), tutorial_layer ? projection_ui : projection_2D);
+			drawTexturedMesh(entity, request, registry.motions.get(entity), tutorial_layer ? projection_ui : projection_2D);
 		}
 	}
 
@@ -636,15 +682,56 @@ void RenderSystem::draw()
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
 	//  flicker-free display with a double buffer
 
+	bool crafting_menu_visible = false;
+	for (Entity button : registry.craftingButtons.entities)
+	{
+		if (registry.craftingButtons.get(button).recipe >= 0)
+		{
+			crafting_menu_visible = true;
+			break;
+		}
+	}
+
 	// countdown top right like fps counter
 	if (!timer_text.empty())
 	{
 		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 
-		renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, "Stone: " + std::to_string(material_counts[0]), 24.f, 80.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, "Mushroom: " + std::to_string(material_counts[1]), 24.f, 52.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, "Wood: " + std::to_string(material_counts[2]), 24.f, 24.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		if (!crafting_menu_visible)
+		{
+			renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+			renderText(FontId::PressStart2PRegular, "Stone: " + std::to_string(material_counts[0]), 24.f, 80.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+			renderText(FontId::PressStart2PRegular, "Mushroom: " + std::to_string(material_counts[1]), 24.f, 52.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+			renderText(FontId::PressStart2PRegular, "Wood: " + std::to_string(material_counts[2]), 24.f, 24.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		}
+	}
+
+	if (crafting_menu_visible)
+	{
+		for (int i = 0; i < 7; ++i)
+		{
+			const int count = i < 4 ? crafting_seed_counts[i] : material_counts[i - 4];
+			const float row_offset = -3.f * 48.f + i * 48.f;
+			const float baseline_y = window_height_px / 2.f - row_offset - 5.f;
+			renderText(FontId::PressStart2PRegular, std::to_string(count),
+					   window_width_px / 2.f - 460.f, baseline_y, 0.4f, glm::vec3(0.25f, 0.2f, 0.15f));
+		}
+
+		const float box_top = window_height_px - 72.f;
+		const float box_height = 56.f;
+		drawNineSliceUI(
+			glm::vec2(80.f, box_top),
+			glm::vec2(window_width_px - 160.f, box_height),
+			TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+			NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+			NineSliceBorder{14.f, 14.f, 14.f, 14.f});
+		renderText(
+			FontId::PixelifyRegular,
+			crafting_hover_description,
+			100.f,
+			window_height_px - (box_top + box_height / 2.f) - 5.f,
+			0.4f,
+			glm::vec3(0.25f, 0.2f, 0.15f));
 	}
 
 	// result screen txt
@@ -798,16 +885,29 @@ void RenderSystem::drawUI()
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 	// Menu Panel
-	if (menu_open){
+	if (menu_open) {
+		// Dim the game behind the menu
 		drawUIRect(
 			glm::vec2(0, 0),
 			glm::vec2(window_width_px, window_height_px),
 			glm::vec4(0.f, 0.f, 0.f, 0.7f)
 		);
 
-        drawMenuPanel();
-        return;
-    }
+		drawMenuPanel();
+
+		if (save_dialog != SaveDialogState::None) {
+			// Dim the menu behind the dialog
+			drawUIRect(
+				glm::vec2(0, 0),
+				glm::vec2(window_width_px, window_height_px),
+				glm::vec4(0.f, 0.f, 0.f, 0.4f)
+			);
+
+			drawSaveDialog();
+		}
+
+		return;
+	}
 
 	// Hover
 	const glm::vec3 menu_text_color = menu_button_hovered ?
@@ -1092,4 +1192,139 @@ void RenderSystem::drawMenuPanel()
             NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE}
         );
 	}
+}
+
+void RenderSystem::drawSaveDialog()
+{
+    if (save_dialog == SaveDialogState::None)
+        return;
+
+    std::string title;
+    std::string message;
+    std::string second_line;
+    std::string confirm_label;
+
+    const bool confirmation =
+        save_dialog == SaveDialogState::ConfirmLoad ||
+        save_dialog == SaveDialogState::ConfirmOverwrite;
+
+    switch (save_dialog) {
+        case SaveDialogState::ConfirmLoad:
+            title = "Load Game?";
+            message = "Any unsaved progress will be lost.";
+            confirm_label = "Load";
+            break;
+
+        case SaveDialogState::ConfirmOverwrite:
+            title = "Overwrite Save?";
+            message = "This will replace your existing";
+            second_line = "save file.";
+            confirm_label = "Overwrite";
+            break;
+
+        case SaveDialogState::SaveSucceeded:
+            title = "Game Saved!";
+            message = "Your progress has been saved.";
+            break;
+
+        case SaveDialogState::SaveFailed:
+            title = "Save Failed";
+            message = "Could not save your progress.";
+            second_line = "See the console for details.";
+            break;
+
+        case SaveDialogState::LoadFailed:
+            title = "Load Failed";
+            message = "Could not load the saved game.";
+            second_line = "See the console for details.";
+            break;
+
+        case SaveDialogState::None:
+            return;
+    }
+
+	// Panel
+    const UIRect panel = getSaveDialogPanelRect();
+
+    drawNineSliceUI(
+        panel.position,
+        panel.size,
+        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+        NineSliceBorder{28.f, 28.f, 28.f, 28.f}
+    );
+
+	// Main Body
+    const glm::vec3 text_color(0.3f, 0.2f, 0.1f);
+    const float text_x = panel.position.x + 48.f;
+
+    // renderText uses Y measured from the bottom of the screen.
+    renderText(
+        FontId::PressStart2PRegular,
+        title,
+        text_x,
+        window_height_px - (panel.position.y + 68.f),
+        0.5f,
+        text_color
+    );
+
+    renderText(
+        FontId::PressStart2PRegular,
+        message,
+        text_x,
+        window_height_px - (panel.position.y + 120.f),
+        0.3f,
+        text_color
+    );
+
+    if (!second_line.empty()) {
+        renderText(
+            FontId::PressStart2PRegular,
+            second_line,
+            text_x,
+            window_height_px - (panel.position.y + 150.f),
+            0.3f,
+            text_color
+        );
+    }
+
+	// Button
+    const int button_count = confirmation ? 2 : 1;
+
+    for (int index = 0; index < button_count; ++index) {
+        const UIRect button = getSaveDialogButtonRect(index, confirmation);
+
+        const bool cancel_button = confirmation && index == 0;
+        const bool overwrite_button =
+            save_dialog == SaveDialogState::ConfirmOverwrite &&
+            index == 1;
+
+        std::string label;
+        if (cancel_button) label = "Cancel";
+        else if (confirmation) label = confirm_label;
+        else label = "OK";
+
+        TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::UI_BTN_GREEN;
+
+        if (cancel_button) texture = TEXTURE_ASSET_ID::UI_BTN_PAPER;
+        else if (overwrite_button) texture = TEXTURE_ASSET_ID::UI_BTN_RED;
+
+        glm::vec3 button_text_color = cancel_button
+            ? glm::vec3(0.4f, 0.3f, 0.2f)		// Brown
+            : glm::vec3(1.f, 0.9f, 0.9f);		// White
+
+        if (save_dialog_hovered == index) {
+            button_text_color = cancel_button
+                ? glm::vec3(0.2f, 0.1f, 0.1f)	// Black
+                : glm::vec3(0.9f, 0.9f, 0.1f);	// White
+        }
+
+        drawUIButton(
+            button.position, button.size,
+			label, 0.35f, button_text_color,
+            FontId::PressStart2PRegular, texture,
+            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+            NineSliceBorder{16.f, 16.f, 16.f, 20.f}
+        );
+    }
 }
