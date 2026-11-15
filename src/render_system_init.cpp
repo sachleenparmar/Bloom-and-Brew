@@ -410,6 +410,13 @@ RenderSystem::~RenderSystem()
 	glDeleteBuffers(1, &m_ui_vbo);
 	glDeleteVertexArrays(1, &m_ui_vao);
 
+	//instance
+	glDeleteVertexArrays(1, &m_grass_vao);
+	glDeleteBuffers(1, &m_grass_instance_vbo);
+	glDeleteVertexArrays(1, &m_rain_vao);
+	glDeleteBuffers(1, &m_rain_instance_vbo);
+	glDeleteProgram(m_rain_program);
+
 	// delete allocated resources
 	glDeleteFramebuffers(1, &frame_buffer);
 	gl_has_errors();

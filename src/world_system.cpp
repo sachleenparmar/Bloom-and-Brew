@@ -212,6 +212,12 @@ WorldSystem::~WorldSystem()
 	// destroy music components
 	if (background_music != nullptr)
 		Mix_FreeMusic(background_music);
+
+	if (salmon_dead_sound != nullptr)
+		Mix_FreeChunk(salmon_dead_sound);
+	if (salmon_eat_sound != nullptr)
+		Mix_FreeChunk(salmon_eat_sound);
+
 	Mix_CloseAudio();
 
 	// Destroy all created components

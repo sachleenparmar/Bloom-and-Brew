@@ -225,7 +225,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 {	
-	std::vector<GrassInstance> g_instances;
+	static std::vector<GrassInstance> g_instances;
+	g_instances.clear();
 	for (size_t i = 0; i < registry.grassTiles.entities.size(); ++i)
 	{
 		Entity entity = registry.grassTiles.entities[i];
@@ -291,7 +292,8 @@ void RenderSystem::RainInstancedDraw(const mat3 &projection)
 
 void RenderSystem::ParticleInstancedDraw(const mat3 &projection, const std::vector<Entity> &entities, vec3 color)
 {
-	std::vector<RainInstance> r_instances;
+	static std::vector<RainInstance> r_instances;
+	r_instances.clear();
 	r_instances.reserve(entities.size());
 	for (Entity entity : entities)
 	{
