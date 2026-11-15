@@ -175,6 +175,12 @@ bool PhysicsSystem::isWithinInteractionRange(Entity player_entity, Entity object
 	obj.min -= 24;
 	obj.max += 24;
 
+	if (registry.plantEaters.has(object_entity))
+	{
+		obj.min -= 48;
+		obj.max += 48;
+	}
+
 	return overlaps(p, obj);
 }
 
