@@ -1632,6 +1632,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	// ESC key to pause the game
 	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
 		if (renderer->save_dialog != SaveDialogState::None) close_save_dialog();
+		else if (renderer->manual_open) setMenuOpen(true);
 		else if (renderer->menu_open) setMenuOpen(false);
 		else if (crafting_open) close_crafting();
 		else if (!results_open) setMenuOpen(true);
@@ -1774,6 +1775,11 @@ void WorldSystem::on_scroll(double, double yoffset)
 void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
 	mouse_pos = mouse_position;
+	if (renderer->manual_open) {
+		renderer->menu_button_hovered = false;
+		renderer->menu_item_hovered = -1;
+		return;
+	}
 
 	if (crafting_open && crafting_scrollbar_dragging)
 	{
@@ -1967,6 +1973,9 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	// The manual is modal; do not activate controls underneath it.
+	if (renderer->manual_open) return;
+
 	if (crafting_open && button == GLFW_MOUSE_BUTTON_LEFT)
 	{
 		if (action == GLFW_RELEASE && crafting_scrollbar_dragging)
@@ -2070,6 +2079,12 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					if (hit_item == 0) {
 						// Resume
 						setMenuOpen(false);
+					}
+
+					if (hit_item == 1) {
+						renderer->manual_page = ManualPage::GettingStarted;
+						renderer->manual_open = true;
+						renderer->menu_item_hovered = -1;
 					}
 
 					if (hit_item == 2) {
@@ -3547,6 +3562,8 @@ void WorldSystem::setMenuOpen(bool open)
 	if (open && ring.open) close_ring();
 
     renderer->menu_open = open;
+    renderer->manual_open = false;
+    renderer->manual_page = ManualPage::GettingStarted;
 
     menu_button_pressed = false;
     menu_item_pressed = -1;

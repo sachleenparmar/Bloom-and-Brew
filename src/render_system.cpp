@@ -853,7 +853,10 @@ void RenderSystem::drawUI()
 			glm::vec4(0.f, 0.f, 0.f, 0.7f)
 		);
 
-        drawMenuPanel();
+        if (manual_open)
+            drawManualPanel();
+        else
+            drawMenuPanel();
         return;
     }
 
@@ -1087,6 +1090,19 @@ void RenderSystem::drawUIButton(
 
     // Render Text 
     renderText(font_id, text, text_x, text_y, text_scale, text_color);
+}
+
+void RenderSystem::drawManualPanel()
+{
+	const TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::MANUAL_GETTING_STARTED;
+	const glm::vec2 image_size(texture_dimensions[static_cast<size_t>(texture)]);
+	if (image_size.x <= 0.f || image_size.y <= 0.f) return;
+
+	const glm::vec2 screen_size(window_width_px, window_height_px);
+	const glm::vec2 available_size = screen_size - glm::vec2(40.f);
+	const float scale = glm::min(available_size.x / image_size.x, available_size.y / image_size.y);
+	const glm::vec2 panel_size = image_size * scale;
+	drawUIImage((screen_size - panel_size) * 0.5f, panel_size, texture, {0.f, 0.f}, {1.f, 1.f});
 }
 
 void RenderSystem::drawMenuPanel()
