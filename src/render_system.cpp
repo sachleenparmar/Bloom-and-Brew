@@ -1104,19 +1104,25 @@ void RenderSystem::drawUIButton(
 
 void RenderSystem::drawManualPanel()
 {
-	const TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::MANUAL_GETTING_STARTED;
-	const glm::vec2 image_size(texture_dimensions[static_cast<size_t>(texture)]);
-	if (image_size.x <= 0.f || image_size.y <= 0.f)
+	const std::array<TEXTURE_ASSET_ID, MANUAL_PAGE_COUNT> page_textures = {
+		TEXTURE_ASSET_ID::MANUAL_GETTING_STARTED,
+		TEXTURE_ASSET_ID::MANUAL_CONTROLS,
+		TEXTURE_ASSET_ID::MANUAL_GARDENING,
+		TEXTURE_ASSET_ID::MANUAL_POTIONS,
+		TEXTURE_ASSET_ID::MANUAL_CRAFTING,
+		TEXTURE_ASSET_ID::MANUAL_CREATURES
+	};
+	
+	const int page_index = static_cast<int>(manual_page);
+	if (page_index < 0 || page_index >= MANUAL_PAGE_COUNT)
 		return;
 
-	const glm::vec2 screen_size(window_width_px, window_height_px);
-	const glm::vec2 available_size = screen_size - glm::vec2(40.f);
-	const float scale = glm::min(available_size.x / image_size.x, available_size.y / image_size.y);
+	const TEXTURE_ASSET_ID texture = page_textures[page_index];
+	const UIRect panel = getManualPanelRect();
+	const float scale = panel.size.x / 1824.f;
 
 	// Draw Panel
-	const glm::vec2 panel_size = image_size * scale;
-	const glm::vec2 panel_position = (screen_size - panel_size) * 0.5f;
-	drawUIImage(panel_position, panel_size, texture, {0.f, 0.f}, {1.f, 1.f});
+	drawUIImage(panel.position, panel.size, texture, {0.f, 0.f}, {1.f, 1.f});
 
 	// Draw Buttons
 	const char* labels[] = {
@@ -1124,9 +1130,9 @@ void RenderSystem::drawManualPanel()
 		"Potions", "Crafting", "Creatures", "Back"
 	};
 
-	for (int index = 0; index < 7; ++index) {
-		const bool selected = (index == 0);
-		const float y = (index == 6 ? 888.f : 88.f + index * 108.f); // Last one is back button at the bottom
+	for (int index = 0; index <= MANUAL_BACK_INDEX; ++index) {
+		const bool selected = (index == page_index);
+		const UIRect button = getManualButtonRect(index);
 		const glm::vec3 text_color = selected ?
 			glm::vec3(1.f, 0.9f, 0.9f) :		// White
 			glm::vec3(0.4f, 0.3f, 0.2f);		// Dark Brown
@@ -1135,8 +1141,8 @@ void RenderSystem::drawManualPanel()
 			TEXTURE_ASSET_ID::UI_BTN_PAPER;
 
 		drawUIButton(
-			panel_position + glm::vec2(88.f, y) * scale,
-			glm::vec2(360.f, 88.f) * scale,
+			button.position,
+			button.size,
 			labels[index], 0.4f * scale,
 			text_color,
 			FontId::PressStart2PRegular,

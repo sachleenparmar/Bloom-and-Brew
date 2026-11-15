@@ -1974,7 +1974,31 @@ void WorldSystem::resolve_throw_target()
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
 	// The manual is modal; do not activate controls underneath it.
-	if (renderer->manual_open) return;
+	if (renderer->manual_open) {
+		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+			int hit_item = -1;
+			for (int index = 0; index <= MANUAL_BACK_INDEX; ++index) {
+				if (getManualButtonRect(index).contains(mouse_pos)) {
+					hit_item = index;
+					break;
+				}
+			}
+
+			if (action == GLFW_PRESS) {
+				manual_item_pressed = hit_item;
+			} else if (action == GLFW_RELEASE) {
+				const int pressed_item = manual_item_pressed;
+				manual_item_pressed = -1;
+				if (pressed_item >= 0 && pressed_item == hit_item) {
+					if (hit_item == MANUAL_BACK_INDEX)
+						setMenuOpen(true);
+					else
+						renderer->manual_page = static_cast<ManualPage>(hit_item);
+				}
+			}
+		}
+		return;
+	}
 
 	if (crafting_open && button == GLFW_MOUSE_BUTTON_LEFT)
 	{
@@ -2084,6 +2108,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					if (hit_item == 1) {
 						renderer->manual_page = ManualPage::GettingStarted;
 						renderer->manual_open = true;
+						manual_item_pressed = -1;
 						renderer->menu_item_hovered = -1;
 					}
 
@@ -3577,6 +3602,7 @@ void WorldSystem::setMenuOpen(bool open)
 
     menu_button_pressed = false;
     menu_item_pressed = -1;
+    manual_item_pressed = -1;
     renderer->menu_item_hovered = -1;
 
     renderer->menu_button_hovered = !open && getMenuButtonRect().contains(mouse_pos);

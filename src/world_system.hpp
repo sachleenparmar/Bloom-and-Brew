@@ -202,6 +202,7 @@ private:
 	/* UI */
 	bool menu_button_pressed = false;
 	int menu_item_pressed = -1;
+	int manual_item_pressed = -1;
 	void setMenuOpen(bool open);
 
 	// Tile Lookup

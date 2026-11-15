@@ -127,3 +127,33 @@ inline UIRect getSaveDialogButtonRect(int index, bool confirmation)
         button_size
     };
 }
+
+/* Manual Panels*/
+inline constexpr int MANUAL_PAGE_COUNT = 6;
+inline constexpr int MANUAL_BACK_INDEX = MANUAL_PAGE_COUNT;
+// 1.f: original fit; 0.75f: three quarters; 1.f / 3.f: one third.
+inline constexpr float MANUAL_SCALE = 1.f;
+
+inline UIRect getManualPanelRect()
+{
+    // All manual pages share this artwork size and sidebar layout
+    const glm::vec2 artwork_size(1824.f, 1056.f);
+    const glm::vec2 screen_size(window_width_px, window_height_px);
+    const glm::vec2 available_size = screen_size - glm::vec2(40.f);
+    const float scale = glm::min(available_size.x / artwork_size.x, available_size.y / artwork_size.y) * MANUAL_SCALE;
+
+    const glm::vec2 size = artwork_size * scale;
+    return {(screen_size - size) * 0.5f, size};
+}
+
+inline UIRect getManualButtonRect(int index)
+{
+    if (index < 0 || index > MANUAL_BACK_INDEX)
+        return {glm::vec2(0.f), glm::vec2(0.f)};
+
+    const UIRect panel = getManualPanelRect();
+    const float scale = panel.size.x / 1824.f;
+    const float y = index == MANUAL_BACK_INDEX ? 888.f : 88.f + index * 108.f;
+
+    return {panel.position + glm::vec2(88.f, y) * scale, glm::vec2(360.f, 88.f) * scale};
+}
