@@ -50,19 +50,11 @@ void FlowerSystem::step(float elapsed_ms)
 				continue;
 			}
 
-			if (tile.element != current_flower.required_element)
-			{
-				current_flower.growth_timer_ms = FLOWER_GROWTH_TIME_MS;
-				continue;
-			}
-
 			// plants don't grow at night: hold the timer where it is
 			if (is_night)
 			{
 				continue;
 			}
-
-			current_flower.growth_timer_ms -= elapsed_ms;
 
 			current_flower.growth_timer_ms -= elapsed_ms;
 			if (current_flower.growth_timer_ms <= 0.f)
