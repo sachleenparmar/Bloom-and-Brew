@@ -74,9 +74,14 @@ void FlowerSystem::step(float elapsed_ms)
 		}
 		else // MATURE
 		{
-			if (tile.element != current_flower.required_element || tile.charge <= 0.f)
-				continue;
-			current_flower.seed_spawn_timer_ms -= elapsed_ms;
+		if (tile.element != current_flower.required_element || tile.charge <= 0.f)
+			continue;
+
+		//no seed production at night
+		if (is_night)
+			continue;
+
+		current_flower.seed_spawn_timer_ms -= elapsed_ms;
 			if (current_flower.seed_spawn_timer_ms <= 0.f && produceSeed(flower))
 			{
 				tile.charge -= 1.f;
