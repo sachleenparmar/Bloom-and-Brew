@@ -2,6 +2,7 @@
 
 #include "components.hpp"
 #include <array>
+#include <string>
 
 struct ScoreSaveData
 {
@@ -215,6 +216,7 @@ struct GameSaveData
     WorldObjectsSaveData world_objects;
     std::vector<GrassTileSaveData> grass_tiles;
     DayNightSaveData day_night;
+    std::string weather = "SUNNY"; // Default for saves made before weather was persisted.
 
     AISaveData ai;
 

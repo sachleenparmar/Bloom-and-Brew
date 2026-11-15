@@ -1228,8 +1228,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	renderer->is_night = day_night_system->is_night;
 
-	// Weather (not saved yet, so new games, restarts and loads all start with the start weather)
-	particle_system->reset();
+	// Restore weather so future harvests use the same bonus as before saving.
+	particle_system->set_weather(data.weather == "RAIN" ? WeatherType::RAIN :
+		data.weather == "WIND" ? WeatherType::WIND : WeatherType::SUNNY);
 
 	// Grass Garden
 	createGarden();
@@ -4155,6 +4156,10 @@ GameSaveData WorldSystem::capture_game_state()
 		days_passed,
 		day_night_system->is_night,
 		day_night_system->timer_ms};
+	const WeatherType weather = particle_system->get_weather();
+	data.weather =
+		(weather == WeatherType::RAIN ? "RAIN" :
+		weather == WeatherType::WIND ? "WIND" : "SUNNY");
 
 	// AI
 	// Plant eaters and drainers
