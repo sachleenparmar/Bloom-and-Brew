@@ -15,12 +15,12 @@ const float FLOWER_DRAW_OFFSET_Y = 17.f;
 const float FLOWER_GROWTH_TIME_MS = 2000.f;
 const float SEED_SPAWN_TIME_MS = 2000.f;
 const int SEED_CYCLE = 2;
-const int NUM_SEED_SPAWN = 1;//changed due to current spawn single
+const int NUM_SEED_SPAWN = 1; // changed due to current spawn single
 const float POTION_BB_WIDTH = 64.f;
 const float POTION_BB_HEIGHT = 64.f;
 const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
 const float ROCK_BB_HEIGHT = 2.f * ground_tile_size;
-const float ROCK_SMALL_BB_WIDTH = 1.5f * ground_tile_size;    
+const float ROCK_SMALL_BB_WIDTH = 1.5f * ground_tile_size;
 const float ROCK_SMALL_BB_HEIGHT = 1.f * ground_tile_size;
 const float MUSHROOM_BB_WIDTH = 1.8f * ground_tile_size;
 const float MUSHROOM_BB_HEIGHT = 1.8f * ground_tile_size;
@@ -43,7 +43,7 @@ const int MAX_UNCOLLECTED_SEEDS = 3;
 
 inline vec2 rockSize(bool small)
 {
-	return small ? vec2(ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT) : vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT);
+    return small ? vec2(ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT) : vec2(ROCK_BB_WIDTH, ROCK_BB_HEIGHT);
 }
 // the player
 Entity createPlayer(RenderSystem *renderer, vec2 pos);
@@ -52,7 +52,7 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos);
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage = GrowthStage::MATURE);
 
 // the rocks
-Entity createRock(RenderSystem *renderer, vec2 pos, bool small = false);//changed for variety small rocks
+Entity createRock(RenderSystem *renderer, vec2 pos, bool small = false); // changed for variety small rocks
 
 // the mushroom obstacles
 Entity createMushroom(RenderSystem *renderer, vec2 pos);
@@ -80,8 +80,6 @@ Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_I
 
 // a red line for debugging purposes
 Entity createLine(vec2 position, vec2 size);
-
-Entity createRainDrop(vec2 pos, vec2 velocity, vec2 size);
 
 // create a grass tile
 Entity createGrassTile(vec2 position, int row, int column);
@@ -119,33 +117,42 @@ struct Recipe
 
 // placeholder looks, same tints as the ring hotbar, will be after I make sure it actually works
 const Recipe RECIPES[NUM_RECIPES] = {
-    {{{Recipe::Ingredient::Type::SEED, 0, 3, TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}}}, 
-        TEXTURE_ASSET_ID::POTION_BLUE, {1.f, 1.f, 1.f}},
-    {{{Recipe::Ingredient::Type::SEED, 1, 3, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}}}, 
-        TEXTURE_ASSET_ID::POTION_RED, {1.f, 1.f, 1.f}},
-    {{{Recipe::Ingredient::Type::SEED, 2, 3, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}}, 
-        TEXTURE_ASSET_ID::POTION_YELLOW, {1.f, 1.f, 1.f}},
-    {{{Recipe::Ingredient::Type::SEED, 3, 3, TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}}}, 
-        TEXTURE_ASSET_ID::POTION_WHITE, {1.f, 1.f, 1.f}},
+    {{{Recipe::Ingredient::Type::SEED, 0, 3, TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}}},
+     TEXTURE_ASSET_ID::POTION_BLUE,
+     {1.f, 1.f, 1.f}},
+    {{{Recipe::Ingredient::Type::SEED, 1, 3, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}}},
+     TEXTURE_ASSET_ID::POTION_RED,
+     {1.f, 1.f, 1.f}},
+    {{{Recipe::Ingredient::Type::SEED, 2, 3, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}},
+     TEXTURE_ASSET_ID::POTION_YELLOW,
+     {1.f, 1.f, 1.f}},
+    {{{Recipe::Ingredient::Type::SEED, 3, 3, TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}}},
+     TEXTURE_ASSET_ID::POTION_WHITE,
+     {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::MUSHROOM), 2, TEXTURE_ASSET_ID::MUSHROOM, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 3, 1, TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}}},
-        TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}},
+     TEXTURE_ASSET_ID::POTION_GREEN,
+     {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::SEED, 1, 1, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 2, 1, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}},
-        TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}},
+     TEXTURE_ASSET_ID::POTION_BLACK,
+     {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 1, 1, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}}},
-        TEXTURE_ASSET_ID::TORCH_RED, {1.f, 1.f, 1.f}},
+     TEXTURE_ASSET_ID::TORCH_RED,
+     {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 3, 1, TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}}},
-        TEXTURE_ASSET_ID::TORCH_WHITE, {1.f, 1.f, 1.f}},
+     TEXTURE_ASSET_ID::TORCH_WHITE,
+     {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 0, 1, TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}}},
-        TEXTURE_ASSET_ID::TORCH_BLUE, {1.f, 1.f, 1.f}},
+     TEXTURE_ASSET_ID::TORCH_BLUE,
+     {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 2, 1, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}},
-        TEXTURE_ASSET_ID::TORCH_YELLOW, {1.f, 1.f, 1.f}}
-};
+     TEXTURE_ASSET_ID::TORCH_YELLOW,
+     {1.f, 1.f, 1.f}}};
 Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES], int first_recipe_index);
 
 /* AI System */
@@ -158,17 +165,15 @@ Entity createObstacleCreator(RenderSystem *renderer, vec2 pos);
 // Create Tutorial UI
 struct TutorialUI
 {
-	Entity panel;
-	Entity next_btn;
-	Entity back_btn;
-	Entity skip_btn;
-	Entity goal;
-	Entity tick;
+    Entity panel;
+    Entity next_btn;
+    Entity back_btn;
+    Entity skip_btn;
+    Entity goal;
+    Entity tick;
 };
 
 TutorialUI createTutorialUI(RenderSystem *renderer);
 
 Entity createPreviewEntity(Entity source, vec2 position);
 TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture);
-
-

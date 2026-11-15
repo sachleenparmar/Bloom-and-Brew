@@ -14,6 +14,7 @@
 #include "flower_system.hpp"
 #include "animation_system.hpp"
 #include "day_night_system.hpp"
+#include "particle_system.hpp"
 
 // random seed
 #include <cstdlib>
@@ -36,6 +37,7 @@ int main()
 	FlowerSystem flower_system;
 	AnimationSystem animation_system;
 	DayNightSystem day_night;
+	ParticleSystem particle_system;
 
 	// Initializing window
 	GLFWwindow *window = world.create_window();
@@ -50,7 +52,8 @@ int main()
 	// initialize the main systems
 	renderer.init(window);
 	potion.init(&renderer);
-	world.init(&renderer, &potion, &physics, &day_night, &ai);
+	particle_system.init(&renderer);
+	world.init(&renderer, &potion, &physics, &day_night, &ai, &particle_system);
 	flower_system.init(&renderer, &world);
 	ai.init(&renderer, &day_night, &world);
 
@@ -97,6 +100,7 @@ int main()
 				ai.mark_nav_dirty();
 			// double after_potions = glfwGetTime();
 			world.post_physics_step(elapsed_ms);
+			particle_system.step(elapsed_ms);
 
 			world.handle_collisions();
 			// double after_collisions = glfwGetTime();
