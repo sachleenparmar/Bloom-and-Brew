@@ -6,18 +6,7 @@
 
 #include <random>
 
-// The weather for one whole day. To add a new one: add it above COUNT, give it a
-// chance in WEATHER_CHANCES (particle_system.cpp), and make step() draw it.
-enum class WeatherType
-{
-    SUNNY, // no particles
-    RAIN,
-    WIND,
-    COUNT
-};
-
-// Weather particles (rain and wind). To add a new effect (snow, leaves, ...):
-// give it a component, a create_ function, and an update_ function, then call it from step().
+// Weather particles (rain and wind).
 class ParticleSystem
 {
 public:
@@ -26,10 +15,8 @@ public:
     // spawn, recycle and remove particles, and fade the fog
     void step(float elapsed_ms);
 
-    // back to the start-of-game weather
     void reset();
 
-    // weather for the day: picked at random after each full day/night cycle
     void choose_random_weather();
     void set_weather(WeatherType new_weather);
     WeatherType get_weather() const { return weather; }
@@ -37,11 +24,14 @@ public:
     bool is_windy() const { return weather == WeatherType::WIND; }
 
     // which way the wind blows: (1, 0) or (-1, 0) on windy days, (0, 0) otherwise
+    // TODO add back and forth
     vec2 get_wind_direction() const { return is_windy() ? wind_direction : vec2(0.f); }
 
     // debug: Y switches between sunny and rain, U between sunny and wind
     void toggle_rain();
     void toggle_wind();
+
+    void restore_weather(WeatherType saved_weather, bool wind_blows_right);
 
 private:
     RenderSystem *renderer = nullptr;

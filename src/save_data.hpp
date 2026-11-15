@@ -66,7 +66,7 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> branches;
 };
 
-// Grass Element 
+// Grass Element
 struct GrassTileSaveData
 {
     int row = 0;
@@ -76,10 +76,18 @@ struct GrassTileSaveData
 };
 
 // Day and Night Cycle
-struct DayNightSaveData{
+struct DayNightSaveData
+{
     int days_passed = 0;
     bool is_night = false;
     float timer_ms = 0.f; // time since the current day or night started
+};
+
+// Weather for the current day
+struct WeatherSaveData
+{
+    WeatherType type = WeatherType::SUNNY;
+    bool wind_blows_right = true; // only matters on windy days
 };
 
 /* ===================== AI Save Data ===================== */
@@ -159,6 +167,7 @@ struct FlowerSaveData
     float growth_timer_ms = 0.f;
     float seed_spawn_timer_ms = 0.f;
     bool growth_paused = false;
+    bool rain_boosted = false;
 };
 
 struct HarvestedSeedSaveData
@@ -208,6 +217,7 @@ struct GameSaveData
     WorldObjectsSaveData world_objects;
     std::vector<GrassTileSaveData> grass_tiles;
     DayNightSaveData day_night;
+    WeatherSaveData weather;
 
     AISaveData ai;
 

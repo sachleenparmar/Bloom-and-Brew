@@ -39,7 +39,7 @@ const float RAIN_SKID_DISTANCE_TILES = 1.f; // how far the player slides after s
 // hit the aimed tile: 1.6-2.9 lands 2 tiles away most of the time and 3 tiles sometimes.
 const float WIND_POTION_DRIFT_MIN_TILES = 1.6f;
 const float WIND_POTION_DRIFT_MAX_TILES = 2.9f;
-const float WIND_WALK_EFFECT = 0.35f;			// walking with the wind: +35% speed, against it: -35%
+const float WIND_WALK_EFFECT = 0.35f; // walking with the wind: +35% speed, against it: -35%
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -1195,8 +1195,11 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	renderer->is_night = day_night_system->is_night;
 
-	// Weather (not saved yet, so new games, restarts and loads all start with the start weather)
-	particle_system->reset();
+	// Weather
+	if (mode == WorldSetupMode::NEW_GAME)
+		particle_system->reset();
+	else
+		particle_system->restore_weather(data.weather.type, data.weather.wind_blows_right);
 
 	// Grass Garden
 	createGarden();
@@ -1439,6 +1442,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			flower.growth_timer_ms = saved.growth_timer_ms;
 			flower.seed_spawn_timer_ms = saved.seed_spawn_timer_ms;
 			flower.growth_paused = saved.growth_paused;
+			flower.rain_boosted = saved.rain_boosted;
 
 			restored_flowers.emplace(saved.id, entity);
 		}
@@ -3893,6 +3897,7 @@ GameSaveData WorldSystem::capture_game_state()
 		saved.growth_timer_ms = flower.growth_timer_ms;
 		saved.seed_spawn_timer_ms = flower.seed_spawn_timer_ms;
 		saved.growth_paused = flower.growth_paused;
+		saved.rain_boosted = flower.rain_boosted;
 
 		flower_save_ids.emplace(static_cast<unsigned int>(entity), saved.id);
 
@@ -3998,6 +4003,10 @@ GameSaveData WorldSystem::capture_game_state()
 		days_passed,
 		day_night_system->is_night,
 		day_night_system->timer_ms};
+
+	// Weather
+	data.weather.type = particle_system->get_weather();
+	data.weather.wind_blows_right = particle_system->get_wind_direction().x >= 0.f;
 
 	// AI
 	// Plant eaters and drainers

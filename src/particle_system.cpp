@@ -18,10 +18,14 @@ static const char *weather_name(WeatherType type)
 {
     switch (type)
     {
-    case WeatherType::SUNNY: return "SUNNY";
-    case WeatherType::RAIN:  return "RAIN";
-    case WeatherType::WIND:  return "WIND";
-    default:                 return "UNKNOWN";
+    case WeatherType::SUNNY:
+        return "SUNNY";
+    case WeatherType::RAIN:
+        return "RAIN";
+    case WeatherType::WIND:
+        return "WIND";
+    default:
+        return "UNKNOWN";
     }
 }
 
@@ -38,13 +42,13 @@ const vec3 RAIN_COLOR = {0.6f, 0.75f, 1.f};
 
 // ---- Wind tuning ----
 // (MAX_WIND_STREAKS is in common.hpp next to MAX_RAIN_DROPS)
-const float WIND_MARGIN = 300.f;      // streaks start and end this far past the map's sides
-const int WIND_SPAWN_PER_FRAME = 3;   // ramp up slowly instead of all streaks at once
-const float WIND_MIN_SPEED = 700.f;   // px per second
-const float WIND_SPEED_RANGE = 400.f; // + up to this much extra
-const float WIND_THICKNESS = 2.f;     // px
-const float WIND_MIN_LENGTH = 40.f;   // px
-const float WIND_LENGTH_RANGE = 50.f; // + up to this much extra
+const float WIND_MARGIN = 300.f;              // streaks start and end this far past the map's sides
+const int WIND_SPAWN_PER_FRAME = 3;           // ramp up slowly instead of all streaks at once
+const float WIND_MIN_SPEED = 700.f;           // px per second
+const float WIND_SPEED_RANGE = 400.f;         // + up to this much extra
+const float WIND_THICKNESS = 2.f;             // px
+const float WIND_MIN_LENGTH = 40.f;           // px
+const float WIND_LENGTH_RANGE = 50.f;         // + up to this much extra
 const vec3 WIND_COLOR = {0.78f, 0.78f, 0.8f}; // light grey
 
 // ---- Fog tuning ----
@@ -102,6 +106,13 @@ void ParticleSystem::toggle_rain()
 void ParticleSystem::toggle_wind()
 {
     set_weather(is_windy() ? WeatherType::SUNNY : WeatherType::WIND);
+}
+
+void ParticleSystem::restore_weather(WeatherType saved_weather, bool wind_blows_right)
+{
+    weather = saved_weather;
+    wind_direction = wind_blows_right ? vec2(1.f, 0.f) : vec2(-1.f, 0.f);
+    printf("[Weather] Loaded %s\n", weather_name(weather));
 }
 
 // ---- Rain ----
