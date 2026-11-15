@@ -1297,7 +1297,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			int col_min, col_max, row_min, row_max;
 		};
 		const TileRect clear_zones[] = {
-			{16, 26, 19, 26}, // AREA WERE NOTHING CAN SPAWN FROM BEGINNING
+			{16, 26, 19, 26},// AREA WERE NOTHING CAN SPAWN FROM BEGINNING
+			{50, 0, 50, 0} 
 		};
 
 		auto spaced = [&](int row, int col, int spacing)
