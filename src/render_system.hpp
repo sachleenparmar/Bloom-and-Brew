@@ -277,6 +277,7 @@ public:
 	bool menu_button_hovered = false;
 	bool menu_open = false;
 	bool home_open = false;
+	bool score_history_open = false;
 	bool manual_open = false;
 	ManualPage manual_page = ManualPage::GettingStarted;
 
@@ -362,6 +363,7 @@ private:
 	void drawMenuPanel();
 	void drawManualPanel();
 	void drawHomePage();
+	void drawScoreHistoryPanel();
 	void drawSaveDialog();
 };
 

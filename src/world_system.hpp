@@ -204,6 +204,7 @@ private:
 	int menu_item_pressed = -1;
 	int manual_item_pressed = -1;
 	int home_item_pressed = -1;
+	bool score_history_back_pressed = false;
 	bool save_dialog_from_home = false;
 	void setMenuOpen(bool open);
 

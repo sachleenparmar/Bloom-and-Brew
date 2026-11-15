@@ -481,7 +481,7 @@ void RenderSystem::draw()
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
 
 	if (home_open) {
-		// Home and its overlays do not require a world or player.
+		// Home and its overlays do not require a world or player
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		glViewport(0, 0, w, h);
 		glDepthMask(GL_TRUE);
@@ -864,6 +864,11 @@ void RenderSystem::drawUI()
 	// Menu Panel
 	if (home_open) {
 		drawHomePage();
+		if (score_history_open) {
+			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
+				glm::vec4(0.f, 0.f, 0.f, 0.7f));
+			drawScoreHistoryPanel();
+		}
 		if (manual_open) {
 			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
 				glm::vec4(0.f, 0.f, 0.f, 0.7f));
@@ -1131,6 +1136,25 @@ void RenderSystem::drawUIButton(
 
     // Render Text 
     renderText(font_id, text, text_x, text_y, text_scale, text_color);
+}
+
+void RenderSystem::drawScoreHistoryPanel()
+{
+	// Panel
+	const UIRect panel = getScoreHistoryPanelRect();
+	drawUIButton(
+		panel.position, panel.size, SCORE_HISTORY_PLACEHOLDER_TEXT, 0.5f,
+		glm::vec3(0.3f, 0.2f, 0.1f), FontId::PressStart2PRegular,
+		TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+		NineSliceBorder{56.f, 56.f, 56.f, 56.f}, NineSliceBorder{28.f, 28.f, 28.f, 28.f});
+
+	// Button
+	const UIRect back = getScoreHistoryBackRect();
+	drawUIButton(
+		back.position, back.size, "Back", 0.35f,
+		glm::vec3(0.4f, 0.3f, 0.2f), FontId::PressStart2PRegular,
+		TEXTURE_ASSET_ID::UI_BTN_PAPER,
+		NineSliceBorder{24.f, 24.f, 24.f, 32.f}, NineSliceBorder{16.f, 16.f, 16.f, 20.f});
 }
 
 void RenderSystem::drawHomePage()

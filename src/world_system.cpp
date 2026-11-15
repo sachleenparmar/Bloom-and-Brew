@@ -1656,10 +1656,14 @@ bool WorldSystem::is_over() const
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
 {	
-	if (renderer->home_open && !renderer->manual_open && renderer->save_dialog == SaveDialogState::None) return;
+	if (renderer->home_open && !renderer->manual_open && !renderer->score_history_open && renderer->save_dialog == SaveDialogState::None) return;
 	// ESC key to pause the game
 	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
 		if (renderer->save_dialog != SaveDialogState::None) close_save_dialog();
+		else if (renderer->score_history_open) {
+			setMenuOpen(true);
+			renderer->home_open = true;
+		}
 		else if (renderer->manual_open) {
 			const bool return_home = renderer->home_open;
 			setMenuOpen(true);
@@ -2009,6 +2013,23 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	if (renderer->score_history_open) {
+		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+			const bool inside = getScoreHistoryBackRect().contains(mouse_pos);
+			if (action == GLFW_PRESS) {
+				score_history_back_pressed = inside;
+			} else if (action == GLFW_RELEASE) {
+				const bool activate = score_history_back_pressed && inside;
+				score_history_back_pressed = false;
+				if (activate) {
+					setMenuOpen(true);
+					renderer->home_open = true;
+				}
+			}
+		}
+		return;
+	}
+
 	// Manual
 	if (renderer->manual_open) {
 		if (button == GLFW_MOUSE_BUTTON_LEFT) {
@@ -2145,6 +2166,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					else if (hit_item == 1){
 						// Load
 						open_save_dialog(SaveDialogState::ConfirmLoad);
+					}
+					else if (hit_item == 2){
+						renderer->score_history_open = true;
+						score_history_back_pressed = false;
 					}
 					else if (hit_item == 3){
 						// Manual overlays Home and returns here when closed.
@@ -3684,6 +3709,7 @@ void WorldSystem::setMenuOpen(bool open)
 
     renderer->menu_open = open;
     renderer->home_open = false;
+    renderer->score_history_open = false;
     renderer->manual_open = false;
     renderer->manual_page = ManualPage::GettingStarted;
 
@@ -3691,6 +3717,7 @@ void WorldSystem::setMenuOpen(bool open)
     menu_item_pressed = -1;
     manual_item_pressed = -1;
     home_item_pressed = -1;
+    score_history_back_pressed = false;
     renderer->menu_item_hovered = -1;
 
     renderer->menu_button_hovered = !open && getMenuButtonRect().contains(mouse_pos);

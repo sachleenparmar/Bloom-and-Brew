@@ -184,3 +184,20 @@ inline UIRect getHomeButtonRect(int index)
     return {panel.position + padding + glm::vec2(0.f, index * (height + gap)),
             glm::vec2(panel.size.x - padding.x * 2.f, height)};
 }
+
+/* Score History Placeholder */
+inline constexpr const char* SCORE_HISTORY_PLACEHOLDER_TEXT = "Not Available Yet";
+
+inline UIRect getScoreHistoryPanelRect()
+{
+    const glm::vec2 size(640.f, 300.f);
+    const glm::vec2 screen(window_width_px, window_height_px);
+    return {(screen - size) * 0.5f, size};
+}
+
+inline UIRect getScoreHistoryBackRect()
+{
+    const UIRect panel = getScoreHistoryPanelRect();
+    const glm::vec2 size(240.f, 56.f);
+    return {panel.position + glm::vec2((panel.size.x - size.x) * 0.5f, panel.size.y - 84.f), size};
+}
