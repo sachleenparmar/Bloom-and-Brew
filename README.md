@@ -78,7 +78,7 @@ Team 10 - co-C
     - **Rain and fog:** Light-blue raindrops fall across the whole map, and a fog fades in while it rains.
     - **Slippery ground:** When the player lets go of the movement keys, they slide to a stop over about one tile instead of stopping instantly. Starting to walk or turning is still instant, and the player shows the idle pose while sliding.
     - **Potion splatter:** A potion thrown in the rain always hits its centre tile, but each of the four surrounding arms has a 50% chance to slip one tile further out or onto a diagonal. The splash keeps a rough plus shape but is less predictable.
-    - **Water plant boost:** While it rains, each blue (water) sprout or bud grows one stage straight away, including seeds planted during the rain. Each plant gets the boost once per rain.
+    - **Water plant boost**: While it rains, each matching elemental flower produces twice as many seeds. Each plant gets the boost during rain.
 - **Wind:**
     - **Wind streaks:** Grey horizontal streaks blow across the map in one direction, picked at random each time the wind starts.
     - **Potions blown off course:** A thrown potion starts toward the aimed tile, then curves downwind and lands 2–3 tiles away, so players have to aim upwind. The splash is centred on where it lands.
