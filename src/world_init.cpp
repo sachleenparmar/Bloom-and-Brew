@@ -181,9 +181,9 @@ Entity createRock(RenderSystem *renderer, vec2 pos, bool small)
 
 Entity createMushroom(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos - vec2(0, MUSHROOM_BB_HEIGHT / 2. -15), {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM, RENDER_LAYER::WORLD);
 	registry.mushrooms.emplace(e);
-	registry.colliders.insert(e, {{MUSHROOM_BB_WIDTH / 1.5, MUSHROOM_BB_WIDTH / 1.5}, {0.f, 0.f}});
+	registry.colliders.insert(e, {{MUSHROOM_BB_WIDTH / 1.8, MUSHROOM_BB_WIDTH / 1.8}, {0.f, MUSHROOM_BB_WIDTH / 2.-15}});
 	registry.solids.emplace(e);
 	registry.breakables.emplace(e);
 	registry.obstacles.emplace(e);
