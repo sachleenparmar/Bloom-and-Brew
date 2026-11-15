@@ -215,7 +215,7 @@ Entity createTree(RenderSystem *renderer, vec2 pos)
 
 Entity createBranch(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos - vec2(0., ground_tile_size / 2), {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
+	Entity e = createSprite(renderer, pos - vec2(ground_tile_size / 2, 0.f), {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
 	registry.branches.emplace(e);
 	registry.colliders.insert(e, {{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}});
 	registry.solids.emplace(e);
