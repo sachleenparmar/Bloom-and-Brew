@@ -268,12 +268,12 @@ private:
 			{ItemType::POTION_2, 2},
 			{ItemType::POTION_3, 2},
 			{ItemType::POTION_4, 2},
-			{ItemType::POTION_5, 2},
-			{ItemType::POTION_6, 2},
-			{ItemType::TORCH_FIRE, 1},
-			{ItemType::TORCH_ICE, 1},
-			{ItemType::TORCH_WATER, 1},
-			{ItemType::TORCH_LIGHTNING, 1}};
+			{ItemType::POTION_5, 0},
+			{ItemType::POTION_6, 0},
+			{ItemType::TORCH_FIRE, 0},
+			{ItemType::TORCH_ICE, 0},
+			{ItemType::TORCH_WATER, 0},
+			{ItemType::TORCH_LIGHTNING, 0}};
 	} ring;
 	std::array<int, 3> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};

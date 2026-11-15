@@ -1297,7 +1297,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			int col_min, col_max, row_min, row_max;
 		};
 		const TileRect clear_zones[] = {
-			{16, 26, 19, 26}, // AREA WERE NOTHING CAN SPAWN FROM BEGINNING
+			{16, 26, 19, 26},// AREA WERE NOTHING CAN SPAWN FROM BEGINNING
+			{50, 0, 50, 0} 
 		};
 
 		auto spaced = [&](int row, int col, int spacing)
@@ -1396,7 +1397,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			placed++;
 		}
 
-		/* AI */
+		/* AI FOR DEBUGGING
 		createPlantEater(renderer, {10.f, 10.f});
 		createPlantEater(renderer, {9.f, 10.f});
 		createPlantEater(renderer, {8.f, 10.f});
@@ -1413,6 +1414,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		createObstacleCreator(renderer, {1500.f, 850.f});
 		createObstacleCreator(renderer, {1500.f, 1500.f});
 		createObstacleCreator(renderer, {2000.f, 1800.f});
+		*/
 	}
 	else
 	{
