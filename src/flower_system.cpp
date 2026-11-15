@@ -170,6 +170,11 @@ bool FlowerSystem::produceSeed(Entity entity)
 		return false;
 	vec2 base = registry.motions.get(entity).position;
 
+	int seed_count = (boosted_element != Element::NEUTRAL && flower.required_element == boosted_element)
+    ? 2 : 1;
+
+	for (int i = 0; i < seed_count; i++)
+	{
 	int free_slot = -1;
 	for (int i = 0; i < MAX_UNCOLLECTED_SEEDS && free_slot < 0; i++)
 	{
@@ -203,24 +208,23 @@ bool FlowerSystem::produceSeed(Entity entity)
 		break;
 	}
 
-	// Positive x is right; negative y is up.
+	
 	vec2 position = base + SEED_SLOTS[free_slot] * ground_tile_size;
+
 	Entity seed = createSeed(renderer, position);
 
 	Seed &seed_bag = registry.seeds.get(seed);
 	seed_bag.is_harvested = true;
 	seed_bag.source_flower = entity;
+	seed_bag.amount = NUM_SEED_SPAWN;
 
 	Motion &seed_motion = registry.motions.get(seed);
 	vec2 half_size = glm::abs(seed_motion.scale) / 2.f;
 	seed_motion.position = glm::clamp(seed_motion.position, half_size, world_bounds.max - half_size);
 
-	int seed_multiplier = (boosted_element != Element::NEUTRAL && flower.required_element == boosted_element
-		? 2 : 1);
-	seed_bag.amount = NUM_SEED_SPAWN * seed_multiplier;
 	registry.renderRequests.get(seed).used_texture = seed_texture;
 	registry.renderRequests.get(seed).layer = RENDER_LAYER::WORLD;
-
+	}
 	flower.seed_spawn_timer_ms = SEED_SPAWN_TIME_MS;
 	return true;
 }
