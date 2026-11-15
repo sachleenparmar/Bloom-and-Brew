@@ -12,6 +12,8 @@ uniform sampler2D sampler0;
 uniform vec3 fcolor;
 uniform bool use_preview_tint;
 uniform float fog_amount;// 0 = clear, 1 = full fog
+uniform vec3 OVERHEAD_COLOUR = vec3(1.);
+uniform float OVERHEAD_STRENGTH = 0.;
 uniform float alpha_mul;
 
 // Output color
@@ -26,6 +28,10 @@ void main()
 	} else {
 		color = vec4(fcolor, 1.0) * tex;
 	}
-	color.rgb = mix(color.rgb, FOG_COLOUR, fog * FOG_STRENGTH * fog_amount);
+	// Subtle blue tint while raining
+    color.rgb = mix(color.rgb,OVERHEAD_COLOUR , 0.6 * OVERHEAD_STRENGTH);
+
+    // Existing fog gradient (unchanged)
+    color.rgb = mix(color.rgb, FOG_COLOUR, fog * FOG_STRENGTH * fog_amount);
 	color.a *= alpha_mul;
 }

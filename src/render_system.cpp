@@ -538,6 +538,8 @@ void RenderSystem::draw()
 	{
 		glUseProgram(effects[(int)id]);
 		glUniform1f(uniform_locs[(int)id].fog_amount, fog_amount);
+		glUniform3f(uniform_locs[(int)id].OVERHEAD_COLOUR, overhead_colour.r, overhead_colour.g, overhead_colour.b);
+		glUniform1f(uniform_locs[(int)id].OVERHEAD_STRENGTH, overhead_strength);
 	}
 	
 	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
