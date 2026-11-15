@@ -3565,6 +3565,11 @@ void WorldSystem::use_held_item()
 		return;
 	}
 	slot.count--;
+
+	// tutorial: avoid soft lock, always have at least 1
+	if (tutorial.is_active() && slot.type <= ItemType::SEED_4 && slot.count == 0)
+		slot.count = 1;
+
 	printf("Used %s, %d left\n", name, slot.count);
 }
 
