@@ -699,11 +699,11 @@ void RenderSystem::draw()
 	float line_y = 600.f;
 	for (const std::string &line : results_lines)
 	{
-		renderText(FontId::PixelifyRegular, line, 140.f, line_y, 0.4f, glm::vec3(0.1f, 0.1f, 0.1f));
-		line_y -= 55.f;
+		renderText(FontId::PixelifyRegular, line, 140.f, line_y, 0.6f, glm::vec3(0.1f, 0.1f, 0.1f));
+		line_y -= 60.f;
 	}
 	if (!results_lines.empty())
-		renderText(FontId::PixelifyRegular, "Continue :)", 535.f, 170.f, 0.4f, glm::vec3(0.f, 0.f, 0.f));
+		renderText(FontId::PixelifyRegular, "Continue :)", 595.f, 150.f, 0.6f, glm::vec3(0.f, 0.f, 0.f));
 
 	/* UI Screen */
     drawUI();

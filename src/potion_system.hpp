@@ -3,10 +3,11 @@
 #include "common.hpp"
 #include "tiny_ecs.hpp"
 #include "render_system.hpp"
+#include "score_system.hpp"
 
 class PotionSystem{
 public:
-    void init(RenderSystem *renderer);
+    void init(RenderSystem *renderer, ScoreSystem *score_system);
     /* Update flying potions' positions and handle landing */
     bool step(float elapsed_ms_since_last_update); // true if landing changed repellent coverage
 
@@ -26,5 +27,6 @@ public:
     static constexpr float FLIGHT_DURATION_SECONDS = 0.8f;
 private:
     RenderSystem *renderer = nullptr;
+    ScoreSystem *score_system = nullptr;
     const float GRAVITY = 900.f;
 };
