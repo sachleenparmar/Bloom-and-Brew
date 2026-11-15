@@ -11,6 +11,12 @@
 namespace SaveSystem
 {
     const int CURRENT_SAVE_VERSION = 1;
+    const int CURRENT_SCORE_VERSION = 1;
+
+    void printScoreData(const ScoreSaveData& data);
+    bool validateScoreData(const ScoreSaveData& data, std::string& error);
+    bool saveScore(ScoreSaveData& data, const std::string& path, std::string& error);
+    bool loadScore(std::vector<ScoreSaveData>& out_data, const std::string& path, std::string& error);
 
     const char* itemTypeName(ItemType type);
     const char* heldObjectKindName(HeldObjectKind kind);

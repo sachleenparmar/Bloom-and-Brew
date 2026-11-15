@@ -495,6 +495,22 @@ void RenderSystem::draw()
 	int w, h;
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
 
+	if (home_open) {
+		// Home and its overlays do not require a world or player
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		glViewport(0, 0, w, h);
+		glDepthMask(GL_TRUE);
+		glClearColor(0.f, 0.f, 0.f, 1.f);
+		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+		drawUI();
+		world_calls_this_frame = 0;
+		world_calls_display = 0;
+		total_calls_display = draw_calls_this_frame;
+		glfwSwapBuffers(window);
+		gl_has_errors();
+		return;
+	}
+
 	// First render to the custom framebuffer
 	glBindFramebuffer(GL_FRAMEBUFFER, frame_buffer);
 	// Clearing backbuffer
@@ -912,6 +928,26 @@ void RenderSystem::drawUI()
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 	// Menu Panel
+	if (home_open) {
+		drawHomePage();
+		if (score_history_open) {
+			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
+				glm::vec4(0.f, 0.f, 0.f, 0.7f));
+			drawScoreHistoryPanel();
+		}
+		if (manual_open) {
+			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
+				glm::vec4(0.f, 0.f, 0.f, 0.7f));
+			drawManualPanel();
+		}
+		if (save_dialog != SaveDialogState::None) {
+			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
+				glm::vec4(0.f, 0.f, 0.f, 0.4f));
+			drawSaveDialog();
+		}
+		return;
+	}
+
 	if (menu_open){
 		drawUIRect(
 			glm::vec2(0, 0),
@@ -919,7 +955,20 @@ void RenderSystem::drawUI()
 			glm::vec4(0.f, 0.f, 0.f, 0.7f)
 		);
 
-        drawMenuPanel();
+        if (manual_open)
+            drawManualPanel();
+        else
+            drawMenuPanel();
+
+        if (save_dialog != SaveDialogState::None) {
+            // Dim the menu behind the dialog
+            drawUIRect(
+                glm::vec2(0, 0),
+                glm::vec2(window_width_px, window_height_px),
+                glm::vec4(0.f, 0.f, 0.f, 0.4f)
+            );
+            drawSaveDialog();
+        }
         return;
     }
 
@@ -1155,6 +1204,110 @@ void RenderSystem::drawUIButton(
     renderText(font_id, text, text_x, text_y, text_scale, text_color);
 }
 
+void RenderSystem::drawScoreHistoryPanel()
+{
+	// Panel
+	const UIRect panel = getScoreHistoryPanelRect();
+	drawUIButton(
+		panel.position, panel.size, score_history_text, 0.4f,
+		glm::vec3(0.3f, 0.2f, 0.1f), FontId::PressStart2PRegular,
+		TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+		NineSliceBorder{56.f, 56.f, 56.f, 56.f}, NineSliceBorder{28.f, 28.f, 28.f, 28.f});
+
+	// Button
+	const UIRect back = getScoreHistoryBackRect();
+	drawUIButton(
+		back.position, back.size, "Back", 0.35f,
+		glm::vec3(0.4f, 0.3f, 0.2f), FontId::PressStart2PRegular,
+		TEXTURE_ASSET_ID::UI_BTN_PAPER,
+		NineSliceBorder{24.f, 24.f, 24.f, 32.f}, NineSliceBorder{16.f, 16.f, 16.f, 20.f});
+}
+
+void RenderSystem::drawHomePage()
+{
+	// Draw Home Background
+	drawUIImage(
+		{0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
+		TEXTURE_ASSET_ID::HOME_BACKGROUND, {0.f, 0.f}, {1.f, 1.f}
+	);
+
+	// Draw Home Button Panel
+	const UIRect panel = getHomePanelRect();
+	const float scale = panel.size.x / 672.f;
+	drawNineSliceUI(
+		panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+		NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+		NineSliceBorder{28.f * scale, 28.f * scale, 28.f * scale, 28.f * scale}
+	);
+
+	// Draw Home Buttons
+	const char* labels[] = {"Start New Game", "Load Game", "Score History", "Manual", "Quit"};
+	for (int index = 0; index < 5; ++index) {
+		const UIRect button = getHomeButtonRect(index);
+		
+		const bool primary = index == 0;
+		const glm::vec3 text_color = primary ? glm::vec3(1.f, 0.9f, 0.9f) : glm::vec3(0.4f, 0.3f, 0.2f);
+		const TEXTURE_ASSET_ID texture = primary ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
+
+		drawUIButton(button.position, button.size, labels[index], 0.5f * scale,
+			text_color, FontId::PressStart2PRegular, texture,
+			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale}
+		);
+	}
+}
+
+void RenderSystem::drawManualPanel()
+{
+	const std::array<TEXTURE_ASSET_ID, MANUAL_PAGE_COUNT> page_textures = {
+		TEXTURE_ASSET_ID::MANUAL_GETTING_STARTED,
+		TEXTURE_ASSET_ID::MANUAL_CONTROLS,
+		TEXTURE_ASSET_ID::MANUAL_GARDENING,
+		TEXTURE_ASSET_ID::MANUAL_POTIONS,
+		TEXTURE_ASSET_ID::MANUAL_CRAFTING,
+		TEXTURE_ASSET_ID::MANUAL_CREATURES
+	};
+	
+	const int page_index = static_cast<int>(manual_page);
+	if (page_index < 0 || page_index >= MANUAL_PAGE_COUNT)
+		return;
+
+	const TEXTURE_ASSET_ID texture = page_textures[page_index];
+	const UIRect panel = getManualPanelRect();
+	const float scale = panel.size.x / 1824.f;
+
+	// Draw Panel
+	drawUIImage(panel.position, panel.size, texture, {0.f, 0.f}, {1.f, 1.f});
+
+	// Draw Buttons
+	const char* labels[] = {
+		"Getting Started", "Controls", "Gardening",
+		"Potions", "Crafting", "Creatures", "Back"
+	};
+
+	for (int index = 0; index <= MANUAL_BACK_INDEX; ++index) {
+		const bool selected = (index == page_index);
+		const UIRect button = getManualButtonRect(index);
+		const glm::vec3 text_color = selected ?
+			glm::vec3(1.f, 0.9f, 0.9f) :		// White
+			glm::vec3(0.4f, 0.3f, 0.2f);		// Dark Brown
+		const TEXTURE_ASSET_ID texture = selected ?
+			TEXTURE_ASSET_ID::UI_BTN_GREEN :
+			TEXTURE_ASSET_ID::UI_BTN_PAPER;
+
+		drawUIButton(
+			button.position,
+			button.size,
+			labels[index], 0.4f * scale,
+			text_color,
+			FontId::PressStart2PRegular,
+			texture,
+			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale}
+		);
+	}
+}
+
 void RenderSystem::drawMenuPanel()
 {
 	const UIRect panel = getMenuPanelRect();
@@ -1172,7 +1325,7 @@ void RenderSystem::drawMenuPanel()
         "Manual",
         "Load Game",
         "Save",
-        "Save & Return to Home"
+        "Return to Home Page"
     };
 
 	for (int i = 0; i < 5; i++){
@@ -1266,4 +1419,167 @@ void RenderSystem::drawCountLabels()
 		vec2 p = c + vec2(0.5f, 0.5f) * glm::abs(m.scale);
 		drawBadgeNumber(p, "x" + std::to_string(count), 1.f, vec3(0.2f), false);
 	}
+}
+
+void RenderSystem::drawSaveDialog()
+{
+    if (save_dialog == SaveDialogState::None)
+        return;
+
+    std::string title;
+    std::string message;
+    std::string second_line;
+    std::string confirm_label;
+
+    const bool confirmation =
+        save_dialog == SaveDialogState::ConfirmLoad ||
+        save_dialog == SaveDialogState::ConfirmOverwrite ||
+        save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
+        save_dialog == SaveDialogState::ConfirmReturnHomeWithoutSave;
+
+    switch (save_dialog) {
+        case SaveDialogState::ConfirmLoad:
+            title = "Load Game?";
+            message = "Any unsaved progress will be lost.";
+            confirm_label = "Load";
+            break;
+
+        case SaveDialogState::ConfirmOverwrite:
+            title = "Overwrite Save?";
+            message = "This will replace your existing";
+            second_line = "save file.";
+            confirm_label = "Overwrite";
+            break;
+
+        case SaveDialogState::ConfirmSaveAndReturnHome:
+            title = "Save & Return Home?";
+            message = "Save progress and return home.";
+            second_line = "Any existing save will be replaced.";
+            confirm_label = "OK";
+            break;
+
+        case SaveDialogState::ConfirmReturnHomeWithoutSave:
+            title = "Return Home?";
+            message = "Tutorial progress cannot be saved.";
+            second_line = "Return home without saving?";
+            confirm_label = "OK";
+            break;
+
+        case SaveDialogState::SaveSucceeded:
+            title = "Game Saved!";
+            message = "Your progress has been saved.";
+            break;
+
+        case SaveDialogState::SaveUnavailableInTutorial:
+            title = "Cannot Save Yet";
+            message = "Saving is unavailable during";
+            second_line = "the tutorial. Finish or skip it first.";
+            break;
+
+        case SaveDialogState::LoadUnavailableInTutorial:
+            title = "Cannot Load Yet";
+            message = "Loading is unavailable during";
+            second_line = "the tutorial. Finish or skip it first.";
+            break;
+
+        case SaveDialogState::SaveFailed:
+            title = "Save Failed";
+            message = "Could not save your progress.";
+            second_line = "See the console for details.";
+            break;
+
+        case SaveDialogState::LoadFailed:
+            title = "Load Failed";
+            message = "Could not load the saved game.";
+            second_line = "See the console for details.";
+            break;
+
+        case SaveDialogState::None:
+            return;
+    }
+
+	// Panel
+    const UIRect panel = getSaveDialogPanelRect();
+
+    drawNineSliceUI(
+        panel.position,
+        panel.size,
+        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+        NineSliceBorder{28.f, 28.f, 28.f, 28.f}
+    );
+
+	// Main Body
+    const glm::vec3 text_color(0.3f, 0.2f, 0.1f);
+    const float text_x = panel.position.x + 48.f;
+
+    // renderText uses Y measured from the bottom of the screen.
+    renderText(
+        FontId::PressStart2PRegular,
+        title,
+        text_x,
+        window_height_px - (panel.position.y + 68.f),
+        0.5f,
+        text_color
+    );
+
+    renderText(
+        FontId::PressStart2PRegular,
+        message,
+        text_x,
+        window_height_px - (panel.position.y + 120.f),
+        0.3f,
+        text_color
+    );
+
+    if (!second_line.empty()) {
+        renderText(
+            FontId::PressStart2PRegular,
+            second_line,
+            text_x,
+            window_height_px - (panel.position.y + 150.f),
+            0.3f,
+            text_color
+        );
+    }
+
+	// Button
+    const int button_count = confirmation ? 2 : 1;
+
+    for (int index = 0; index < button_count; ++index) {
+        const UIRect button = getSaveDialogButtonRect(index, confirmation);
+
+        const bool cancel_button = confirmation && index == 0;
+        const bool overwrite_button =
+            save_dialog == SaveDialogState::ConfirmOverwrite &&
+            index == 1;
+
+        std::string label;
+        if (cancel_button) label = "Cancel";
+        else if (confirmation) label = confirm_label;
+        else label = "OK";
+
+        TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::UI_BTN_GREEN;
+
+        if (cancel_button) texture = TEXTURE_ASSET_ID::UI_BTN_PAPER;
+        else if (overwrite_button) texture = TEXTURE_ASSET_ID::UI_BTN_RED;
+
+        glm::vec3 button_text_color = cancel_button
+            ? glm::vec3(0.4f, 0.3f, 0.2f)		// Brown
+            : glm::vec3(1.f, 0.9f, 0.9f);		// White
+
+        if (save_dialog_hovered == index) {
+            button_text_color = cancel_button
+                ? glm::vec3(0.2f, 0.1f, 0.1f)	// Black
+                : glm::vec3(0.9f, 0.9f, 0.1f);	// White
+        }
+
+        drawUIButton(
+            button.position, button.size,
+			label, 0.35f, button_text_color,
+            FontId::PressStart2PRegular, texture,
+            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+            NineSliceBorder{16.f, 16.f, 16.f, 20.f}
+        );
+    }
 }
