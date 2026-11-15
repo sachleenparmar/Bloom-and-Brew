@@ -1140,7 +1140,6 @@ void WorldSystem::restart_game()
 	session_over = false;
 	days_passed = 0;
 	day_night_system->reset();
-	is_raining = true;
 	renderer->fog_amount = 0.f;
 	renderer->day_time = 0.5f;
 	renderer->is_night = false;
