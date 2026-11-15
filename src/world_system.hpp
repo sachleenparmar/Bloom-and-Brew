@@ -18,6 +18,7 @@
 #include "potion_system.hpp"
 #include "physics_system.hpp"
 #include "day_night_system.hpp"
+#include "score_system.hpp"
 #include "tutorial_system.hpp"
 #include "world_init.hpp"
 #include "save_data.hpp"
@@ -48,7 +49,7 @@ public:
 
 	// starts the game
 	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
-		DayNightSystem *day_night_arg, AISystem* ai_arg);
+		DayNightSystem *day_night_arg, AISystem* ai_arg, ScoreSystem *score_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -81,6 +82,7 @@ private:
 	// Input callback functions
 	void on_key(int key, int, int action, int mod);
 	void on_mouse_move(vec2 pos);
+	void on_scroll(double xoffset, double yoffset);
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
 	bool is_within_throw_range();
 	vec2 clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles);
@@ -141,6 +143,9 @@ private:
 	void update_day_night(float elapsed_ms);
 	void spawn_enemies_for_new_day();
 	int days_passed = 0;
+
+	// score system
+	ScoreSystem *score_system;
 
 	// OpenGL window handle
 	GLFWwindow *window;
@@ -216,6 +221,9 @@ private:
 
 	// crafting menu
 	bool crafting_open = false;
+	int first_visible_recipe = 0;
+	bool crafting_scrollbar_dragging = false;
+	float crafting_scrollbar_drag_offset = 0.f;
 
 	float time_left_ms = SESSION_LENGTH_MS;
 	bool results_open = false;

@@ -254,6 +254,7 @@ struct CraftingTable
 // the crafting menu panel
 struct CraftingMenu
 {
+	int count = 0;
 };
 
 // allows player to click and craft
@@ -329,6 +330,7 @@ struct RadialSlot
 {
 	int index;
 	vec2 offset;
+	int count = 0;
 };
 
 // draws the ring outline
@@ -445,7 +447,8 @@ enum class TEXTURE_ASSET_ID
 	TORCH_WHITE = TORCH_YELLOW + 1,
 	TUTORIAL_BACK = TORCH_WHITE + 1,
 	TUTORIAL_GOAL_TICK = TUTORIAL_BACK + 1,
-	TEXTURE_COUNT = TUTORIAL_GOAL_TICK + 1,
+	UI_BADGE = TUTORIAL_GOAL_TICK + 1,
+	TEXTURE_COUNT = UI_BADGE + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;

@@ -1,0 +1,79 @@
+#include "score_system.hpp"
+#include "tiny_ecs_registry.hpp"
+
+void ScoreSystem::reset()
+{
+	sprouts = 0, buds = 0, matures = 0;
+	blue = 0, red = 0, yellow = 0, white = 0;
+	debris_broken = 0;
+	eaters_shooed = 0;
+	creators_slept = 0;
+	flowers_lost = 0;
+}
+
+void ScoreSystem::count_flowers(bool is_holding_object, Entity held_object)
+{
+	sprouts = 0, buds = 0, matures = 0;
+	blue = 0, red = 0, yellow = 0, white = 0;
+	for (Entity f : registry.flowers.entities)
+	{
+		if (is_holding_object && f == held_object)
+			continue; // held 
+
+		const Flower &fl = registry.flowers.get(f);
+		if (fl.stage == GrowthStage::SPROUT) {
+			sprouts++;
+		}
+		else if (fl.stage == GrowthStage::BUD) {
+			buds++;
+		}
+		else {
+			matures++;
+			switch (fl.required_element)
+			{
+			case Element::WATER:blue++;break;
+			case Element::FIRE:red++;break;
+			case Element::LIGHTNING:yellow++;break;
+			case Element::ICE:white++;break;
+			default: break;
+			}
+		}
+	}
+}
+
+int ScoreSystem::flower_score() const
+{
+	return sprouts * SPROUT_SCORE + buds * BUD_SCORE + matures * MATURE_SCORE;
+}
+
+int ScoreSystem::colour_bonus() const
+{
+	if (blue > 0 && red > 0 && yellow > 0 && white > 0)
+		return ALL_COLOURS_BONUS;
+	return 0;
+}
+
+int ScoreSystem::debris_score() const
+{
+	return debris_broken * DEBRIS_SCORE;
+}
+
+int ScoreSystem::shoo_score() const
+{
+	return eaters_shooed * SHOO_SCORE;
+}
+
+int ScoreSystem::sleep_score() const
+{
+	return creators_slept * SLEEP_SCORE;
+}
+
+int ScoreSystem::flower_lost_score() const
+{
+	return flowers_lost * FLOWER_LOST_SCORE;
+}
+
+int ScoreSystem::total_score() const
+{
+	return flower_score() + colour_bonus() + debris_score() + shoo_score() + sleep_score() + flower_lost_score();
+}

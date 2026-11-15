@@ -4,9 +4,10 @@
 #include <cmath>
 #include <iostream>
 
-void PotionSystem::init(RenderSystem *renderer_arg)
+void PotionSystem::init(RenderSystem *renderer_arg, ScoreSystem *score_system_arg)
 {
 	this->renderer = renderer_arg;
+	this->score_system = score_system_arg;
 }
 
 bool PotionSystem::step(float elapsed_ms_since_last_update)
@@ -73,6 +74,7 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                                 createMaterial(renderer, position, MaterialType::WOOD);
                             registry.remove_all_components_of(obstacle);
                         }
+                        score_system->debris_broken += (int)obstacles_to_destroy.size();
                         nav_changed |= !obstacles_to_destroy.empty();
                     }
                     else

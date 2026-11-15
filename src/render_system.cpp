@@ -608,10 +608,58 @@ void RenderSystem::draw()
 		for (const DrawData &data : entities_by_layer[layer])
 		{
 			Entity entity = requests.entities[data.index];
+			const RenderRequest &request = requests.components[data.index];
+			const bool is_crafting_panel =
+				layer == static_cast<int>(RENDER_LAYER::MENU_BG) &&
+				request.used_texture == TEXTURE_ASSET_ID::UI_PANEL_PLAIN;
+			const bool is_crafting_button =
+				layer == static_cast<int>(RENDER_LAYER::UI) &&
+				registry.craftingButtons.has(entity) &&
+				(request.used_texture == TEXTURE_ASSET_ID::UI_BTN_GREEN ||
+				 request.used_texture == TEXTURE_ASSET_ID::UI_BTN_RED);
+			const bool is_crafting_scrollbar =
+				layer == static_cast<int>(RENDER_LAYER::UI) &&
+				registry.craftingMenus.has(entity) &&
+				(request.used_texture == TEXTURE_ASSET_ID::UI_BTN_WOOD ||
+				 request.used_texture == TEXTURE_ASSET_ID::UI_BTN_PAPER);
+			if (is_crafting_panel || is_crafting_button || is_crafting_scrollbar)
+			{
+				const Motion &motion = registry.motions.get(entity);
+				const glm::vec2 size = glm::abs(motion.scale);
+				const glm::vec2 position =
+					glm::vec2(window_width_px, window_height_px) * 0.5f +
+					(motion.position - camera_position) - size * 0.5f;
+				const NineSliceBorder source_border = is_crafting_panel
+					? NineSliceBorder{56.f, 56.f, 56.f, 56.f}
+					: NineSliceBorder{24.f, 24.f, 24.f, 32.f};
+				const NineSliceBorder display_border = is_crafting_panel
+					? NineSliceBorder{28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE}
+					: NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE};
+				if (is_crafting_button)
+				{
+					drawUIButton(
+						position,
+						size,
+						"Craft",
+						0.25f,
+						glm::vec3(1.f, 0.9f, 0.9f),
+						FontId::PressStart2PRegular,
+						request.used_texture,
+						source_border,
+						display_border);
+				}
+				else
+				{
+					drawNineSliceUI(position, size, request.used_texture, source_border, display_border);
+				}
+				continue;
+			}
 			const bool tutorial_layer = layer == static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL) || layer == static_cast<int>(RENDER_LAYER::TUTORIAL_BUTTON);
 			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), tutorial_layer ? projection_ui : projection_2D);
 		}
 	}
+
+	drawCountLabels();
 
 	// FPS
 	fps_frame_count++;
@@ -651,11 +699,11 @@ void RenderSystem::draw()
 	float line_y = 600.f;
 	for (const std::string &line : results_lines)
 	{
-		renderText(FontId::PixelifyRegular, line, 140.f, line_y, 0.4f, glm::vec3(0.1f, 0.1f, 0.1f));
-		line_y -= 55.f;
+		renderText(FontId::PixelifyRegular, line, 140.f, line_y, 0.6f, glm::vec3(0.1f, 0.1f, 0.1f));
+		line_y -= 60.f;
 	}
 	if (!results_lines.empty())
-		renderText(FontId::PixelifyRegular, "Continue :)", 535.f, 170.f, 0.4f, glm::vec3(0.f, 0.f, 0.f));
+		renderText(FontId::PixelifyRegular, "Continue :)", 595.f, 150.f, 0.6f, glm::vec3(0.f, 0.f, 0.f));
 
 	/* UI Screen */
     drawUI();
@@ -798,29 +846,16 @@ void RenderSystem::drawUI()
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 	// Menu Panel
-	if (menu_open) {
-		// Dim the game behind the menu
+	if (menu_open){
 		drawUIRect(
 			glm::vec2(0, 0),
 			glm::vec2(window_width_px, window_height_px),
 			glm::vec4(0.f, 0.f, 0.f, 0.7f)
 		);
 
-		drawMenuPanel();
-
-		if (save_dialog != SaveDialogState::None) {
-			// Dim the menu behind the dialog
-			drawUIRect(
-				glm::vec2(0, 0),
-				glm::vec2(window_width_px, window_height_px),
-				glm::vec4(0.f, 0.f, 0.f, 0.4f)
-			);
-
-			drawSaveDialog();
-		}
-
-		return;
-	}
+        drawMenuPanel();
+        return;
+    }
 
 	// Hover
 	const glm::vec3 menu_text_color = menu_button_hovered ?
@@ -867,7 +902,7 @@ void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 colo
 	glBindVertexArray(default_vao);
 }
 
-void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max)
+void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint)
 {
 	glUseProgram(m_ui_shaderProgram);
 
@@ -882,7 +917,7 @@ void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET
     glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
     glUniform2f(position_loc, position.x, position.y);
     glUniform2f(size_loc, size.x, size.y);
-    glUniform4f(color_loc, 1.f, 1.f, 1.f, 1.f);
+    glUniform4f(color_loc, tint.r, tint.g, tint.b, tint.a);
     
 
 	// Texture
@@ -1107,137 +1142,62 @@ void RenderSystem::drawMenuPanel()
 	}
 }
 
-void RenderSystem::drawSaveDialog()
+vec2 RenderSystem::worldToScreen(vec2 world, float &s) const//useful for in world text
 {
-    if (save_dialog == SaveDialogState::None)
-        return;
+	const float persp = PERSPECTIVE;
 
-    std::string title;
-    std::string message;
-    std::string second_line;
-    std::string confirm_label;
+	//world position->clip space
+	vec2 p;
+	p.x = (world.x - camera_position.x) /(window_width_px /2.f);
+	p.y = -(world.y - camera_position.y) /(window_height_px /2.f);
 
-    const bool confirmation =
-        save_dialog == SaveDialogState::ConfirmLoad ||
-        save_dialog == SaveDialogState::ConfirmOverwrite;
+	//shader math yet again oh my gawd
+	float d = glm::max(p.y * 0.5f + 0.5f, -0.5f);  
+	float w = 1.f + persp * d;
+	s = (1.f + persp) / w;                        
+	vec2 ndc = { p.x * s, (d * s) * 2.f - 1.f };    
 
-    switch (save_dialog) {
-        case SaveDialogState::ConfirmLoad:
-            title = "Load Game?";
-            message = "Any unsaved progress will be lost.";
-            confirm_label = "Load";
-            break;
+	//clip->pixels
+	return { (ndc.x * 0.5f + 0.5f) * window_width_px,(1.f - (ndc.y * 0.5f + 0.5f)) * window_height_px };
+}
 
-        case SaveDialogState::ConfirmOverwrite:
-            title = "Overwrite Save?";
-            message = "This will replace your existing";
-            second_line = "save file.";
-            confirm_label = "Overwrite";
-            break;
 
-        case SaveDialogState::SaveSucceeded:
-            title = "Game Saved!";
-            message = "Your progress has been saved.";
-            break;
+void RenderSystem::drawBadgeNumber(vec2 centre, const std::string &text, float size_factor, vec3 color, bool circle, float brightness)
+{
+	if (circle)
+	{
+		float d = 24.f * size_factor;
+		drawUIImage(centre - vec2(d * 0.5f), vec2(d), TEXTURE_ASSET_ID::UI_BADGE, {0.f, 0.f}, {1.f, 1.f}, vec4(vec3(brightness), 1.f));
+	}
+	float text_scale = 0.3f * size_factor; //text scale
+	float char_width = 48.f * text_scale; //HAS TO MATCH THE PX FONT WAS LOADED AT OR IT LOOKS BAD (checked and its 48)
+	float x = centre.x - text.size() * char_width / 2.f;
+	float y = window_height_px - (centre.y + 21.f * text_scale);
 
-        case SaveDialogState::SaveFailed:
-            title = "Save Failed";
-            message = "Could not save your progress.";
-            second_line = "See the console for details.";
-            break;
+	renderText(FontId::PressStart2PRegular, text, x, y, text_scale, color * brightness);
+}
 
-        case SaveDialogState::LoadFailed:
-            title = "Load Failed";
-            message = "Could not load the saved game.";
-            second_line = "See the console for details.";
-            break;
+void RenderSystem::drawCountLabels()
+{
+	//btm left for ring
+	for (size_t i = 0; i < registry.radialSlots.entities.size(); i++)
+	{
+		const RadialSlot &slot = registry.radialSlots.components[i];
+		const Motion &m = registry.motions.get(registry.radialSlots.entities[i]);
+		float s;
+		vec2 c = worldToScreen(m.position, s);
+		vec2 p = c + vec2(-0.5f, 0.5f) * glm::abs(m.scale) * s;
+		drawBadgeNumber(p, std::to_string(slot.count), s, slot.count > 0 ? vec3(0.f) : vec3(0.478, 0.129, 0.129), true, slot.count > 0 ? 1.f : 0.35f);
+	}
 
-        case SaveDialogState::None:
-            return;
-    }
-
-	// Panel
-    const UIRect panel = getSaveDialogPanelRect();
-
-    drawNineSliceUI(
-        panel.position,
-        panel.size,
-        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
-        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
-        NineSliceBorder{28.f, 28.f, 28.f, 28.f}
-    );
-
-	// Main Body
-    const glm::vec3 text_color(0.3f, 0.2f, 0.1f);
-    const float text_x = panel.position.x + 48.f;
-
-    // renderText uses Y measured from the bottom of the screen.
-    renderText(
-        FontId::PressStart2PRegular,
-        title,
-        text_x,
-        window_height_px - (panel.position.y + 68.f),
-        0.5f,
-        text_color
-    );
-
-    renderText(
-        FontId::PressStart2PRegular,
-        message,
-        text_x,
-        window_height_px - (panel.position.y + 120.f),
-        0.3f,
-        text_color
-    );
-
-    if (!second_line.empty()) {
-        renderText(
-            FontId::PressStart2PRegular,
-            second_line,
-            text_x,
-            window_height_px - (panel.position.y + 150.f),
-            0.3f,
-            text_color
-        );
-    }
-
-	// Button
-    const int button_count = confirmation ? 2 : 1;
-
-    for (int index = 0; index < button_count; ++index) {
-        const UIRect button = getSaveDialogButtonRect(index, confirmation);
-
-        const bool cancel_button = confirmation && index == 0;
-        const bool overwrite_button =
-            save_dialog == SaveDialogState::ConfirmOverwrite &&
-            index == 1;
-
-        std::string label;
-        if (cancel_button) label = "Cancel";
-        else if (confirmation) label = confirm_label;
-        else label = "OK";
-
-        TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::UI_BTN_GREEN;
-
-        if (cancel_button) texture = TEXTURE_ASSET_ID::UI_BTN_PAPER;
-        else if (overwrite_button) texture = TEXTURE_ASSET_ID::UI_BTN_RED;
-
-        glm::vec3 button_text_color = cancel_button
-            ? glm::vec3(0.4f, 0.3f, 0.2f)		// Brown
-            : glm::vec3(1.f, 0.9f, 0.9f);		// White
-
-        if (save_dialog_hovered == index) {
-            button_text_color = cancel_button
-                ? glm::vec3(0.2f, 0.1f, 0.1f)	// Black
-                : glm::vec3(0.9f, 0.9f, 0.1f);	// White
-        }
-
-        drawUIButton(
-            button.position, button.size,
-			label, 0.35f, button_text_color,
-            FontId::PressStart2PRegular, texture,
-            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-            NineSliceBorder{16.f, 16.f, 16.f, 20.f}
-        );
-    }
+	//btm right for manu
+	for (size_t i = 0; i < registry.craftingMenus.entities.size(); i++)
+	{
+		int count = registry.craftingMenus.components[i].count;
+		if (count <= 0) continue;
+		const Motion &m = registry.motions.get(registry.craftingMenus.entities[i]);
+		vec2 c = m.position - camera_position + vec2(window_width_px, window_height_px) / 2.f;
+		vec2 p = c + vec2(0.5f, 0.5f) * glm::abs(m.scale);
+		drawBadgeNumber(p, "x" + std::to_string(count), 1.f, vec3(0.2f), false);
+	}
 }

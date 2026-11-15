@@ -14,6 +14,7 @@
 #include "flower_system.hpp"
 #include "animation_system.hpp"
 #include "day_night_system.hpp"
+#include "score_system.hpp"
 
 // random seed
 #include <cstdlib>
@@ -36,10 +37,12 @@ int main()
 	FlowerSystem flower_system;
 	AnimationSystem animation_system;
 	DayNightSystem day_night;
+	ScoreSystem score;
 
 	// Initializing window
-	GLFWwindow* window = world.create_window();
-	if (!window) {
+	GLFWwindow *window = world.create_window();
+	if (!window)
+	{
 		// Time to read the error message
 		printf("Press any key to exit");
 		getchar();
@@ -48,10 +51,10 @@ int main()
 
 	// initialize the main systems
 	renderer.init(window);
-	potion.init(&renderer);
-	world.init(&renderer, &potion, &physics, &day_night, &ai);
+	potion.init(&renderer, &score);
+	world.init(&renderer, &potion, &physics, &day_night, &ai, &score);
 	flower_system.init(&renderer, &world);
-	ai.init(&renderer, &day_night, &world);
+	ai.init(&renderer, &day_night, &world, &score);
 
 	// variable timestep loop
 	auto t = Clock::now();
@@ -59,7 +62,8 @@ int main()
 	// Debug: print 1 per second
 	double last_print_time = glfwGetTime();
 
-	while (!world.is_over()) {
+	while (!world.is_over())
+	{
 		// Processes system messages, if this wasn't present the window would become unresponsive
 		glfwPollEvents();
 
@@ -77,10 +81,12 @@ int main()
 		// double after_potions = 0.f;
 		// double after_collisions = 0.f;
 
-		if(!renderer.menu_open){
-		// double start = glfwGetTime();
+		if (!renderer.menu_open)
+		{
+			// double start = glfwGetTime();
 			world.step(elapsed_ms);
 			// double after_world = glfwGetTime();
+			flower_system.set_night(day_night.is_night);
 			flower_system.step(elapsed_ms);
 			// double after_flowers = glfwGetTime();
 			ai.step(elapsed_ms);
@@ -93,7 +99,7 @@ int main()
 				ai.mark_nav_dirty();
 			// double after_potions = glfwGetTime();
 			world.post_physics_step(elapsed_ms);
-			
+
 			world.handle_collisions();
 			// double after_collisions = glfwGetTime();
 		}

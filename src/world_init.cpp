@@ -2,6 +2,7 @@
 #include "world_init.hpp"
 #include "flower_system.hpp"
 #include "tiny_ecs_registry.hpp"
+#include <algorithm>
 
 Entity createPlayer(RenderSystem *renderer, vec2 pos)
 {
@@ -259,7 +260,7 @@ static Entity addMenuRect(vec2 pos, vec2 size, vec3 color, RENDER_LAYER layer = 
 }
 
 // sprite that belongs to the crafting menu
-static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, vec3 tint)
+static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, vec3 tint, int count = 0)
 {
     Entity e = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::UI);
 
@@ -275,37 +276,58 @@ static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID tex
     }
 
     registry.colors.insert(e, tint);
-    registry.craftingMenus.emplace(e);
+    registry.craftingMenus.emplace(e).count = count;
     return e;
 }
 
-// white panel with one row per recipe: ingredients + tally -> arrow -> potion, then a craft button
-// will be fixed to look nicer after i ensure it actually works
-Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES])
+static Entity addMenuTexture(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture)
+{
+	Entity e = createSprite(renderer, pos, size, texture, RENDER_LAYER::UI);
+	registry.craftingMenus.emplace(e);
+	return e;
+}
+
+// panel with one row per recipe: ingredients + tally -> arrow -> potion, then a craft button
+Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES],
+						  int first_recipe_index)
 {
 	const float BORDER = 80.f;
 	const vec3 DARK = {0.2f, 0.2f, 0.2f};
+	const int max_first_recipe = NUM_RECIPES - CRAFTING_VISIBLE_RECIPES;
+	first_recipe_index = std::max(0, std::min(first_recipe_index, max_first_recipe));
 
 	// panel first so everything else draws on top of it
-	Entity panel = addMenuRect(center, {window_width_px - 2 * BORDER, window_height_px - 2 * BORDER},
-							   {1.f, 1.f, 1.f}, RENDER_LAYER::MENU_BG);
+	Entity panel = createSprite(renderer, center,
+								{window_width_px - 2 * BORDER, window_height_px - 2 * BORDER},
+								TEXTURE_ASSET_ID::UI_PANEL_PLAIN, RENDER_LAYER::MENU_BG);
+	registry.craftingMenus.emplace(panel);
 
-	for (int i = 0; i < NUM_RECIPES; i++)
+	const TEXTURE_ASSET_ID resource_textures[] = {
+		TEXTURE_ASSET_ID::SEED_BAG_BLUE,
+		TEXTURE_ASSET_ID::SEED_BAG_RED,
+		TEXTURE_ASSET_ID::SEED_BAG_YELLOW,
+		TEXTURE_ASSET_ID::SEED_BAG_WHITE,
+		TEXTURE_ASSET_ID::ROCK,
+		TEXTURE_ASSET_ID::MUSHROOM,
+		TEXTURE_ASSET_ID::BRANCH};
+	for (int i = 0; i < 7; ++i)
+	{
+		const float y = center.y - 3.f * 48.f + i * 48.f;
+		addMenuIcon(renderer, {center.x - 500.f, y}, resource_textures[i], {1.f, 1.f, 1.f});
+	}
+
+	for (int i = first_recipe_index; i < first_recipe_index + CRAFTING_VISIBLE_RECIPES; i++)
 	{
 		const Recipe &r = RECIPES[i];
-		float y = center.y - 247.5f + i * 55.f;
+		const float y = center.y - (CRAFTING_VISIBLE_RECIPES - 1) * CRAFTING_ROW_SPACING / 2.f +
+						(i - first_recipe_index) * CRAFTING_ROW_SPACING;
 
 		for (size_t ingredient_index = 0; ingredient_index < r.ingredients.size(); ingredient_index++)
 		{
 			const Recipe::Ingredient &ingredient = r.ingredients[ingredient_index];
 			const float x = center.x - 300.f + static_cast<float>(ingredient_index) * 100.f;
 			const vec2 ingredient_pos = {x, y};
-			addMenuIcon(renderer, ingredient_pos, ingredient.texture, ingredient.tint);
-			for (int t = 0; t < ingredient.count; t++)
-			{
-				const float pip_offset = (t - (ingredient.count - 1) / 2.f) * 10.f;
-				addMenuRect(ingredient_pos + vec2(pip_offset, 28.f), {4.f, 12.f}, DARK);
-			}
+			addMenuIcon(renderer, ingredient_pos, ingredient.texture, ingredient.tint, ingredient.count);
 		}
 
 		// arrow: shaft plus a stepped triangle head (no rotation in the renderer yet)
@@ -318,11 +340,25 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 		// resulting potion
 		addMenuIcon(renderer, {center.x + 100.f, y}, r.potion_texture, r.potion_tint);
 
-		// craft button: green if the player has enough seeds, grey if not
-		vec3 col = can_craft[i] ? vec3(0.3f, 0.8f, 0.3f) : vec3(0.7f, 0.7f, 0.7f);
-		Entity button = addMenuRect({center.x + 300.f, y}, {90.f, 50.f}, col);
+		// craft button: green when available and red when ingredients are missing
+		const TEXTURE_ASSET_ID button_texture = can_craft[i]
+			? TEXTURE_ASSET_ID::UI_BTN_GREEN
+			: TEXTURE_ASSET_ID::UI_BTN_RED;
+		Entity button = addMenuTexture(renderer, {center.x + 300.f, y}, {90.f, 50.f}, button_texture);
 		registry.craftingButtons.emplace(button, CraftingButton{i});
 	}
+
+	const float thumb_height = CRAFTING_SCROLLBAR_HEIGHT * CRAFTING_VISIBLE_RECIPES / NUM_RECIPES;
+	const float thumb_travel = CRAFTING_SCROLLBAR_HEIGHT - thumb_height;
+	const float scroll_progress = max_first_recipe > 0
+		? static_cast<float>(first_recipe_index) / max_first_recipe
+		: 0.f;
+	const float thumb_y = center.y - CRAFTING_SCROLLBAR_HEIGHT / 2.f + thumb_height / 2.f +
+						  scroll_progress * thumb_travel;
+	addMenuTexture(renderer, {center.x + CRAFTING_SCROLLBAR_X_OFFSET, center.y},
+				   {CRAFTING_SCROLLBAR_WIDTH, CRAFTING_SCROLLBAR_HEIGHT}, TEXTURE_ASSET_ID::UI_BTN_WOOD);
+	addMenuTexture(renderer, {center.x + CRAFTING_SCROLLBAR_X_OFFSET, thumb_y},
+				   {CRAFTING_SCROLLBAR_WIDTH, thumb_height}, TEXTURE_ASSET_ID::UI_BTN_PAPER);
 	return panel;
 }
 

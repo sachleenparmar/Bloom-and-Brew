@@ -12,49 +12,70 @@ void FlowerSystem::init(RenderSystem *renderer_arg, WorldSystem *world_arg)
 void FlowerSystem::step(float elapsed_ms)
 {
 	std::vector<Entity> flowers_to_remove;
-	const auto& grass_tile_lookup = world->getGrassTileLookup();
+	const auto &grass_tile_lookup = world->getGrassTileLookup();
 
 	// Advance flower to next stage
-	for (Entity flower: registry.flowers.entities)
+	for (Entity flower : registry.flowers.entities)
 	{
-		
-		Flower& current_flower = registry.flowers.get(flower);
 
-		if (current_flower.growth_paused) {
+		Flower &current_flower = registry.flowers.get(flower);
+
+		if (current_flower.growth_paused)
+		{
 			continue;
 		}
-		
+
 		vec2 local = registry.motions.get(flower).position - world_bounds.min;
-		if (local.x < 0.f || local.y < 0.f
-			|| local.x >= garden_columns * ground_tile_size
-			|| local.y >= garden_rows * ground_tile_size) {
+		if (local.x < 0.f || local.y < 0.f || local.x >= garden_columns * ground_tile_size || local.y >= garden_rows * ground_tile_size)
+		{
 			continue;
 		}
 
 		int column = (int)(local.x / ground_tile_size);
 		int row = (int)(local.y / ground_tile_size);
 		auto it = grass_tile_lookup.find(row * garden_columns + column);
-		if (it == grass_tile_lookup.end()) {
+		if (it == grass_tile_lookup.end())
+		{
 			continue;
 		}
 
-		GrassTile& tile = registry.grassTiles.get(it->second);
+		GrassTile &tile = registry.grassTiles.get(it->second);
 
 		// check sprouts and buds have the right element and advance
-		if (current_flower.stage != GrowthStage::MATURE) {
-			if (tile.element != current_flower.required_element) {
+		if (current_flower.stage != GrowthStage::MATURE)
+		{
+			if (tile.element != current_flower.required_element)
+			{
 				current_flower.growth_timer_ms = FLOWER_GROWTH_TIME_MS;
 				continue;
 			}
 
+			if (tile.element != current_flower.required_element)
+			{
+				current_flower.growth_timer_ms = FLOWER_GROWTH_TIME_MS;
+				continue;
+			}
+
+			// plants don't grow at night: hold the timer where it is
+			if (is_night)
+			{
+				continue;
+			}
+
 			current_flower.growth_timer_ms -= elapsed_ms;
-			if (current_flower.growth_timer_ms <= 0.f) {
-				if (current_flower.stage == GrowthStage::SPROUT) {
+
+			current_flower.growth_timer_ms -= elapsed_ms;
+			if (current_flower.growth_timer_ms <= 0.f)
+			{
+				if (current_flower.stage == GrowthStage::SPROUT)
+				{
 					tile.element = Element::NEUTRAL;
-					tile.charge = 0.f;//potion fully used
+					tile.charge = 0.f; // potion fully used
 					setFlowerStage(flower, GrowthStage::BUD);
-				} else {
-					tile.charge = TILE_CHARGE_MAX;//potion half used
+				}
+				else
+				{
+					tile.charge = TILE_CHARGE_MAX; // potion half used
 					setFlowerStage(flower, GrowthStage::MATURE);
 				}
 			}
@@ -64,30 +85,39 @@ void FlowerSystem::step(float elapsed_ms)
 			if (tile.element != current_flower.required_element || tile.charge <= 0.f)
 				continue;
 			current_flower.seed_spawn_timer_ms -= elapsed_ms;
-			if (current_flower.seed_spawn_timer_ms <= 0.f && produceSeed(flower)) {
+			if (current_flower.seed_spawn_timer_ms <= 0.f && produceSeed(flower))
+			{
 				tile.charge -= 1.f;
-				if (tile.charge <= 0.f) { tile.charge = 0.f; tile.element = Element::NEUTRAL; }
+				if (tile.charge <= 0.f)
+				{
+					tile.charge = 0.f;
+					tile.element = Element::NEUTRAL;
+				}
 			}
 		}
 	}
 
 	// Remove flowers after finishing the iteration.
-	for (Entity flower: flowers_to_remove) {
+	for (Entity flower : flowers_to_remove)
+	{
 		registry.remove_all_components_of(flower);
 	}
 }
 
 void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 {
-	Flower& flower = registry.flowers.get(entity);
-	Motion& flower_motion = registry.motions.get(entity);
-	RenderRequest& render_request = registry.renderRequests.get(entity);
+	Flower &flower = registry.flowers.get(entity);
+	Motion &flower_motion = registry.motions.get(entity);
+	RenderRequest &render_request = registry.renderRequests.get(entity);
 	flower.stage = stage;
 
-	if(stage == GrowthStage::MATURE) {
+	if (stage == GrowthStage::MATURE)
+	{
 		flower.growth_timer_ms = 0.f;
 		flower.seed_spawn_timer_ms = SEED_SPAWN_TIME_MS;
-	} else {
+	}
+	else
+	{
 		flower.growth_timer_ms = FLOWER_GROWTH_TIME_MS;
 	}
 
@@ -111,7 +141,8 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 		render_request.used_texture = flower.mature_texture;
 		flower_motion.scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
 		flower.sprite_offset_y = FLOWER_DRAW_OFFSET_Y;
-		if (!registry.pulses.has(entity)) {
+		if (!registry.pulses.has(entity))
+		{
 			registry.pulses.emplace(entity);
 		}
 		registry.pulses.get(entity).default_scale = flower_motion.scale;
@@ -119,52 +150,57 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 }
 
 static const vec2 SEED_SLOTS[MAX_UNCOLLECTED_SEEDS] = {
-	{-0.30f, 0.05f}, {0.30f, 0.05f}, {0.f, 0.30f}
-};//for seed spawn places
+	{-0.30f, 0.05f}, {0.30f, 0.05f}, {0.f, 0.30f}}; // for seed spawn places
 
 bool FlowerSystem::produceSeed(Entity entity)
 {
-	Flower& flower = registry.flowers.get(entity);
-	if (flower.growth_paused || flower.stage != GrowthStage::MATURE) return false;
+	Flower &flower = registry.flowers.get(entity);
+	if (flower.growth_paused || flower.stage != GrowthStage::MATURE)
+		return false;
 	vec2 base = registry.motions.get(entity).position;
 
 	int free_slot = -1;
-	for (int i = 0; i < MAX_UNCOLLECTED_SEEDS && free_slot < 0; i++) {
+	for (int i = 0; i < MAX_UNCOLLECTED_SEEDS && free_slot < 0; i++)
+	{
 		vec2 p = base + SEED_SLOTS[i] * ground_tile_size;
 		bool taken = false;
-		for (Entity s : registry.seeds.entities) {
+		for (Entity s : registry.seeds.entities)
+		{
 			if (registry.seeds.get(s).source_flower == entity &&
 				glm::distance(registry.motions.get(s).position, p) < ground_tile_size * 0.2f)
 				taken = true;
 		}
-		if (!taken) free_slot = i;
+		if (!taken)
+			free_slot = i;
 	}
-	if (free_slot < 0) return false; 
+	if (free_slot < 0)
+		return false;
 
 	TEXTURE_ASSET_ID seed_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
-	switch (flower.required_element) {
-		case Element::FIRE:
-			seed_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
-			break;
-		case Element::LIGHTNING:
-			seed_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
-			break;
-		case Element::ICE:
-			seed_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
-			break;
-		default:
-			break;
+	switch (flower.required_element)
+	{
+	case Element::FIRE:
+		seed_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
+		break;
+	case Element::LIGHTNING:
+		seed_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
+		break;
+	case Element::ICE:
+		seed_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
+		break;
+	default:
+		break;
 	}
 
 	// Positive x is right; negative y is up.
 	vec2 position = base + SEED_SLOTS[free_slot] * ground_tile_size;
 	Entity seed = createSeed(renderer, position);
 
-	Seed& seed_bag = registry.seeds.get(seed);
+	Seed &seed_bag = registry.seeds.get(seed);
 	seed_bag.is_harvested = true;
 	seed_bag.source_flower = entity;
 
-	Motion& seed_motion = registry.motions.get(seed);
+	Motion &seed_motion = registry.motions.get(seed);
 	vec2 half_size = glm::abs(seed_motion.scale) / 2.f;
 	seed_motion.position = glm::clamp(seed_motion.position, half_size, world_bounds.max - half_size);
 
