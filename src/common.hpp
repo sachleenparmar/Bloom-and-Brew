@@ -40,7 +40,7 @@ const int window_height_px = 768;
 
 /* Save and Load */
 // Day and Night
-const float DAY_NIGHT_SWITCH_MS = 30000.f; // day and night length
+const float DAY_NIGHT_SWITCH_MS = 60000.f; // day length
 
 // AI
 constexpr int AI_ZONE_SIZE = 5; // Navigation tiles per memory zone side
