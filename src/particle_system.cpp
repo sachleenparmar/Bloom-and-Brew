@@ -248,7 +248,7 @@ void ParticleSystem::update_fog(float elapsed_ms)
     float fog_target = 0.f;
     if (weather == WeatherType::WIND){
         overhead_colour_t = vec3(0.227, 0.290, 0.286);
-        overhead_strength_t = 0.35f;
+        overhead_strength_t = 0.4f;
         fog_target = 1.f;
     } else if (weather == WeatherType::SUNNY){
         overhead_colour_t = vec3(0.980, 0.890, 0.098);
