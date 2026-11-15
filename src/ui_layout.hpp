@@ -185,9 +185,7 @@ inline UIRect getHomeButtonRect(int index)
             glm::vec2(panel.size.x - padding.x * 2.f, height)};
 }
 
-/* Score History Placeholder */
-inline constexpr const char* SCORE_HISTORY_PLACEHOLDER_TEXT = "Not Available Yet";
-
+/* Score History */
 inline UIRect getScoreHistoryPanelRect()
 {
     const glm::vec2 size(640.f, 300.f);

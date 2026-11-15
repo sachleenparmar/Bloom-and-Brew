@@ -1143,7 +1143,7 @@ void RenderSystem::drawScoreHistoryPanel()
 	// Panel
 	const UIRect panel = getScoreHistoryPanelRect();
 	drawUIButton(
-		panel.position, panel.size, SCORE_HISTORY_PLACEHOLDER_TEXT, 0.5f,
+		panel.position, panel.size, score_history_text, 0.4f,
 		glm::vec3(0.3f, 0.2f, 0.1f), FontId::PressStart2PRegular,
 		TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
 		NineSliceBorder{56.f, 56.f, 56.f, 56.f}, NineSliceBorder{28.f, 28.f, 28.f, 28.f});

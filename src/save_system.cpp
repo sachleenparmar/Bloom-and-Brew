@@ -5,8 +5,180 @@
 #include <unordered_set>
 #include <cmath>
 #include <limits>
+#include <algorithm>
 
 namespace SaveSystem {
+    void printScoreData(const ScoreSaveData& data)
+    {
+        std::cout << "[Score] id=" << data.id << " points=" << data.total_score << '\n';
+    }
+
+    bool validateScoreData(const ScoreSaveData& data, std::string& error)
+    {
+        error.clear();
+        if (data.version != CURRENT_SCORE_VERSION) {
+            error = "Unsupported score version";
+            return false;
+        }
+        if (data.id <= 0) {
+            error = "Score ID must be a positive integer";
+            return false;
+        }
+        return true;
+    }
+
+    bool readScoreHistory(std::vector<ScoreSaveData>& out_data, const std::filesystem::path& path, std::string& error)
+        {
+        std::vector<ScoreSaveData> loaded;
+
+        // Path Check
+        if (!std::filesystem::exists(path)) {
+            out_data = std::move(loaded);
+            return true;
+        }
+
+        // Open File
+        std::ifstream file(path, std::ios::binary);
+        file.exceptions(std::ios::badbit);
+        if (!file.is_open()) {
+            error = "Could not open score history";
+            return false;
+        }
+
+        // Score Json Validity Check
+        const nlohmann::json json = nlohmann::json::parse(file);
+        if (!json.is_object() || !json.contains("version") ||
+            !json.contains("scores") || !json.at("scores").is_array()) {
+            error = "Malformed score history";
+            return false;
+        }
+
+        // Version Check
+        int version;
+        if (!readJsonInt(json.at("version"), version, "scores.version", error)) return false;
+        if (version != CURRENT_SCORE_VERSION) {
+            error = "Unsupported score version";
+            return false;
+        }
+
+
+        std::unordered_set<int> ids;
+        for (const auto& json_score : json.at("scores")) {
+            // Score Validity Check
+            if (!json_score.is_object() || !json_score.contains("id") || !json_score.contains("total_score")) {
+                error = "Malformed score record";
+                return false;
+            }
+
+            ScoreSaveData score;
+
+            score.version = version;
+
+            // Read Data
+            if (!readJsonInt(json_score.at("id"), score.id, "score.id", error) ||
+                !readJsonInt(json_score.at("total_score"), score.total_score, "score.total_score", error) ||
+                !validateScoreData(score, error)) return false;
+
+            // Duplicate ID Check
+            if (!ids.insert(score.id).second) {
+                error = "Duplicate score ID";
+                return false;
+            }
+
+            loaded.push_back(score);
+        }
+        out_data = std::move(loaded);
+        return true;
+    }
+
+    bool saveScore(ScoreSaveData& data, const std::string& path_string, std::string& error)
+    {
+        error.clear();
+        const std::filesystem::path path(path_string);
+
+        // Use temp path while saving
+        std::filesystem::path temp_path = path;
+        temp_path += ".tmp";
+        bool owns_temp = false;
+
+        try {
+            std::vector<ScoreSaveData> scores;
+            if (!readScoreHistory(scores, path, error)) return false;
+
+            ScoreSaveData saved = data;
+            int maximum_id = 0;
+            for (const ScoreSaveData& score : scores) {
+                maximum_id = std::max(maximum_id, score.id);
+                if (saved.id == score.id) {
+                    error = "Score ID already exists";
+                    return false;
+                }
+            }
+
+            if (saved.id == 0) {
+                if (maximum_id == std::numeric_limits<int>::max()) {
+                    error = "Score ID limit reached";
+                    return false;
+                }
+                saved.id = maximum_id + 1;
+            }
+            
+            if (!validateScoreData(saved, error)) return false;
+            scores.push_back(saved);
+
+            // Convert the complete history into json format
+            nlohmann::json records = nlohmann::json::array();
+
+            for (const ScoreSaveData& score : scores){
+                records.push_back({{"id", score.id}, {"total_score", score.total_score}});
+            }
+                
+            const std::string contents = nlohmann::json{{"version", CURRENT_SCORE_VERSION}, {"scores", records}}.dump(4);
+
+            
+            if (!path.parent_path().empty())
+                std::filesystem::create_directories(path.parent_path());
+
+            if (std::filesystem::exists(temp_path)) {
+                error = "Score history temporary file already exists";
+                return false;
+            }
+
+            // Write into file
+            std::ofstream file;
+            file.exceptions(std::ios::failbit | std::ios::badbit);
+            owns_temp = true;
+            file.open(temp_path, std::ios::binary | std::ios::trunc);
+            file << contents << '\n';
+            file.close();
+
+            // Publish only after the complete history has been written
+            std::filesystem::rename(temp_path, path);
+            owns_temp = false;
+            data = saved;
+
+            return true;
+        } catch (const std::exception& exception) {
+            error = exception.what();
+            if (owns_temp) {
+                std::error_code ignored;
+                std::filesystem::remove(temp_path, ignored);
+            }
+            return false;
+        }
+    }
+
+    bool loadScore(std::vector<ScoreSaveData>& out_data, const std::string& path, std::string& error)
+    {
+        error.clear();
+        try {
+            return readScoreHistory(out_data, path, error);
+        } catch (const std::exception& exception) {
+            error = exception.what();
+            return false;
+        }
+    }
+
     const char* itemTypeName(ItemType type)
     {
         switch (type){

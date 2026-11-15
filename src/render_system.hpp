@@ -278,6 +278,7 @@ public:
 	bool menu_open = false;
 	bool home_open = false;
 	bool score_history_open = false;
+	std::string score_history_text = "No scores yet";
 	bool manual_open = false;
 	ManualPage manual_page = ManualPage::GettingStarted;
 

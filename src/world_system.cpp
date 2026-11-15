@@ -2168,6 +2168,22 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						open_save_dialog(SaveDialogState::ConfirmLoad);
 					}
 					else if (hit_item == 2){
+						// Score History
+						std::vector<ScoreSaveData> scores;
+						std::string error;
+						
+						if (!SaveSystem::loadScore(scores, SCORE_PATH, error)) {
+							renderer->score_history_text = "Could not load scores";
+							std::cerr << "[ERROR] Score load: " << error << '\n';
+						} else if (scores.empty()) {
+							renderer->score_history_text = "No scores yet";
+						} else {
+							int maximum = scores.front().total_score;
+							for (const ScoreSaveData& score : scores)
+								maximum = std::max(maximum, score.total_score);
+							renderer->score_history_text = "Highest Score: " + std::to_string(maximum);
+						}
+
 						renderer->score_history_open = true;
 						score_history_back_pressed = false;
 					}
@@ -3217,6 +3233,7 @@ void WorldSystem::craft(int recipe)
 
 void WorldSystem::open_results()
 {
+	if (results_open || session_over) return;
 	close_crafting(); 
 	if (ring.open)
 		close_ring();
@@ -3238,6 +3255,17 @@ void WorldSystem::open_results()
 		"All Colours Bonus: " + std::to_string(score_system->colour_bonus()), 
 		"Total Score: " + std::to_string(score_system->total_score()),
 	};
+
+	// Save Score
+	ScoreSaveData score;
+	score.total_score = score_system->total_score();
+	std::string error;
+	if (SaveSystem::saveScore(score, SCORE_PATH, error)) {
+		SaveSystem::printScoreData(score);
+	} else {
+		std::cerr << "[ERROR] Score save: " << error << '\n';
+		renderer->results_lines.back() += " (history not saved)";
+	}
 }
 
 void WorldSystem::update_timer_text()

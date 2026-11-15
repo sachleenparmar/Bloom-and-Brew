@@ -292,6 +292,7 @@ private:
 	/* Save and Load */
 	GameSaveData capture_game_state();
 	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
+	std::string SCORE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_score.json";
 
 	bool load_game(const std::filesystem::path& path, std::string& error);
 	bool restore_game_state(WorldSetupMode mode, const GameSaveData& data, std::string& error);

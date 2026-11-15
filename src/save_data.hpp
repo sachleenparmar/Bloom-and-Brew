@@ -3,6 +3,13 @@
 #include "components.hpp"
 #include <array>
 
+struct ScoreSaveData
+{
+    int version = 1;
+    int id = 0;
+    int total_score = 0;
+};
+
 // Player Data
 struct PlayerSaveData
 {
