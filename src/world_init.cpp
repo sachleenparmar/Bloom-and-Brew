@@ -259,7 +259,7 @@ static Entity addMenuRect(vec2 pos, vec2 size, vec3 color, RENDER_LAYER layer = 
 }
 
 // sprite that belongs to the crafting menu
-static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, vec3 tint)
+static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, vec3 tint, int count = 0)
 {
     Entity e = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::UI);
 
@@ -275,7 +275,7 @@ static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID tex
     }
 
     registry.colors.insert(e, tint);
-    registry.craftingMenus.emplace(e);
+    registry.craftingMenus.emplace(e).count = count;
     return e;
 }
 
@@ -300,12 +300,7 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 			const Recipe::Ingredient &ingredient = r.ingredients[ingredient_index];
 			const float x = center.x - 300.f + static_cast<float>(ingredient_index) * 100.f;
 			const vec2 ingredient_pos = {x, y};
-			addMenuIcon(renderer, ingredient_pos, ingredient.texture, ingredient.tint);
-			for (int t = 0; t < ingredient.count; t++)
-			{
-				const float pip_offset = (t - (ingredient.count - 1) / 2.f) * 10.f;
-				addMenuRect(ingredient_pos + vec2(pip_offset, 28.f), {4.f, 12.f}, DARK);
-			}
+			addMenuIcon(renderer, ingredient_pos, ingredient.texture, ingredient.tint, ingredient.count);
 		}
 
 		// arrow: shaft plus a stepped triangle head (no rotation in the renderer yet)

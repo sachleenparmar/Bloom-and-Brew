@@ -1240,9 +1240,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData& data
 	createPlantEater(renderer, {9.f, 10.f});
 	createPlantEater(renderer, {8.f, 10.f});
 	createPlantEater(renderer, {7.f, 10.f});
-	createPlantEater(renderer, {6.f, 10.f});
-	createPlantEater(renderer, {5.f, 10.f});
-	createPlantEater(renderer, {4.f, 10.f});
+	createPlantDrainer(renderer, {6.f, 10.f});
+	createPlantDrainer(renderer, {5.f, 10.f});
+	createPlantDrainer(renderer, {4.f, 10.f});
     createObstacleCreator(renderer, {1000.f, 900.f});
 	createObstacleCreator(renderer, {100.f, 500.f});
 	createObstacleCreator(renderer, {400.f, 100.f});
@@ -2808,7 +2808,7 @@ void WorldSystem::open_ring()
 		}
 		// dim the icon when the player has none left
 		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
-		registry.radialSlots.emplace(e, RadialSlot{i, offset});
+		registry.radialSlots.emplace(e, RadialSlot{i, offset, slot.count});
 		registry.pulses.emplace(e);
 		registry.pulses.get(e).default_scale = RING_ICON_SIZE;
 		registry.pulses.get(e).intensity = 0.12f;

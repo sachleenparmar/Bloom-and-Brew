@@ -153,7 +153,9 @@ class RenderSystem
 		textures_path("torch_yellow.png"),
 		textures_path("torch_white.png"), // Temporary placeholder until torch artwork is added
 		textures_path("tutorials/tutorial_btn_back.png"),
-		textures_path("tutorials/tutorial_goal_tick.png")
+		textures_path("tutorials/tutorial_goal_tick.png"),
+		textures_path("circle.png"),
+
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -216,6 +218,10 @@ public:
 
 	vec2 screenToWorld(vec2 screen_position) const;
 	vec2 screenToWorldFlat(vec2 screen_position) const; //no perspective for menus
+	vec2 worldToScreen(vec2 world, float &scale) const;
+
+	void drawBadgeNumber(vec2 centre, const std::string &text, float size_factor, vec3 color, bool circle, float brightness = 1.f);
+	void drawCountLabels();
 
 	vec2 getCameraPosition() const { return camera_position; }
 
@@ -302,7 +308,7 @@ private:
 	GLuint m_ui_vbo = 0;
 	void drawUI();
 	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
-	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max);
+	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint = glm::vec4(1.f));
 	void drawNineSliceUI(
 		glm::vec2 position,glm::vec2 size, TEXTURE_ASSET_ID texture,
 		NineSliceBorder source_border, NineSliceBorder display_border);
