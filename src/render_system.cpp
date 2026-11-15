@@ -859,7 +859,7 @@ void RenderSystem::drawUI()
             drawMenuPanel();
 
         if (save_dialog != SaveDialogState::None) {
-            // Dim the menu behind the dialog.
+            // Dim the menu behind the dialog
             drawUIRect(
                 glm::vec2(0, 0),
                 glm::vec2(window_width_px, window_height_px),
@@ -1106,13 +1106,45 @@ void RenderSystem::drawManualPanel()
 {
 	const TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::MANUAL_GETTING_STARTED;
 	const glm::vec2 image_size(texture_dimensions[static_cast<size_t>(texture)]);
-	if (image_size.x <= 0.f || image_size.y <= 0.f) return;
+	if (image_size.x <= 0.f || image_size.y <= 0.f)
+		return;
 
 	const glm::vec2 screen_size(window_width_px, window_height_px);
 	const glm::vec2 available_size = screen_size - glm::vec2(40.f);
 	const float scale = glm::min(available_size.x / image_size.x, available_size.y / image_size.y);
+
+	// Draw Panel
 	const glm::vec2 panel_size = image_size * scale;
-	drawUIImage((screen_size - panel_size) * 0.5f, panel_size, texture, {0.f, 0.f}, {1.f, 1.f});
+	const glm::vec2 panel_position = (screen_size - panel_size) * 0.5f;
+	drawUIImage(panel_position, panel_size, texture, {0.f, 0.f}, {1.f, 1.f});
+
+	// Draw Buttons
+	const char* labels[] = {
+		"Getting Started", "Controls", "Gardening",
+		"Potions", "Crafting", "Creatures", "Back"
+	};
+
+	for (int index = 0; index < 7; ++index) {
+		const bool selected = (index == 0);
+		const float y = (index == 6 ? 888.f : 88.f + index * 108.f); // Last one is back button at the bottom
+		const glm::vec3 text_color = selected ?
+			glm::vec3(1.f, 0.9f, 0.9f) :		// White
+			glm::vec3(0.4f, 0.3f, 0.2f);		// Dark Brown
+		const TEXTURE_ASSET_ID texture = selected ?
+			TEXTURE_ASSET_ID::UI_BTN_GREEN :
+			TEXTURE_ASSET_ID::UI_BTN_PAPER;
+
+		drawUIButton(
+			panel_position + glm::vec2(88.f, y) * scale,
+			glm::vec2(360.f, 88.f) * scale,
+			labels[index], 0.4f * scale,
+			text_color,
+			FontId::PressStart2PRegular,
+			texture,
+			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale}
+		);
+	}
 }
 
 void RenderSystem::drawMenuPanel()
