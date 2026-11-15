@@ -272,14 +272,14 @@ GLFWwindow *WorldSystem::create_window()
 }
 
 void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
-	DayNightSystem *day_night_arg, AISystem* ai_arg)
+	DayNightSystem *day_night_arg, AISystem* ai_arg, ScoreSystem *score_arg)
 {
 	this->renderer = renderer_arg;
 	this->potion_system = potion_arg;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
 	this->ai_system = ai_arg;
-
+	this->score_system = score_arg;
 	// Playing background music indefinitely
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
@@ -1002,6 +1002,7 @@ void WorldSystem::restart_game()
 	session_over = false;
 	days_passed = 0;
 	day_night_system->reset();
+	score_system->reset();
 	renderer->results_lines.clear();
 	is_aiming = false;
 	is_in_garden = false;
@@ -1576,8 +1577,8 @@ void WorldSystem::handle_collisions()
 	for (uint i = 0; i < collisionsRegistry.components.size(); i++)
 	{
 		// The entity and its collider
-		Entity entity = collisionsRegistry.entities[i];
-		Entity entity_other = collisionsRegistry.components[i].other;	
+		// Entity entity = collisionsRegistry.entities[i];
+		// Entity entity_other = collisionsRegistry.components[i].other;	
 	}
 
 	// Remove all collisions from this simulation step
@@ -2096,7 +2097,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		is_holding_object = false;
 		registry.sortFollows.remove(held_object);
 
-		Potion& potion = registry.potions.get(throwing_potion);
+		// Potion& potion = registry.potions.get(throwing_potion);
 
 		use_held_item();
 	}
@@ -2864,41 +2865,23 @@ void WorldSystem::open_results()
 	if (ring.open)
 		close_ring();
 
-	int blue = 0, red = 0, yellow = 0, white = 0;
-	for (Entity f : registry.flowers.entities)
-	{
-		const Flower &fl = registry.flowers.get(f);
-		if (fl.stage != GrowthStage::MATURE)
-			continue; // only fully grown flowers score
-		if (is_holding_object && f == held_object)
-			continue; // held 
-		switch (fl.required_element)
-		{
-		case Element::WATER:blue++;break;
-		case Element::FIRE:red++;break;
-		case Element::LIGHTNING:yellow++;break;
-		case Element::ICE:white++;break;
-		default: break;
-		}
-	}
-	int flowers = blue + red + yellow + white;
-	int elements = (blue > 0) + (red > 0) + (yellow > 0) + (white > 0);
-	int debris = (int)registry.rocks.size();//MAYBE CAN USE LATER BUT RIGHT NOW IGNORED
-	int score = flowers * elements;
+	score_system->count_flowers(is_holding_object, held_object);
 
 	results_open = true;
 	session_over = true;
 	createResultsMenu(renderer->getCameraPosition());
 	renderer->results_lines = {
-		"Score: " + std::to_string(score),
-		"Flowers: " + std::to_string(flowers),
-		"Different elements: " + std::to_string(elements),
-		"Plants (per color):",
-		"Blue: " + std::to_string(blue) +
-			"  Red: " + std::to_string(red) +
-			"  Yellow: " + std::to_string(yellow) +
-			"  White: " + std::to_string(white),
-		"Debris: " + std::to_string(debris)};
+		"Flowers: " + std::to_string(score_system->flower_score()) +
+			"  (Sprout " + std::to_string(score_system->sprouts) +
+			"  Bud " + std::to_string(score_system->buds) +
+			"  Mature " + std::to_string(score_system->matures) + ")",
+		"Debris Broken: " + std::to_string(score_system->debris_score()),
+		"Plant Eaters Shooed: " + std::to_string(score_system->shoo_score()),
+		"Obstacle Creators Slept: " + std::to_string(score_system->sleep_score()),
+		"Flowers Lost: " + std::to_string(score_system->flower_lost_score()),
+		"All Colours Bonus: " + std::to_string(score_system->colour_bonus()), 
+		"Total Score: " + std::to_string(score_system->total_score()),
+	};
 }
 
 void WorldSystem::update_timer_text()
@@ -3648,7 +3631,6 @@ GameSaveData WorldSystem::capture_game_state()
 
 		data.materials.push_back(saved);
 	}
-
     return data;
 }
 
@@ -3704,6 +3686,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	crafting_open = false;
 	results_open = false;
 	session_over = false;
+	score_system->reset();
 	renderer->results_lines.clear();
 
 	is_aiming = false;

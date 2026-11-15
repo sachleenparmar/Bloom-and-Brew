@@ -134,11 +134,12 @@ namespace
 // ===========================================================================
 
 // Stores the renderer. The obstacle creator needs it to spawn rocks.
-void AISystem::init(RenderSystem *renderer_arg, DayNightSystem *day_night_system_arg, WorldSystem *world_arg)
+void AISystem::init(RenderSystem *renderer_arg, DayNightSystem *day_night_system_arg, WorldSystem *world_arg, ScoreSystem *score_system_arg)
 {
 	this->renderer = renderer_arg;
 	this->day_night_system = day_night_system_arg;
 	this->world = world_arg;
+	this->score_system = score_system_arg;
 }
 
 // Called once per frame, after world.step and before physics.step.
@@ -673,6 +674,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 				eater.confidence = 1.f;
 			}
 			start_fleeing(motion, eater, path);
+			score_system->eaters_shooed++;
 			break;
 		}
 		default: // SPAWNING, LEAVING, FLEEING, RETREATING: nothing to do
@@ -761,6 +763,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 				printf("[eater] learned: type %d preference now %.2f\n", type_idx, type_pref_[type_idx]);
 			}
 			to_destroy.push_back(Entity(eater.plant_id)); // the claim goes with the plant
+			score_system->flowers_lost++;
 			eater.plant_id = 0;
 			eater.target_tile = {-1, -1};
 			eater.hunger = std::max(0.f, eater.hunger - MEAL_HUNGER);
@@ -1085,6 +1088,7 @@ void AISystem::update_creator(Entity e, float dt)
 			motion.velocity = {0.f, 0.f};
 			creator.timer_ms = CREATOR_SLEEP_MS;
 			set_state(creator, CreatorState::SLEEPING);
+			score_system->creators_slept++;
 		}
 	}
 

@@ -5,5 +5,5 @@ out/
 
 ext/project_path.hpp
 build/
-
 saves/
+.DS_Store
