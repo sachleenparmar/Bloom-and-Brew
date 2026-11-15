@@ -51,6 +51,8 @@ const int garden_columns = 50;
 const float ground_tile_size = 48.f;
 
 const size_t MAX_RAIN_DROPS = 1000;
+// wind streaks share the rain's instance buffer, so keep this <= MAX_RAIN_DROPS
+const size_t MAX_WIND_STREAKS = 250;
 const float HELD_ITEM_HEIGHT = 59.f;
 const float TILE_CHARGE_MAX = 5.f;
 

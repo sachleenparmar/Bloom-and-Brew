@@ -289,6 +289,7 @@ private:
 	GLuint m_rain_fcolor_loc;
 	void RainInstancedInit();
 	void RainInstancedDraw(const mat3 &projection);
+	void ParticleInstancedDraw(const mat3 &projection, const std::vector<Entity> &entities, vec3 color);
 
 	bool initFontRendering();
 	bool loadFont(FontId id, const std::string& filename, unsigned int pixel_size);

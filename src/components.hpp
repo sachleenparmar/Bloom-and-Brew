@@ -147,6 +147,11 @@ struct RainDrop
 {
 };
 
+// grey horizontal line blown across the map on windy days
+struct WindStreak
+{
+};
+
 struct Collider
 {
 	vec2 size = {0, 0};
@@ -503,6 +508,7 @@ struct Flower
 	float growth_timer_ms = 0.f;
 	float sprite_offset_y = 0.f;
 	int seed_cycle = 2;
+	bool rain_boosted = false; // already got its free growth stage from the current rain
 	TEXTURE_ASSET_ID sprout_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_SPROUTS;
 	TEXTURE_ASSET_ID bud_texture = TEXTURE_ASSET_ID::FLOWER_BLUE_BUD;
 	TEXTURE_ASSET_ID mature_texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
@@ -521,6 +527,9 @@ struct Potion
 	Entity target_soil;
 	Element target_element;
 	bool destroys_obstacles = false;
+
+	vec2 wind_offset = {0.f, 0.f}; // how far the wind has pushed it sideways by the time it lands
+	bool splatters = false;		   // thrown in the rain: the splash around the centre tile lands in random spots
 };
 
 /* Preivews */

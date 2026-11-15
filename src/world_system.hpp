@@ -85,6 +85,7 @@ private:
 	void on_mouse_move(vec2 pos);
 	void on_scroll(double xoffset, double yoffset);
 	void snap_to_soil_tile(const glm::vec2 &mouse_world_pos);
+	bool find_garden_tile_near(vec2 world_pos, Entity &out_tile) const; // clamps to the garden's edge
 	bool is_within_throw_range();
 	vec2 clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles);
 	void resolve_throw_target();
@@ -137,6 +138,7 @@ private:
 
 	// weather particles (rain)
 	ParticleSystem *particle_system;
+	bool is_skidding = false; // player let go of the keys and is sliding on wet ground
 
 	// day night cycle
 	DayNightSystem *day_night_system;

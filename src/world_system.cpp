@@ -33,6 +33,13 @@ const int MAX_PLANT_EATERS = 6;
 const int MAX_PLANT_DRAINERS = 6;
 const int MAX_OBSTACLE_CREATORS = 3;
 const int FLOWERS_PER_DIFFICULTY_STEP = 5;
+const float RAIN_SKID_DISTANCE_TILES = 1.f; // how far the player slides after stopping while it rains
+// Thrown potions land this many tiles downwind of the aim, picked at random per throw.
+// The splash also covers the 4 tiles around where it lands, so a 1-tile push would still
+// hit the aimed tile: 1.6-2.9 lands 2 tiles away most of the time and 3 tiles sometimes.
+const float WIND_POTION_DRIFT_MIN_TILES = 1.6f;
+const float WIND_POTION_DRIFT_MAX_TILES = 2.9f;
+const float WIND_WALK_EFFECT = 0.35f;			// walking with the wind: +35% speed, against it: -35%
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -359,8 +366,35 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 		vec2 move = (dir != vec2(0.f)) ? glm::normalize(dir) : dir;
 
-		// can't move if crafting table is open
-		registry.motions.get(player).velocity = (crafting_open || results_open) ? vec2(0.f) : move * PLAYER_SPEED;
+		Motion &player_motion = registry.motions.get(player);
+		is_skidding = false;
+
+		if (crafting_open || results_open)
+		{
+			// can't move if crafting table is open
+			player_motion.velocity = vec2(0.f);
+		}
+		else if (move != vec2(0.f))
+		{
+			// wind: faster walking with it, slower against it, no change walking across it
+			const float wind_factor = 1.f + WIND_WALK_EFFECT * glm::dot(move, particle_system->get_wind_direction());
+			player_motion.velocity = move * PLAYER_SPEED * wind_factor;
+		}
+		else if (particle_system->is_raining() && player_motion.velocity != vec2(0.f))
+		{
+			// wet ground: slow down evenly so a full-speed stop slides RAIN_SKID_DISTANCE_TILES
+			const float skid_distance = RAIN_SKID_DISTANCE_TILES * ground_tile_size;
+			const float skid_decel = (PLAYER_SPEED * PLAYER_SPEED) / (2.f * skid_distance); // px/s^2
+			const float speed = glm::length(player_motion.velocity);
+			const float new_speed = std::max(0.f, speed - skid_decel * elapsed_ms_since_last_update / 1000.f);
+
+			player_motion.velocity = (new_speed > 0.f) ? player_motion.velocity / speed * new_speed : vec2(0.f);
+			is_skidding = new_speed > 0.f;
+		}
+		else
+		{
+			player_motion.velocity = vec2(0.f);
+		}
 
 		// face walk directoin
 		static const int DIR_TO_FACING[9] = {
@@ -770,7 +804,8 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 	Animation &anim = registry.animations.get(player);
 
-	bool moving = registry.motions.get(player).velocity != vec2(0, 0);
+	// skidding on wet ground uses the idle pose, not the walk cycle
+	bool moving = registry.motions.get(player).velocity != vec2(0, 0) && !is_skidding;
 
 	if (moving)
 	{
@@ -1067,7 +1102,7 @@ void WorldSystem::restart_game()
 		return;
 	}
 
-	// weather back to the start-of-game state (rain on)
+	// weather back to the start-of-game state
 	particle_system->reset();
 
 	/* Reset the registry */
@@ -1159,6 +1194,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	renderer->is_night = day_night_system->is_night;
+
+	// Weather (not saved yet, so new games, restarts and loads all start with the start weather)
+	particle_system->reset();
 
 	// Grass Garden
 	createGarden();
@@ -1628,6 +1666,9 @@ void WorldSystem::update_day_night(float elapsed_ms)
 			{
 				++days_passed;
 				spawn_enemies_for_new_day();
+
+				// a full day/night cycle finished: pick the weather for the new day
+				particle_system->choose_random_weather();
 			}
 		}
 		renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
@@ -1791,6 +1832,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		particle_system->toggle_rain();
 	}
 
+	// debug: switch between sunny and wind
+	if (action == GLFW_RELEASE && key == GLFW_KEY_U)
+	{
+		particle_system->toggle_wind();
+	}
+
 	// Debugging for testing: give 10 each item type and 60 minutes.
 	if (action == GLFW_PRESS && key == GLFW_KEY_0)
 	{
@@ -1941,6 +1988,21 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 	{
 		ring.hovered = get_ring_sector(mouse_position);
 	}
+}
+
+// Garden tile under a world position. Positions past the garden's edge use the closest edge tile.
+bool WorldSystem::find_garden_tile_near(vec2 world_pos, Entity &out_tile) const
+{
+	const vec2 local = world_pos - world_bounds.min;
+	const int col = glm::clamp(static_cast<int>(std::floor(local.x / ground_tile_size)), 0, garden_columns - 1);
+	const int row = glm::clamp(static_cast<int>(std::floor(local.y / ground_tile_size)), 0, garden_rows - 1);
+
+	const auto it = grass_tile_lookup.find(row * garden_columns + col);
+	if (it == grass_tile_lookup.end())
+		return false;
+
+	out_tile = it->second;
+	return true;
 }
 
 void WorldSystem::snap_to_soil_tile(const glm::vec2 &mouse_world_pos)
@@ -2394,8 +2456,27 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 		potion.target_element = get_potion_element(slot.type);
 		potion.destroys_obstacles = slot.type == ItemType::POTION_6;
-		potion.target_soil = throwing_target_soil;
-		potion_system->launchPotion(throwing_potion, mouse_aiming_pos);
+
+		// wind blows the potion downwind of where it was aimed: it lands (and splashes) on another tile
+		Entity landing_soil = throwing_target_soil;
+		vec2 wind_offset = {0.f, 0.f};
+		if (particle_system->is_windy())
+		{
+			const float drift_tiles = WIND_POTION_DRIFT_MIN_TILES + uniform_dist(rng) * (WIND_POTION_DRIFT_MAX_TILES - WIND_POTION_DRIFT_MIN_TILES);
+			const vec2 blown_pos = mouse_aiming_pos + particle_system->get_wind_direction() * drift_tiles * ground_tile_size;
+			if (find_garden_tile_near(blown_pos, landing_soil))
+			{
+				wind_offset = registry.motions.get(landing_soil).position - mouse_aiming_pos;
+			}
+			printf("[Wind] potion blown %.0f tile(s) %s\n", std::abs(wind_offset.x) / ground_tile_size,
+				   particle_system->get_wind_direction().x > 0.f ? "right" : "left");
+		}
+
+		// rain makes the potion splatter: the tiles around the centre are random (see PotionSystem::find_splatter_soils)
+		potion.splatters = particle_system->is_raining();
+
+		potion.target_soil = landing_soil;
+		potion_system->launchPotion(throwing_potion, mouse_aiming_pos, wind_offset);
 		is_holding_object = false;
 		registry.sortFollows.remove(held_object);
 

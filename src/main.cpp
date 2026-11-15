@@ -88,6 +88,7 @@ int main()
 			world.step(elapsed_ms);
 			// double after_world = glfwGetTime();
 			flower_system.set_night(day_night.is_night);
+			flower_system.set_raining(particle_system.is_raining());
 			flower_system.step(elapsed_ms);
 			// double after_flowers = glfwGetTime();
 			ai.step(elapsed_ms);
