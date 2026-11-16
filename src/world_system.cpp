@@ -31,7 +31,7 @@ const int MAX_OBSTACLE_PLACEMENT_RANGE_TILES = 3;
 const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
 const int MAX_PLANT_EATERS = 6;
 const int MAX_PLANT_DRAINERS = 6;
-const int MAX_OBSTACLE_CREATORS = 3;
+const int MAX_OBSTACLE_CREATORS = 5;
 const int FLOWERS_PER_DIFFICULTY_STEP = 5;
 const float RAIN_SKID_DISTANCE_TILES = 1.f; // how far the player slides after stopping while it rains
 // Thrown potions land this many tiles downwind of the aim, picked at random per throw.
@@ -1284,6 +1284,27 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	if (mode == WorldSetupMode::NEW_GAME)
 	{
+		/* AI FOR DEBUGGING
+		createPlantEater(renderer, {10.f, 10.f});
+		createPlantEater(renderer, {9.f, 10.f});
+		createPlantEater(renderer, {8.f, 10.f});
+		createPlantEater(renderer, {7.f, 10.f});
+		createPlantDrainer(renderer, {6.f, 10.f});
+		createPlantDrainer(renderer, {5.f, 10.f});
+		createPlantDrainer(renderer, {4.f, 10.f});
+		createObstacleCreator(renderer, {1000.f, 900.f});
+		createObstacleCreator(renderer, {100.f, 500.f});
+		createObstacleCreator(renderer, {400.f, 100.f});
+		createObstacleCreator(renderer, {2000.f, 100.f});
+		createObstacleCreator(renderer, {700.f, 2000.f});
+		createObstacleCreator(renderer, {800.f, 1500.f});
+		createObstacleCreator(renderer, {1500.f, 850.f});
+		createObstacleCreator(renderer, {1500.f, 1500.f});
+		createObstacleCreator(renderer, {2000.f, 1800.f});
+		*/
+		createObstacleCreator(renderer, {1000.f, 900.f});
+		createObstacleCreator(renderer, {100.f, 500.f});
+
 		/* Initaite map with random rock position */
 		int rock_num = 16;
 		int seed_num = 12;
@@ -1397,24 +1418,6 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			placed++;
 		}
 
-		/* AI FOR DEBUGGING
-		createPlantEater(renderer, {10.f, 10.f});
-		createPlantEater(renderer, {9.f, 10.f});
-		createPlantEater(renderer, {8.f, 10.f});
-		createPlantEater(renderer, {7.f, 10.f});
-		createPlantDrainer(renderer, {6.f, 10.f});
-		createPlantDrainer(renderer, {5.f, 10.f});
-		createPlantDrainer(renderer, {4.f, 10.f});
-		createObstacleCreator(renderer, {1000.f, 900.f});
-		createObstacleCreator(renderer, {100.f, 500.f});
-		createObstacleCreator(renderer, {400.f, 100.f});
-		createObstacleCreator(renderer, {2000.f, 100.f});
-		createObstacleCreator(renderer, {700.f, 2000.f});
-		createObstacleCreator(renderer, {800.f, 1500.f});
-		createObstacleCreator(renderer, {1500.f, 850.f});
-		createObstacleCreator(renderer, {1500.f, 1500.f});
-		createObstacleCreator(renderer, {2000.f, 1800.f});
-		*/
 	}
 	else
 	{
@@ -1717,9 +1720,9 @@ void WorldSystem::spawn_enemies_for_new_day()
 {
 	const int flower_count = static_cast<int>(registry.flowers.entities.size());
 	const int difficulty_steps = std::min(days_passed / 2, flower_count / FLOWERS_PER_DIFFICULTY_STEP);
-	const int desired_eaters = std::min(MAX_PLANT_EATERS, difficulty_steps / 2);
-	const int desired_drainers = std::min(MAX_PLANT_DRAINERS, difficulty_steps / 2 - 1);
-	const int desired_creators = std::min(MAX_OBSTACLE_CREATORS, difficulty_steps / 3);
+	const int desired_eaters = std::min(MAX_PLANT_EATERS, difficulty_steps);
+	const int desired_drainers = std::min(MAX_PLANT_DRAINERS, difficulty_steps - 1);
+	const int desired_creators = std::min(MAX_OBSTACLE_CREATORS, difficulty_steps);
 	const vec2 spawn_position = renderer->getCameraPosition();
 	int eaters = 0;
 	int drainers = 0;
