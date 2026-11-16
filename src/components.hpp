@@ -328,6 +328,7 @@ enum class ItemType
 struct Torch
 {
 	Element element = Element::NEUTRAL;
+	bool placed = false; 
 };
 
 struct RadialSlot

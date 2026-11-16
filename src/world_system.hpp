@@ -107,7 +107,7 @@ private:
 	void placeHoldingObject(vec2 position);
 	bool canPlantAt(glm::vec2 &position);
 	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
-						  std::optional<Entity> ignored_obstacle = std::nullopt);
+                          std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
 	void update_Holding_Object_Position();
 	void plantSeed(vec2 position);

@@ -182,8 +182,8 @@ static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 posit
 
 	registry.renderRequests.get(glow).used_effect = EFFECT_ASSET_ID::TORCH;
 
-	registry.torches.emplace(torch, Torch{element});
-	registry.torches.emplace(glow, Torch{element});
+	registry.torches.emplace(torch, Torch{element, !follows_player});//can change 
+	registry.torches.emplace(glow,  Torch{element, !follows_player});
 	return {torch, glow};
 }
 
@@ -339,6 +339,17 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update)
 {
+	/* USE FOR ENTITY COUNTS. 
+	static float log_timer_ms = 0.f;
+	log_timer_ms += elapsed_ms_since_last_update;
+	if (log_timer_ms > 5000.f) {
+		log_timer_ms = 0.f;
+		printf("[mem] entities=%zu renderRequests=%zu rain=%zu\n",
+			registry.motions.entities.size(),
+			registry.renderRequests.entities.size(),
+			registry.rainDrops.size());
+	}
+	*/
 	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
 	snap_to_soil_tile(world_mouse_pos);
 
@@ -1862,13 +1873,11 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		printf("FPS counter %s\n", renderer->show_fps ? "on" : "off");
 	}
 
-	// Debugging
-	if (key == GLFW_KEY_T)
+	// Debugging (now press)
+	if (action == GLFW_RELEASE && key == GLFW_KEY_T)
 	{
-		if (action == GLFW_RELEASE)
-			debugging.in_debug_mode = false;
-		else
-			debugging.in_debug_mode = true;
+		debugging.in_debug_mode = !debugging.in_debug_mode;
+		printf("Debug mode %s\n", debugging.in_debug_mode? "on" : "off");
 	}
 
 	if (action == GLFW_RELEASE && key == GLFW_KEY_Y)
@@ -3179,7 +3188,8 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
 bool WorldSystem::canPlaceObstacle(
 	glm::vec2 &position,
 	vec2 obstacle_size,
-	std::optional<Entity> ignored_obstacle)
+	std::optional<Entity> ignored_obstacle,
+	int tile_margin)
 {
 	vec2 half_size = obstacle_size / 2.f;
 
@@ -3207,9 +3217,8 @@ bool WorldSystem::canPlaceObstacle(
 	const int center_column = static_cast<int>(local.x / ground_tile_size);
 	const int center_row = static_cast<int>(local.y / ground_tile_size);
 
-	for (int i = -1; i <= 1; i++)
-	{
-		for (int j = -1; j <= 1; j++)
+	for (int i = -tile_margin; i <= tile_margin; i++){
+   		 for (int j = -tile_margin; j <= tile_margin; j++)
 		{
 			vec2 check_position = position + vec2(i, j) * ground_tile_size;
 
@@ -3669,7 +3678,7 @@ void WorldSystem::place_held_torch(vec2 position)
 
 bool WorldSystem::canPlaceTorch(vec2 position)
 {
-	if (!canPlaceObstacle(position, {24.f, 34.f}))
+	if (!canPlaceObstacle(position, {24.f, 34.f}, std::nullopt, 0))
 		return false;
 
 	for (Entity torch_entity : registry.torches.entities)

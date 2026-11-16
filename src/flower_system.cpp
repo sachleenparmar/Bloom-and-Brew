@@ -25,6 +25,28 @@ void FlowerSystem::step(float elapsed_ms)
 			continue;
 		}
 
+		const vec2 flower_pos = registry.motions.get(flower).position;
+		const bool torch_lit = is_night && isNearTorch(flower_pos);
+		const bool can_work = !is_night || torch_lit;
+
+		if (torch_lit && registry.pulses.has(flower))
+			registry.pulses.get(flower).active = true;
+
+		const vec3 glow = vec3(1.25f, 1.15f, 0.95f); 
+		const vec3 normal = vec3(1.f);
+
+		if (torch_lit)
+		{
+			if (registry.colors.has(flower))
+				registry.colors.get(flower) = glow;
+			else
+				registry.colors.emplace(flower, glow);
+		}
+		else if (registry.colors.has(flower))
+		{
+			registry.colors.get(flower) = normal;
+		}
+
 		vec2 local = registry.motions.get(flower).position - world_bounds.min;
 		if (local.x < 0.f || local.y < 0.f || local.x >= garden_columns * ground_tile_size || local.y >= garden_rows * ground_tile_size)
 		{
@@ -51,10 +73,7 @@ void FlowerSystem::step(float elapsed_ms)
 			}
 
 			// plants don't grow at night: hold the timer where it is
-			if (is_night)
-			{
-				continue;
-			}
+			if (is_night && !isNearTorch(registry.motions.get(flower).position)) { continue; }
 
 			current_flower.growth_timer_ms -= elapsed_ms;
 			if (current_flower.growth_timer_ms <= 0.f)
@@ -77,9 +96,8 @@ void FlowerSystem::step(float elapsed_ms)
 		if (tile.element != current_flower.required_element || tile.charge <= 0.f)
 			continue;
 
-		//no seed production at night
-		if (is_night)
-			continue;
+		//no seed production at night if not near torch. 
+		if (is_night && !isNearTorch(registry.motions.get(flower).position)) continue;
 
 		current_flower.seed_spawn_timer_ms -= elapsed_ms;
 			if (current_flower.seed_spawn_timer_ms <= 0.f && produceSeed(flower))
@@ -138,12 +156,13 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 		render_request.used_texture = flower.mature_texture;
 		flower_motion.scale = {FLOWER_BB_WIDTH, FLOWER_BB_HEIGHT};
 		flower.sprite_offset_y = FLOWER_DRAW_OFFSET_Y;
-		if (!registry.pulses.has(entity))
-		{
-			registry.pulses.emplace(entity);
-		}
-		registry.pulses.get(entity).default_scale = flower_motion.scale;
 	}
+	if (!registry.pulses.has(entity))
+		registry.pulses.emplace(entity);
+	Pulse &p = registry.pulses.get(entity);
+	p.default_scale = flower_motion.scale;
+	p.intensity = 0.8f;    
+	p.duration_ms = 800.f;   
 }
 
 // ---- Weather seed yield boost ----
@@ -227,4 +246,16 @@ bool FlowerSystem::produceSeed(Entity entity)
 	}
 	flower.seed_spawn_timer_ms = SEED_SPAWN_TIME_MS;
 	return true;
+}
+
+bool FlowerSystem::isNearTorch(vec2 flower_pos) const {
+    ivec2 f = ivec2(flower_pos / ground_tile_size);
+    for (Entity t : registry.torches.entities) {
+		if (!registry.torches.get(t).placed) continue;
+        if (registry.renderRequests.get(t).used_effect == EFFECT_ASSET_ID::TORCH)
+            continue; // skip the glow entity
+        ivec2 c = ivec2(registry.motions.get(t).position / ground_tile_size);
+        if (abs(f.x - c.x) + abs(f.y - c.y) <= 2) return true;
+    }
+    return false;
 }

@@ -14,6 +14,7 @@ public:
 	static void setFlowerStage(Entity entity, GrowthStage stage);
 	bool produceSeed(Entity entity);
 	void set_night(bool night) { is_night = night; }
+	bool isNearTorch(vec2 flower_pos) const;
 
 	// Update which plants produce twice as many seeds per bag in the current weather.
 	void set_boost(WeatherType weather);
