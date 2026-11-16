@@ -30,7 +30,7 @@ void FlowerSystem::step(float elapsed_ms)
 		const bool torch_lit = is_night && false;
 		const bool can_work = !is_night || torch_lit;
 
-		if (torch_lit && registry.pulses.has(flower))
+		if ((can_work) && registry.pulses.has(flower))
 			registry.pulses.get(flower).active = true;
 
 		const vec3 glow = vec3(1.25f, 1.15f, 0.95f); 
@@ -165,7 +165,7 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 		registry.pulses.emplace(entity);
 	Pulse &p = registry.pulses.get(entity);
 	p.default_scale = flower_motion.scale;
-	p.intensity = 0.8f;    
+	p.intensity = 0.08f;    
 	p.duration_ms = 800.f;   
 }
 
