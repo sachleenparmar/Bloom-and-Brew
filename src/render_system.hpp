@@ -207,7 +207,7 @@ class RenderSystem
 	
 	struct UniformLocs
 	{
-		GLint transform, projection, persp, fcolor, uv_scale, uv_offset, element_colour, tint_opacity, shadow_alpha, use_preview_tint, light_up, fog_amount, ground_warp, alpha_mul;
+		GLint transform, projection, persp, fcolor, uv_scale, uv_offset, element_colour, tint_opacity, shadow_alpha, use_preview_tint, light_up, fog_amount, OVERHEAD_COLOUR, OVERHEAD_STRENGTH, ground_warp, alpha_mul;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 
@@ -261,6 +261,8 @@ public:
 	bool show_fps = false;
 
 	float fog_amount = 0.f;
+	vec3 overhead_colour = vec3(1.);
+	float overhead_strength = 0.f;
 
 	std::string timer_text;					
 	std::vector<std::string> results_lines; //empty = hidden

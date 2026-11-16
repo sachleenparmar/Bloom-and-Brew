@@ -121,6 +121,8 @@ void RenderSystem::initializeGlEffects()
 			glGetUniformLocation(g, "use_preview_tint"),
 			glGetUniformLocation(g, "light_up"),
 			glGetUniformLocation(g, "fog_amount"),
+			glGetUniformLocation(g, "OVERHEAD_COLOUR"),
+			glGetUniformLocation(g, "OVERHEAD_STRENGTH"),
 			glGetUniformLocation(g, "ground_warp"),
 			glGetUniformLocation(g, "alpha_mul")
 		};

@@ -1147,6 +1147,8 @@ void WorldSystem::restart_game()
 	days_passed = 0;
 	day_night_system->reset();
 	renderer->fog_amount = 0.f;
+	renderer->overhead_colour = vec3(1.);
+	renderer->overhead_strength = 0.f;
 	renderer->day_time = 0.5f;
 	renderer->is_night = false;
 	renderer->night_darkness = 0.f;

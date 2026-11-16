@@ -48,7 +48,7 @@ const float WIND_LENGTH_RANGE = 50.f; // + up to this much extra
 const vec3 WIND_COLOR = {0.78f, 0.78f, 0.8f}; // light grey
 
 // ---- Fog tuning ----
-const float FOG_FADE_SPEED = 0.9f; // higher = fog reacts to rain on/off faster
+const float FOG_FADE_SPEED = 0.7f; // higher = fog reacts to rain on/off faster
 
 void ParticleSystem::init(RenderSystem *renderer_arg)
 {
@@ -87,11 +87,10 @@ void ParticleSystem::set_weather(WeatherType new_weather)
         // each windy day blows left or right at random
         wind_direction = (uniform_dist(rng) < 0.5f) ? vec2(-1.f, 0.f) : vec2(1.f, 0.f);
         printf("[Weather] %s (blowing %s)\n", weather_name(weather), wind_direction.x > 0.f ? "right" : "left");
-    }
-    else
-    {
+    } else{
         printf("[Weather] %s\n", weather_name(weather));
     }
+    
 }
 
 void ParticleSystem::toggle_rain()
@@ -243,7 +242,26 @@ float ParticleSystem::upwind_edge_x() const
 // fade the fog in while it rains and out when it stops
 void ParticleSystem::update_fog(float elapsed_ms)
 {
-    float fog_target = is_raining() ? 1.f : 0.f;
+
+    vec3 overhead_colour_t = vec3(1.);
+    float overhead_strength_t = 0.;
+    float fog_target = 0.f;
+    if (weather == WeatherType::WIND){
+        overhead_colour_t = vec3(0.227, 0.290, 0.286);
+        overhead_strength_t = 0.4f;
+        fog_target = 1.f;
+    } else if (weather == WeatherType::SUNNY){
+        overhead_colour_t = vec3(0.980, 0.890, 0.098);
+        overhead_strength_t = 0.1f;
+        fog_target = 0.4f;
+    } else if (weather == WeatherType::RAIN){
+        overhead_colour_t = vec3(0.098, 0.525, 0.980);
+        overhead_strength_t = 0.2f;
+        fog_target = 1.2f;
+    }
+    
     float t = std::min(1.f, elapsed_ms / 1000.f * FOG_FADE_SPEED);
     renderer->fog_amount += (fog_target - renderer->fog_amount) * t;
+    renderer->overhead_colour += (overhead_colour_t- renderer->overhead_colour)* t;
+    renderer->overhead_strength += (overhead_strength_t- renderer->overhead_strength)* t;
 }

@@ -231,7 +231,7 @@ Entity createCraftingTable(RenderSystem *renderer, vec2 pos)
 {
 	vec2 size = {100.f, 96.f}; // keeps the image's 778x744 shape
 	Entity e = createSprite(renderer, pos - vec2(0, 15), size, TEXTURE_ASSET_ID::CRAFTING_TABLE, RENDER_LAYER::WORLD);
-	registry.colliders.insert(e, {size, {0.f, 15.f}});
+	registry.colliders.insert(e, {{90.f, 90.f}, {0.f, 15.f}});
 	registry.solids.emplace(e);
 	registry.craftingTables.emplace(e);
 	return e;
