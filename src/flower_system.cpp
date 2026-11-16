@@ -26,7 +26,8 @@ void FlowerSystem::step(float elapsed_ms)
 		}
 
 		const vec2 flower_pos = registry.motions.get(flower).position;
-		const bool torch_lit = is_night && isNearTorch(flower_pos);
+		// const bool torch_lit = is_night && isNearTorch(flower_pos);
+		const bool torch_lit = is_night && false;
 		const bool can_work = !is_night || torch_lit;
 
 		if (torch_lit && registry.pulses.has(flower))
@@ -73,7 +74,8 @@ void FlowerSystem::step(float elapsed_ms)
 			}
 
 			// plants don't grow at night: hold the timer where it is
-			if (is_night && !isNearTorch(registry.motions.get(flower).position)) { continue; }
+			// if (is_night && !isNearTorch(registry.motions.get(flower).position)) { continue; }
+			if (is_night) { continue; }
 
 			current_flower.growth_timer_ms -= elapsed_ms;
 			if (current_flower.growth_timer_ms <= 0.f)
@@ -97,7 +99,9 @@ void FlowerSystem::step(float elapsed_ms)
 			continue;
 
 		//no seed production at night if not near torch. 
-		if (is_night && !isNearTorch(registry.motions.get(flower).position)) continue;
+		// if (is_night && !isNearTorch(registry.motions.get(flower).position)) continue;
+		if (is_night) continue;
+
 
 		current_flower.seed_spawn_timer_ms -= elapsed_ms;
 			if (current_flower.seed_spawn_timer_ms <= 0.f && produceSeed(flower))
