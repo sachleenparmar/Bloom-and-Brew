@@ -1883,6 +1883,14 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		printf("Debug mode %s\n", debugging.in_debug_mode? "on" : "off");
 	}
 
+	if (action == GLFW_RELEASE && key == GLFW_KEY_Z)
+		renderer->camera_zoom = (renderer->camera_zoom >= 3.f) ? 1.f : renderer->camera_zoom + 1.f;
+	if (action == GLFW_RELEASE && key == GLFW_KEY_C)
+	{
+		renderer->camera_override = !renderer->camera_override;
+		renderer->camera_override_focus = registry.motions.get(player).position;
+	}
+
 	if (action == GLFW_RELEASE && key == GLFW_KEY_Y)
 	{
 		particle_system->toggle_rain();
@@ -1906,12 +1914,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	}
 
 	// ring hotbar stuff
-	if (action == GLFW_PRESS && key == GLFW_KEY_Q)
+	if (action == GLFW_PRESS && key == GLFW_KEY_LEFT_SHIFT)
 	{
 		open_ring();
 	}
 
-	if (action == GLFW_RELEASE && key == GLFW_KEY_Q)
+	if (action == GLFW_RELEASE && key == GLFW_KEY_LEFT_SHIFT)
 	{
 		close_ring();
 	}

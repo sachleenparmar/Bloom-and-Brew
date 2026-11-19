@@ -805,24 +805,27 @@ void RenderSystem::draw()
 
 mat3 RenderSystem::createProjectionMatrix()
 {
-	if (registry.players.entities.size() > 0)
-	{
-		Entity player = registry.players.entities[0];
-		camera_position = registry.motions.get(player).position;
-		camera_position.y -= window_height_px * 0.25f * PERSPECTIVE / (1.f + 0.5f * PERSPECTIVE);//fixed perspective making player look higher up 
-	}
+	const float zoom = effectiveZoom();
+
+	//cam takeouver :3
+	if (camera_override)
+		camera_focus = camera_override_focus;
+	else if (registry.players.entities.size() > 0)
+		camera_focus = registry.motions.get(registry.players.entities[0]).position;
+
+	camera_position = camera_focus;
+	camera_position.y -= (window_height_px * 0.25f * PERSPECTIVE / (1.f + 0.5f * PERSPECTIVE)) / zoom;//fixed perspective making player look higher up 
 
 	const vec2 half_screen = vec2(window_width_px, window_height_px) / 2.f;
-	const vec2 camera_inset = {410.f, half_screen.y};
-	const vec2 camera_min = world_bounds.min + camera_inset - vec2(0.f, 50.f);
+	const vec2 camera_inset = vec2(410.f, half_screen.y) / zoom;
+	const vec2 camera_min = world_bounds.min + camera_inset - vec2(0.f, 50.f / zoom);
 	const vec2 camera_max = world_bounds.max - camera_inset;
 	camera_position = clamp(camera_position, camera_min, camera_max);
 
-	// Fake projection matrix, scales with respect to window coordinates
-	float left = camera_position.x - window_width_px / 2.f;
-	float right = camera_position.x + window_width_px / 2.f;
-	float top = camera_position.y - window_height_px / 2.f;
-	float bottom = camera_position.y + window_height_px / 2.f;
+	float left = camera_position.x - window_width_px / (2.f * zoom);
+	float right = camera_position.x + window_width_px / (2.f * zoom);
+	float top = camera_position.y - window_height_px / (2.f * zoom);
+	float bottom = camera_position.y + window_height_px / (2.f * zoom);
 
 	float sx = 2.f / (right - left);
 	float sy = 2.f / (top - bottom);
@@ -841,7 +844,7 @@ vec2 RenderSystem::screenToWorld(vec2 s) const
 	float clip_x = (s.x / window_width_px) * 2.f - 1.f;
 	s.x = (clip_x * w / (1.f + k) + 1.f) * 0.5f * window_width_px;
 	s.y = (1.f - d) * window_height_px;
-	return camera_position + s - vec2(window_width_px / 2.f, window_height_px / 2.f);
+	return camera_position + (s - vec2(window_width_px / 2.f, window_height_px / 2.f)) / effectiveZoom();
 }
 
 // no perspective, for the menus (they use the flat layers)
@@ -1375,8 +1378,8 @@ vec2 RenderSystem::worldToScreen(vec2 world, float &s) const//useful for in worl
 
 	//world position->clip space
 	vec2 p;
-	p.x = (world.x - camera_position.x) /(window_width_px /2.f);
-	p.y = -(world.y - camera_position.y) /(window_height_px /2.f);
+	p.x = (world.x - camera_position.x) * effectiveZoom() /(window_width_px /2.f);
+	p.y = -(world.y - camera_position.y) * effectiveZoom() /(window_height_px /2.f);
 
 	//shader math yet again oh my gawd
 	float d = glm::max(p.y * 0.5f + 0.5f, -0.5f);  

@@ -257,6 +257,15 @@ public:
 	void drawCountLabels();
 
 	vec2 getCameraPosition() const { return camera_position; }
+	bool camera_override = false;            
+	vec2 camera_override_focus = {0.f, 0.f};
+	float camera_zoom = 1.f;                 
+	vec2 getCameraFocus() const { 
+		return camera_focus; 
+	}
+	float effectiveZoom() const { 
+		return glm::clamp(camera_zoom, 1.f, 8.f); 
+	}
 
 	bool show_fps = false;
 
@@ -350,6 +359,7 @@ private:
 	Entity screen_state_entity;
 
 	vec2 camera_position = {0.f, 0.f};
+	vec2 camera_focus = {0.f, 0.f};
 
 	// ui members
 	GLuint m_ui_shaderProgram = 0;
