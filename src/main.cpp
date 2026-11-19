@@ -89,12 +89,15 @@ int main()
 			// double start = glfwGetTime();
 			world.step(elapsed_ms);
 			// double after_world = glfwGetTime();
-			flower_system.set_night(day_night.is_night);
-			flower_system.set_boost(particle_system.get_weather());
-			flower_system.step(elapsed_ms);
-			// double after_flowers = glfwGetTime();
-			ai.step(elapsed_ms);
-			// double after_ai = glfwGetTime();
+			if (!world.is_cutscene_locked())
+			{
+				flower_system.set_night(day_night.is_night);
+				flower_system.set_boost(particle_system.get_weather());
+				flower_system.step(elapsed_ms);
+				// double after_flowers = glfwGetTime();
+				ai.step(elapsed_ms);
+				// double after_ai = glfwGetTime();
+			}
 			animation_system.step(elapsed_ms);
 			// double after_animation = glfwGetTime();
 			physics.step(elapsed_ms);

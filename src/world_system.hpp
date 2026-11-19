@@ -24,6 +24,7 @@
 #include "save_data.hpp"
 #include "save_system.hpp"
 #include "particle_system.hpp"
+#include "cutscene_system.hpp"
 
 #include <optional>
 
@@ -79,6 +80,10 @@ public:
 
 	// Check tutorial's phase
 	bool is_tutorial_instruction_showing();
+
+	bool is_cutscene_locked() const { 
+		return cutscene.input_locked(); 
+	}
 
 private:
 	// Input callback functions
@@ -201,6 +206,8 @@ private:
 	void show_tutorial_tick();
 
 	void initialize_inventory();
+
+	CutsceneSystem cutscene;
 
 	/* UI */
 	bool menu_button_pressed = false;

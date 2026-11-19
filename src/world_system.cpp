@@ -350,10 +350,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			registry.rainDrops.size());
 	}
 	*/
+	cutscene.step(elapsed_ms_since_last_update);
 	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
 	snap_to_soil_tile(world_mouse_pos);
 
-	if (world_mode == WorldMode::GAME && !results_open && !session_over)
+	if (world_mode == WorldMode::GAME && !results_open && !session_over && !cutscene.input_locked())
 	{
 		time_left_ms -= elapsed_ms_since_last_update;
 		if (time_left_ms <= 0.f)
@@ -388,7 +389,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		Motion &player_motion = registry.motions.get(player);
 		is_skidding = false;
 
-		if (crafting_open || results_open)
+		if (crafting_open || results_open || cutscene.input_locked())
 		{
 			// can't move if crafting table is open
 			player_motion.velocity = vec2(0.f);
@@ -1817,6 +1818,23 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (crafting_open)
 		return;
 
+	// temp: cutscene test (works rn :3)
+	if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
+	{
+		Cutscene test;
+		test.lock_input(true)
+			.call([] { std::cout << "[Cutscene] start, you're frozen" << std::endl; })
+			.wait(2000)
+			.call([] { std::cout << "[Cutscene] 2 seconds later" << std::endl; })
+			.wait(1000)
+			.lock_input(false)
+			.call([] { std::cout << "[Cutscene] done, you can move" << std::endl; });
+		cutscene.play(test);
+	}
+	
+	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
+		return;
+		
 	// crafting menu: Esc closes it
 	// if (crafting_open)
 	// {
@@ -1868,6 +1886,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	{
 		int w, h;
 		glfwGetWindowSize(window, &w, &h);
+		
+		cutscene.stop();
 
 		restart_game();
 	}
@@ -2333,6 +2353,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					if (hit_item == 0) {
 						// Start New Game
 						world_mode = WorldMode::TUTORIAL;
+
+						cutscene.stop();
+
 						restart_game();
 					}
 					else if (hit_item == 1){
@@ -2488,6 +2511,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		}
 	}
 
+	if (cutscene.input_locked())
+		return;
+
 	/* Tutorial */
 	if (tutorial.is_active() && button == GLFW_MOUSE_BUTTON_LEFT)
 	{
@@ -2497,6 +2523,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			{
 				tutorial.skip();
 				world_mode = WorldMode::GAME;
+
+				cutscene.stop();
+
 				restart_game();
 			}
 			return;
@@ -4321,6 +4350,8 @@ bool WorldSystem::load_game(const std::filesystem::path &path, std::string &erro
 		error = restore_error;
 		return false;
 	}
+
+	cutscene.stop();
 
 	// Keep the game paused after loading
 	setMenuOpen(true);
