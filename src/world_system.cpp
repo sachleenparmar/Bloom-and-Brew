@@ -1698,6 +1698,9 @@ void WorldSystem::setup_tutorial_world()
 	Entity Seed = createSeed(renderer, position);
 	registry.renderRequests.get(Seed).layer = RENDER_LAYER::WORLD;
 	createRock(renderer, position);
+	//temp: crow test
+	Entity crow = createCrow(renderer, position + vec2(2.5f, 3.f) * ground_tile_size);
+	registry.heights.get(crow).h = 100.f;
 }
 
 // switch between day and night cycle

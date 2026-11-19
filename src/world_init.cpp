@@ -605,3 +605,33 @@ TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture)
 		return seed_bag_texture;
 	}
 }
+
+Entity createCrow(RenderSystem *renderer, vec2 pos)
+{
+	Entity e = createSprite(renderer, pos, {CROW_BB_WIDTH,CROW_BB_HEIGHT}, TEXTURE_ASSET_ID::CROW, RENDER_LAYER::OVERLAY);
+	registry.heights.emplace(e);
+	registry.crows.emplace(e);
+	Animation &anim = registry.animations.emplace(e);
+	anim.columns = 4;
+	anim.rows = 1;
+	return e;
+}
+
+bool findCrowTreeSpot(vec2 near_pos, float max_dist, vec2 &out_pos, float &out_height)
+{
+	bool found = false;
+	float best = max_dist;
+	for (Entity t : registry.trees.entities)
+	{
+		const Motion &tm = registry.motions.get(t);
+		const float d = glm::distance(tm.position, near_pos);
+		if (d >= best)
+			continue;
+		best = d;
+		found = true;
+		const float tree_h = std::abs(tm.scale.y);
+		out_pos = tm.position + vec2(0.f, tree_h * 0.45f); 
+		out_height = tree_h * 0.85f;					   
+	}
+	return found;
+}

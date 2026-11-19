@@ -399,8 +399,9 @@ enum class TEXTURE_ASSET_ID
 	SEED_BAG_WHITE = SEED_BAG_YELLOW + 1,
 	SLIME = SEED_BAG_WHITE+ 1,
 	SLIME_WHITE = SLIME + 1,
+	CROW = SLIME_WHITE + 1,
 	
-	FLOWER_BLUE_BUD = SLIME_WHITE + 1,
+	FLOWER_BLUE_BUD = CROW + 1,
 	FLOWER_RED_SPROUTS = FLOWER_BLUE_BUD + 1,
 	FLOWER_YELLOW_SPROUTS = FLOWER_RED_SPROUTS + 1,
 	FLOWER_WHITE_SPROUTS = FLOWER_YELLOW_SPROUTS + 1,
@@ -625,4 +626,8 @@ struct OcclusionFade
     float zone_top = -0.5f, zone_bottom = 0.1f;// trigger area, as fractions of sprite height from its centre (tree default)
     float zone_half_width = 0.4f;
     float min_alpha = 0.35f; // how see-through when triggered
+};
+
+struct Crow
+{
 };

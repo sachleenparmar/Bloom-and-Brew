@@ -125,6 +125,7 @@ class RenderSystem
 		textures_path("white_flower_seed_bag.png"),
 		textures_path("slime.png"),
 		textures_path("slime_white.png"),
+		textures_path("crow.png"),
 		
 		textures_path("Blue_Flower_Bud.png"),
 		textures_path("red_flower_sprouts.png"),

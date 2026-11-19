@@ -9,6 +9,8 @@
 // BB = bounding box
 const float PLAYER_BB_WIDTH = 60.f;
 const float PLAYER_BB_HEIGHT = 75.f;
+const float CROW_BB_WIDTH = 40.f;
+const float CROW_BB_HEIGHT = 34.f;
 const float FLOWER_BB_WIDTH = 1.4f * ground_tile_size;
 const float FLOWER_BB_HEIGHT = 1.5f * ground_tile_size;
 const float FLOWER_DRAW_OFFSET_Y = 17.f;
@@ -177,3 +179,6 @@ TutorialUI createTutorialUI(RenderSystem *renderer);
 
 Entity createPreviewEntity(Entity source, vec2 position);
 TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture);
+
+Entity createCrow(RenderSystem *renderer, vec2 pos);
+bool findCrowTreeSpot(vec2 near_pos, float max_dist, vec2 &out_pos, float &out_height);
