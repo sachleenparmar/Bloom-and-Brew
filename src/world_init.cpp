@@ -161,21 +161,49 @@ static CollisionMesh makeRockMesh()
 	return cm;
 }
 
-// shared helper for obstacle: sprite, collider, solid, pickupable, breakable, drop type
-static Entity createObstacle(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture,
-							 vec2 collider_size, vec2 collider_offset, bool can_pickup, bool breakable,
-							 MaterialType drop = MaterialType::STONE)
+// add a new object type here
+ObjectDef getObjectDef(ObjectType type)
 {
-	Entity e = createSprite(renderer, pos, size, texture, RENDER_LAYER::WORLD);
-	registry.colliders.insert(e, {collider_size, collider_offset});
+	switch (type)
+	{
+	case ObjectType::ROCK:
+		return {TEXTURE_ASSET_ID::ROCK, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT},
+				{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
+				true, true, MaterialType::STONE};
+	case ObjectType::ROCK_SMALL:
+		return {TEXTURE_ASSET_ID::ROCK_SMALL, {ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT},
+				{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
+				true, true, MaterialType::STONE};
+	case ObjectType::MUSHROOM:
+		return {TEXTURE_ASSET_ID::MUSHROOM, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT},
+				{MUSHROOM_BB_WIDTH / 1.5f, MUSHROOM_BB_WIDTH / 1.5f}, {0.f, 0.f}, {0.f, 0.f},
+				true, true, MaterialType::MUSHROOM};
+	case ObjectType::BRANCH:
+		return {TEXTURE_ASSET_ID::BRANCH, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT},
+				{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}, {-ground_tile_size / 2.f, 0.f},
+				true, true, MaterialType::WOOD};
+	case ObjectType::TREE:
+		return {TEXTURE_ASSET_ID::TREE, {TREE_BB_WIDTH, TREE_BB_HEIGHT},
+				{TREE_BB_WIDTH / 5.3f, TREE_BB_WIDTH / 5.3f}, {0.f, TREE_BB_WIDTH / 2.f + 15.f}, {0.f, -(TREE_BB_WIDTH / 2.f + 15.f)},
+				false, false, MaterialType::STONE};
+	}
+}
+
+// creates an object from its type
+Entity createObject(RenderSystem *renderer, ObjectType type, vec2 pos)
+{
+	const ObjectDef def = getObjectDef(type);
+
+	Entity e = createSprite(renderer, pos + def.pos_offset, def.size, def.texture, RENDER_LAYER::WORLD);
+	registry.colliders.insert(e, {def.collider_size, def.collider_offset});
 	registry.solids.emplace(e);
 	registry.obstacles.emplace(e);
-	registry.obstacles.get(e).can_pickup = can_pickup;
+	registry.obstacles.get(e).can_pickup = def.can_pickup;
 
-	if (breakable)
-		registry.breakables.insert(e, {drop}); // breakable
+	if (def.breakable)
+		registry.breakables.insert(e, {def.drop}); // breakable
 
-	if (can_pickup)
+	if (def.can_pickup)
 		registry.heights.emplace(e); // pickupable
 
 	return e;
@@ -183,8 +211,7 @@ static Entity createObstacle(RenderSystem *renderer, vec2 pos, vec2 size, TEXTUR
 
 Entity createRock(RenderSystem *renderer, vec2 pos, bool small)
 {
-	Entity e = createObstacle(renderer, pos, rockSize(small), small ? TEXTURE_ASSET_ID::ROCK_SMALL : TEXTURE_ASSET_ID::ROCK,
-							  {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, true, true, MaterialType::STONE);
+	Entity e = createObject(renderer, small ? ObjectType::ROCK_SMALL : ObjectType::ROCK, pos);
 	registry.rocks.emplace(e);
 	registry.rocks.get(e).small = small;
 	registry.collisionMeshes.insert(e, makeRockMesh());
@@ -194,8 +221,7 @@ Entity createRock(RenderSystem *renderer, vec2 pos, bool small)
 
 Entity createMushroom(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createObstacle(renderer, pos, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM,
-							  {MUSHROOM_BB_WIDTH / 1.5, MUSHROOM_BB_WIDTH / 1.5}, {0.f, 0.f}, true, true, MaterialType::MUSHROOM);
+	Entity e = createObject(renderer, ObjectType::MUSHROOM, pos);
 	registry.mushrooms.emplace(e);
 
 	return e;
@@ -203,8 +229,7 @@ Entity createMushroom(RenderSystem *renderer, vec2 pos)
 
 Entity createTree(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createObstacle(renderer, pos - vec2(0, TREE_BB_WIDTH / 2 + 15), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE,
-							  {TREE_BB_WIDTH / 5.3, TREE_BB_WIDTH / 5.3}, {0.f, TREE_BB_WIDTH / 2 + 15}, false, false);
+	Entity e = createObject(renderer, ObjectType::TREE, pos);
 	registry.trees.emplace(e);
 	registry.occlusionFades.emplace(e);
 	Animation &anim = registry.animations.emplace(e);
@@ -220,8 +245,7 @@ Entity createTree(RenderSystem *renderer, vec2 pos)
 
 Entity createBranch(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createObstacle(renderer, pos - vec2(ground_tile_size / 2, 0.f), {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH,
-							  {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}, true, true, MaterialType::WOOD);
+	Entity e = createObject(renderer, ObjectType::BRANCH, pos);
 	registry.branches.emplace(e);
 
 	return e;

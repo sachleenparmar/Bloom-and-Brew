@@ -69,6 +69,34 @@ Entity createPlayer(RenderSystem *renderer, vec2 pos);
 // the flowers
 Entity createFlower(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, GrowthStage stage = GrowthStage::MATURE);
 
+// object types, add a new type here and in getObjectDef() in world_init.hpp
+enum class ObjectType
+{
+	ROCK,
+	ROCK_SMALL,
+	MUSHROOM,
+	BRANCH,
+	TREE
+};
+
+// Object type
+struct ObjectDef
+{
+	TEXTURE_ASSET_ID texture;
+	vec2 size;			  // sprite size
+	vec2 collider_size;	  // collision box size
+	vec2 collider_offset; // collision box centre
+	vec2 pos_offset;	  // move the object pos
+	bool can_pickup;
+	bool breakable; // destroyable
+	MaterialType drop; // material
+};
+
+ObjectDef getObjectDef(ObjectType type);
+
+// creates an object from its type
+Entity createObject(RenderSystem *renderer, ObjectType type, vec2 pos);
+
 // the rocks
 Entity createRock(RenderSystem *renderer, vec2 pos, bool small = false); // changed for variety small rocks
 
