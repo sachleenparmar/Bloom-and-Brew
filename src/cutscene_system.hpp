@@ -2,8 +2,10 @@
 
 #include <functional>
 #include <vector>
-
+#include <string>
 #include "common.hpp"
+
+class RenderSystem;
 
 struct CutsceneStep
 {
@@ -11,12 +13,14 @@ struct CutsceneStep
 	{
 		WAIT,//waits ms
 		CALL,//calls any code we want
-		LOCK_INPUT//self explanatory
+		LOCK_INPUT,//self explanatory
+		CAMERA//moves cam->to_pos
 	};
 	Type type = Type::WAIT;
-	float duration_ms = 0.f;//for WAIT
-	bool flag = false;//for LOCK_INPUT
+	float duration_ms = 0.f;//for WAIT, CAMERA
+	bool flag = false;//for LOCK_INPUT, CAMERA
 	std::function<void()> fn;//for CALL
+	vec2 to_pos = {0.f, 0.f};//for CAMERA
 };
 
 //can chain :) like ->   Custcene s;
@@ -27,6 +31,8 @@ public:
 	Cutscene &wait(float ms);
 	Cutscene &call(std::function<void()> fn);
 	Cutscene &lock_input(bool locked);
+    Cutscene &camera_to(vec2 pos, float ms);
+	Cutscene &camera_to_player(float ms);
 
 	std::vector<CutsceneStep> steps;
 };
@@ -38,6 +44,7 @@ public:
 	void play(const Cutscene &scene); 
 	void stop();					 
 	void step(float elapsed_ms);	  
+    void init(RenderSystem *renderer_arg);
 
 	bool is_playing() const { 
         return index < steps.size(); 
@@ -53,4 +60,7 @@ private:
 	float timer_ms = 0.f;	
 	bool locked = false;
 	int play_count = 0;// play/stop calls
+
+    RenderSystem *renderer = nullptr;
+	vec2 from_pos = {0.f, 0.f};
 };

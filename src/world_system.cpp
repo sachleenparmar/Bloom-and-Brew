@@ -320,6 +320,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	DayNightSystem *day_night_arg, AISystem* ai_arg, ScoreSystem *score_arg, ParticleSystem *particle_arg)
 {
 	this->renderer = renderer_arg;
+	cutscene.init(renderer_arg);
 	this->potion_system = potion_arg;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
@@ -1822,13 +1823,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
 	{
 		Cutscene test;
+		const vec2 p = registry.motions.get(player).position;
 		test.lock_input(true)
-			.call([] { std::cout << "[Cutscene] start, you're frozen" << std::endl; })
-			.wait(2000)
-			.call([] { std::cout << "[Cutscene] 2 seconds later" << std::endl; })
-			.wait(1000)
-			.lock_input(false)
-			.call([] { std::cout << "[Cutscene] done, you can move" << std::endl; });
+			.camera_to(p + vec2(300.f, 0.f), 1000.f)
+			.wait(1000.f)
+			.camera_to_player(800.f)
+			.lock_input(false);
 		cutscene.play(test);
 	}
 	
