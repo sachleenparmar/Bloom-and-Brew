@@ -161,46 +161,51 @@ static CollisionMesh makeRockMesh()
 	return cm;
 }
 
+// shared helper for obstacle: sprite, collider, solid, pickupable, breakable, drop type
+static Entity createObstacle(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture,
+							 vec2 collider_size, vec2 collider_offset, bool can_pickup, bool breakable,
+							 MaterialType drop = MaterialType::STONE)
+{
+	Entity e = createSprite(renderer, pos, size, texture, RENDER_LAYER::WORLD);
+	registry.colliders.insert(e, {collider_size, collider_offset});
+	registry.solids.emplace(e);
+	registry.obstacles.emplace(e);
+	registry.obstacles.get(e).can_pickup = can_pickup;
+
+	if (breakable)
+		registry.breakables.insert(e, {drop}); // breakable
+
+	if (can_pickup)
+		registry.heights.emplace(e); // pickupable
+
+	return e;
+}
+
 Entity createRock(RenderSystem *renderer, vec2 pos, bool small)
 {
-	vec2 size = rockSize(small);
-	Entity e = createSprite(renderer, pos, size, small ? TEXTURE_ASSET_ID::ROCK_SMALL : TEXTURE_ASSET_ID::ROCK, RENDER_LAYER::WORLD);
+	Entity e = createObstacle(renderer, pos, rockSize(small), small ? TEXTURE_ASSET_ID::ROCK_SMALL : TEXTURE_ASSET_ID::ROCK,
+							  {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, true, true, MaterialType::STONE);
 	registry.rocks.emplace(e);
 	registry.rocks.get(e).small = small;
-
-	registry.colliders.insert(e, {{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}});
-	registry.solids.emplace(e);
 	registry.collisionMeshes.insert(e, makeRockMesh());
-	registry.breakables.emplace(e);
-	registry.obstacles.emplace(e);
-	registry.heights.emplace(e);
-	registry.obstacles.get(e).can_pickup = true;
 
 	return e;
 }
 
 Entity createMushroom(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM, RENDER_LAYER::WORLD);
+	Entity e = createObstacle(renderer, pos, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM,
+							  {MUSHROOM_BB_WIDTH / 1.5, MUSHROOM_BB_WIDTH / 1.5}, {0.f, 0.f}, true, true, MaterialType::MUSHROOM);
 	registry.mushrooms.emplace(e);
-	registry.colliders.insert(e, {{MUSHROOM_BB_WIDTH / 1.5, MUSHROOM_BB_WIDTH / 1.5}, {0.f, 0.f}});
-	registry.solids.emplace(e);
-	registry.breakables.emplace(e);
-	registry.obstacles.emplace(e);
-	registry.heights.emplace(e);
-	registry.obstacles.get(e).can_pickup = true;
 
 	return e;
 }
 
 Entity createTree(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos - vec2(0, TREE_BB_WIDTH / 2 + 15), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE, RENDER_LAYER::WORLD);
+	Entity e = createObstacle(renderer, pos - vec2(0, TREE_BB_WIDTH / 2 + 15), {TREE_BB_WIDTH, TREE_BB_HEIGHT}, TEXTURE_ASSET_ID::TREE,
+							  {TREE_BB_WIDTH / 5.3, TREE_BB_WIDTH / 5.3}, {0.f, TREE_BB_WIDTH / 2 + 15}, false, false);
 	registry.trees.emplace(e);
-	registry.colliders.insert(e, {{TREE_BB_WIDTH / 5.3, TREE_BB_WIDTH / 5.3}, {0.f, TREE_BB_WIDTH / 2 + 15}});
-	registry.solids.emplace(e);
-	registry.obstacles.emplace(e);
-	registry.obstacles.get(e).can_pickup = false;
 	registry.occlusionFades.emplace(e);
 	Animation &anim = registry.animations.emplace(e);
 	anim.columns = 3;
@@ -215,14 +220,9 @@ Entity createTree(RenderSystem *renderer, vec2 pos)
 
 Entity createBranch(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos - vec2(ground_tile_size / 2, 0.f), {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
+	Entity e = createObstacle(renderer, pos - vec2(ground_tile_size / 2, 0.f), {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, TEXTURE_ASSET_ID::BRANCH,
+							  {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}, true, true, MaterialType::WOOD);
 	registry.branches.emplace(e);
-	registry.colliders.insert(e, {{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}});
-	registry.solids.emplace(e);
-	registry.breakables.emplace(e);
-	registry.obstacles.emplace(e);
-	registry.heights.emplace(e);
-	registry.obstacles.get(e).can_pickup = true;
 
 	return e;
 }

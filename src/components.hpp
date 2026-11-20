@@ -113,10 +113,6 @@ struct Tree
 {
 };
 
-struct Breakable
-{
-};
-
 struct Seed
 {
 	float pickup_delay_ms = 500.f;
@@ -132,6 +128,11 @@ enum class MaterialType
 	STONE,
 	MUSHROOM,
 	WOOD
+};
+
+struct Breakable
+{
+	MaterialType drop = MaterialType::STONE; // material 
 };
 
 struct Material

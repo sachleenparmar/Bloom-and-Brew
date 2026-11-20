@@ -77,12 +77,7 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                         for (Entity obstacle : obstacles_to_destroy)
                         {
                             const vec2 position = registry.motions.get(obstacle).position;
-                            if (registry.rocks.has(obstacle))
-                                createMaterial(renderer, position, MaterialType::STONE);
-                            else if (registry.mushrooms.has(obstacle))
-                                createMaterial(renderer, position, MaterialType::MUSHROOM);
-                            else if (registry.branches.has(obstacle))
-                                createMaterial(renderer, position, MaterialType::WOOD);
+                            createMaterial(renderer, position, registry.breakables.get(obstacle).drop);
                             registry.remove_all_components_of(obstacle);
                         }
                         score_system->debris_broken += (int)obstacles_to_destroy.size();
