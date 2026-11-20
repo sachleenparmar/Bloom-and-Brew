@@ -1824,9 +1824,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	{
 		Cutscene test;
 		const vec2 p = registry.motions.get(player).position;
+		Entity crow = registry.crows.entities[0];
 		test.lock_input(true)
-			.camera_to(p + vec2(300.f, 0.f), 1000.f)
-			.wait(1000.f)
+			.camera_to(p + vec2(150.f, 0.f), 800.f)
+			.move(crow, p + vec2(200.f, 0.f), 0.f, 1200.f)
+			.wait(500.f)
+			.move(crow, p + vec2(-200.f, 0.f), 300.f, 1200.f)
 			.camera_to_player(800.f)
 			.lock_input(false);
 		cutscene.play(test);

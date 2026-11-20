@@ -13,14 +13,17 @@ struct CutsceneStep
 	{
 		WAIT,//waits ms
 		CALL,//calls any code we want
-		LOCK_INPUT,//self explanatory
-		CAMERA//moves cam->to_pos
+		LOCK_INPUT,
+		CAMERA,//moves cam->to_pos
+        MOVE,
 	};
 	Type type = Type::WAIT;
 	float duration_ms = 0.f;//for WAIT, CAMERA
 	bool flag = false;//for LOCK_INPUT, CAMERA
 	std::function<void()> fn;//for CALL
 	vec2 to_pos = {0.f, 0.f};//for CAMERA
+    Entity entity{0};//for MOVE
+	float to_height = 0.f;//for MOVE
 };
 
 //can chain :) like ->   Custcene s;
@@ -33,6 +36,7 @@ public:
 	Cutscene &lock_input(bool locked);
     Cutscene &camera_to(vec2 pos, float ms);
 	Cutscene &camera_to_player(float ms);
+    Cutscene &move(Entity e, vec2 pos, float height, float ms);
 
 	std::vector<CutsceneStep> steps;
 };
@@ -63,4 +67,5 @@ private:
 
     RenderSystem *renderer = nullptr;
 	vec2 from_pos = {0.f, 0.f};
+    float from_height = 0.f;
 };

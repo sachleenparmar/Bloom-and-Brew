@@ -55,6 +55,18 @@ Cutscene &Cutscene::camera_to_player(float ms)
 	return *this;
 }
 
+Cutscene &Cutscene::move(Entity e, vec2 pos, float height, float ms)
+{
+	CutsceneStep s;
+	s.type = CutsceneStep::Type::MOVE;
+	s.entity = e;
+	s.to_pos = pos;
+	s.to_height = height;
+	s.duration_ms = ms;
+	steps.push_back(s);
+	return *this;
+}
+
 //actually running it
 void CutsceneSystem::init(RenderSystem *renderer_arg)
 {
@@ -131,6 +143,31 @@ void CutsceneSystem::step(float elapsed_ms)
                 done = t >= 1.f;
                 if (done && s.flag)
                     renderer->camera_override = false;//normal follow again
+                break;
+            }
+            case CutsceneStep::Type::MOVE:
+            {
+                if (!registry.motions.has(s.entity))
+                {
+                    done = true;//skip if deleted
+                    break;
+                }
+                Motion &m = registry.motions.get(s.entity);
+                Height &h = registry.heights.get(s.entity);
+                if (!step_started)
+                {
+                    from_pos = m.position;
+                    from_height = h.h;
+                    const vec2 d = s.to_pos - from_pos;
+                    if (d != vec2(0.f) && registry.animations.has(s.entity))//handles facing right direction
+                    {
+                        Animation &anim = registry.animations.get(s.entity);
+                        anim.direction = (std::abs(d.x) >= std::abs(d.y)) ? (d.x > 0.f ? 1 : 3) : (d.y > 0.f ? 2 : 0);
+                    }
+                }
+                m.position = glm::mix(from_pos, s.to_pos, ease(t));
+                h.h = glm::mix(from_height, s.to_height, ease(t));
+                done = t >= 1.f;
                 break;
             }
 		}

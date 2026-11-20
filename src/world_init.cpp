@@ -614,6 +614,10 @@ Entity createCrow(RenderSystem *renderer, vec2 pos)
 	Animation &anim = registry.animations.emplace(e);
 	anim.columns = 4;
 	anim.rows = 1;
+	anim.segments.push_back({{0},
+							 200.f,
+							 true,
+							 0});
 	return e;
 }
 
