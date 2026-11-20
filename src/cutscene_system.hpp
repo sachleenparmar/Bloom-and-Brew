@@ -16,6 +16,7 @@ struct CutsceneStep
 		LOCK_INPUT,
 		CAMERA,//moves cam->to_pos
         MOVE,
+        SAY
 	};
 	Type type = Type::WAIT;
 	float duration_ms = 0.f;//for WAIT, CAMERA
@@ -24,6 +25,7 @@ struct CutsceneStep
 	vec2 to_pos = {0.f, 0.f};//for CAMERA
     Entity entity{0};//for MOVE
 	float to_height = 0.f;//for MOVE
+    std::string text;//for SAY
 };
 
 //can chain :) like ->   Custcene s;
@@ -37,6 +39,7 @@ public:
     Cutscene &camera_to(vec2 pos, float ms);
 	Cutscene &camera_to_player(float ms);
     Cutscene &move(Entity e, vec2 pos, float height, float ms);
+    Cutscene &say(const std::string &text);
 
 	std::vector<CutsceneStep> steps;
 };
@@ -56,6 +59,12 @@ public:
 	bool input_locked() const { 
         return locked; 
     }
+    void click(){ 
+        clicked = true; 
+    }//for SAY
+	const std::string &current_text() const {
+		return text;
+	}
 
 private:
 	std::vector<CutsceneStep> steps;
@@ -64,6 +73,8 @@ private:
 	float timer_ms = 0.f;	
 	bool locked = false;
 	int play_count = 0;// play/stop calls
+    bool clicked = false;
+	std::string text;
 
     RenderSystem *renderer = nullptr;
 	vec2 from_pos = {0.f, 0.f};

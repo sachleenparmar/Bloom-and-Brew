@@ -67,6 +67,15 @@ Cutscene &Cutscene::move(Entity e, vec2 pos, float height, float ms)
 	return *this;
 }
 
+Cutscene &Cutscene::say(const std::string &text)
+{
+	CutsceneStep s;
+	s.type = CutsceneStep::Type::SAY;
+	s.text = text;
+	steps.push_back(s);
+	return *this;
+}
+
 //actually running it
 void CutsceneSystem::init(RenderSystem *renderer_arg)
 {
@@ -90,6 +99,7 @@ void CutsceneSystem::stop()
 	play_count++;
     if (renderer)
 		renderer->camera_override = false;
+    text = "";
 }
 
 void CutsceneSystem::step(float elapsed_ms)
@@ -147,7 +157,7 @@ void CutsceneSystem::step(float elapsed_ms)
             }
             case CutsceneStep::Type::MOVE:
             {
-                if (!registry.motions.has(s.entity))
+                if (!registry.motions.has(s.entity) || !registry.heights.has(s.entity))
                 {
                     done = true;//skip if deleted
                     break;
@@ -168,6 +178,21 @@ void CutsceneSystem::step(float elapsed_ms)
                 m.position = glm::mix(from_pos, s.to_pos, ease(t));
                 h.h = glm::mix(from_height, s.to_height, ease(t));
                 done = t >= 1.f;
+                break;
+            }
+            case CutsceneStep::Type::SAY:
+            {
+                if (!step_started)
+                {
+                    text = s.text;
+                    clicked = false;//old clicks dont count
+                }
+                done = clicked;
+                if (done)
+                {
+                    text = "";
+                    clicked = false;
+                }
                 break;
             }
 		}

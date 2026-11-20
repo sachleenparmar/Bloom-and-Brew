@@ -9,39 +9,55 @@
 // BB = bounding box
 const float PLAYER_BB_WIDTH = 60.f;
 const float PLAYER_BB_HEIGHT = 75.f;
+
 const float CROW_BB_WIDTH = 40.f;
 const float CROW_BB_HEIGHT = 34.f;
+const float CROW_TREE_SEARCH_DIST = 400.f;
+
 const float FLOWER_BB_WIDTH = 1.4f * ground_tile_size;
 const float FLOWER_BB_HEIGHT = 1.5f * ground_tile_size;
 const float FLOWER_DRAW_OFFSET_Y = 17.f;
 const float FLOWER_GROWTH_TIME_MS = 2000.f;
+
 const float SEED_SPAWN_TIME_MS = 3000.f;
 const int SEED_CYCLE = 2;
 const int NUM_SEED_SPAWN = 1; // changed due to current spawn single
+const int MAX_UNCOLLECTED_SEEDS = 3;
+
 const float POTION_BB_WIDTH = 64.f;
 const float POTION_BB_HEIGHT = 64.f;
+
 const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
 const float ROCK_BB_HEIGHT = 2.f * ground_tile_size;
+
 const float ROCK_SMALL_BB_WIDTH = 1.5f * ground_tile_size;
 const float ROCK_SMALL_BB_HEIGHT = 1.f * ground_tile_size;
+
 const float MUSHROOM_BB_WIDTH = 1.8f * ground_tile_size;
 const float MUSHROOM_BB_HEIGHT = 1.8f * ground_tile_size;
+
 const float TREE_BB_WIDTH = 4.5f * ground_tile_size;
 const float TREE_BB_HEIGHT = 5.5f * ground_tile_size;
+
 const float BRANCH_BB_WIDTH = 1.8f * ground_tile_size;
 const float BRANCH_BB_HEIGHT = 0.8f * ground_tile_size;
+
 const float PLANT_EATER_BB_HEIGHT = 1.2f * ground_tile_size;
 const float PLANT_EATER_BB_WIDTH = 1.2f * ground_tile_size;
+
 const float OBSTACLE_CREATOR_BB_WIDTH = 1.5f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
+
 const int NUM_RECIPES = 10;
+
 const int CRAFTING_VISIBLE_RECIPES = 5;
 const float CRAFTING_ROW_SPACING = 88.f;
 const float CRAFTING_SCROLLBAR_X_OFFSET = 500.f;
 const float CRAFTING_SCROLLBAR_WIDTH = 36.f;
 const float CRAFTING_SCROLLBAR_HEIGHT = 430.f;
+
 const float SESSION_LENGTH_MS = 5.f * 60.f * 1000.f; // five minutes
-const int MAX_UNCOLLECTED_SEEDS = 3;
+
 
 inline vec2 rockSize(bool small)
 {

@@ -352,6 +352,17 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	}
 	*/
 	cutscene.step(elapsed_ms_since_last_update);
+
+	renderer->dialogue_text = cutscene.current_text();
+
+	// first rain: crow explains (waits until nothing else is open)
+	if (world_mode == WorldMode::GAME && !seen_rain_tip && particle_system->is_raining() &&
+		!cutscene.is_playing() && !crafting_open && !results_open)
+	{
+		seen_rain_tip = true;
+		play_crow_visit({"CAW! WATER!", "Way to RAIN on my parade, my feathers are all wet now -_-","Anyway, BLUE SEEDS give double on rainy days.", "The ground is SLIPPERY too, try not to fall on your face too much HAHAHAHA","later loser, CAW!"});
+	}
+
 	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
 	snap_to_soil_tile(world_mouse_pos);
 
@@ -1154,6 +1165,7 @@ void WorldSystem::restart_game()
 	throwing_target_soil = Entity{0};
 	placement_preview.reset();
 	crafting_open = false; // don't automatically open the crafting ui
+	seen_rain_tip = false;//might remove later for persistent tutorial stuff
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
 	session_over = false;
@@ -1700,9 +1712,6 @@ void WorldSystem::setup_tutorial_world()
 	Entity Seed = createSeed(renderer, position);
 	registry.renderRequests.get(Seed).layer = RENDER_LAYER::WORLD;
 	createRock(renderer, position);
-	//temp: crow test
-	Entity crow = createCrow(renderer, position + vec2(2.5f, 3.f) * ground_tile_size);
-	registry.heights.get(crow).h = 100.f;
 }
 
 // switch between day and night cycle
@@ -1821,19 +1830,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 	// temp: cutscene test (works rn :3)
 	if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
-	{
-		Cutscene test;
-		const vec2 p = registry.motions.get(player).position;
-		Entity crow = registry.crows.entities[0];
-		test.lock_input(true)
-			.camera_to(p + vec2(150.f, 0.f), 800.f)
-			.move(crow, p + vec2(200.f, 0.f), 0.f, 1200.f)
-			.wait(500.f)
-			.move(crow, p + vec2(-200.f, 0.f), 300.f, 1200.f)
-			.camera_to_player(800.f)
-			.lock_input(false);
-		cutscene.play(test);
-	}
+		play_crow_visit({"CAW! this is a developer test message", "You weren't supposed to see this...","so...","ya like jazz? o-o","okok, in all seriousness I have been struggling these days", "no one to annoy...","no one to bitch about","until you came along, fuckface","you suck :) and that gives me purpose","thank you for existing", "later dumbass, CAW!"});
 	
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
 		return;
@@ -2515,7 +2512,11 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	if (cutscene.input_locked())
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+			cutscene.click();//advances say() text
 		return;
+	}
 
 	/* Tutorial */
 	if (tutorial.is_active() && button == GLFW_MOUSE_BUTTON_LEFT)
@@ -4573,4 +4574,42 @@ void WorldSystem::update_occlusion_fade(float elapsed_ms)
 
 		f.alpha += ((in_front && inside ? f.min_alpha : 1.f) - f.alpha) * k;
 	}
+}
+
+void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
+{
+	const vec2 player_pos = registry.motions.get(player).position;
+	vec2 perch;
+	float perch_h;
+	if (!findCrowTreeSpot(player_pos, CROW_TREE_SEARCH_DIST, perch, perch_h))
+	{
+		perch = player_pos + vec2(0.f, 0.f);;
+		if(is_holding_object){
+			perch += vec2(80.f, 0.f);//no tree nearby, land next to the player
+			perch_h = 0.f;
+		}else{
+			perch_h = 100.f;
+		}
+
+		
+	}
+
+	Entity crow = createCrow(renderer, perch + vec2(-600.f, -300.f));
+	registry.heights.get(crow).h = 500.f;//starts way up, off screen
+
+	Cutscene s;
+	s.lock_input(true)
+		.camera_to((player_pos + perch) * 0.5f, 800.f)
+		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 1; a.play = true; })
+		.move(crow, perch, perch_h, 1200.f)
+		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; });
+	for (const std::string &line : lines)
+		s.say(line);
+	s.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 1; a.play = true; })
+		.move(crow, perch + vec2(800.f, 100.f), 500.f, 1000.f)
+		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; })
+		.call([crow] { registry.remove_all_components_of(crow); })
+		.camera_to_player(800.f)
+		.lock_input(false);
+	cutscene.play(s);
 }

@@ -208,6 +208,8 @@ private:
 	void initialize_inventory();
 
 	CutsceneSystem cutscene;
+	bool seen_rain_tip = false;
+	void play_crow_visit(const std::vector<std::string> &lines);
 
 	/* UI */
 	bool menu_button_pressed = false;

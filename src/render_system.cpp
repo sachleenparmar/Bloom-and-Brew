@@ -742,13 +742,20 @@ void RenderSystem::draw()
 		w_msg = " (yellow seed x2)";
 	}
 
+	//PLACEHOLDER cutscene dialogue in bottom left rn
+	if (!dialogue_text.empty())
+	{
+		renderText(FontId::PixelifyRegular, dialogue_text, 140.f, 140.f, 0.6f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PixelifyRegular, "(click)", 140.f, 105.f, 0.4f, glm::vec3(0.8f, 0.8f, 0.8f));
+	}
+
 	// countdown top right like fps counter
 	if (!timer_text.empty())
 	{
 		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
 		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 365.f, window_height_px - 55.f, 0.4f,w_color);
-		if (!crafting_menu_visible)
+		if (!crafting_menu_visible && dialogue_text.empty())
 		{
 			renderText(FontId::PressStart2PRegular, "Materials", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 			renderText(FontId::PressStart2PRegular, "Stone: " + std::to_string(material_counts[0]), 24.f, 80.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
