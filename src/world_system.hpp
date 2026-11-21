@@ -2,6 +2,7 @@
 
 // internal
 #include "common.hpp"
+#include "progress_flags.hpp"
 
 // stlib
 #include <array>
@@ -208,7 +209,7 @@ private:
 	void initialize_inventory();
 
 	CutsceneSystem cutscene;
-	bool seen_rain_tip = false;
+	std::array<bool, (int)ProgressFlag::COUNT> progress_flags = {};
 	void play_crow_visit(const std::vector<std::string> &lines);
 
 	/* UI */

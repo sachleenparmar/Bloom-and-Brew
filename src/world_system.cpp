@@ -1,6 +1,7 @@
 // Header
 #include "world_system.hpp"
 #include "world_init.hpp"
+#include "cutscene_scripts.hpp"
 
 // stlib
 #include <algorithm>
@@ -356,11 +357,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	renderer->dialogue_text = cutscene.current_text();
 
 	// first rain: crow explains (waits until nothing else is open)
-	if (world_mode == WorldMode::GAME && !seen_rain_tip && particle_system->is_raining() &&
+	if (world_mode == WorldMode::GAME && !has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining() &&
 		!cutscene.is_playing() && !crafting_open && !results_open)
 	{
-		seen_rain_tip = true;
-		play_crow_visit({"CAW! WATER!", "Way to RAIN on my parade, my feathers are all wet now -_-","Anyway, BLUE SEEDS give double on rainy days.", "The ground is SLIPPERY too, try not to fall on your face too much HAHAHAHA","later loser, CAW!"});
+		set_flag(ProgressFlag::RAIN_TUTORIAL);
+		play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
 	}
 
 	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
@@ -1165,7 +1166,7 @@ void WorldSystem::restart_game()
 	throwing_target_soil = Entity{0};
 	placement_preview.reset();
 	crafting_open = false; // don't automatically open the crafting ui
-	seen_rain_tip = false;//might remove later for persistent tutorial stuff
+	flags.fill(false);//for tutorial flags
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
 	session_over = false;
@@ -4606,19 +4607,5 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 	Entity crow = createCrow(renderer, perch + vec2(-600.f, -300.f));
 	registry.heights.get(crow).h = 500.f;//starts way up, off screen
 
-	Cutscene s;
-	s.lock_input(true)
-		.camera_to((player_pos + perch) * 0.5f, 800.f)
-		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 1; a.play = true; })
-		.move(crow, perch, perch_h, 1200.f)
-		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; });
-	for (const std::string &line : lines)
-		s.say(line);
-	s.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 1; a.play = true; })
-		.move(crow, perch + vec2(800.f, 100.f), 500.f, 1000.f)
-		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; })
-		.call([crow] { registry.remove_all_components_of(crow); })
-		.camera_to_player(800.f)
-		.lock_input(false);
-	cutscene.play(s);
+	cutscene.play(crow_visit_script(crow, player_pos, perch, perch_h, lines));
 }
