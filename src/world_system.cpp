@@ -1922,6 +1922,14 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		particle_system->toggle_wind();
 	}
 
+	// debug: switch between day and night, starting at the beginning of it
+	if (action == GLFW_RELEASE && key == GLFW_KEY_P && world_mode == WorldMode::GAME)
+	{
+		day_night_system->is_night = !day_night_system->is_night;
+		day_night_system->timer_ms = 0.f;
+		printf("Switched to %s\n", day_night_system->is_night ? "night" : "day");
+	}
+
 	// Debugging for testing: give 10 each item type and 60 minutes.
 	if (action == GLFW_PRESS && key == GLFW_KEY_0)
 	{

@@ -294,6 +294,7 @@ namespace SaveSystem {
             case MaterialType::STONE:    return "STONE";
             case MaterialType::MUSHROOM: return "MUSHROOM";
             case MaterialType::WOOD:     return "WOOD";
+            case MaterialType::NONE:     return "NONE";
         }
 
         return "UNKNOWN_MATERIAL_TYPE";
