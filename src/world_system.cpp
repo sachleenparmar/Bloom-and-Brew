@@ -3305,8 +3305,8 @@ bool WorldSystem::canPlaceObstacle(
 		}
 		const Collider &collider = registry.colliders.get(obstacle);
 		vec2 distance = glm::abs(registry.motions.get(obstacle).position + collider.offset - position); // from its collision box
-		vec2 size = collider.size;
-		if (distance.x < size.x && distance.y < size.y)
+		vec2 combined_half_size = half_size + collider.size / 2.f;
+		if (distance.x < combined_half_size.x && distance.y < combined_half_size.y)
 		{
 			return false;
 		}

@@ -180,7 +180,7 @@ ObjectDef getObjectDef(ObjectType type)
 				true, true, true, MaterialType::MUSHROOM};
 	case ObjectType::BRANCH:
 		return {TEXTURE_ASSET_ID::BRANCH, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT},
-				{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {-ground_tile_size / 2.f, 0.f}, {-ground_tile_size / 2.f, 0.f},
+				{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
 				true, true, true, MaterialType::WOOD};
 	case ObjectType::CRAFTING_TABLE:
 		return {TEXTURE_ASSET_ID::CRAFTING_TABLE, {100.f, 96.f},
