@@ -76,20 +76,22 @@ enum class ObjectType
 	ROCK_SMALL,
 	MUSHROOM,
 	BRANCH,
-	TREE
+	TREE,
+	CRAFTING_TABLE
 };
 
 // Object type
 struct ObjectDef
 {
 	TEXTURE_ASSET_ID texture;
-	vec2 size;			  // sprite size
+	vec2 size;			      // sprite size
 	vec2 collider_size;	  // collision box size
 	vec2 collider_offset; // collision box centre
-	vec2 pos_offset;	  // move the object pos
+	vec2 sprite_offset;	  // move the sprite
+	bool solid;			       
 	bool can_pickup;
-	bool breakable; // destroyable
-	MaterialType drop; // material
+	bool breakable;       // destroyable
+	MaterialType drop;    // material
 };
 
 ObjectDef getObjectDef(ObjectType type);

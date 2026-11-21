@@ -243,7 +243,7 @@ vec2 AISystem::tile_center(ivec2 t) const
 size_t AISystem::compute_nav_signature() const
 {
 	size_t h = 1469598103934665603ull;
-	for (Entity e : registry.obstacles.entities)
+	for (Entity e : registry.objects.entities)
 	{
 		if (!registry.solids.has(e) || !registry.motions.has(e))
 			continue; // a held obstacle has no Solid and doesn't block
@@ -300,7 +300,7 @@ void AISystem::rebuild_nav()
 				nav_.cost[ty * w + tx] = 0.f;
 	};
 
-	for (Entity e : registry.obstacles.entities)
+	for (Entity e : registry.objects.entities)
 		block_tiles_under(e);
 	for (Entity e : registry.craftingTables.entities)
 		block_tiles_under(e);
@@ -1286,7 +1286,7 @@ bool AISystem::obstacle_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) co
 // Does nothing if MAX_OBSTACLES is reached or no spot is free. Returns true if an obstacle was created.
 bool AISystem::try_dig(vec2 creature_pos)
 {
-	if (!renderer || registry.obstacles.size() >= MAX_OBSTACLES)
+	if (!renderer || registry.objects.size() >= MAX_OBSTACLES)
 		return false;
 
 	const float total_weight = ROCK_WEIGHT + SMALL_ROCK_WEIGHT + MUSHROOM_WEIGHT + BRANCH_WEIGHT;

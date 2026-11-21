@@ -30,7 +30,7 @@ public:
 	ComponentContainer<Potion> potions;
 	ComponentContainer<Torch> torches;
 	ComponentContainer<Flower> flowers;
-	ComponentContainer<Obstacle> obstacles;
+	ComponentContainer<Object> objects;
 	ComponentContainer<Rock> rocks;
 	ComponentContainer<Mushroom> mushrooms;
 	ComponentContainer<Tree> trees;
@@ -93,7 +93,7 @@ public:
 		registry_list.push_back(&potions);
 		registry_list.push_back(&torches);
 		registry_list.push_back(&flowers);
-		registry_list.push_back(&obstacles);
+		registry_list.push_back(&objects);
 		registry_list.push_back(&rocks);
 		registry_list.push_back(&mushrooms);
 		registry_list.push_back(&trees);

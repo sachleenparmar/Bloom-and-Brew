@@ -91,9 +91,10 @@ struct Path
 	size_t index = 0;
 };
 
-struct Obstacle
+struct Object
 {
 	bool can_pickup = false;
+	bool solid = true;
 };
 
 struct Rock
@@ -127,12 +128,13 @@ enum class MaterialType
 {
 	STONE,
 	MUSHROOM,
-	WOOD
+	WOOD,
+	NONE // drops nothing
 };
 
 struct Breakable
 {
-	MaterialType drop = MaterialType::STONE; // material 
+	MaterialType drop = MaterialType::NONE; // material 
 };
 
 struct Material
@@ -176,6 +178,7 @@ struct Motion
 	float angle = 0;
 	vec2 velocity = {0, 0};
 	vec2 scale = {10, 10};
+	vec2 sprite_offset = {0, 0}; // only moves the sprite, position don't change
 };
 
 // Stucture to store collision information

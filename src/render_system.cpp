@@ -34,27 +34,23 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	// thus ORDER IS IMPORTANT
 	Transform transform;
 
+	// only the sprite move
+	vec2 draw_position = motion.position + motion.sprite_offset;
+
 	/* Offset the held item sprite upward by its height without changing its ground position */
 	if (registry.heights.has(entity))
 	{
 		float h = (render_request.used_effect == EFFECT_ASSET_ID::SHADOW) ? 0.f
 				: registry.heights.get(entity).h;
-				
-		if (registry.mushrooms.has(entity)) {
-			h += glm::abs(motion.scale.x)/3.f;
-		}
-		transform.translate(motion.position - glm::vec2(0, h));
+		transform.translate(draw_position - glm::vec2(0, h));
 	}
 	else if (registry.flowers.has(entity))
 	{
 		// Offset the flower sprite to stays at its tile centre.
-		transform.translate(motion.position - vec2(0.f, registry.flowers.get(entity).sprite_offset_y));
-	} 
-	else if (registry.mushrooms.has(entity) || (registry.previewPlacement.has(entity) && render_request.used_texture == TEXTURE_ASSET_ID::MUSHROOM)) {
-		transform.translate(motion.position - vec2(0.f, glm::abs(motion.scale.x)/3.f));
+		transform.translate(draw_position - vec2(0.f, registry.flowers.get(entity).sprite_offset_y));
 	} 
 	else {
-		transform.translate(motion.position);
+		transform.translate(draw_position);
 	}
 	transform.rotate(motion.angle); // used by the angled debug lines of collision meshes
 	transform.scale(motion.scale);
@@ -396,7 +392,7 @@ static float compare_y(Entity e)
 		return m.position.y + m.scale.y * 0.45f + s.bias;//0.45 matches TILT now
 	}
 	const Motion &m = registry.motions.get(e);
-	float y = m.position.y + m.scale.y * 0.45f;
+	float y = m.position.y + m.sprite_offset.y + m.scale.y * 0.45f; // sort by where the sprite is drawn
 	if (registry.flowers.has(e))//take into account flower shift
 		y -= registry.flowers.get(e).sprite_offset_y;
 	return y;
@@ -579,10 +575,7 @@ void RenderSystem::draw()
 
 		if (layer < static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL))
 		{
-			vec2 draw_position = motion.position;
-			if (registry.mushrooms.has(entity)) {
-				draw_position.y -= glm::abs(motion.scale.x) / 3.f;
-			}
+			vec2 draw_position = motion.position + motion.sprite_offset;
 			if (registry.flowers.has(entity)) {
 				draw_position.y -= registry.flowers.get(entity).sprite_offset_y;
 			}

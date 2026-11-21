@@ -616,7 +616,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 	/* Put Down Previews Update */
 	bool show_preview = is_holding_object && is_in_garden &&
-						(registry.obstacles.has(held_object) ||
+						(registry.objects.has(held_object) ||
 						 (registry.seeds.has(held_object) && holding_usable(true)));
 	show_preview = show_preview || (held_torch.has_value() && is_in_garden);
 
@@ -657,7 +657,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		bool can_place = false;
 		vec2 position = mouse_aiming_pos;
 
-		if (registry.obstacles.has(held_object))
+		if (registry.objects.has(held_object))
 		{
 			calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
 			can_place = canPlaceObstacle(
@@ -1472,22 +1472,19 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		// Mushrooms
 		for (const glm::vec2 &position : data.world_objects.mushrooms)
 		{
-			Entity mushroom = createMushroom(renderer, position);
-			registry.motions.get(mushroom).position = position;
+			createMushroom(renderer, position);
 		}
 
 		// Trees
 		for (const glm::vec2 &position : data.world_objects.trees)
 		{
-			Entity tree = createTree(renderer, position);
-			registry.motions.get(tree).position = position;
+			createTree(renderer, position);
 		}
 
 		// Branches
 		for (const glm::vec2 &position : data.world_objects.branches)
 		{
-			Entity branch = createBranch(renderer, position);
-			registry.motions.get(branch).position = position;
+			createBranch(renderer, position);
 		}
 
 		// Save-file flower ID -> newly created flower Entity
@@ -2627,7 +2624,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		for (Entity table : registry.craftingTables.entities)
 		{
 			Motion &table_motion = registry.motions.get(table);
-			vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - table_motion.position);
+			vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - (table_motion.position + table_motion.sprite_offset));
 			vec2 half_size = glm::abs(table_motion.scale) / 2.f;
 			if (physics_system->isWithinInteractionRange(player, table) && distance.x <= half_size.x && distance.y <= half_size.y)
 			{
@@ -2647,7 +2644,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	// Put down the held rock.
-	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && registry.obstacles.has(held_object))
+	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && registry.objects.has(held_object))
 	{
 		placeHoldingObject(mouse_aiming_pos);
 		return;
@@ -2938,9 +2935,9 @@ bool WorldSystem::pickUpObject()
 		return false;
 	}
 
-	for (Entity obstacle : registry.obstacles.entities)
+	for (Entity obstacle : registry.objects.entities)
 	{
-		if (is_in_garden && is_mouse_over(obstacle) && registry.obstacles.get(obstacle).can_pickup)
+		if (is_in_garden && is_mouse_over(obstacle) && registry.objects.get(obstacle).can_pickup)
 		{
 			if (physics_system->isWithinInteractionRange(player, obstacle))
 			{
@@ -3039,9 +3036,9 @@ bool WorldSystem::pickUpObject()
 
 bool WorldSystem::findPickupTarget(Entity &out)
 {
-	for (Entity obstacle : registry.obstacles.entities)
+	for (Entity obstacle : registry.objects.entities)
 	{
-		if (is_mouse_over(obstacle) && registry.obstacles.get(obstacle).can_pickup)
+		if (is_mouse_over(obstacle) && registry.objects.get(obstacle).can_pickup)
 		{
 			out = obstacle;
 			return true;
@@ -3109,7 +3106,7 @@ void WorldSystem::placeHoldingObject(vec2 position)
 		return;
 	}
 
-	if (registry.obstacles.has(held_object))
+	if (registry.objects.has(held_object))
 	{
 		calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
 
@@ -3121,7 +3118,8 @@ void WorldSystem::placeHoldingObject(vec2 position)
 			return;
 		}
 
-		registry.solids.emplace(held_object);
+		if (registry.objects.get(held_object).solid)
+			registry.solids.emplace(held_object);
 	}
 	else if (registry.seeds.has(held_object))
 	{
@@ -3299,14 +3297,15 @@ bool WorldSystem::canPlaceObstacle(
 			}
 		}
 	}
-	for (Entity obstacle : registry.obstacles.entities)
+	for (Entity obstacle : registry.objects.entities)
 	{
 		if (ignored_obstacle && obstacle == *ignored_obstacle)
 		{
 			continue;
 		}
-		vec2 distance = glm::abs(registry.motions.get(obstacle).position - position);
-		vec2 size = registry.colliders.get(obstacle).size;
+		const Collider &collider = registry.colliders.get(obstacle);
+		vec2 distance = glm::abs(registry.motions.get(obstacle).position + collider.offset - position); // from its collision box
+		vec2 size = collider.size;
 		if (distance.x < size.x && distance.y < size.y)
 		{
 			return false;
@@ -3977,10 +3976,11 @@ bool WorldSystem::is_mouse_over(Entity e)
 {
 	const Motion &m = registry.motions.get(e);
 
-	if (registry.obstacles.has(e))
+	if (registry.objects.has(e))
 	{
-		vec2 d = glm::abs(renderer->screenToWorld(mouse_pos) - m.position);
-		vec2 o = registry.colliders.get(e).size;
+		const Collider &c = registry.colliders.get(e);
+		vec2 d = glm::abs(renderer->screenToWorld(mouse_pos) - (m.position + c.offset)); // the collision box
+		vec2 o = c.size;
 		return d.x <= o.x / 2.f && d.y <= o.y / 2.f;
 	}
 
@@ -4568,9 +4568,10 @@ void WorldSystem::update_occlusion_fade(float elapsed_ms)
 	{
 		OcclusionFade &f = registry.occlusionFades.components[i];
 		Motion &m = registry.motions.get(registry.occlusionFades.entities[i]);
+		vec2 draw_pos = m.position + m.sprite_offset; // where the sprite is drawn
 
-		bool in_front = m.position.y + m.scale.y / 2.f > player_key; // drawn after the player
-		bool inside = std::abs(p.x - m.position.x) < f.zone_half_width * m.scale.x && p.y > m.position.y + f.zone_top * m.scale.y && p.y < m.position.y + f.zone_bottom * m.scale.y;
+		bool in_front = draw_pos.y + m.scale.y / 2.f > player_key; // drawn after the player
+		bool inside = std::abs(p.x - draw_pos.x) < f.zone_half_width * m.scale.x && p.y > draw_pos.y + f.zone_top * m.scale.y && p.y < draw_pos.y + f.zone_bottom * m.scale.y;
 
 		f.alpha += ((in_front && inside ? f.min_alpha : 1.f) - f.alpha) * k;
 	}

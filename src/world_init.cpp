@@ -169,23 +169,27 @@ ObjectDef getObjectDef(ObjectType type)
 	case ObjectType::ROCK:
 		return {TEXTURE_ASSET_ID::ROCK, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT},
 				{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, true, MaterialType::STONE};
+				true, true, true, MaterialType::STONE};
 	case ObjectType::ROCK_SMALL:
 		return {TEXTURE_ASSET_ID::ROCK_SMALL, {ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT},
 				{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, true, MaterialType::STONE};
+				true, true, true, MaterialType::STONE};
 	case ObjectType::MUSHROOM:
 		return {TEXTURE_ASSET_ID::MUSHROOM, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT},
-				{MUSHROOM_BB_WIDTH / 1.5f, MUSHROOM_BB_WIDTH / 1.5f}, {0.f, 0.f}, {0.f, 0.f},
-				true, true, MaterialType::MUSHROOM};
+				{MUSHROOM_BB_WIDTH / 1.5f, MUSHROOM_BB_WIDTH / 1.5f}, {0.f, 0.f}, {0.f, -MUSHROOM_BB_WIDTH / 3.f},
+				true, true, true, MaterialType::MUSHROOM};
 	case ObjectType::BRANCH:
 		return {TEXTURE_ASSET_ID::BRANCH, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT},
-				{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}, {-ground_tile_size / 2.f, 0.f},
-				true, true, MaterialType::WOOD};
+				{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {-ground_tile_size / 2.f, 0.f}, {-ground_tile_size / 2.f, 0.f},
+				true, true, true, MaterialType::WOOD};
+	case ObjectType::CRAFTING_TABLE:
+		return {TEXTURE_ASSET_ID::CRAFTING_TABLE, {100.f, 96.f},
+				{90.f, 90.f}, {0.f, 0.f}, {0.f, -15.f},
+				true, false, false, MaterialType::NONE};
 	case ObjectType::TREE:
 		return {TEXTURE_ASSET_ID::TREE, {TREE_BB_WIDTH, TREE_BB_HEIGHT},
-				{TREE_BB_WIDTH / 5.3f, TREE_BB_WIDTH / 5.3f}, {0.f, TREE_BB_WIDTH / 2.f + 15.f}, {0.f, -(TREE_BB_WIDTH / 2.f + 15.f)},
-				false, false, MaterialType::STONE};
+				{TREE_BB_WIDTH / 5.3f, TREE_BB_WIDTH / 5.3f}, {0.f, 0.f}, {0.f, -(TREE_BB_WIDTH / 2.f + 15.f)},
+				true, false, false, MaterialType::NONE};
 	}
 }
 
@@ -194,11 +198,14 @@ Entity createObject(RenderSystem *renderer, ObjectType type, vec2 pos)
 {
 	const ObjectDef def = getObjectDef(type);
 
-	Entity e = createSprite(renderer, pos + def.pos_offset, def.size, def.texture, RENDER_LAYER::WORLD);
-	registry.colliders.insert(e, {def.collider_size, def.collider_offset});
-	registry.solids.emplace(e);
-	registry.obstacles.emplace(e);
-	registry.obstacles.get(e).can_pickup = def.can_pickup;
+	Entity e = createSprite(renderer, pos, def.size, def.texture, RENDER_LAYER::WORLD);
+	registry.colliders.insert(e, {def.collider_size, def.collider_offset}); // still used for clicking and placement checks
+	if (def.solid)
+		registry.solids.emplace(e);
+	registry.objects.emplace(e);
+	registry.objects.get(e).can_pickup = def.can_pickup;
+	registry.objects.get(e).solid = def.solid;
+	registry.motions.get(e).sprite_offset = def.sprite_offset;
 
 	if (def.breakable)
 		registry.breakables.insert(e, {def.drop}); // breakable
@@ -215,7 +222,6 @@ Entity createRock(RenderSystem *renderer, vec2 pos, bool small)
 	registry.rocks.emplace(e);
 	registry.rocks.get(e).small = small;
 	registry.collisionMeshes.insert(e, makeRockMesh());
-
 	return e;
 }
 
@@ -223,7 +229,6 @@ Entity createMushroom(RenderSystem *renderer, vec2 pos)
 {
 	Entity e = createObject(renderer, ObjectType::MUSHROOM, pos);
 	registry.mushrooms.emplace(e);
-
 	return e;
 }
 
@@ -239,7 +244,6 @@ Entity createTree(RenderSystem *renderer, vec2 pos)
 							 140.f,
 							 true});
 	anim.direction = (int)e % 2;
-
 	return e;
 }
 
@@ -247,16 +251,12 @@ Entity createBranch(RenderSystem *renderer, vec2 pos)
 {
 	Entity e = createObject(renderer, ObjectType::BRANCH, pos);
 	registry.branches.emplace(e);
-
 	return e;
 }
 
 Entity createCraftingTable(RenderSystem *renderer, vec2 pos)
 {
-	vec2 size = {100.f, 96.f}; // keeps the image's 778x744 shape
-	Entity e = createSprite(renderer, pos - vec2(0, 15), size, TEXTURE_ASSET_ID::CRAFTING_TABLE, RENDER_LAYER::WORLD);
-	registry.colliders.insert(e, {{90.f, 90.f}, {0.f, 15.f}});
-	registry.solids.emplace(e);
+	Entity e = createObject(renderer, ObjectType::CRAFTING_TABLE, pos);
 	registry.craftingTables.emplace(e);
 	return e;
 }
@@ -662,7 +662,7 @@ bool findCrowTreeSpot(vec2 near_pos, float max_dist, vec2 &out_pos, float &out_h
 		best = d;
 		found = true;
 		const float tree_h = std::abs(tm.scale.y);
-		out_pos = tm.position + vec2(0.f, tree_h * 0.45f); 
+		out_pos = tm.position + tm.sprite_offset + vec2(0.f, tree_h * 0.45f); 
 		out_height = tree_h;					   
 	}
 	return found;
