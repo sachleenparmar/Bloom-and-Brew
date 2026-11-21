@@ -11,16 +11,6 @@ struct Player
 const int PLAYER_SHEET_FRAMES = 8;
 const int PLAYER_SHEET_ROWS = 3;
 
-// anything that is deadly to the player
-struct Deadly
-{
-};
-
-// anything the player can eat
-struct Eatable
-{
-};
-
 // anything the player can shoo
 struct Shooable
 {
@@ -324,13 +314,37 @@ enum class ItemType
 	TORCH_FIRE,
 	TORCH_ICE,
 	TORCH_WATER,
-	TORCH_LIGHTNING
+	TORCH_LIGHTNING,
+	FENCE
+};
+
+enum class DecorationType
+{
+	FENCE
+};
+
+struct PlacedDecoration
+{
+	DecorationType type;
 };
 
 struct Torch
 {
 	Element element = Element::NEUTRAL;
 	bool placed = false; 
+};
+
+struct Fence
+{
+	enum Connection : std::uint8_t
+	{
+		NORTH = 1 << 0,
+		EAST = 1 << 1,
+		SOUTH = 1 << 2,
+		WEST = 1 << 3
+	};
+
+	std::uint8_t connections = 0; // Orthogonal neighbor mask: N, E, S, W.
 };
 
 struct RadialSlot

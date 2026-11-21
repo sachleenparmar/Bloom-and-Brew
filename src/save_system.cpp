@@ -197,6 +197,7 @@ namespace SaveSystem {
             case ItemType::TORCH_ICE:       return "TORCH_ICE";
             case ItemType::TORCH_WATER:     return "TORCH_WATER";
             case ItemType::TORCH_LIGHTNING: return "TORCH_LIGHTNING";
+            case ItemType::FENCE:           return "FENCE";
         }
 
         return "UNKNOWN_TYPE";
@@ -592,7 +593,8 @@ namespace SaveSystem {
             {"seed_bags", nlohmann::json::array()},
             {"mushrooms", nlohmann::json::array()},
             {"trees", nlohmann::json::array()},
-            {"branches", nlohmann::json::array()}
+            {"branches", nlohmann::json::array()},
+            {"fences", nlohmann::json::array()}
         };
 
         auto& world = result["world_objects"];
@@ -631,6 +633,13 @@ namespace SaveSystem {
         // Branches
         for (const auto& position : data.world_objects.branches){
             world["branches"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // Fences
+        for (const auto& position : data.world_objects.fences){
+            world["fences"].push_back({
                 {"position", {{"x", position.x},{"y", position.y}}}
             });
         }
@@ -1183,6 +1192,20 @@ namespace SaveSystem {
 
                     break;
                 }
+                case ItemType::FENCE:
+                {
+                    if (slot.count <= 0){
+                        error = "Equipped fence must have a positive inventory count";
+                        return false;
+                    }
+
+                    if (data.held_object.kind != HeldObjectKind::None){
+                        error = "Cannot restore a fence and another held object together";
+                        return false;
+                    }
+
+                    break;
+                }
 
                 default:
                     break;
@@ -1231,6 +1254,10 @@ namespace SaveSystem {
         if (!validatePositions(data.world_objects.mushrooms, "mushrooms", error)) return false;
         if (!validatePositions(data.world_objects.trees, "trees", error)) return false;
         if (!validatePositions(data.world_objects.branches, "branches", error)) return false;
+        for (const glm::vec2 &fence : data.world_objects.fences){
+            if (!validatePosition(fence, "fences", error))
+                return false;
+        }
 
         // Garden tiles
         if (!validateGrassTiles(data.grass_tiles, error)) return false;
@@ -1565,33 +1592,55 @@ namespace SaveSystem {
                 ItemType::TORCH_FIRE,
                 ItemType::TORCH_ICE,
                 ItemType::TORCH_WATER,
-                ItemType::TORCH_LIGHTNING
+                ItemType::TORCH_LIGHTNING,
+                ItemType::FENCE
             };
 
             if (!slots.is_array() ||
-                slots.size() != expected_types.size()){
+                (slots.size() != expected_types.size() &&
+                 slots.size() != expected_types.size() - 1)){
                 error = "Invalid inventory slot count";
                 return false;
             }
 
-            for (int i = 0; i < expected_types.size(); ++i){
+            const bool has_legacy_potion_six =
+                slots.size() == expected_types.size() &&
+                slots.at(9).is_object() &&
+                slots.at(9).contains("type") &&
+                slots.at(9).at("type").is_string() &&
+                slots.at(9).at("type").get<std::string>() == "POTION_6";
+            std::size_t expected_index = 0;
+            for (std::size_t i = 0; i < slots.size(); ++i){
                 const auto& entry = slots.at(i);
 
                 const std::string type_name = entry.at("type").get<std::string>();
+                if (has_legacy_potion_six && i == 9){
+                    int count = 0;
+                    if (!readJsonInt(entry.at("count"), count, "inventory.slots.count", error))
+                        return false;
+                    if (count != 0){
+                        error = "Cannot restore a non-empty legacy Potion 6 slot";
+                        return false;
+                    }
+                    continue;
+                }
 
-                if (type_name != itemTypeName(expected_types[i])){
+                if (type_name != itemTypeName(expected_types[expected_index])){
                     error = "Invalid inventory slot type or order";
                     return false;
                 }
 
                 InventorySlotSaveData slot;
-                slot.type = expected_types[i];
+                slot.type = expected_types[expected_index++];
 
                 if (!readJsonInt(entry.at("count"), slot.count, "inventory.slots.count", error))
                     return false;
 
                 loaded.inventory.slots.push_back(slot);
             }
+
+            if (expected_index + 1 == expected_types.size())
+                loaded.inventory.slots.push_back({ItemType::FENCE, 0});
 
             // Held object
             const std::string held_name = root.at("held_object").at("kind").get<std::string>();
@@ -1706,6 +1755,27 @@ namespace SaveSystem {
 
             if (!readJsonPositions(world.at("branches"), loaded.world_objects.branches, "world_objects.branches", error))
                 return false;
+
+            if (world.contains("fences")){
+                const auto& fences = world.at("fences");
+                if (!fences.is_array()){
+                    error = "Expected array: world_objects.fences";
+                    return false;
+                }
+
+                for (const auto& entry : fences){
+                    if (!entry.is_object()){
+                        error = "Expected object: world_objects.fences entry";
+                        return false;
+                    }
+
+                    glm::vec2 fence_position{0.f, 0.f};
+                    if (!readJsonPosition(entry.at("position"), fence_position, "world_objects.fences.position", error))
+                        return false;
+
+                    loaded.world_objects.fences.push_back(fence_position);
+                }
+            }
 
             // Grass Tiles Load
             const auto& grass_tiles = root.at("grass_tiles");

@@ -193,6 +193,16 @@ ObjectDef getObjectDef(ObjectType type)
 	}
 }
 
+DecorationDef getDecorationDef(DecorationType type)
+{
+	switch (type)
+	{
+	case DecorationType::FENCE:
+		return {TEXTURE_ASSET_ID::BRANCH, {ground_tile_size, ground_tile_size},
+				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true};
+	}
+}
+
 // creates an object from its type
 Entity createObject(RenderSystem *renderer, ObjectType type, vec2 pos)
 {
@@ -212,6 +222,26 @@ Entity createObject(RenderSystem *renderer, ObjectType type, vec2 pos)
 
 	if (def.can_pickup)
 		registry.heights.emplace(e); // pickupable
+
+	return e;
+}
+
+Entity createDecoration(RenderSystem *renderer, DecorationType type, vec2 pos)
+{
+	const DecorationDef def = getDecorationDef(type);
+
+	Entity e = createSprite(renderer, pos, def.size, def.texture, RENDER_LAYER::WORLD);
+	registry.colliders.insert(e, {def.collider_size, def.collider_offset});
+	if (def.solid)
+		registry.solids.emplace(e);
+	registry.objects.emplace(e, Object{true, def.solid});
+	registry.placedDecorations.emplace(e, PlacedDecoration{type});
+	registry.motions.get(e).sprite_offset = def.sprite_offset;
+
+	registry.heights.emplace(e);
+
+	if (type == DecorationType::FENCE)
+		registry.fences.emplace(e);
 
 	return e;
 }
