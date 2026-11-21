@@ -1562,8 +1562,8 @@ namespace SaveSystem {
                 ItemType::POTION_2,
                 ItemType::POTION_3,
                 ItemType::POTION_4,
+                ItemType::POTION_6, // same order as the ring slots
                 ItemType::POTION_5,
-                ItemType::POTION_6,
                 ItemType::TORCH_FIRE,
                 ItemType::TORCH_ICE,
                 ItemType::TORCH_WATER,
