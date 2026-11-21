@@ -48,7 +48,7 @@ const float PLANT_EATER_BB_WIDTH = 1.2f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_WIDTH = 1.5f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 
-const int NUM_RECIPES = 10;
+const int NUM_RECIPES = 9;
 
 const int CRAFTING_VISIBLE_RECIPES = 5;
 const float CRAFTING_ROW_SPACING = 88.f;
@@ -180,10 +180,6 @@ const Recipe RECIPES[NUM_RECIPES] = {
     {{{Recipe::Ingredient::Type::SEED, 1, 1, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 2, 1, TEXTURE_ASSET_ID::SEED_BAG_YELLOW, {1.f, 1.f, 1.f}}},
      TEXTURE_ASSET_ID::POTION_BLACK,
-     {1.f, 1.f, 1.f}},
-    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::MUSHROOM), 2, TEXTURE_ASSET_ID::MUSHROOM, {1.f, 1.f, 1.f}},
-      {Recipe::Ingredient::Type::SEED, 3, 1, TEXTURE_ASSET_ID::SEED_BAG_WHITE, {1.f, 1.f, 1.f}}},
-     TEXTURE_ASSET_ID::POTION_GREEN,
      {1.f, 1.f, 1.f}},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}},
       {Recipe::Ingredient::Type::SEED, 1, 1, TEXTURE_ASSET_ID::SEED_BAG_RED, {1.f, 1.f, 1.f}}},

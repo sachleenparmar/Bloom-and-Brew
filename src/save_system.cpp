@@ -192,7 +192,6 @@ namespace SaveSystem {
             case ItemType::POTION_3: 		return "POTION_3";
             case ItemType::POTION_4: 		return "POTION_4";
             case ItemType::POTION_5: 		return "POTION_5";
-            case ItemType::POTION_6: 		return "POTION_6";
 
             case ItemType::TORCH_FIRE:      return "TORCH_FIRE";
             case ItemType::TORCH_ICE:       return "TORCH_ICE";
@@ -226,7 +225,6 @@ namespace SaveSystem {
             case Element::ICE:       return "ICE";
             case Element::WATER:     return "WATER";
             case Element::LIGHTNING: return "LIGHTNING";
-            case Element::REPELLANT: return "REPELLANT";
         }
 
         return "UNKNOWN_ELEMENT";
@@ -1563,7 +1561,6 @@ namespace SaveSystem {
                 ItemType::POTION_2,
                 ItemType::POTION_3,
                 ItemType::POTION_4,
-                ItemType::POTION_6, // same order as the ring slots
                 ItemType::POTION_5,
                 ItemType::TORCH_FIRE,
                 ItemType::TORCH_ICE,
@@ -1723,8 +1720,7 @@ namespace SaveSystem {
                 Element::FIRE,
                 Element::ICE,
                 Element::WATER,
-                Element::LIGHTNING,
-                Element::REPELLANT
+                Element::LIGHTNING
             };
 
             for (const auto& entry : grass_tiles){

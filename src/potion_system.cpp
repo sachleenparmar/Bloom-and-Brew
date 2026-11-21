@@ -19,7 +19,7 @@ void PotionSystem::init(RenderSystem *renderer_arg, ScoreSystem *score_system_ar
 bool PotionSystem::step(float elapsed_ms_since_last_update)
 {
     auto& potions_registry = registry.potions;
-    bool nav_changed = false;
+    bool nav_changed = false; // Not used after removing repellant, keeping in case it becomes useful
 
     for (int i = (int) potions_registry.components.size()-1; i>=0; --i){
         Potion& potion = potions_registry.components[i];
@@ -88,8 +88,6 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                         for (Entity e : targets)
                         {
                             GrassTile& tile = registry.grassTiles.get(e);
-                            nav_changed |= (tile.element == Element::REPELLANT) !=
-                                           (potion.target_element == Element::REPELLANT);
                             tile.element = potion.target_element;
                             tile.charge = TILE_CHARGE_MAX;
                         }

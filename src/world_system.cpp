@@ -70,9 +70,7 @@ static ItemDef get_item_def(ItemType type)
 	case ItemType::POTION_4:
 		return {"Potion 4", TEXTURE_ASSET_ID::POTION_WHITE, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_5:
-		return {"Potion 5", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
-	case ItemType::POTION_6:
-		return {"Potion 6", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
+		return {"Potion 5", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_FIRE:
 		return {"Fire Torch", TEXTURE_ASSET_ID::TORCH_RED, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_ICE:
@@ -109,7 +107,7 @@ static Element get_torch_element(ItemType type)
 
 static bool is_potion_item(ItemType type)
 {
-	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
+	return type >= ItemType::POTION_1 && type <= ItemType::POTION_5;
 }
 
 static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
@@ -777,7 +775,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			registry.colors.insert(throwing_potion, def.tint);
 
 		registry.potions.get(throwing_potion).target_element = get_potion_element(slot.type);
-		registry.potions.get(throwing_potion).destroys_obstacles = slot.type == ItemType::POTION_6;
+		registry.potions.get(throwing_potion).destroys_obstacles = slot.type == ItemType::POTION_5;
 	}
 
 	// Remove Previous Preview Entities when player is not aiming
@@ -2695,7 +2693,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		const InventorySlot &slot = ring.slots[ring.held];
 
 		potion.target_element = get_potion_element(slot.type);
-		potion.destroys_obstacles = slot.type == ItemType::POTION_6;
+		potion.destroys_obstacles = slot.type == ItemType::POTION_5;
 
 		// wind blows the potion downwind of where it was aimed: it lands (and splashes) on another tile
 		Entity landing_soil = throwing_target_soil;
@@ -3850,8 +3848,6 @@ Element WorldSystem::get_potion_element(ItemType type)
 		return Element::LIGHTNING;
 	case ItemType::POTION_4:
 		return Element::ICE;
-	case ItemType::POTION_5:
-		return Element::REPELLANT;
 	default:
 		break;
 	}

@@ -277,7 +277,6 @@ private:
 			{ItemType::POTION_2, 2},
 			{ItemType::POTION_3, 2},
 			{ItemType::POTION_4, 2},
-			{ItemType::POTION_6, 0}, 
 			{ItemType::POTION_5, 0},
 			{ItemType::TORCH_FIRE, 0},
 			{ItemType::TORCH_ICE, 0},

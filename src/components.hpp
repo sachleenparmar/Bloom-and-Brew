@@ -306,8 +306,7 @@ enum class Element
 	FIRE,
 	ICE,
 	WATER,
-	LIGHTNING,
-	REPELLANT
+	LIGHTNING
 };
 
 // used placeholder names for the potions, change once decide on types of potions
@@ -322,7 +321,6 @@ enum class ItemType
 	POTION_3,
 	POTION_4,
 	POTION_5,
-	POTION_6,
 	TORCH_FIRE,
 	TORCH_ICE,
 	TORCH_WATER,
