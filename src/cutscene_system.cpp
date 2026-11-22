@@ -1,6 +1,7 @@
 #include "cutscene_system.hpp"
 #include "render_system.hpp"
 #include "tiny_ecs_registry.hpp"
+#include <cmath>
 
 static float ease(float t)//slow start, slow end
 {
@@ -81,7 +82,6 @@ void CutsceneSystem::init(RenderSystem *renderer_arg)
 {
 	renderer = renderer_arg;
 }
-
 void CutsceneSystem::play(const Cutscene &scene)
 {
 	steps = scene.steps;
@@ -102,8 +102,76 @@ void CutsceneSystem::stop()
     text = "";
 }
 
+/* Bezier Animation */
+uint64_t CutsceneSystem::add_bezier_animation(Entity e, const BezierAnimationSettings &settings)
+{
+    // Setting Check
+    if (settings.path.segments.empty() ||
+        settings.path.segments.size() != settings.segment_durations_ms.size()){
+        return 0;
+    }
+
+    // Need for playing animation
+    if (!registry.motions.has(e) || !registry.heights.has(e)){
+        return 0;
+    }
+
+    // Calculate total duration
+    float total_duration_ms = 0.f;
+
+    for (const float duration_ms : settings.segment_durations_ms){
+        if (!std::isfinite(duration_ms) || duration_ms < 0.f){
+            return 0;
+        }
+
+        total_duration_ms += duration_ms;
+
+        if (!std::isfinite(total_duration_ms)){
+            return 0;
+        }
+    }
+
+    uint64_t id = next_bezier_animation_id;
+    BezierAnimationState state;
+    state.id = id;
+    state.entity = e;
+    state.settings = settings;
+    state.total_duration_ms = total_duration_ms;
+    
+    bezier_animations.push_back(state);
+    next_bezier_animation_id++;
+
+    return id;
+}
+
+void CutsceneSystem::update_bezier_animations(float elapsed_ms)
+{
+    if (elapsed_ms < 0 || !std::isfinite(elapsed_ms)) return;
+
+    for (BezierAnimationState& animation: bezier_animations){
+        if (animation.status != BezierAnimationStatus::PLAYING) continue;
+        if (!registry.motions.has(animation.entity)
+            || !registry.heights.has(animation.entity)){
+            animation.status = BezierAnimationStatus::CANCELLED;
+            continue;
+        }
+
+        animation.elapsed_ms = min(animation.elapsed_ms + elapsed_ms, animation.total_duration_ms);
+
+        if (animation.elapsed_ms >= animation.total_duration_ms){
+            glm::vec3 end_point = animation.settings.path.segments.back().p3;
+            registry.motions.get(animation.entity).position = {end_point.x, end_point.y};
+            registry.heights.get(animation.entity).h = end_point.z;
+            animation.status = BezierAnimationStatus::COMPLETED;
+            continue;
+        }
+    }
+}
+
 void CutsceneSystem::step(float elapsed_ms)
 {
+    update_bezier_animations (elapsed_ms);
+
 	while (index < steps.size())
 	{
 		CutsceneStep &s = steps[index];
