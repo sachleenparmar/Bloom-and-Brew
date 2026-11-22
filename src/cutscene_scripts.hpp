@@ -8,3 +8,6 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
                            const std::vector<std::string> &lines);
 
 std::vector<std::string> crow_lines(ProgressFlag which);
+
+void crow_arrive(Cutscene &s, Entity crow, vec2 perch, float perch_h);
+void crow_leave(Cutscene &s, Entity crow, vec2 to);

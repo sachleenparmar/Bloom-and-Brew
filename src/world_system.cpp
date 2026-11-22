@@ -1857,18 +1857,18 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			.fade(fog, 1.f, 0.f).with().zoom_to(6.f, 0.f)
 			.fade(fog, 0.f, 2500.f).with().zoom_to(3.f, 2500.f)
 			.zoom_to(1.f, 0.f)//snap out
-			.anim(crow, CROW_ANIM_FLY).with().move(crow, perch, 0.f, 1200.f).with().camera_to((start + perch) * 0.5f, 1200.f)
-			.anim(crow, CROW_ANIM_PERCH)
-			.say("walk away from me")
+			.camera_to((start + perch) * 0.5f, 1200.f).with();
+			crow_arrive(s, crow, perch, 0);
+			s.say("walk away from me")
 			.camera_to_player(600.f)
 			.lock_input(false)
 			.wait_until([this, start] {
 				return glm::distance(registry.motions.get(player).position, start) > 150.f;
 			})
 			.lock_input(true)
-			.say("rude")
-			.anim(crow, CROW_ANIM_FLY).with().move(crow, perch + vec2(500.f * side, 0.f), 500.f, 1000.f)
-			.call([crow] { registry.remove_all_components_of(crow); })
+			.say("rude");
+			crow_leave(s, crow, perch + vec2(500.f * side, 0.f));
+			s.call([crow] { registry.remove_all_components_of(crow); })
 			.lock_input(false);
 		cutscene.play(s);
 	}
