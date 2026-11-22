@@ -4644,7 +4644,26 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 		s.say(line);
 
 	s.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 1; a.play = true; })
-		.move(crow, perch + vec2(800.f, 100.f), 500.f, 1000.f)
+		//.move(crow, perch + vec2(800.f, 100.f), 500.f, 1000.f)
+		.call([this, crow, perch] {
+			const vec2 start = registry.motions.get(crow).position;
+			const float start_h = registry.heights.get(crow).h;
+			const vec2 destination = perch + vec2(800.f, 100.f);
+
+			BezierAnimationSettings settings;
+			settings.path.segments.push_back({
+				{start.x, start.y, start_h},                   
+				{start.x + 200.f, start.y, start_h},        
+				{destination.x + 100.f, destination.y, start_h + 200.f},
+				{destination.x, destination.y, start_h + 600.f}  
+			});
+			settings.segment_durations_ms = {2000.f};
+
+			registry.animations.get(crow).direction = 1;
+			bezier_preview_path = settings.path;
+			cutscene.add_bezier_animation(crow, settings);
+		})
+		.wait(2000.f)
 		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; })
 		.call([crow] { registry.remove_all_components_of(crow); })
 		.camera_to_player(800.f)
