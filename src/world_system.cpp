@@ -5011,7 +5011,7 @@ void WorldSystem::draw_bezier_preview()
             );
         }
 
-        // p0, p3: start point and end point with square 출발점과 도착점은 사각형
+        // p0, p3: start point and end point with square
         createLine(to_draw_position(segment.p0), {12.f, 12.f});
         createLine(to_draw_position(segment.p3), {12.f, 12.f});
 
