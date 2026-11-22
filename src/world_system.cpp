@@ -1701,8 +1701,13 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	if (restored_object.has_value())
 	{
-		holdObject(restored_object.value());
-		update_Holding_Object_Position();
+		if (!registry.objects.get(restored_object.value()).can_pickup) {
+			registry.remove_all_components_of(restored_object.value());
+		}
+		else {
+			holdObject(restored_object.value());
+			update_Holding_Object_Position();
+		}
 	}
 
 	const int selected = data.inventory.selected_slot;
@@ -4209,6 +4214,12 @@ void WorldSystem::begin_tutorial_step()
 	tutorial_practice_start_position = registry.motions.get(player).position;
 	switch (tutorial.current_step_index())
 	{
+	case 1:
+	{
+		// rocks can't be picked up any more
+		tutorial.show_instruction();
+		return;
+	}
 	case 3:
 		tutorial_open_inventory = false;
 		break;

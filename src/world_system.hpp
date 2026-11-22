@@ -279,10 +279,10 @@ private:
 		int held = NO_ITEM_EQUIPPED;
 		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13 decorations
 		std::vector<InventorySlot> slots = {
-			{ItemType::SEED_1, 0},
-			{ItemType::SEED_2, 0},
-			{ItemType::SEED_3, 0},
-			{ItemType::SEED_4, 0},
+			{ItemType::SEED_1, 5},
+			{ItemType::SEED_2, 5},
+			{ItemType::SEED_3, 5},
+			{ItemType::SEED_4, 5},
 			{ItemType::POTION_1, 2},
 			{ItemType::POTION_2, 2},
 			{ItemType::POTION_3, 2},

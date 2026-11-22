@@ -169,19 +169,19 @@ ObjectDef getObjectDef(ObjectType type)
 	case ObjectType::ROCK:
 		return {TEXTURE_ASSET_ID::ROCK, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT},
 				{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, true, true, MaterialType::STONE};
+				true, false, true, MaterialType::STONE};
 	case ObjectType::ROCK_SMALL:
 		return {TEXTURE_ASSET_ID::ROCK_SMALL, {ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT},
 				{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, true, true, MaterialType::STONE};
+				true, false, true, MaterialType::STONE};
 	case ObjectType::MUSHROOM:
 		return {TEXTURE_ASSET_ID::MUSHROOM, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT},
 				{MUSHROOM_BB_WIDTH / 1.5f, MUSHROOM_BB_WIDTH / 1.5f}, {0.f, 0.f}, {0.f, -MUSHROOM_BB_WIDTH / 3.f},
-				true, true, true, MaterialType::MUSHROOM};
+				true, false, true, MaterialType::MUSHROOM};
 	case ObjectType::BRANCH:
 		return {TEXTURE_ASSET_ID::BRANCH, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT},
 				{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, true, true, MaterialType::WOOD};
+				true, false, true, MaterialType::WOOD};
 	case ObjectType::CRAFTING_TABLE:
 		return {TEXTURE_ASSET_ID::CRAFTING_TABLE, {100.f, 96.f},
 				{90.f, 90.f}, {0.f, 0.f}, {0.f, -15.f},
