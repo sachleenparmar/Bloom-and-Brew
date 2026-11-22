@@ -366,6 +366,9 @@ void RenderSystem::drawToScreen()
 	glEnableVertexAttribArray(in_position_loc);
 	glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE, sizeof(vec3), (void *)0);
 
+	GLint fade_loc = glGetUniformLocation(water_program, "fade");
+	glUniform4f(fade_loc, fade_color.r, fade_color.g, fade_color.b, fade_alpha);
+
 	// Bind our texture in Texture Unit 0
 	glActiveTexture(GL_TEXTURE0);
 

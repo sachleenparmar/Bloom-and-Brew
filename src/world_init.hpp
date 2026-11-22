@@ -13,6 +13,8 @@ const float PLAYER_BB_HEIGHT = 75.f;
 const float CROW_BB_WIDTH = 40.f;
 const float CROW_BB_HEIGHT = 34.f;
 const float CROW_TREE_SEARCH_DIST = 400.f;
+const int CROW_ANIM_PERCH = 0;
+const int CROW_ANIM_FLY = 1;
 
 const float FLOWER_BB_WIDTH = 1.4f * ground_tile_size;
 const float FLOWER_BB_HEIGHT = 1.5f * ground_tile_size;
@@ -44,9 +46,13 @@ const float BRANCH_BB_HEIGHT = 0.8f * ground_tile_size;
 
 const float PLANT_EATER_BB_HEIGHT = 1.2f * ground_tile_size;
 const float PLANT_EATER_BB_WIDTH = 1.2f * ground_tile_size;
+const int PLANT_EATER_ANIM_WALK = 0;
+const int PLANT_EATER_ANIM_SCARED = 1;
 
 const float OBSTACLE_CREATOR_BB_WIDTH = 1.5f * ground_tile_size;
 const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
+const int OBSTACLE_CREATOR_ANIM_WALK = 0;
+const int OBSTACLE_CREATOR_ANIM_SLEEP = 1;
 
 const int NUM_RECIPES = 10;
 

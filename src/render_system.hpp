@@ -308,6 +308,9 @@ public:
 	int current_day = 1;
 	std::string current_weather = "SUNNY";
 
+	vec3 fade_color = {1.f, 1.f, 1.f};
+	float fade_alpha = 0.f;
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,

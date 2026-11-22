@@ -209,7 +209,13 @@ private:
 	void initialize_inventory();
 
 	CutsceneSystem cutscene;
-	std::array<bool, (int)ProgressFlag::COUNT> progress_flags = {};
+	std::array<bool, (int)ProgressFlag::COUNT> flags{};
+	bool has_flag(ProgressFlag f) const { 
+		return flags[(int)f]; 
+	}
+	void set_flag(ProgressFlag f) { 
+		flags[(int)f] = true; 
+	}
 	void play_crow_visit(const std::vector<std::string> &lines);
 
 	/* UI */

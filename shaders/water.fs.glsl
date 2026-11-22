@@ -3,6 +3,7 @@
 uniform sampler2D screen_texture;
 uniform float time;
 uniform float night_darkness; // 0 = full daylight, 1 = full night
+uniform vec4 fade;
 
 in vec2 texcoord;
 
@@ -45,4 +46,5 @@ void main()
 	vec2 p = (texcoord - vec2(0.5, 0.55)) * vec2(1.0, 1.1);
     float vig = smoothstep(0.35, 0.85, length(p));
     color.rgb *= 1.0 - vig * VIGNETTE_STRENGTH;
+	color.rgb = mix(color.rgb, fade.rgb, fade.a);
 }

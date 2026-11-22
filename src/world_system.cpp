@@ -1827,9 +1827,38 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		return;
 
 	// temp: cutscene test (works rn :3)
-	if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
-		play_crow_visit({"CAW! this is a developer test message", "You weren't supposed to see this...","so...","ya like jazz? o-o","okok, in all seriousness I have been struggling these days", "no one to annoy...","no one to bitch about","until you came along, fuckface","you suck :) and that gives me purpose","thank you for existing", "later dumbass, CAW!"});
+	//if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
+	//	play_crow_visit({"CAW! this is a developer test message", "You weren't supposed to see this...","so...","ya like jazz? o-o","okok, in all seriousness I have been struggling these days", "no one to annoy...","no one to bitch about","until you came along, fuckface","you suck :) and that gives me purpose","thank you for existing", "later dumbass, CAW!"});
 	
+	if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
+	{
+		const vec2 start = registry.motions.get(player).position;
+		const vec3 fog = {0.85f, 0.85f, 0.9f};
+		const float side = (start.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
+		const vec2 perch = start + vec2(100.f * side, 0.f);
+		Entity crow = createCrow(renderer, perch + vec2(500.f * side, 0.f));
+		registry.heights.get(crow).h = 500.f;
+
+		Cutscene s;
+		s.lock_input(true)
+			.fade(fog, 1.f, 0.f).with().zoom_to(6.f, 0.f)
+			.fade(fog, 0.f, 2500.f).with().zoom_to(3.f, 2500.f)
+			.zoom_to(1.f, 0.f)//snap out
+			.move(crow, perch, 0.f, 1200.f).with().camera_to((start + perch) * 0.5f, 1200.f)
+			.say("walk away from me")
+			.camera_to_player(600.f)
+			.lock_input(false)
+			.wait_until([this, start] {
+				return glm::distance(registry.motions.get(player).position, start) > 150.f;
+			})
+			.lock_input(true)
+			.say("rude")
+			.move(crow, perch + vec2(500.f * side, 0.f), 500.f, 1000.f)
+			.call([crow] { registry.remove_all_components_of(crow); })
+			.lock_input(false);
+		cutscene.play(s);
+	}
+
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
 		return;
 		
@@ -4603,8 +4632,9 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 
 		
 	}
-
-	Entity crow = createCrow(renderer, perch + vec2(-600.f, -300.f));
+	const float side = (perch.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
+	Entity crow = createCrow(renderer, perch + vec2(600.f * side, -300.f));
+	//Entity crow = createCrow(renderer, perch + vec2(-600.f, -300.f));
 	registry.heights.get(crow).h = 500.f;//starts way up, off screen
 
 	cutscene.play(crow_visit_script(crow, player_pos, perch, perch_h, lines));

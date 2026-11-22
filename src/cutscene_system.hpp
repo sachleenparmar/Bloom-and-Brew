@@ -16,16 +16,29 @@ struct CutsceneStep
 		LOCK_INPUT,
 		CAMERA,//moves cam->to_pos
         MOVE,
-        SAY
+        SAY,
+		WAIT_UNTIL,//waits until condition()
+		ZOOM,
+		FADE//fades screen alpha
 	};
 	Type type = Type::WAIT;
 	float duration_ms = 0.f;//for WAIT, CAMERA
 	bool flag = false;//for LOCK_INPUT, CAMERA
 	std::function<void()> fn;//for CALL
 	vec2 to_pos = {0.f, 0.f};//for CAMERA
+	//float to_height = 0.f; 
     Entity entity{0};//for MOVE
-	float to_height = 0.f;//for MOVE
     std::string text;//for SAY
+	std::function<bool()> condition;//for WAIT_UNTIL
+	float to_value = 0.f;//for MOVE (target height), ZOOM (target zoom), FADE (target alpha)
+	vec3 color = {0.f, 0.f, 0.f};//for FADE
+	bool with_next = false;//for starting steps together
+
+	bool step_started = false;
+	bool done = false;
+	float timer_ms = 0.f;
+	vec2 from_pos = {0.f, 0.f};
+	float from_value = 0.f;
 };
 
 //can chain :) like ->   Custcene s;
@@ -40,6 +53,11 @@ public:
 	Cutscene &camera_to_player(float ms);
     Cutscene &move(Entity e, vec2 pos, float height, float ms);
     Cutscene &say(const std::string &text);
+	Cutscene &wait_until(std::function<bool()> cond);
+	Cutscene &zoom_to(float zoom, float ms);// can snap zooms with ms=0
+	Cutscene &fade(vec3 color, float alpha, float ms);//alpha 1=full colour, 0 =clear
+	Cutscene &with();//a.with().b runs a and b together
+	Cutscene &anim(Entity e, int segment);
 
 	std::vector<CutsceneStep> steps;
 };
@@ -69,14 +87,11 @@ public:
 private:
 	std::vector<CutsceneStep> steps;
 	size_t index = 0;
-	bool step_started = false; 
-	float timer_ms = 0.f;	
 	bool locked = false;
 	int play_count = 0;// play/stop calls
     bool clicked = false;
 	std::string text;
 
     RenderSystem *renderer = nullptr;
-	vec2 from_pos = {0.f, 0.f};
-    float from_height = 0.f;
+	bool run_step(CutsceneStep &s, float elapsed_ms);//finished when true
 };
