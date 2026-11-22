@@ -356,12 +356,25 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	renderer->dialogue_text = cutscene.current_text();
 
-	// first rain: crow explains (waits until nothing else is open)
-	if (world_mode == WorldMode::GAME && !has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining() &&
-		!cutscene.is_playing() && !crafting_open && !results_open)
+	// first weathers: crow explains (waits until nothing else is open)
+	if (world_mode == WorldMode::GAME && !cutscene.is_playing() && !crafting_open && !results_open)
 	{
-		set_flag(ProgressFlag::RAIN_TUTORIAL);
-		play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
+		if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining())
+		{
+			set_flag(ProgressFlag::RAIN_TUTORIAL);
+			play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
+
+		}else if (!has_flag(ProgressFlag::WIND_TUTORIAL) && particle_system->is_windy())
+		{
+			set_flag(ProgressFlag::WIND_TUTORIAL);
+			play_crow_visit(crow_lines(ProgressFlag::WIND_TUTORIAL));
+
+		}else if (!has_flag(ProgressFlag::WEATHER_3_TUTORIAL) && particle_system->is_sunny())
+		{
+			set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+			play_crow_visit(crow_lines(ProgressFlag::WEATHER_3_TUTORIAL));
+		}
+		
 	}
 
 	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
@@ -1844,7 +1857,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			.fade(fog, 1.f, 0.f).with().zoom_to(6.f, 0.f)
 			.fade(fog, 0.f, 2500.f).with().zoom_to(3.f, 2500.f)
 			.zoom_to(1.f, 0.f)//snap out
-			.move(crow, perch, 0.f, 1200.f).with().camera_to((start + perch) * 0.5f, 1200.f)
+			.anim(crow, CROW_ANIM_FLY).with().move(crow, perch, 0.f, 1200.f).with().camera_to((start + perch) * 0.5f, 1200.f)
+			.anim(crow, CROW_ANIM_PERCH)
 			.say("walk away from me")
 			.camera_to_player(600.f)
 			.lock_input(false)
@@ -1853,7 +1867,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			})
 			.lock_input(true)
 			.say("rude")
-			.move(crow, perch + vec2(500.f * side, 0.f), 500.f, 1000.f)
+			.anim(crow, CROW_ANIM_FLY).with().move(crow, perch + vec2(500.f * side, 0.f), 500.f, 1000.f)
 			.call([crow] { registry.remove_all_components_of(crow); })
 			.lock_input(false);
 		cutscene.play(s);

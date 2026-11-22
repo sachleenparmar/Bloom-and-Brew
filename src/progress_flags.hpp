@@ -2,6 +2,8 @@
 
 enum class ProgressFlag {
 	RAIN_TUTORIAL,   
-	//will add more in asec
+	WIND_TUTORIAL, 
+	WEATHER_3_TUTORIAL, 
+	WEATHER_4_TUTORIAL, 
 	COUNT     
 };

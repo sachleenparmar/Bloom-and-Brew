@@ -35,6 +35,8 @@ public:
     WeatherType get_weather() const { return weather; }
     bool is_raining() const { return weather == WeatherType::RAIN; }
     bool is_windy() const { return weather == WeatherType::WIND; }
+    bool is_sunny() const { return weather == WeatherType::SUNNY; }
+    
 
     // which way the wind blows: (1, 0) or (-1, 0) on windy days, (0, 0) otherwise
     vec2 get_wind_direction() const { return is_windy() ? wind_direction : vec2(0.f); }
