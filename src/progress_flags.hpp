@@ -5,5 +5,6 @@ enum class ProgressFlag {
 	WIND_TUTORIAL, 
 	WEATHER_3_TUTORIAL, 
 	WEATHER_4_TUTORIAL, 
+	TUTORIAL_DONE,
 	COUNT     
 };

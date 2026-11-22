@@ -1228,19 +1228,7 @@ void WorldSystem::restart_game()
 	if (world_mode == WorldMode::TUTORIAL)
 	{
 		setup_tutorial_world();
-
-		/* Tutorial UI Setup */
-		TutorialUI tuto_ui = createTutorialUI(renderer);
-		tutorial_panel = tuto_ui.panel;
-		tutorial_next_btn = tuto_ui.next_btn;
-		tutorial_back_btn = tuto_ui.back_btn;
-		tutorial_skip_btn = tuto_ui.skip_btn;
-		tutorial_goal = tuto_ui.goal;
-		tutorial_tick = tuto_ui.tick;
-
-		tutorial.start();
-		begin_tutorial_step();
-		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" << std::endl;
+		start_tutorial();
 	}
 
 	/* M1 : Create a potion for testing potion trajectory calculation */
@@ -2576,7 +2564,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			{
 				tutorial.skip();
 				world_mode = WorldMode::GAME;
-
+				set_flag(ProgressFlag::TUTORIAL_DONE);
 				cutscene.stop();
 
 				restart_game();
@@ -4652,4 +4640,30 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 	registry.heights.get(crow).h = 500.f;//starts way up, off screen
 
 	cutscene.play(crow_visit_script(crow, player_pos, perch, perch_h, lines));
+}
+
+void WorldSystem::start_tutorial()
+{
+	const vec2 start = registry.motions.get(player).position;
+	const vec2 perch = start - vec2(0.f, 4.f) * ground_tile_size;;//placeholder
+	const float perch_h = 40.f;
+	const float side = (perch.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
+	Entity crow = createCrow(renderer, perch + vec2(900.f * side, 0.f));
+	registry.heights.get(crow).h = 500.f;
+	Cutscene s = tutorial_intro_script(crow, start, perch, perch_h);
+	s.call([this] {//whenever we need to pass the system's members we can use [this]
+		/* Tutorial UI Setup */
+		TutorialUI tuto_ui = createTutorialUI(renderer);
+		tutorial_panel = tuto_ui.panel;
+		tutorial_next_btn = tuto_ui.next_btn;
+		tutorial_back_btn = tuto_ui.back_btn;
+		tutorial_skip_btn = tuto_ui.skip_btn;
+		tutorial_goal = tuto_ui.goal;
+		tutorial_tick = tuto_ui.tick;
+
+		tutorial.start();
+		begin_tutorial_step();
+		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" << std::endl;
+	});
+	cutscene.play(s);
 }

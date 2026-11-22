@@ -20,6 +20,28 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
 	return s;
 }
 
+Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h)
+{
+	const vec3 fog = {0.85f, 0.85f, 0.9f};
+	Cutscene s;
+	s.lock_input(true)
+		.fade(fog, 1.f, 0.f).with().zoom_to(6.f, 0.f)
+		.wait(800.f)
+		.fade(fog, 0.6f, 1500.f).with().zoom_to(4.f, 1500.f)//caw 1 (sound later)
+		.fade(fog, 0.3f, 1200.f).with().zoom_to(3.f, 1200.f)//caw 2
+		.fade(fog, 0.1f, 1000.f).with().zoom_to(2.f, 1000.f)//caw 3
+		.wait(400.f)
+		.fade(fog, 0.f, 0.f).with().zoom_to(1.f, 0.f)//CAW, sudden cut
+		.say("CAW! Wake up!")
+		.camera_to((player_pos + perch) * 0.5f, 600.f).with();
+	crow_arrive(s, crow, perch, perch_h);
+	s.say("FINALLY.")
+		.say("Listen, I'm gonna need some help over here, bud.")
+		.camera_to_player(600.f)
+		.lock_input(false);
+	return s;
+}
+
 std::vector<std::string> crow_lines(ProgressFlag which)
 {
 	switch (which)
@@ -30,6 +52,7 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 		return {"CAW! WIND!", "You wouldn't BELIEVE how hard it was to fly here","currently WHITE SEEDS give double on windy days","(if the developers forget to add more weather like snow)", "Good luck AIMING your potion thingies in THIS wretched gusts :P","later tater, CAW!"};
 	case ProgressFlag::WEATHER_3_TUTORIAL:
 		return {"CAW! oh god its so WAAARM", "Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ","Oh well, YELLOW SEEDS give double on sunny days.", "Don't get used to it, developers plan on changing this to be the norm","(hopefully)","CAW! ;)"};
+	case ProgressFlag::TUTORIAL_DONE:
 	case ProgressFlag::COUNT:
 		break;
 	}
