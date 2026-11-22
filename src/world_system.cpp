@@ -4599,8 +4599,6 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 		}else{
 			perch_h = 100.f;
 		}
-
-		
 	}
 
 	Entity crow = createCrow(renderer, perch + vec2(-600.f, -300.f));
@@ -4610,10 +4608,29 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 	s.lock_input(true)
 		.camera_to((player_pos + perch) * 0.5f, 800.f)
 		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 1; a.play = true; })
-		.move(crow, perch, perch_h, 1200.f)
+		//.move(crow, perch, perch_h, 1200.f)
+		.call([this, crow, perch, perch_h] {
+			const vec2 start = registry.motions.get(crow).position;
+			const float start_h = registry.heights.get(crow).h;
+
+			BezierAnimationSettings settings;
+			settings.path.segments.push_back({
+				{start.x, start.y, start_h},
+				{start.x + 200.f, start.y - 200.f, start_h},
+				{perch.x - 200.f, perch.y - 200.f, perch_h + 200.f},
+				{perch.x, perch.y, perch_h}
+			});
+			settings.segment_durations_ms = {2000.f};
+
+			registry.animations.get(crow).direction = 1;
+			cutscene.add_bezier_animation(crow, settings);
+		})
+		.wait(2000.f)
 		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; });
+
 	for (const std::string &line : lines)
 		s.say(line);
+
 	s.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 1; a.play = true; })
 		.move(crow, perch + vec2(800.f, 100.f), 500.f, 1000.f)
 		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; })
