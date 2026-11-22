@@ -1141,6 +1141,7 @@ void WorldSystem::spawn_tutorial_crafting_table()
 // Reset the world state to its initial state
 void WorldSystem::restart_game()
 {
+	stop_cutscene();
 	close_crafting();
 	renderer->save_dialog = SaveDialogState::None;
 	renderer->save_dialog_hovered = -1;
@@ -1877,6 +1878,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		return;
 	}
 
+	// Temp: stop the current cutscene
+	if (action == GLFW_RELEASE && key == GLFW_KEY_J) {
+		stop_cutscene();
+		printf("Cutscene stopped\n");
+		return;
+	}
+
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
 		return;
 		
@@ -1932,7 +1940,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		int w, h;
 		glfwGetWindowSize(window, &w, &h);
 		
-		cutscene.stop();
+		stop_cutscene();
 
 		restart_game();
 	}
@@ -2407,7 +2415,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						// Start New Game
 						world_mode = WorldMode::TUTORIAL;
 
-						cutscene.stop();
+						stop_cutscene();
 
 						restart_game();
 					}
@@ -2581,7 +2589,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				tutorial.skip();
 				world_mode = WorldMode::GAME;
 
-				cutscene.stop();
+				stop_cutscene();
 
 				restart_game();
 			}
@@ -4677,7 +4685,7 @@ bool WorldSystem::load_game(const std::filesystem::path &path, std::string &erro
 		return false;
 	}
 
-	cutscene.stop();
+	stop_cutscene();
 
 	// Keep the game paused after loading
 	setMenuOpen(true);
@@ -4901,8 +4909,39 @@ void WorldSystem::update_occlusion_fade(float elapsed_ms)
 	}
 }
 
+bool WorldSystem::is_crow_flight_complete()
+{
+    const auto status = cutscene.get_bezier_animation_status(crow_flight_id);
+
+    if (!status || *status == BezierAnimationStatus::CANCELLED) {
+        stop_cutscene();
+        return false;
+    }
+
+    return *status == BezierAnimationStatus::COMPLETED;
+}
+
+void WorldSystem::cleanup_visit_crow()
+{
+	crow_flight_id = 0;
+
+	if (!active_visit_crow) return;
+
+    registry.remove_all_components_of(*active_visit_crow);
+    active_visit_crow.reset();
+}
+
+void WorldSystem::stop_cutscene()
+{
+	cutscene.stop();
+    cleanup_visit_crow();
+    bezier_preview_path.segments.clear();
+}
+
 void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 {
+	stop_cutscene();
+
 	const vec2 player_pos = registry.motions.get(player).position;
 	vec2 perch;
 	float perch_h;
@@ -4918,6 +4957,8 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 	}
 
 	Entity crow = createCrow(renderer, perch + vec2(-900.f, 100.f));
+	active_visit_crow = crow;
+
 	registry.heights.get(crow).h = 500.f;//starts way up, off screen
 
 	Cutscene s;
@@ -4936,15 +4977,13 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 				{perch.x - 200.f, perch.y - 000.f, perch_h + 200.f},
 				{perch.x, perch.y, perch_h}
 			});
-			settings.segment_durations_ms = {2000.f};
-
-			registry.animations.get(crow).direction = 1;
-
+			settings.segment_durations_ms = {4000.f};
+			settings.update_facing = true;
 			bezier_preview_path = settings.path;
 
-			cutscene.add_bezier_animation(crow, settings);
+			crow_flight_id = cutscene.add_bezier_animation(crow, settings);
 		})
-		.wait(2000.f)
+		.wait_until([this] {return is_crow_flight_complete();})
 		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; });
 
 	for (const std::string &line : lines)
@@ -4961,18 +5000,18 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 			settings.path.segments.push_back({
 				{start.x, start.y, start_h},                   
 				{start.x + 200.f, start.y, start_h},        
-				{destination.x + 100.f, destination.y, start_h + 200.f},
+				{destination.x - 100.f, destination.y, start_h + 200.f},
 				{destination.x, destination.y, start_h + 600.f}  
 			});
 			settings.segment_durations_ms = {2000.f};
-
-			registry.animations.get(crow).direction = 1;
+			settings.update_facing = true;
 			bezier_preview_path = settings.path;
-			cutscene.add_bezier_animation(crow, settings);
+
+			crow_flight_id = cutscene.add_bezier_animation(crow, settings);
 		})
-		.wait(2000.f)
+		.wait_until([this] {return is_crow_flight_complete();})
 		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; })
-		.call([crow] { registry.remove_all_components_of(crow); })
+		.call([this] { cleanup_visit_crow(); })
 		.camera_to_player(800.f)
 		.lock_input(false);
 	cutscene.play(s);

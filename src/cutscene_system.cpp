@@ -18,6 +18,16 @@ Cutscene &Cutscene::wait(float ms)
 	return *this;
 }
 
+Cutscene &Cutscene::wait_until(std::function<bool()> condition)
+{
+    CutsceneStep s;
+    s.type = CutsceneStep::Type::WAIT_UNTIL;
+    s.condition = condition;
+    steps.push_back(s);
+
+    return *this;
+}
+
 Cutscene &Cutscene::call(std::function<void()> fn)
 {
 	CutsceneStep s;
@@ -212,6 +222,26 @@ void CutsceneSystem::update_bezier_animations(float elapsed_ms)
 
         registry.motions.get(animation.entity).position = {position.x, position.y};
         registry.heights.get(animation.entity).h = position.z;
+
+        if (animation.settings.update_facing && registry.animations.has(animation.entity)) {
+            const glm::vec3 tangent = bezier::calculate_tangent(
+                animation.settings.path.segments[segment_index],
+                t
+            );
+
+            const float xy_length_squared = tangent.x * tangent.x + tangent.y * tangent.y;
+
+            if (xy_length_squared > 0.000001f) {
+                Animation& sprite = registry.animations.get(animation.entity);
+
+                if (std::abs(tangent.x) >= std::abs(tangent.y)) {
+                    sprite.direction = tangent.x > 0.f ? 1 : 3;
+                }
+                else {
+                    sprite.direction = tangent.y > 0.f ? 2 : 0;
+                }
+            }
+        }
     }
 }
 
@@ -235,6 +265,19 @@ void CutsceneSystem::step(float elapsed_ms)
             case CutsceneStep::Type::WAIT:
             {
                 done = timer_ms <= 0.f;
+                break;
+            }
+            case CutsceneStep::Type::WAIT_UNTIL:
+            {
+                const int before = play_count;
+                const std::function<bool()> condition = s.condition;
+
+                done = condition ? condition() : true;
+
+                if (play_count != before) {
+                    return;
+                }
+
                 break;
             }
             case CutsceneStep::Type::CALL:
