@@ -169,19 +169,19 @@ ObjectDef getObjectDef(ObjectType type)
 	case ObjectType::ROCK:
 		return {TEXTURE_ASSET_ID::ROCK, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT},
 				{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, true, true, MaterialType::STONE};
+				true, false, true, MaterialType::STONE};
 	case ObjectType::ROCK_SMALL:
 		return {TEXTURE_ASSET_ID::ROCK_SMALL, {ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT},
 				{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, true, true, MaterialType::STONE};
+				true, false, true, MaterialType::STONE};
 	case ObjectType::MUSHROOM:
 		return {TEXTURE_ASSET_ID::MUSHROOM, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT},
 				{MUSHROOM_BB_WIDTH / 1.5f, MUSHROOM_BB_WIDTH / 1.5f}, {0.f, 0.f}, {0.f, -MUSHROOM_BB_WIDTH / 3.f},
-				true, true, true, MaterialType::MUSHROOM};
+				true, false, true, MaterialType::MUSHROOM};
 	case ObjectType::BRANCH:
 		return {TEXTURE_ASSET_ID::BRANCH, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT},
 				{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, true, true, MaterialType::WOOD};
+				true, false, true, MaterialType::WOOD};
 	case ObjectType::CRAFTING_TABLE:
 		return {TEXTURE_ASSET_ID::CRAFTING_TABLE, {100.f, 96.f},
 				{90.f, 90.f}, {0.f, 0.f}, {0.f, -15.f},
@@ -190,6 +190,16 @@ ObjectDef getObjectDef(ObjectType type)
 		return {TEXTURE_ASSET_ID::TREE, {TREE_BB_WIDTH, TREE_BB_HEIGHT},
 				{TREE_BB_WIDTH / 5.3f, TREE_BB_WIDTH / 5.3f}, {0.f, 0.f}, {0.f, -(TREE_BB_WIDTH / 2.f + 15.f)},
 				true, false, false, MaterialType::NONE};
+	}
+}
+
+DecorationDef getDecorationDef(DecorationType type)
+{
+	switch (type)
+	{
+	case DecorationType::FENCE:
+		return {TEXTURE_ASSET_ID::BRANCH, {ground_tile_size, ground_tile_size},
+				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true};
 	}
 }
 
@@ -212,6 +222,26 @@ Entity createObject(RenderSystem *renderer, ObjectType type, vec2 pos)
 
 	if (def.can_pickup)
 		registry.heights.emplace(e); // pickupable
+
+	return e;
+}
+
+Entity createDecoration(RenderSystem *renderer, DecorationType type, vec2 pos)
+{
+	const DecorationDef def = getDecorationDef(type);
+
+	Entity e = createSprite(renderer, pos, def.size, def.texture, RENDER_LAYER::WORLD);
+	registry.colliders.insert(e, {def.collider_size, def.collider_offset});
+	if (def.solid)
+		registry.solids.emplace(e);
+	registry.objects.emplace(e, Object{true, def.solid});
+	registry.placedDecorations.emplace(e, PlacedDecoration{type});
+	registry.motions.get(e).sprite_offset = def.sprite_offset;
+
+	registry.heights.emplace(e);
+
+	if (type == DecorationType::FENCE)
+		registry.fences.emplace(e);
 
 	return e;
 }

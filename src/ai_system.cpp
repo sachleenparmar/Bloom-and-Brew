@@ -255,7 +255,7 @@ size_t AISystem::compute_nav_signature() const
 }
 
 // Rebuilds the flat walkability grid from the world: every tile is walkable (cost 1)
-// except tiles covered by a solid obstacle or repellent (cost 0). Also (re)sizes the search
+// except tiles covered by a solid obstacle (cost 0). Also (re)sizes the search
 // arrays and shoo zones, but only when the grid dimensions change.
 void AISystem::rebuild_nav()
 {
@@ -306,7 +306,7 @@ void AISystem::rebuild_nav()
 		block_tiles_under(e);
 	for (Entity e : registry.grassTiles.entities)
 	{
-		if (registry.grassTiles.get(e).element != Element::REPELLANT || !registry.motions.has(e))
+		if (!registry.motions.has(e))
 			continue;
 		ivec2 tile = world_to_tile(registry.motions.get(e).position);
 		if (nav_.in_bounds(tile.x, tile.y))

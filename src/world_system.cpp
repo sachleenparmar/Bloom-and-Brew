@@ -71,9 +71,7 @@ static ItemDef get_item_def(ItemType type)
 	case ItemType::POTION_4:
 		return {"Potion 4", TEXTURE_ASSET_ID::POTION_WHITE, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_5:
-		return {"Potion 5", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
-	case ItemType::POTION_6:
-		return {"Potion 6", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
+		return {"Potion 5", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_FIRE:
 		return {"Fire Torch", TEXTURE_ASSET_ID::TORCH_RED, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_ICE:
@@ -82,8 +80,29 @@ static ItemDef get_item_def(ItemType type)
 		return {"Water Torch", TEXTURE_ASSET_ID::TORCH_BLUE, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_LIGHTNING:
 		return {"Lightning Torch", TEXTURE_ASSET_ID::TORCH_YELLOW, {1.f, 1.f, 1.f}};
+	case ItemType::FENCE:
+		return {"Fence", TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
+}
+
+static ItemType item_type_for_decoration(DecorationType type)
+{
+	switch (type)
+	{
+	case DecorationType::FENCE:
+		return ItemType::FENCE;
+	}
+}
+
+static TEXTURE_ASSET_ID fenceTextureForConnections(std::uint8_t connections)
+{
+	// This is where you can set the textures for the different connections
+	switch (connections)
+	{
+	default:
+		return TEXTURE_ASSET_ID::BRANCH;
+	}
 }
 
 static bool is_torch_item(ItemType type)
@@ -110,7 +129,7 @@ static Element get_torch_element(ItemType type)
 
 static bool is_potion_item(ItemType type)
 {
-	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
+	return type >= ItemType::POTION_1 && type <= ItemType::POTION_5;
 }
 
 static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
@@ -137,6 +156,8 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Water Torch: A decorative torch that burns a cool blue.";
 	case TEXTURE_ASSET_ID::TORCH_YELLOW:
 		return "Lightning torch: A decorative torch that glows with sparks of electricity.";
+	case TEXTURE_ASSET_ID::BRANCH:
+		return "Fence: A solid, wood fence guaranteed to keep out pests.";
 	default:
 		return {};
 	}
@@ -482,6 +503,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	while (registry.debugComponents.entities.size() > 0)
 		registry.remove_all_components_of(registry.debugComponents.entities.back());
 
+	draw_bezier_preview();
+
 	// Draw collider outlines while T is held
 	if (debugging.in_debug_mode)
 	{
@@ -734,6 +757,8 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		placement_preview.reset();
 	}
 
+	updateFencePlacementPreview();
+
 	/* Pick Up Previews Update */
 	registry.previewPickup.clear();
 
@@ -791,7 +816,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			registry.colors.insert(throwing_potion, def.tint);
 
 		registry.potions.get(throwing_potion).target_element = get_potion_element(slot.type);
-		registry.potions.get(throwing_potion).destroys_obstacles = slot.type == ItemType::POTION_6;
+		registry.potions.get(throwing_potion).destroys_obstacles = slot.type == ItemType::POTION_5;
 	}
 
 	// Remove Previous Preview Entities when player is not aiming
@@ -1178,6 +1203,8 @@ void WorldSystem::restart_game()
 	held_object = Entity{0};
 	throwing_target_soil = Entity{0};
 	placement_preview.reset();
+	fence_placement_previews.clear();
+	fence_placement_dragging = false;
 	crafting_open = false; // don't automatically open the crafting ui
 	flags.fill(false);//for tutorial flags
 	time_left_ms = SESSION_LENGTH_MS;
@@ -1491,6 +1518,12 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			createBranch(renderer, position);
 		}
 
+		for (const glm::vec2 &position : data.world_objects.fences)
+		{
+			createDecoration(renderer, DecorationType::FENCE, position);
+		}
+		refreshFenceConnections();
+
 		// Save-file flower ID -> newly created flower Entity
 		std::unordered_map<int, Entity> restored_flowers;
 
@@ -1674,8 +1707,13 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	if (restored_object.has_value())
 	{
-		holdObject(restored_object.value());
-		update_Holding_Object_Position();
+		if (!registry.objects.get(restored_object.value()).can_pickup) {
+			registry.remove_all_components_of(restored_object.value());
+		}
+		else {
+			holdObject(restored_object.value());
+			update_Holding_Object_Position();
+		}
 	}
 
 	const int selected = data.inventory.selected_slot;
@@ -1683,6 +1721,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	if (selected >= 0)
 	{
 		const InventorySlot &slot = ring.slots[selected];
+
+		if (slot.type == ItemType::FENCE && slot.count > 0 && !is_holding_object)
+			ring.held = selected;
 
 		if (is_torch_item(slot.type) && slot.count > 0 && !is_holding_object)
 		{
@@ -1861,6 +1902,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			s.call([crow] { registry.remove_all_components_of(crow); })
 			.lock_input(false);
 		cutscene.play(s);
+	}
+	
+	// Temp : Bezier Preview Toggle
+	if (action == GLFW_RELEASE && key == GLFW_KEY_B) {
+		show_bezier_preview = !show_bezier_preview;
+		printf("Bezier preview %s\n", show_bezier_preview ? "on" : "off");
+		return;
 	}
 
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
@@ -2654,6 +2702,40 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
+	if (isFenceSelected())
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE &&
+			fence_placement_dragging)
+		{
+			if (is_in_garden && ring.slots[ring.held].count > 0)
+			{
+				placeFenceLine(getFenceLinePositions(renderer->screenToWorld(mouse_pos)));
+			}
+			fence_placement_dragging = false;
+			clearFencePlacementPreview();
+			return;
+		}
+
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && is_in_garden)
+		{
+			if (pickUpObject())
+				return;
+
+			if (ring.slots[ring.held].count <= 0)
+				return;
+
+			vec2 player_feet = registry.motions.get(player).position;
+			player_feet.y += glm::abs(registry.motions.get(player).scale.y) / 2.f;
+			const vec2 start_position = clampTargetToTileRange(
+				player_feet, mouse_aiming_pos, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+			fence_drag_start_tile = ivec2(glm::floor(
+				(start_position - world_bounds.min) / ground_tile_size));
+			fence_placement_dragging = true;
+			updateFencePlacementPreview();
+		}
+		return;
+	}
+
 	if (held_torch.has_value() && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
 		place_held_torch(mouse_aiming_pos);
@@ -2729,7 +2811,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		const InventorySlot &slot = ring.slots[ring.held];
 
 		potion.target_element = get_potion_element(slot.type);
-		potion.destroys_obstacles = slot.type == ItemType::POTION_6;
+		potion.destroys_obstacles = slot.type == ItemType::POTION_5;
 
 		// wind blows the potion downwind of where it was aimed: it lands (and splashes) on another tile
 		Entity landing_soil = throwing_target_soil;
@@ -2969,12 +3051,36 @@ void WorldSystem::collectMaterial(float elapsed_ms)
 		registry.remove_all_components_of(material);
 }
 
-/*Pick up an obstacle*/
+/*Pick up an obstacle/decoration*/
 bool WorldSystem::pickUpObject()
 {
 	if (is_holding_object || !is_in_garden)
 	{
 		return false;
+	}
+
+	for (Entity decoration : registry.placedDecorations.entities)
+	{
+		if (!is_mouse_over(decoration))
+			continue;
+
+		if (physics_system->isWithinInteractionRange(player, decoration))
+		{
+			const ItemType item_type =
+				item_type_for_decoration(registry.placedDecorations.get(decoration).type);
+			for (InventorySlot &slot : ring.slots)
+			{
+				if (slot.type == item_type)
+				{
+					++slot.count;
+					registry.remove_all_components_of(decoration);
+					refreshFenceConnections();
+					is_aiming = false;
+					return true;
+				}
+			}
+		}
+		return true;
 	}
 
 	for (Entity obstacle : registry.objects.entities)
@@ -3402,6 +3508,198 @@ void WorldSystem::calculatePlacementPosition(glm::vec2 &position, int range_tile
 	position = clampTargetToTileRange(player_feet_pos, mouse_world_pos, range_tiles);
 }
 
+bool WorldSystem::isFenceSelected() const
+{
+	return !is_holding_object && !held_torch.has_value() &&
+		   ring.held >= 0 &&
+		   static_cast<std::size_t>(ring.held) < ring.slots.size() &&
+		   ring.slots[ring.held].type == ItemType::FENCE;
+}
+
+std::vector<vec2> WorldSystem::getFenceLinePositions(vec2 target_position)
+{
+	std::vector<vec2> positions;
+	if (!isFenceSelected() || ring.slots[ring.held].count <= 0)
+		return positions;
+
+	const Motion &player_motion = registry.motions.get(player);
+	vec2 player_feet = player_motion.position;
+	player_feet.y += glm::abs(player_motion.scale.y) / 2.f;
+
+	const vec2 clamped_target = clampTargetToTileRange(
+		player_feet, target_position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+	const ivec2 clamped_target_tile = ivec2(glm::floor(
+		(clamped_target - world_bounds.min) / ground_tile_size));
+
+	ivec2 target_tile = ivec2(glm::floor(
+		(target_position - world_bounds.min) / ground_tile_size));
+	target_tile.x = glm::clamp(target_tile.x, 0, garden_columns - 1);
+	target_tile.y = glm::clamp(target_tile.y, 0, garden_rows - 1);
+
+	const ivec2 start_tile = fence_placement_dragging
+								 ? fence_drag_start_tile
+								 : clamped_target_tile;
+	const ivec2 delta = target_tile - start_tile;
+	const bool horizontal = std::abs(delta.x) >= std::abs(delta.y);
+
+	ivec2 end_tile = start_tile;
+	if (horizontal)
+		end_tile.x = clamped_target_tile.x;
+	else
+		end_tile.y = clamped_target_tile.y;
+
+	const int start_axis = horizontal ? start_tile.x : start_tile.y;
+	const int end_axis = horizontal ? end_tile.x : end_tile.y;
+	const int direction = end_axis >= start_axis ? 1 : -1;
+	const int tile_count = std::min(
+		std::abs(end_axis - start_axis) + 1,
+		ring.slots[ring.held].count);
+
+	positions.reserve(static_cast<std::size_t>(tile_count));
+	for (int i = 0; i < tile_count; ++i)
+	{
+		ivec2 tile = start_tile;
+		if (horizontal)
+			tile.x += direction * i;
+		else
+			tile.y += direction * i;
+
+		positions.push_back(world_bounds.min +
+							(vec2(tile) + vec2(0.5f)) * ground_tile_size);
+	}
+
+	return positions;
+}
+
+void WorldSystem::clearFencePlacementPreview()
+{
+	for (Entity preview : fence_placement_previews)
+		registry.remove_all_components_of(preview);
+	fence_placement_previews.clear();
+}
+
+void WorldSystem::updateFencePlacementPreview()
+{
+	if (ring.open || !isFenceSelected() ||
+		ring.slots[ring.held].count <= 0 || !is_in_garden)
+	{
+		clearFencePlacementPreview();
+		return;
+	}
+
+	const std::vector<vec2> positions = getFenceLinePositions(
+		fence_placement_dragging ? renderer->screenToWorld(mouse_pos) : mouse_aiming_pos);
+
+	while (fence_placement_previews.size() > positions.size())
+	{
+		registry.remove_all_components_of(fence_placement_previews.back());
+		fence_placement_previews.pop_back();
+	}
+
+	while (fence_placement_previews.size() < positions.size())
+	{
+		Entity preview = createSprite(
+			renderer, {0.f, 0.f}, {ground_tile_size, ground_tile_size},
+			TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
+		registry.previewPlacement.emplace(preview);
+		fence_placement_previews.push_back(preview);
+	}
+
+	const bool can_place_line = canPlaceFenceLine(positions);
+	for (std::size_t i = 0; i < positions.size(); ++i)
+	{
+		Motion &motion = registry.motions.get(fence_placement_previews[i]);
+		motion.position = positions[i];
+		registry.previewPlacement.get(fence_placement_previews[i]).can_place = can_place_line;
+	}
+}
+
+bool WorldSystem::canPlaceFenceLine(const std::vector<vec2> &positions)
+{
+	if (positions.empty() || !isFenceSelected() ||
+		ring.slots[ring.held].count < static_cast<int>(positions.size()))
+	{
+		return false;
+	}
+
+	for (vec2 position : positions)
+	{
+		if (!canPlaceObstacle(position, {ground_tile_size, ground_tile_size}, std::nullopt, 0))
+			return false;
+	}
+
+	return true;
+}
+
+void WorldSystem::placeFenceLine(const std::vector<vec2> &positions)
+{
+	if (!canPlaceFenceLine(positions))
+		return;
+
+	InventorySlot &slot = ring.slots[ring.held];
+	for (vec2 position : positions)
+	{
+		createDecoration(renderer, DecorationType::FENCE, position);
+		--slot.count;
+	}
+	refreshFenceConnections();
+
+	if (slot.count == 0)
+		ring.held = NO_ITEM_EQUIPPED;
+}
+
+void WorldSystem::refreshFenceConnections()
+{
+	std::unordered_map<int, Entity> fences_by_tile;
+	const auto tile_for_position = [](vec2 position)
+	{
+		return ivec2(glm::floor((position - world_bounds.min) / ground_tile_size));
+	};
+	const auto tile_key = [](ivec2 tile)
+	{
+		return tile.y * garden_columns + tile.x;
+	};
+
+	for (Entity fence : registry.fences.entities)
+	{
+		if (!registry.motions.has(fence))
+			continue;
+
+		const ivec2 tile = tile_for_position(registry.motions.get(fence).position);
+		if (tile.x >= 0 && tile.x < garden_columns &&
+			tile.y >= 0 && tile.y < garden_rows)
+		{
+			fences_by_tile.emplace(tile_key(tile), fence);
+		}
+	}
+
+	for (Entity fence : registry.fences.entities)
+	{
+		if (!registry.motions.has(fence))
+			continue;
+
+		const ivec2 tile = tile_for_position(registry.motions.get(fence).position);
+		std::uint8_t connections = 0;
+		const auto has_fence_at = [&fences_by_tile, &tile_key](ivec2 neighbor)
+		{
+			return fences_by_tile.find(tile_key(neighbor)) != fences_by_tile.end();
+		};
+
+		if (tile.y > 0 && has_fence_at(tile + ivec2(0, -1)))
+			connections = static_cast<std::uint8_t>(connections | Fence::NORTH);
+		if (tile.x + 1 < garden_columns && has_fence_at(tile + ivec2(1, 0)))
+			connections = static_cast<std::uint8_t>(connections | Fence::EAST);
+		if (tile.y + 1 < garden_rows && has_fence_at(tile + ivec2(0, 1)))
+			connections = static_cast<std::uint8_t>(connections | Fence::SOUTH);
+		if (tile.x > 0 && has_fence_at(tile + ivec2(-1, 0)))
+			connections = static_cast<std::uint8_t>(connections | Fence::WEST);
+
+		registry.fences.get(fence).connections = connections;
+		registry.renderRequests.get(fence).used_texture =
+			fenceTextureForConnections(connections);
+	}
+}
+
 // Plant seed after the planting position has been checked.
 void WorldSystem::plantSeed(vec2 position)
 {
@@ -3542,10 +3840,10 @@ void WorldSystem::craft(int recipe)
 			material_counts[ingredient.index] -= ingredient.count;
 	}
 
-	InventorySlot &potions = ring.slots[recipe + 4];
-	potions.count += 1;
+	InventorySlot &crafted_item = ring.slots[recipe + 4];
+	crafted_item.count += 1;
 	renderer->material_counts = material_counts;
-	printf("Crafted %s. Potions: %d\n", get_item_def(potions.type).name, potions.count);
+	printf("Crafted %s. Inventory: %d\n", get_item_def(crafted_item.type).name, crafted_item.count);
 
 	if (tutorial.is_practicing() && tutorial.current_step_index() == 9)
 	{
@@ -3654,6 +3952,8 @@ void WorldSystem::open_ring()
 {
 	if (ring.open)
 		return; // never build a second ring
+	fence_placement_dragging = false;
+	clearFencePlacementPreview();
 	ring.open = true;
 	ring.hovered = NO_ITEM_EQUIPPED;
 	// cancel_throw();  // hook in once the potion throw state exists
@@ -3884,8 +4184,6 @@ Element WorldSystem::get_potion_element(ItemType type)
 		return Element::LIGHTNING;
 	case ItemType::POTION_4:
 		return Element::ICE;
-	case ItemType::POTION_5:
-		return Element::REPELLANT;
 	default:
 		break;
 	}
@@ -3959,6 +4257,12 @@ void WorldSystem::begin_tutorial_step()
 	tutorial_practice_start_position = registry.motions.get(player).position;
 	switch (tutorial.current_step_index())
 	{
+	case 1:
+	{
+		// rocks can't be picked up any more
+		tutorial.show_instruction();
+		return;
+	}
 	case 3:
 		tutorial_open_inventory = false;
 		break;
@@ -4094,7 +4398,11 @@ GameSaveData WorldSystem::capture_game_state()
 	data.player.facing = registry.players.get(player).facing;
 
 	// Inventory
-	data.inventory.selected_slot = held_torch.has_value() ? ring.held : NO_ITEM_EQUIPPED;
+	data.inventory.selected_slot =
+		(held_torch.has_value() ||
+		 (isFenceSelected() && ring.slots[ring.held].count > 0))
+			? ring.held
+			: NO_ITEM_EQUIPPED;
 
 	for (const InventorySlot &slot : ring.slots)
 	{
@@ -4242,6 +4550,12 @@ GameSaveData WorldSystem::capture_game_state()
 			continue;
 
 		data.world_objects.branches.push_back(registry.motions.get(entity).position);
+	}
+
+	for (Entity entity : registry.placedDecorations.entities)
+	{
+		if (registry.placedDecorations.get(entity).type == DecorationType::FENCE)
+			data.world_objects.fences.push_back(registry.motions.get(entity).position);
 	}
 
 	// Garden tile elements
@@ -4442,6 +4756,8 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	throwing_target_soil = Entity{0};
 
 	placement_preview.reset();
+	fence_placement_previews.clear();
+	fence_placement_dragging = false;
 	tutorial_planted_seed = Entity{0};
 
 	initialize_inventory();
@@ -4634,8 +4950,6 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 		}else{
 			perch_h = 100.f;
 		}
-
-		
 	}
 	Entity crow = createCrowOffscreen(renderer, perch, {600.f, -300.f});
 
@@ -4669,4 +4983,53 @@ void WorldSystem::start_tutorial()
 		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" << std::endl;
 	});
 	cutscene.play(s);
+}
+
+void WorldSystem::draw_bezier_preview()
+{
+	if (!show_bezier_preview || bezier_preview_path.segments.empty()) {
+        return;
+    }
+
+    // Apply height to the screen
+    const auto to_draw_position = [](const glm::vec3& p) -> vec2 {
+        return {p.x, p.y - p.z};
+    };
+
+    // Draw line between two point
+    const auto draw_line = [](vec2 a, vec2 b) {
+        const vec2 delta = b - a;
+        const float length = glm::length(delta);
+
+        if (length <= 0.f) return;
+
+        Entity line = createLine((a + b) * 0.5f, {length, 3.f});
+        registry.motions.get(line).angle = std::atan2(delta.y, delta.x);
+    };
+
+    for (const auto& segment : bezier_preview_path.segments) {
+		// Approximate curve with 48 lines
+        const auto samples = bezier::sample_segment_positions(segment, 48);
+
+        for (size_t i = 1; i < samples.size(); ++i) {
+            draw_line(
+                to_draw_position(samples[i - 1]),
+                to_draw_position(samples[i])
+            );
+        }
+
+        // p0, p3: start point and end point with square
+        createLine(to_draw_position(segment.p0), {12.f, 12.f});
+        createLine(to_draw_position(segment.p3), {12.f, 12.f});
+
+        // p1, p2: control point as cross
+        const vec2 p1 = to_draw_position(segment.p1);
+        const vec2 p2 = to_draw_position(segment.p2);
+
+        createLine(p1, {18.f, 3.f});
+        createLine(p1, {3.f, 18.f});
+
+        createLine(p2, {18.f, 3.f});
+        createLine(p2, {3.f, 18.f});
+    }
 }

@@ -117,6 +117,13 @@ private:
 	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
                           std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
+	bool isFenceSelected() const;
+	std::vector<vec2> getFenceLinePositions(vec2 target_position);
+	void updateFencePlacementPreview();
+	void clearFencePlacementPreview();
+	bool canPlaceFenceLine(const std::vector<vec2> &positions);
+	void placeFenceLine(const std::vector<vec2> &positions);
+	void refreshFenceConnections();
 	void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);
@@ -183,6 +190,9 @@ private:
 
 	// Preview State
 	std::optional<Entity> placement_preview;
+	std::vector<Entity> fence_placement_previews;
+	ivec2 fence_drag_start_tile = {0, 0};
+	bool fence_placement_dragging = false;
 
 	// Tutorial
 	TutorialSystem tutorial;
@@ -219,6 +229,11 @@ private:
 		flags[(int)f] = true; 
 	}
 	void play_crow_visit(const std::vector<std::string> &lines);
+
+	/* Bezier */
+	bool show_bezier_preview = false;
+	bezier::CubicBezierPath bezier_preview_path;
+	void draw_bezier_preview();
 
 	/* UI */
 	bool menu_button_pressed = false;
@@ -276,22 +291,22 @@ private:
 		bool open = false;
 		int hovered = NO_ITEM_EQUIPPED;
 		int held = NO_ITEM_EQUIPPED;
-		// slots 0-3 seeds, 4-9 potions, 10-13 torches
+		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13 decorations
 		std::vector<InventorySlot> slots = {
-			{ItemType::SEED_1, 0},
-			{ItemType::SEED_2, 0},
-			{ItemType::SEED_3, 0},
-			{ItemType::SEED_4, 0},
+			{ItemType::SEED_1, 5},
+			{ItemType::SEED_2, 5},
+			{ItemType::SEED_3, 5},
+			{ItemType::SEED_4, 5},
 			{ItemType::POTION_1, 2},
 			{ItemType::POTION_2, 2},
 			{ItemType::POTION_3, 2},
 			{ItemType::POTION_4, 2},
-			{ItemType::POTION_6, 0}, 
 			{ItemType::POTION_5, 0},
 			{ItemType::TORCH_FIRE, 0},
 			{ItemType::TORCH_ICE, 0},
 			{ItemType::TORCH_WATER, 0},
-			{ItemType::TORCH_LIGHTNING, 0}};
+			{ItemType::TORCH_LIGHTNING, 0},
+			{ItemType::FENCE, 0}};
 	} ring;
 	std::array<int, 3> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};

@@ -11,7 +11,7 @@ class PotionSystem{
 public:
     void init(RenderSystem *renderer, ScoreSystem *score_system);
     /* Update flying potions' positions and handle landing */
-    bool step(float elapsed_ms_since_last_update); // true if landing changed repellent coverage
+    bool step(float elapsed_ms_since_last_update); // Always false after removing repellant. 
 
     static std::vector<Entity> find_target_soils(const GrassTile &target);
 

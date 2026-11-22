@@ -19,8 +19,6 @@ public:
 	ComponentContainer<Mesh *> meshPtrs;
 	ComponentContainer<RenderRequest> renderRequests;
 	ComponentContainer<ScreenState> screenStates;
-	ComponentContainer<Eatable> eatables;
-	ComponentContainer<Deadly> deadlys;
 	ComponentContainer<DebugComponent> debugComponents;
 	ComponentContainer<vec3> colors;
 
@@ -29,6 +27,8 @@ public:
 	// ComponentContainer<SoilTile> soilTiles;
 	ComponentContainer<Potion> potions;
 	ComponentContainer<Torch> torches;
+	ComponentContainer<Fence> fences;
+	ComponentContainer<PlacedDecoration> placedDecorations;
 	ComponentContainer<Flower> flowers;
 	ComponentContainer<Object> objects;
 	ComponentContainer<Rock> rocks;
@@ -81,8 +81,6 @@ public:
 		registry_list.push_back(&meshPtrs);
 		registry_list.push_back(&renderRequests);
 		registry_list.push_back(&screenStates);
-		registry_list.push_back(&eatables);
-		registry_list.push_back(&deadlys);
 		registry_list.push_back(&debugComponents);
 		registry_list.push_back(&colors);
 		
@@ -92,6 +90,8 @@ public:
 		// registry_list.push_back(&soilTiles);
 		registry_list.push_back(&potions);
 		registry_list.push_back(&torches);
+		registry_list.push_back(&fences);
+		registry_list.push_back(&placedDecorations);
 		registry_list.push_back(&flowers);
 		registry_list.push_back(&objects);
 		registry_list.push_back(&rocks);
