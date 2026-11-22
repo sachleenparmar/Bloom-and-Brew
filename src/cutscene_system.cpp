@@ -146,8 +146,10 @@ void CutsceneSystem::stop()
 	locked = false;
 	play_count++;
     if (renderer)
+	{
 		renderer->camera_override = false;
-        renderer->fade_alpha = 0.f;
+		renderer->fade_alpha = 0.f;
+	}//woops forgot braces before...
     text = "";
 }
 

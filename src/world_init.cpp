@@ -649,6 +649,14 @@ Entity createCrow(RenderSystem *renderer, vec2 pos)
 	return e;
 }
 
+Entity createCrowOffscreen(RenderSystem *renderer, vec2 perch, vec2 offset)
+{
+	const float side = (perch.x < world_bounds.max.x / 2.f)? 1.f : -1.f;
+	Entity crow = createCrow(renderer, perch + vec2(offset.x * side, offset.y));
+	registry.heights.get(crow).h = 500.f;
+	return crow;
+}
+
 bool findCrowTreeSpot(vec2 near_pos, float max_dist, vec2 &out_pos, float &out_height)
 {
 	bool found = false;

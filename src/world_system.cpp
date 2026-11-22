@@ -1193,6 +1193,8 @@ void WorldSystem::restart_game()
 	renderer->night_darkness = 0.f;
 	score_system->reset();
 	renderer->results_lines.clear();
+	renderer->fog_radius = 100000.f;
+	renderer->fog_wall_locked = false;
 
 	// Potion Flags
 	is_aiming = false;
@@ -1834,7 +1836,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
 	{
 		const vec2 start = registry.motions.get(player).position;
-		const vec3 fog = {0.85f, 0.85f, 0.9f};
+		const vec3 fog = FOG_WALL_COLOUR ;
 		const float side = (start.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
 		const vec2 perch = start + vec2(100.f * side, 0.f);
 		Entity crow = createCrow(renderer, perch + vec2(500.f * side, 0.f));
@@ -4426,6 +4428,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	// Reset transient gameplay state
 	is_holding_object = false;
 	held_object = Entity{0};
+	renderer->fog_radius = 100000.f;
 
 	crafting_open = false;
 	results_open = false;
@@ -4634,22 +4637,22 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 
 		
 	}
-	const float side = (perch.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
-	Entity crow = createCrow(renderer, perch + vec2(600.f * side, -300.f));
-	//Entity crow = createCrow(renderer, perch + vec2(-600.f, -300.f));
-	registry.heights.get(crow).h = 500.f;//starts way up, off screen
+	Entity crow = createCrowOffscreen(renderer, perch, {600.f, -300.f});
 
 	cutscene.play(crow_visit_script(crow, player_pos, perch, perch_h, lines));
 }
 
 void WorldSystem::start_tutorial()
 {
+	renderer->fog_radius = 5.f * ground_tile_size;
 	const vec2 start = registry.motions.get(player).position;
-	const vec2 perch = start - vec2(0.f, 4.f) * ground_tile_size;;//placeholder
+	renderer->fog_centre = start;
+	renderer->fog_wall_locked = true;
+
+	const vec2 perch = start - vec2(0.f, 4.f) * ground_tile_size;//placeholder
 	const float perch_h = 40.f;
-	const float side = (perch.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
-	Entity crow = createCrow(renderer, perch + vec2(900.f * side, 0.f));
-	registry.heights.get(crow).h = 500.f;
+	Entity crow = createCrowOffscreen(renderer, perch, {900.f, 0.f});
+
 	Cutscene s = tutorial_intro_script(crow, start, perch, perch_h);
 	s.call([this] {//whenever we need to pass the system's members we can use [this]
 		/* Tutorial UI Setup */

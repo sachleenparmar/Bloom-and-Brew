@@ -5,28 +5,46 @@ uniform float time;
 uniform float night_darkness; // 0 = full daylight, 1 = full night
 uniform vec4 fade;
 
+uniform mat3 inverse_projection;
+uniform float persp;
+uniform vec2 fog_centre;
+uniform float fog_radius;
+uniform vec3 fog_wall_colour;
+
+uniform float fog_amount;
+
 in vec2 texcoord;
 
 const float VIGNETTE_STRENGTH = 0.35;
 
 layout(location = 0) out vec4 color;
 
-vec2 distort(vec2 uv) 
+vec2 screen_to_world(vec2 uv)
 {
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-	// TODO A1: HANDLE THE WATER DISTORTION HERE (you may want to try sin/cos)
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-	return uv;
+	float d = uv.y / (1.0 + persp - persp * uv.y);// undo the vertical squash (solved for d)
+	float w = 1.0 + persp * d;
+	vec2 p = vec2((uv.x * 2.0 - 1.0) * w / (1.0 + persp), d * 2.0 - 1.0);
+	return (inverse_projection * vec3(p, 1.0)).xy;
 }
 
-vec4 color_shift(vec4 in_color) 
+// "Hash without Sine" by Dave Hoskins (MIT): https://www.shadertoy.com/view/4djSRW
+float hash(vec2 p)
 {
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-	// TODO A1: HANDLE THE COLOR SHIFTING HERE (you may want to make it blue-ish)
-	// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 
-	return in_color;
+float noise(vec2 p)
+{
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash(i);
+	float b = hash(i + vec2(1.0, 0.0));
+	float c = hash(i + vec2(0.0, 1.0));
+	float e = hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, e, f.x), f.y);
 }
 
 vec4 night_color(vec4 in_color)
@@ -38,9 +56,20 @@ vec4 night_color(vec4 in_color)
 
 void main()
 {
-	vec2 coord = distort(texcoord);
+	vec2 coord = texcoord;
 
     vec4 in_color = texture(screen_texture, coord);
+
+	vec2 world = screen_to_world(texcoord);
+	float t = time * 0.1;
+	float n = noise(world / 180.0 + vec2(t * 0.15, 0.0)) * 0.65 + noise(world / 70.0 - vec2(0.0, t * 0.25)) * 0.35;
+	float edge = fog_radius + (n - 0.5) * 140.0;
+	float wall = smoothstep(edge, edge + 160.0, distance(world, fog_centre));
+	in_color.rgb = mix(in_color.rgb, fog_wall_colour * (0.9 + 0.2 * n), wall);
+
+	float mist = n * fog_amount * 0.25;
+	in_color.rgb = mix(in_color.rgb, fog_wall_colour, mist);
+
     color = night_color(in_color);
 
 	vec2 p = (texcoord - vec2(0.5, 0.55)) * vec2(1.0, 1.1);

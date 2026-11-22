@@ -22,7 +22,7 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
 
 Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h)
 {
-	const vec3 fog = {0.85f, 0.85f, 0.9f};
+	const vec3 fog = FOG_WALL_COLOUR;
 	Cutscene s;
 	s.lock_input(true)
 		.fade(fog, 1.f, 0.f).with().zoom_to(6.f, 0.f)

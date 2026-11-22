@@ -246,6 +246,7 @@ void ParticleSystem::update_fog(float elapsed_ms)
     vec3 overhead_colour_t = vec3(1.);
     float overhead_strength_t = 0.;
     float fog_target = 0.f;
+     float radius_target = 100000.f;
     if (weather == WeatherType::WIND){
         overhead_colour_t = vec3(0.227, 0.290, 0.286);
         overhead_strength_t = 0.4f;
@@ -258,10 +259,16 @@ void ParticleSystem::update_fog(float elapsed_ms)
         overhead_colour_t = vec3(0.098, 0.525, 0.980);
         overhead_strength_t = 0.2f;
         fog_target = 1.2f;
+        radius_target = 7.f * ground_tile_size;
     }
     
     float t = std::min(1.f, elapsed_ms / 1000.f * FOG_FADE_SPEED);
     renderer->fog_amount += (fog_target - renderer->fog_amount) * t;
     renderer->overhead_colour += (overhead_colour_t- renderer->overhead_colour)* t;
     renderer->overhead_strength += (overhead_strength_t- renderer->overhead_strength)* t;
+     if (!renderer->fog_wall_locked && !registry.players.entities.empty())
+    {
+        renderer->fog_centre = registry.motions.get(registry.players.entities[0]).position;
+        renderer->fog_radius += (radius_target - renderer->fog_radius) * t;
+    }
 }

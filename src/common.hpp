@@ -56,6 +56,8 @@ const size_t MAX_WIND_STREAKS = 250;
 const float HELD_ITEM_HEIGHT = 59.f;
 const float TILE_CHARGE_MAX = 8.f;
 
+const vec3 FOG_WALL_COLOUR = {0.85f, 0.85f, 0.9f};
+
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
 #endif

@@ -124,7 +124,14 @@ void RenderSystem::initializeGlEffects()
 			glGetUniformLocation(g, "OVERHEAD_COLOUR"),
 			glGetUniformLocation(g, "OVERHEAD_STRENGTH"),
 			glGetUniformLocation(g, "ground_warp"),
-			glGetUniformLocation(g, "alpha_mul")
+			glGetUniformLocation(g, "alpha_mul"),
+			glGetUniformLocation(g, "time"),
+			glGetUniformLocation(g, "night_darkness"),
+			glGetUniformLocation(g, "fade"),
+			glGetUniformLocation(g, "inverse_projection"),
+			glGetUniformLocation(g, "fog_centre"),
+			glGetUniformLocation(g, "fog_radius"),
+			glGetUniformLocation(g, "fog_wall_colour")
 		};
 	}
 }

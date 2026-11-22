@@ -348,9 +348,10 @@ void RenderSystem::drawToScreen()
 		index_buffers[(GLuint)GEOMETRY_BUFFER_ID::SCREEN_TRIANGLE]); // Note, GL_ELEMENT_ARRAY_BUFFER associates
 																	 // indices to the bound GL_ARRAY_BUFFER
 	const GLuint water_program = effects[(GLuint)EFFECT_ASSET_ID::WATER];
+	const UniformLocs &u = uniform_locs[(int)EFFECT_ASSET_ID::WATER];
+
 	// Set clock
-	GLuint time_uloc = glGetUniformLocation(water_program, "time");
-	glUniform1f(time_uloc, (float)(glfwGetTime() * 10.0f));
+	glUniform1f(u.time,(float)(glfwGetTime() * 10.0f));
 
 	// brighten and darken at 25% of the day start and end; fully dark at night;
 	night_darkness = 1.f;
@@ -358,16 +359,21 @@ void RenderSystem::drawToScreen()
 		night_darkness = 1.f - glm::smoothstep(0.f, 0.25f, glm::min(day_time, 1.f - day_time));
 	}
 	
-	GLint night_loc = glGetUniformLocation(water_program, "night_darkness");
-	glUniform1f(night_loc, night_darkness);
+	glUniform1f(u.night_darkness, night_darkness);
 	// Set the vertex position and vertex texture coordinates (both stored in the
 	// same VBO)
 	GLint in_position_loc = glGetAttribLocation(water_program, "in_position");
 	glEnableVertexAttribArray(in_position_loc);
 	glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE, sizeof(vec3), (void *)0);
 
-	GLint fade_loc = glGetUniformLocation(water_program, "fade");
-	glUniform4f(fade_loc, fade_color.r, fade_color.g, fade_color.b, fade_alpha);
+	glUniform4f(u.fade, fade_color.r, fade_color.g, fade_color.b, fade_alpha);
+
+	glUniformMatrix3fv(u.inverse_projection, 1, GL_FALSE, (float *)&inverse_projection);
+	glUniform1f(u.persp, PERSPECTIVE);
+	glUniform2f(u.fog_centre, fog_centre.x, fog_centre.y);
+	glUniform1f(u.fog_radius, fog_radius);
+	glUniform3f(u.fog_wall_colour, fog_wall_colour.r, fog_wall_colour.g, fog_wall_colour.b);
+	glUniform1f(u.fog_amount, fog_amount);
 
 	// Bind our texture in Texture Unit 0
 	glActiveTexture(GL_TEXTURE0);
@@ -530,6 +536,7 @@ void RenderSystem::draw()
 							  // and alpha blending, one would have to sort
 							  // sprites back to front
 	mat3 projection_2D = createProjectionMatrix();
+	inverse_projection = glm::inverse(projection_2D);
 
 	const mat3 projection_ui = {
 		{2.f / window_width_px, 0.f, 0.f},

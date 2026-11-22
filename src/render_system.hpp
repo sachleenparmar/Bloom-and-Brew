@@ -208,7 +208,29 @@ class RenderSystem
 	
 	struct UniformLocs
 	{
-		GLint transform, projection, persp, fcolor, uv_scale, uv_offset, element_colour, tint_opacity, shadow_alpha, use_preview_tint, light_up, fog_amount, OVERHEAD_COLOUR, OVERHEAD_STRENGTH, ground_warp, alpha_mul;
+		GLint transform, 
+		projection, 
+		persp, 
+		fcolor, 
+		uv_scale, 
+		uv_offset, 
+		element_colour, 
+		tint_opacity, 
+		shadow_alpha, 
+		use_preview_tint, 
+		light_up, 
+		fog_amount, 
+		OVERHEAD_COLOUR, 
+		OVERHEAD_STRENGTH, 
+		ground_warp, 
+		alpha_mul, 
+		time, 
+		night_darkness, 
+		fade, 
+		inverse_projection, 
+		fog_centre, 
+		fog_radius, 
+		fog_wall_colour;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 
@@ -311,6 +333,11 @@ public:
 	vec3 fade_color = {1.f, 1.f, 1.f};
 	float fade_alpha = 0.f;
 
+	vec2 fog_centre = {0.f, 0.f};
+	float fog_radius = 100000.f;//hyuuuuge = no fog wall
+	vec3 fog_wall_colour = FOG_WALL_COLOUR ;
+	bool fog_wall_locked = false;
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
@@ -387,6 +414,8 @@ private:
 	void drawHomePage();
 	void drawScoreHistoryPanel();
 	void drawSaveDialog();
+
+	mat3 inverse_projection = mat3(1.f);
 };
 
 bool loadEffectFromFile(

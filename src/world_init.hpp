@@ -233,4 +233,5 @@ Entity createPreviewEntity(Entity source, vec2 position);
 TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture);
 
 Entity createCrow(RenderSystem *renderer, vec2 pos);
+Entity createCrowOffscreen(RenderSystem *renderer, vec2 perch, vec2 offset);
 bool findCrowTreeSpot(vec2 near_pos, float max_dist, vec2 &out_pos, float &out_height);
