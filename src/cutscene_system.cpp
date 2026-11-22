@@ -84,6 +84,8 @@ void CutsceneSystem::init(RenderSystem *renderer_arg)
 }
 void CutsceneSystem::play(const Cutscene &scene)
 {
+    cancel_bezier_animations();
+    
 	steps = scene.steps;
 	index = 0;
 	step_started = false;
@@ -92,6 +94,8 @@ void CutsceneSystem::play(const Cutscene &scene)
 
 void CutsceneSystem::stop()
 {
+    cancel_bezier_animations();
+
 	steps.clear();
 	index = 0;
 	step_started = false;
@@ -144,6 +148,26 @@ uint64_t CutsceneSystem::add_bezier_animation(Entity e, const BezierAnimationSet
     return id;
 }
 
+std::optional<BezierAnimationStatus> CutsceneSystem::get_bezier_animation_status(uint64_t id) const
+{
+    for (const BezierAnimationState& animation : bezier_animations) {
+        if (animation.id == id) {
+            return animation.status;
+        }
+    }
+
+    return std::nullopt;
+}
+
+void CutsceneSystem::cancel_bezier_animations()
+{
+    for (BezierAnimationState& animation : bezier_animations) {
+        if (animation.status == BezierAnimationStatus::PLAYING) {
+            animation.status = BezierAnimationStatus::CANCELLED;
+        }
+    }
+}
+
 void CutsceneSystem::update_bezier_animations(float elapsed_ms)
 {
     if (elapsed_ms < 0 || !std::isfinite(elapsed_ms)) return;
@@ -165,6 +189,29 @@ void CutsceneSystem::update_bezier_animations(float elapsed_ms)
             animation.status = BezierAnimationStatus::COMPLETED;
             continue;
         }
+
+        float remaining_ms = animation.elapsed_ms;
+        size_t segment_index = animation.settings.path.segments.size() - 1;
+        float t = 1.f;
+
+        for (size_t i = 0; i < animation.settings.segment_durations_ms.size(); ++i) {
+            const float duration_ms = animation.settings.segment_durations_ms[i];
+
+            if (duration_ms == 0.f) continue;
+
+            if (remaining_ms < duration_ms) {
+                segment_index = i;
+                t = remaining_ms / duration_ms;
+                break;
+            }
+
+            remaining_ms -= duration_ms;
+        }
+
+        const glm::vec3 position = bezier::calculate_position(animation.settings.path.segments[segment_index], t);
+
+        registry.motions.get(animation.entity).position = {position.x, position.y};
+        registry.heights.get(animation.entity).h = position.z;
     }
 }
 

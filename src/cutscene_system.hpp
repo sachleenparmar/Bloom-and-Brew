@@ -6,6 +6,7 @@
 #include "common.hpp"
 
 #include "bezier.hpp"
+#include <optional>
 
 class RenderSystem;
 
@@ -91,6 +92,7 @@ public:
 	}
 
 	uint64_t add_bezier_animation(Entity e, const BezierAnimationSettings& settings);
+	std::optional<BezierAnimationStatus> get_bezier_animation_status(uint64_t id) const;
 
 private:
 	std::vector<CutsceneStep> steps;
@@ -112,4 +114,5 @@ private:
 	uint64_t next_bezier_animation_id = 1;
 
 	void update_bezier_animations(float elapsed_ms);
+	void cancel_bezier_animations();
 };
