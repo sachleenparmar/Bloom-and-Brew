@@ -221,6 +221,11 @@ private:
 	bool seen_rain_tip = false;
 	void play_crow_visit(const std::vector<std::string> &lines);
 
+	/* Bezier */
+	bool show_bezier_preview = false;
+	bezier::CubicBezierPath bezier_preview_path;
+	void draw_bezier_preview();
+
 	/* UI */
 	bool menu_button_pressed = false;
 	int menu_item_pressed = -1;

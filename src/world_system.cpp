@@ -489,6 +489,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	while (registry.debugComponents.entities.size() > 0)
 		registry.remove_all_components_of(registry.debugComponents.entities.back());
 
+	draw_bezier_preview();
+
 	// Draw collider outlines while T is held
 	if (debugging.in_debug_mode)
 	{
@@ -1868,6 +1870,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
 		play_crow_visit({"CAW! this is a developer test message", "You weren't supposed to see this...","so...","ya like jazz? o-o","okok, in all seriousness I have been struggling these days", "no one to annoy...","no one to bitch about","until you came along, fuckface","you suck :) and that gives me purpose","thank you for existing", "later dumbass, CAW!"});
 	
+	// Temp : Bezier Preview Toggle
+	if (action == GLFW_RELEASE && key == GLFW_KEY_B) {
+		show_bezier_preview = !show_bezier_preview;
+		printf("Bezier preview %s\n", show_bezier_preview ? "on" : "off");
+		return;
+	}
+
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
 		return;
 		
@@ -4906,26 +4915,114 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 		}else{
 			perch_h = 100.f;
 		}
-
-		
 	}
 
-	Entity crow = createCrow(renderer, perch + vec2(-600.f, -300.f));
+	Entity crow = createCrow(renderer, perch + vec2(-900.f, 100.f));
 	registry.heights.get(crow).h = 500.f;//starts way up, off screen
 
 	Cutscene s;
 	s.lock_input(true)
 		.camera_to((player_pos + perch) * 0.5f, 800.f)
 		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 1; a.play = true; })
-		.move(crow, perch, perch_h, 1200.f)
+		//.move(crow, perch, perch_h, 1200.f)
+		.call([this, crow, perch, perch_h] {
+			const vec2 start = registry.motions.get(crow).position;
+			const float start_h = registry.heights.get(crow).h;
+
+			BezierAnimationSettings settings;
+			settings.path.segments.push_back({
+				{start.x, start.y, start_h},
+				{start.x + 200.f, start.y - 200.f, start_h},
+				{perch.x - 200.f, perch.y - 000.f, perch_h + 200.f},
+				{perch.x, perch.y, perch_h}
+			});
+			settings.segment_durations_ms = {2000.f};
+
+			registry.animations.get(crow).direction = 1;
+
+			bezier_preview_path = settings.path;
+
+			cutscene.add_bezier_animation(crow, settings);
+		})
+		.wait(2000.f)
 		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; });
+
 	for (const std::string &line : lines)
 		s.say(line);
+
 	s.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 1; a.play = true; })
-		.move(crow, perch + vec2(800.f, 100.f), 500.f, 1000.f)
+		//.move(crow, perch + vec2(800.f, 100.f), 500.f, 1000.f)
+		.call([this, crow, perch] {
+			const vec2 start = registry.motions.get(crow).position;
+			const float start_h = registry.heights.get(crow).h;
+			const vec2 destination = perch + vec2(800.f, 100.f);
+
+			BezierAnimationSettings settings;
+			settings.path.segments.push_back({
+				{start.x, start.y, start_h},                   
+				{start.x + 200.f, start.y, start_h},        
+				{destination.x + 100.f, destination.y, start_h + 200.f},
+				{destination.x, destination.y, start_h + 600.f}  
+			});
+			settings.segment_durations_ms = {2000.f};
+
+			registry.animations.get(crow).direction = 1;
+			bezier_preview_path = settings.path;
+			cutscene.add_bezier_animation(crow, settings);
+		})
+		.wait(2000.f)
 		.call([crow] { Animation &a = registry.animations.get(crow); a.current_segment = 0; })
 		.call([crow] { registry.remove_all_components_of(crow); })
 		.camera_to_player(800.f)
 		.lock_input(false);
 	cutscene.play(s);
+}
+
+void WorldSystem::draw_bezier_preview()
+{
+	if (!show_bezier_preview || bezier_preview_path.segments.empty()) {
+        return;
+    }
+
+    // Apply height to the screen
+    const auto to_draw_position = [](const glm::vec3& p) -> vec2 {
+        return {p.x, p.y - p.z};
+    };
+
+    // Draw line between two point
+    const auto draw_line = [](vec2 a, vec2 b) {
+        const vec2 delta = b - a;
+        const float length = glm::length(delta);
+
+        if (length <= 0.f) return;
+
+        Entity line = createLine((a + b) * 0.5f, {length, 3.f});
+        registry.motions.get(line).angle = std::atan2(delta.y, delta.x);
+    };
+
+    for (const auto& segment : bezier_preview_path.segments) {
+		// Approximate curve with 48 lines
+        const auto samples = bezier::sample_segment_positions(segment, 48);
+
+        for (size_t i = 1; i < samples.size(); ++i) {
+            draw_line(
+                to_draw_position(samples[i - 1]),
+                to_draw_position(samples[i])
+            );
+        }
+
+        // p0, p3: start point and end point with square 출발점과 도착점은 사각형
+        createLine(to_draw_position(segment.p0), {12.f, 12.f});
+        createLine(to_draw_position(segment.p3), {12.f, 12.f});
+
+        // p1, p2: control point as cross
+        const vec2 p1 = to_draw_position(segment.p1);
+        const vec2 p2 = to_draw_position(segment.p2);
+
+        createLine(p1, {18.f, 3.f});
+        createLine(p1, {3.f, 18.f});
+
+        createLine(p2, {18.f, 3.f});
+        createLine(p2, {3.f, 18.f});
+    }
 }
