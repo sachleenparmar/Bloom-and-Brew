@@ -683,7 +683,11 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			range_origin = player_feet_pos;
 		} else if (is_in_garden && is_holding_object && registry.potions.has(held_object)) {
 			range_tiles = MAX_THROW_RANGE_TILES; 
-		}
+			range_origin = player_feet_pos;
+		} else if (is_in_garden && isFenceSelected()) {
+            range_tiles = MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
+            range_origin = player_feet_pos;
+        }
 
 		draw_range_ring(range_tiles, range_origin);
 	}
@@ -2270,10 +2274,12 @@ bool WorldSystem::is_within_throw_range()
 {
 	if (!has_valid_throwing_target)
 		return false;
-	const glm::vec2 &player_pos = registry.motions.get(player).position;
+	
+	const Motion &player_motion = registry.motions.get(player);
+	const vec2 player_feet_pos = player_motion.position + vec2(0.f, glm::abs(player_motion.scale.y) / 2.f);
 	const glm::vec2 &tile_pos = registry.motions.get(throwing_target_soil).position;
 
-	float distance = glm::distance(player_pos, tile_pos);
+	float distance = glm::distance(player_feet_pos, tile_pos);
 
 	if (distance <= MAX_THROW_RANGE_TILES * ground_tile_size)
 	{
@@ -2306,11 +2312,12 @@ void WorldSystem::resolve_throw_target()
 	if (is_within_throw_range())
 		return;
 
-	const vec2 player_pos = registry.motions.get(player).position;
+	const Motion &player_motion = registry.motions.get(player);
+	const vec2 player_feet_pos = player_motion.position + vec2(0.f, glm::abs(player_motion.scale.y) / 2.f);
 	const vec2 tile_pos =
 		registry.motions.get(throwing_target_soil).position;
 
-	vec2 clamped_pos = clampTargetToTileRange(player_pos, tile_pos, MAX_THROW_RANGE_TILES);
+	vec2 clamped_pos = clampTargetToTileRange(player_feet_pos, tile_pos, MAX_THROW_RANGE_TILES);
 
 	snap_to_soil_tile(clamped_pos);
 }
