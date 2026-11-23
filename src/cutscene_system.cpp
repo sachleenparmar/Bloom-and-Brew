@@ -127,6 +127,20 @@ Cutscene &Cutscene::anim(Entity e, int segment)
 	});
 }
 
+Cutscene &Cutscene::move_curve(Entity e, vec2 pos, float height, float ms, vec3 handle_start, vec3 handle_end)
+{
+	CutsceneStep s;
+	s.type = CutsceneStep::Type::CURVE;
+	s.entity = e;
+	s.to_pos = pos;
+	s.to_value = height;
+	s.duration_ms = ms;
+	s.handle_start = handle_start;
+	s.handle_end = handle_end;
+	steps.push_back(s);
+	return *this;
+}
+
 //actually running it
 void CutsceneSystem::init(RenderSystem *renderer_arg)
 {
@@ -134,18 +148,14 @@ void CutsceneSystem::init(RenderSystem *renderer_arg)
 }
 void CutsceneSystem::play(const Cutscene &scene)
 {
-    cancel_bezier_animations();
-    
-	steps = scene.steps;
+    steps = scene.steps;
 	index = 0;
 	play_count++;
 }
 
 void CutsceneSystem::stop()
 {
-    cancel_bezier_animations();
-
-	steps.clear();
+    	steps.clear();
 	index = 0;
 	locked = false;
 	play_count++;
@@ -157,120 +167,9 @@ void CutsceneSystem::stop()
     text = "";
 }
 
-/* Bezier Animation */
-uint64_t CutsceneSystem::add_bezier_animation(Entity e, const BezierAnimationSettings &settings)
-{
-    // Setting Check
-    if (settings.path.segments.empty() ||
-        settings.path.segments.size() != settings.segment_durations_ms.size()){
-        return 0;
-    }
-
-    // Need for playing animation
-    if (!registry.motions.has(e) || !registry.heights.has(e)){
-        return 0;
-    }
-
-    // Calculate total duration
-    float total_duration_ms = 0.f;
-
-    for (const float duration_ms : settings.segment_durations_ms){
-        if (!std::isfinite(duration_ms) || duration_ms < 0.f){
-            return 0;
-        }
-
-        total_duration_ms += duration_ms;
-
-        if (!std::isfinite(total_duration_ms)){
-            return 0;
-        }
-    }
-
-    uint64_t id = next_bezier_animation_id;
-    BezierAnimationState state;
-    state.id = id;
-    state.entity = e;
-    state.settings = settings;
-    state.total_duration_ms = total_duration_ms;
-    
-    bezier_animations.push_back(state);
-    next_bezier_animation_id++;
-
-    return id;
-}
-
-std::optional<BezierAnimationStatus> CutsceneSystem::get_bezier_animation_status(uint64_t id) const
-{
-    for (const BezierAnimationState& animation : bezier_animations) {
-        if (animation.id == id) {
-            return animation.status;
-        }
-    }
-
-    return std::nullopt;
-}
-
-void CutsceneSystem::cancel_bezier_animations()
-{
-    for (BezierAnimationState& animation : bezier_animations) {
-        if (animation.status == BezierAnimationStatus::PLAYING) {
-            animation.status = BezierAnimationStatus::CANCELLED;
-        }
-    }
-}
-
-void CutsceneSystem::update_bezier_animations(float elapsed_ms)
-{
-    if (elapsed_ms < 0 || !std::isfinite(elapsed_ms)) return;
-
-    for (BezierAnimationState& animation: bezier_animations){
-        if (animation.status != BezierAnimationStatus::PLAYING) continue;
-        if (!registry.motions.has(animation.entity)
-            || !registry.heights.has(animation.entity)){
-            animation.status = BezierAnimationStatus::CANCELLED;
-            continue;
-        }
-
-        animation.elapsed_ms = min(animation.elapsed_ms + elapsed_ms, animation.total_duration_ms);
-
-        if (animation.elapsed_ms >= animation.total_duration_ms){
-            glm::vec3 end_point = animation.settings.path.segments.back().p3;
-            registry.motions.get(animation.entity).position = {end_point.x, end_point.y};
-            registry.heights.get(animation.entity).h = end_point.z;
-            animation.status = BezierAnimationStatus::COMPLETED;
-            continue;
-        }
-
-        float remaining_ms = animation.elapsed_ms;
-        size_t segment_index = animation.settings.path.segments.size() - 1;
-        float t = 1.f;
-
-        for (size_t i = 0; i < animation.settings.segment_durations_ms.size(); ++i) {
-            const float duration_ms = animation.settings.segment_durations_ms[i];
-
-            if (duration_ms == 0.f) continue;
-
-            if (remaining_ms < duration_ms) {
-                segment_index = i;
-                t = remaining_ms / duration_ms;
-                break;
-            }
-
-            remaining_ms -= duration_ms;
-        }
-
-        const glm::vec3 position = bezier::calculate_position(animation.settings.path.segments[segment_index], t);
-
-        registry.motions.get(animation.entity).position = {position.x, position.y};
-        registry.heights.get(animation.entity).h = position.z;
-    }
-}
-
 void CutsceneSystem::step(float elapsed_ms)
 {
-    update_bezier_animations (elapsed_ms);
-
-	while (index < steps.size())
+    while (index < steps.size())
 	{
 		size_t end = index;//handles with()
 		while (end + 1 < steps.size() && steps[end].with_next)
@@ -410,6 +309,37 @@ bool CutsceneSystem::run_step(CutsceneStep &s, float elapsed_ms)
             }
             renderer->fade_alpha = mix(s.from_value, s.to_value, ease(t));
             done = t >= 1.f;
+            break;
+        }
+        case CutsceneStep::Type::CURVE:
+        {
+            if (!registry.motions.has(s.entity) || !registry.heights.has(s.entity))
+            {
+                done = true;//skip if deleted
+                break;
+            }
+            Motion &m = registry.motions.get(s.entity);
+            Height &h = registry.heights.get(s.entity);
+            if (!s.step_started)
+            {
+                s.from_pos = m.position;
+                s.from_value = h.h;
+            }
+            bezier::CubicBezierSegment seg;
+            seg.p0 = vec3(s.from_pos, s.from_value);
+            seg.p3 = vec3(s.to_pos, s.to_value);
+            seg.p1 = seg.p0 + s.handle_start;
+            seg.p2 = seg.p3 + s.handle_end;
+
+            const vec3 p = bezier::calculate_position(seg, ease(t));
+            m.position = {p.x, p.y};
+            h.h = p.z;
+
+            //face left/right along the curve
+            const vec3 dir = bezier::calculate_tangent(seg, ease(t));
+            if (registry.animations.has(s.entity) && std::abs(dir.x) > 0.001f)
+                registry.animations.get(s.entity).direction = dir.x > 0.f ? 1 : 3;
+            done = (t >= 1.f);
             break;
         }
     }

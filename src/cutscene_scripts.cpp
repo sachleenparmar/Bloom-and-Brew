@@ -61,13 +61,19 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 
 void crow_arrive(Cutscene &s, Entity crow, vec2 perch, float perch_h)
 {
+	const vec2 start = registry.motions.get(crow).position;
+	const float dir = (perch.x > start.x) ? 1.f : -1.f;
 	s.anim(crow, CROW_ANIM_FLY).with()
-		.move(crow, perch, perch_h, 1200.f)
+		.move_curve(crow, perch, perch_h, 2000.f,
+			{200.f * dir, -200.f, 0.f},
+			{-200.f * dir, 0.f, 200.f})
 		.anim(crow, CROW_ANIM_PERCH);
 }
 
 void crow_leave(Cutscene &s, Entity crow, vec2 to)
 {
 	s.anim(crow, CROW_ANIM_FLY).with()
-		.move(crow, to, 500.f, 1000.f);
+		.move_curve(crow, to, 500.f, 2000.f,
+			{0.f, 0.f, 150.f},
+			{0.f, 0.f, -200.f});
 }

@@ -374,6 +374,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	}
 	*/
 	cutscene.step(elapsed_ms_since_last_update);
+	bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
 
 	renderer->dialogue_text = cutscene.current_text();
 
@@ -1222,6 +1223,7 @@ void WorldSystem::restart_game()
 	renderer->results_lines.clear();
 	renderer->fog_radius = 100000.f;
 	renderer->fog_wall_locked = false;
+	bezier_system.cancel_bezier_animations();
 
 	// Potion Flags
 	is_aiming = false;
@@ -4743,6 +4745,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	is_holding_object = false;
 	held_object = Entity{0};
 	renderer->fog_radius = 100000.f;
+	bezier_system.cancel_bezier_animations();
 
 	crafting_open = false;
 	results_open = false;

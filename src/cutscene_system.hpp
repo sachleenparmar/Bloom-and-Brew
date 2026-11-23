@@ -10,27 +10,6 @@
 
 class RenderSystem;
 
-struct BezierAnimationSettings{
-	bezier::CubicBezierPath path;
-	std::vector<float> segment_durations_ms;
-	bool ease_in_out = false;
-};
-
-enum class BezierAnimationStatus{
-	PLAYING,
-	COMPLETED,
-	CANCELLED
-};
-
-struct BezierAnimationState{
-	uint64_t id = 0;
-	Entity entity{0};
-	BezierAnimationSettings settings;
-	float elapsed_ms = 0.f;	// Current elapsed time
-	float total_duration_ms	= 0.f;	// Total animation duration
-	BezierAnimationStatus status = BezierAnimationStatus::PLAYING;
-};
-
 struct CutsceneStep
 {
 	enum class Type
@@ -43,19 +22,23 @@ struct CutsceneStep
         SAY,
 		WAIT_UNTIL,//waits until condition()
 		ZOOM,
-		FADE//fades screen alpha
+		FADE,//fades screen alpha
+		CURVE//like MOVE but along a bezier curve
 	};
 	Type type = Type::WAIT;
+
 	float duration_ms = 0.f;//for WAIT, CAMERA
 	bool flag = false;//for LOCK_INPUT, CAMERA
 	std::function<void()> fn;//for CALL
 	vec2 to_pos = {0.f, 0.f};//for CAMERA
-	//float to_height = 0.f; 
     Entity entity{0};//for MOVE
     std::string text;//for SAY
 	std::function<bool()> condition;//for WAIT_UNTIL
 	float to_value = 0.f;//for MOVE (target height), ZOOM (target zoom), FADE (target alpha)
 	vec3 color = {0.f, 0.f, 0.f};//for FADE
+	vec3 handle_start = {0.f, 0.f, 0.f};//for CURVE
+	vec3 handle_end = {0.f, 0.f, 0.f};//for CURVE
+
 	bool with_next = false;//for starting steps together
 
 	bool step_started = false;
@@ -82,6 +65,7 @@ public:
 	Cutscene &fade(vec3 color, float alpha, float ms);//alpha 1=full colour, 0 =clear
 	Cutscene &with();//a.with().b runs a and b together
 	Cutscene &anim(Entity e, int segment);
+	Cutscene &move_curve(Entity e, vec2 pos, float height, float ms, vec3 handle_start, vec3 handle_end);
 
 	std::vector<CutsceneStep> steps;
 };
@@ -108,9 +92,6 @@ public:
 		return text;
 	}
 
-	uint64_t add_bezier_animation(Entity e, const BezierAnimationSettings& settings);
-	std::optional<BezierAnimationStatus> get_bezier_animation_status(uint64_t id) const;
-
 private:
 	std::vector<CutsceneStep> steps;
 	size_t index = 0;
@@ -121,12 +102,4 @@ private:
 
     RenderSystem *renderer = nullptr;
 	bool run_step(CutsceneStep &s, float elapsed_ms);//finished when true
-
-	/* Bezier Animation */
-	// Store animation state for each entity
-	std::vector<BezierAnimationState> bezier_animations;
-	uint64_t next_bezier_animation_id = 1;
-
-	void update_bezier_animations(float elapsed_ms);
-	void cancel_bezier_animations();
 };

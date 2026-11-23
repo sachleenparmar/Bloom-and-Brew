@@ -26,6 +26,7 @@
 #include "save_system.hpp"
 #include "particle_system.hpp"
 #include "cutscene_system.hpp"
+#include "bezier_system.hpp"
 
 #include <optional>
 
@@ -220,6 +221,8 @@ private:
 
 	void initialize_inventory();
 
+	BezierSystem bezier_system;
+	
 	CutsceneSystem cutscene;
 	std::array<bool, (int)ProgressFlag::COUNT> flags{};
 	bool has_flag(ProgressFlag f) const { 
