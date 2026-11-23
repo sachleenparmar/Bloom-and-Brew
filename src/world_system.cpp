@@ -1367,7 +1367,6 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 		/* Initaite map with random rock position */
 		int rock_num = 16;
-		int seed_num = 12;
 		const int max_spawn_attempts = rock_num * 10;
 		int i = 0;
 
@@ -1405,29 +1404,6 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 				continue;
 			}
 
-			if (i < seed_num)
-			{
-				Entity seed = createSeed(renderer, pos);
-				RenderRequest &request = registry.renderRequests.get(seed);
-				request.layer = RENDER_LAYER::WORLD;
-
-				if (i < 3)
-				{
-					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
-				}
-				else if (i < 6)
-				{
-					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
-				}
-				else if (i < 9)
-				{
-					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
-				}
-				else
-				{
-					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
-				}
-			}
 			createRock(renderer, pos, rand() % 3 == 0);
 			spawned_tiles.push_back({column, row});
 			i++;
@@ -1475,6 +1451,40 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 				continue;
 			createBranch(renderer, pos);
 			spawned_tiles.push_back({column, row});
+			placed++;
+		}
+
+		int seed_num = 12;
+		for (int attempt = 0, placed = 0; attempt < seed_num * 10 && placed < seed_num; attempt++)
+		{
+			int row = 1 + rand() % (garden_rows - 2);
+			int column = 1 + rand() % (garden_columns - 2);
+			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+			// not in the starting area, and a free spot away from other objects
+			if (!spaced(row, column, 0) || !canPlaceSeed(pos))
+				continue;
+
+			Entity seed = createSeed(renderer, pos);
+			RenderRequest &request = registry.renderRequests.get(seed);
+			request.layer = RENDER_LAYER::WORLD;
+
+			if (placed < 3)
+			{
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+			}
+			else if (placed < 6)
+			{
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
+			}
+			else if (placed < 9)
+			{
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
+			}
+			else
+			{
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
+			}
 			placed++;
 		}
 
@@ -3378,6 +3388,21 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
 	}
 
 	return true;
+}
+
+bool WorldSystem::canPlaceSeed(vec2 position)
+{
+	const ivec2 tile = ivec2(glm::floor(position / ground_tile_size));
+
+	// 2 tiles away from every object
+	for (Entity object : registry.objects.entities)
+	{
+		const ivec2 object_tile = ivec2(glm::floor(registry.motions.get(object).position / ground_tile_size));
+		if (abs(object_tile.x - tile.x) <= 1 && abs(object_tile.y - tile.y) <= 1)
+			return false;
+	}
+
+	return canPlaceObstacle(position, vec2(ground_tile_size * 0.5f), std::nullopt, 0);
 }
 
 bool WorldSystem::canPlaceObstacle(

@@ -115,6 +115,8 @@ private:
 	void holdObject(Entity object);
 	void placeHoldingObject(vec2 position);
 	bool canPlantAt(glm::vec2 &position);
+	// true if a seed can spawn at this tile centre: at least 2 tiles from any object, not on a flower, seed or blocked tile
+	bool canPlaceSeed(vec2 position);
 	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
                           std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
