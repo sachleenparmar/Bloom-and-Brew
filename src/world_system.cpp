@@ -1200,6 +1200,7 @@ void WorldSystem::spawn_tutorial_crafting_table()
 // Reset the world state to its initial state
 void WorldSystem::restart_game()
 {
+	stop_cutscene();
 	close_crafting();
 	renderer->save_dialog = SaveDialogState::None;
 	renderer->save_dialog_hovered = -1;
@@ -1953,6 +1954,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		return;
 	}
 
+	// Temp: stop the current cutscene
+	if (action == GLFW_RELEASE && key == GLFW_KEY_J) {
+		stop_cutscene();
+		printf("Cutscene stopped\n");
+		return;
+	}
+
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
 		return;
 		
@@ -2008,7 +2016,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		int w, h;
 		glfwGetWindowSize(window, &w, &h);
 		
-		cutscene.stop();
+		stop_cutscene();
 
 		restart_game();
 	}
@@ -2486,7 +2494,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						// Start New Game
 						world_mode = WorldMode::TUTORIAL;
 
-						cutscene.stop();
+						stop_cutscene();
 
 						restart_game();
 					}
@@ -2656,6 +2664,51 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
 			cutscene.click();//advances say() text
 		return;
+	}
+
+	/* Tutorial */
+	if (tutorial.is_active() && button == GLFW_MOUSE_BUTTON_LEFT)
+	{
+		if (getTutorialSkipRect().contains(mouse_pos))
+		{
+			if (action == GLFW_RELEASE)
+			{
+				tutorial.skip();
+				world_mode = WorldMode::GAME;
+
+				stop_cutscene();
+
+				restart_game();
+			}
+			return;
+		}
+
+		if (registry.renderRequests.has(tutorial_goal) && getTutorialGoalRect().contains(mouse_pos))
+		{
+			return;
+		}
+
+		const bool over_ui = getTutorialInstructionRect().contains(mouse_pos);
+		if (action == GLFW_RELEASE && over_ui)
+		{
+			if (getTutorialBackRect().contains(mouse_pos) && tutorial.current_step_index() > 0)
+			{
+				tutorial.back();
+				begin_tutorial_step();
+			}
+			else
+			{
+				if (getTutorialNextRect().contains(mouse_pos))
+				{
+					complete_tutorial_step();
+				}
+			}
+			return;
+		}
+		if (over_ui)
+		{
+			return;
+		}
 	}
 
 	if (results_open)
@@ -4730,7 +4783,7 @@ bool WorldSystem::load_game(const std::filesystem::path &path, std::string &erro
 		return false;
 	}
 
-	cutscene.stop();
+	stop_cutscene();
 
 	// Keep the game paused after loading
 	setMenuOpen(true);
@@ -4959,8 +5012,39 @@ void WorldSystem::update_occlusion_fade(float elapsed_ms)
 	}
 }
 
+bool WorldSystem::is_crow_flight_complete()
+{
+    const auto status = cutscene.get_bezier_animation_status(crow_flight_id);
+
+    if (!status || *status == BezierAnimationStatus::CANCELLED) {
+        stop_cutscene();
+        return false;
+    }
+
+    return *status == BezierAnimationStatus::COMPLETED;
+}
+
+void WorldSystem::cleanup_visit_crow()
+{
+	crow_flight_id = 0;
+
+	if (!active_visit_crow) return;
+
+    registry.remove_all_components_of(*active_visit_crow);
+    active_visit_crow.reset();
+}
+
+void WorldSystem::stop_cutscene()
+{
+	cutscene.stop();
+    cleanup_visit_crow();
+    bezier_preview_path.segments.clear();
+}
+
 void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 {
+	stop_cutscene();
+
 	const vec2 player_pos = registry.motions.get(player).position;
 	vec2 perch;
 	float perch_h;

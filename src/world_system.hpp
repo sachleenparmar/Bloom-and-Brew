@@ -230,6 +230,13 @@ private:
 	void set_flag(ProgressFlag f) { 
 		flags[(int)f] = true; 
 	}
+	
+	std::optional<Entity> active_visit_crow;
+	uint64_t crow_flight_id = 0;
+	bool is_crow_flight_complete();
+	void cleanup_visit_crow();
+	void stop_cutscene();
+	bool seen_rain_tip = false;
 	void play_crow_visit(const std::vector<std::string> &lines);
 
 	/* Bezier */

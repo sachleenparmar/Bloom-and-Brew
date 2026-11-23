@@ -18,6 +18,16 @@ Cutscene &Cutscene::wait(float ms)
 	return *this;
 }
 
+Cutscene &Cutscene::wait_until(std::function<bool()> condition)
+{
+    CutsceneStep s;
+    s.type = CutsceneStep::Type::WAIT_UNTIL;
+    s.condition = condition;
+    steps.push_back(s);
+
+    return *this;
+}
+
 Cutscene &Cutscene::call(std::function<void()> fn)
 {
 	CutsceneStep s;
