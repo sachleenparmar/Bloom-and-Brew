@@ -196,58 +196,89 @@ bool FlowerSystem::produceSeed(Entity entity)
 	int seed_count = (boosted_element != Element::NEUTRAL && flower.required_element == boosted_element)
     ? 2 : 1;
 
+	int made = 0;  // how many seeds this spawn actually made
+	bool slot_used[MAX_UNCOLLECTED_SEEDS] = {};
+
 	for (int i = 0; i < seed_count; i++)
 	{
-	int free_slot = -1;
-	for (int i = 0; i < MAX_UNCOLLECTED_SEEDS && free_slot < 0; i++)
-	{
-		vec2 p = base + SEED_SLOTS[i] * ground_tile_size;
-		bool taken = false;
-		for (Entity s : registry.seeds.entities)
+		int free_slot = -1;
+		for (int k = 0; k < MAX_UNCOLLECTED_SEEDS && free_slot < 0; k++)
 		{
-			if (registry.seeds.get(s).source_flower == entity &&
-				glm::distance(registry.motions.get(s).position, p) < ground_tile_size * 0.2f)
-				taken = true;
+			int i = (flower.next_seed_slot + k) % MAX_UNCOLLECTED_SEEDS;  // wraps around
+			vec2 p = base + SEED_SLOTS[i] * ground_tile_size;
+			bool taken = slot_used[i];
+			for (Entity s : registry.seeds.entities)
+			{
+				if (registry.seeds.get(s).source_flower == entity &&
+					glm::distance(registry.motions.get(s).position, p) < ground_tile_size * 0.2f)
+					taken = true;
+			}
+			if (!taken)
+				free_slot = i;
 		}
-		if (!taken)
-			free_slot = i;
+		if (free_slot < 0)
+			break;
+
+		slot_used[free_slot] = true;
+		flower.next_seed_slot = (free_slot + 1) % MAX_UNCOLLECTED_SEEDS; 
+
+		TEXTURE_ASSET_ID seed_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+		switch (flower.required_element)
+		{
+		case Element::FIRE:
+			seed_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
+			break;
+		case Element::LIGHTNING:
+			seed_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
+			break;
+		case Element::ICE:
+			seed_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
+			break;
+		default:
+			break;
+		}
+
+		
+		vec2 position = base + SEED_SLOTS[free_slot] * ground_tile_size;
+
+		Entity seed = createSeed(renderer, position);
+
+		Seed &seed_bag = registry.seeds.get(seed);
+		seed_bag.is_harvested = true;
+		seed_bag.source_flower = entity;
+		seed_bag.amount = NUM_SEED_SPAWN;
+
+		Motion &seed_motion = registry.motions.get(seed);
+		vec2 half_size = glm::abs(seed_motion.scale) / 2.f;
+		seed_motion.position = glm::clamp(seed_motion.position, half_size, world_bounds.max - half_size);
+
+		registry.renderRequests.get(seed).used_texture = seed_texture;
+		registry.renderRequests.get(seed).layer = RENDER_LAYER::WORLD;
+
+		const float SEED_FLIGHT_MS = 450.f;
+		const vec3 start = vec3(base, FLOWER_BB_HEIGHT * 0.6f); 
+		const vec3 end = vec3(seed_motion.position, 0.f);      
+
+		bezier::CubicBezierSegment arc;
+		arc.p0 = start;
+		arc.p1 = start + vec3(0.f, 0.f, 60.f);
+		arc.p2 = end + vec3(0.f, 0.f, 40.f);  
+		arc.p3 = end;
+
+		BezierAnimationSettings settings;
+		settings.path.segments.push_back(arc);
+		settings.segment_durations_ms.push_back(SEED_FLIGHT_MS);
+		world->getBezierSystem().add_bezier_animation(seed, settings);
+
+		seed_motion.position = base;                
+		registry.heights.get(seed).h = start.z;
+
+		seed_bag.pickup_delay_ms = SEED_FLIGHT_MS;  // can't be collected mid-air (can change by making 0 if want)
+		made++;
+
 	}
-	if (free_slot < 0)
+	if (made == 0)
 		return false;
-
-	TEXTURE_ASSET_ID seed_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
-	switch (flower.required_element)
-	{
-	case Element::FIRE:
-		seed_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
-		break;
-	case Element::LIGHTNING:
-		seed_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
-		break;
-	case Element::ICE:
-		seed_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
-		break;
-	default:
-		break;
-	}
-
-	
-	vec2 position = base + SEED_SLOTS[free_slot] * ground_tile_size;
-
-	Entity seed = createSeed(renderer, position);
-
-	Seed &seed_bag = registry.seeds.get(seed);
-	seed_bag.is_harvested = true;
-	seed_bag.source_flower = entity;
-	seed_bag.amount = NUM_SEED_SPAWN;
-
-	Motion &seed_motion = registry.motions.get(seed);
-	vec2 half_size = glm::abs(seed_motion.scale) / 2.f;
-	seed_motion.position = glm::clamp(seed_motion.position, half_size, world_bounds.max - half_size);
-
-	registry.renderRequests.get(seed).used_texture = seed_texture;
-	registry.renderRequests.get(seed).layer = RENDER_LAYER::WORLD;
-	}
 	flower.seed_spawn_timer_ms = SEED_SPAWN_TIME_MS;
 	return true;
 }

@@ -48,6 +48,7 @@ class WorldSystem
 public:
 	WorldSystem();
 	const std::unordered_map<int, Entity> &getGrassTileLookup() const { return grass_tile_lookup; }
+	BezierSystem &getBezierSystem() { return bezier_system; }
 
 	// Creates a window
 	GLFWwindow *create_window();
@@ -222,7 +223,7 @@ private:
 	void initialize_inventory();
 
 	BezierSystem bezier_system;
-	
+
 	CutsceneSystem cutscene;
 	std::array<bool, (int)ProgressFlag::COUNT> flags{};
 	bool has_flag(ProgressFlag f) const { 
