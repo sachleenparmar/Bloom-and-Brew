@@ -66,6 +66,8 @@ public:
 
 	void complete_tutorial_step();
 
+	void skip_tutorial();
+
 	void update_occlusion_fade(float elapsed_ms);
 
 	// Check for collisions

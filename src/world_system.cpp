@@ -1077,6 +1077,16 @@ void WorldSystem::complete_tutorial_step()
 	}
 }
 
+void WorldSystem::skip_tutorial()
+{
+	tutorial.skip();
+	world_mode = WorldMode::GAME;
+	set_flag(ProgressFlag::TUTORIAL_DONE);
+	cutscene.stop();
+
+	restart_game();
+}
+
 void WorldSystem::spawn_tutorial_crafting_table()
 {
 	const vec2 player_pos = registry.motions.get(player).position;
@@ -2597,29 +2607,19 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		}
 	}
 
+	if (world_mode == WorldMode::TUTORIAL && button == GLFW_MOUSE_BUTTON_LEFT &&
+		getTutorialSkipRect().contains(mouse_pos))
+	{
+		if (action == GLFW_RELEASE)
+			skip_tutorial();
+		return;
+	}
+
 	if (cutscene.input_locked())
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
 			cutscene.click();//advances say() text
 		return;
-	}
-
-	/* Tutorial */
-	if (tutorial.is_active() && button == GLFW_MOUSE_BUTTON_LEFT)
-	{
-		if (getTutorialSkipRect().contains(mouse_pos))
-		{
-			if (action == GLFW_RELEASE)
-			{
-				tutorial.skip();
-				world_mode = WorldMode::GAME;
-				set_flag(ProgressFlag::TUTORIAL_DONE);
-				cutscene.stop();
-
-				restart_game();
-			}
-			return;
-		}
 	}
 
 	if (results_open)
@@ -4934,6 +4934,20 @@ void WorldSystem::start_tutorial()
 	const vec2 start = registry.motions.get(player).position;
 	renderer->fog_centre = start;
 	renderer->fog_wall_locked = true;
+
+	/* Tutorial UI Setup */
+	TutorialUI tuto_ui = createTutorialUI(renderer);
+	tutorial_panel = tuto_ui.panel;
+	tutorial_next_btn = tuto_ui.next_btn;
+	tutorial_back_btn = tuto_ui.back_btn;
+	tutorial_skip_btn = tuto_ui.skip_btn;
+	tutorial_goal = tuto_ui.goal;
+	tutorial_tick = tuto_ui.tick;
+
+	registry.renderRequests.remove(tutorial_panel);
+	registry.renderRequests.remove(tutorial_next_btn);
+	registry.renderRequests.remove(tutorial_back_btn);
+	registry.renderRequests.remove(tutorial_goal);
 
 	const vec2 perch = start - vec2(0.f, 4.f) * ground_tile_size;//placeholder
 	const float perch_h = 40.f;

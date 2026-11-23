@@ -163,6 +163,7 @@ void CutsceneSystem::stop()
 	{
 		renderer->camera_override = false;
 		renderer->fade_alpha = 0.f;
+		renderer->camera_zoom = 1.f;
 	}//woops forgot braces before...
     text = "";
 }

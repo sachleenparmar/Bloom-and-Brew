@@ -80,7 +80,7 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		})
 		.lock_input(true)
 		.say("It's GROWING. Took you long enough.")
-		.say("WATER flowers drink water. Shocking, I know.")
+		.say("WATER flowers drink water (the blue element). Shocking, I know.")
 		.say("There are three more kinds. FIRE, LIGHTNING, ICE.")
 		.call(give_seeds)
 		.say("Here. One of each. Grow them ALL.")
