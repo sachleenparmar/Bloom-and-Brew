@@ -15,7 +15,6 @@ struct CutsceneStep
 	enum class Type
 	{
 		WAIT,//waits ms
-		WAIT_UNTIL,
 		CALL,//calls any code we want
 		LOCK_INPUT,
 		CAMERA,//moves cam->to_pos
@@ -31,7 +30,6 @@ struct CutsceneStep
 	float duration_ms = 0.f;//for WAIT, CAMERA
 	bool flag = false;//for LOCK_INPUT, CAMERA
 	std::function<void()> fn;//for CALL
-	std::function<bool()> condition; // for WAIT_UNTIL
 	vec2 to_pos = {0.f, 0.f};//for CAMERA
     Entity entity{0};//for MOVE
     std::string text;//for SAY
@@ -56,7 +54,6 @@ class Cutscene
 {
 public:
 	Cutscene &wait(float ms);
-	Cutscene &wait_until(std::function<bool()> condition);
 	Cutscene &call(std::function<void()> fn);
 	Cutscene &lock_input(bool locked);
     Cutscene &camera_to(vec2 pos, float ms);
