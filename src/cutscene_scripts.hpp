@@ -3,11 +3,15 @@
 #include <vector>
 #include "cutscene_system.hpp"
 #include "progress_flags.hpp"
+#include "tutorial_system.hpp"
 
 Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h,
                            const std::vector<std::string> &lines);
 
 Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h);
+
+void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
+                          std::function<void()> give_seeds);
 
 std::vector<std::string> crow_lines(ProgressFlag which);
 

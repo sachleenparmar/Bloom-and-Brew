@@ -59,6 +59,40 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 	return {};
 }
 
+void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
+                          std::function<void()> give_seeds)
+{
+	s.lock_input(true)
+		.say("Here, take this BLUE seed.")
+		.say("Plant it. Go on.")
+		.call([&tutorial] { tutorial.seed_plant = false; })
+		.lock_input(false)
+		.wait_until([&tutorial] { return tutorial.seed_plant; })
+		.lock_input(true)
+		.say("Wow. A seed. In dirt. Groundbreaking.")
+		.say("Now throw a WATER potion on it. Hold SHIFT to pick one.")
+		.lock_input(false)
+		.wait_until([&tutorial] {//was case 6
+			if (!registry.flowers.has(tutorial.planted_seed))
+				return false;
+			const GrowthStage stage = registry.flowers.get(tutorial.planted_seed).stage;
+			return stage == GrowthStage::BUD || stage == GrowthStage::MATURE;
+		})
+		.lock_input(true)
+		.say("It's GROWING. Took you long enough.")
+		.say("WATER flowers drink water. Shocking, I know.")
+		.say("There are three more kinds. FIRE, LIGHTNING, ICE.")
+		.call(give_seeds)
+		.say("Here. One of each. Grow them ALL.")
+		.say("...for reasons. Totally normal reasons. CAW.")
+		.lock_input(false)
+		.wait_until([&tutorial] { return tutorial.elements_grown(GrowthStage::MATURE) >= 4; })
+		.lock_input(true)
+		.say("PERFECT. Hehehe.")
+		.say("I mean. Good job. Bud.")
+		.lock_input(false);
+}
+
 void crow_arrive(Cutscene &s, Entity crow, vec2 perch, float perch_h)
 {
 	const vec2 start = registry.motions.get(crow).position;

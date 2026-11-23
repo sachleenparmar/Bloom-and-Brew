@@ -1,4 +1,5 @@
 #include "tutorial_system.hpp"
+#include "tiny_ecs_registry.hpp"
 
 static const int STEP_COUNT = 12;
 
@@ -104,4 +105,38 @@ bool TutorialSystem::ready_to_advance(float elapsed_ms)
         advance_timer_ms -= elapsed_ms;
         return advance_timer_ms <= 0.f;
     }
+}
+
+void TutorialSystem::reset_checks()
+{
+    rock_placed = false;
+    hidden_seed_collected = false;
+    open_inventory = false;
+    seed_plant = false;
+    planted_seed = Entity{0};
+    harvested = false;
+    crafted = false;
+    shoo_eater = false;
+    sleep_digger = false;
+}
+
+int TutorialSystem::elements_grown(GrowthStage at_least) const
+{
+    bool grown[4] = {false, false, false, false};
+    const Element elements[4] = {Element::WATER, Element::FIRE, Element::LIGHTNING, Element::ICE};
+
+    for (const Flower &flower : registry.flowers.components)
+    {
+        if (flower.stage < at_least)
+            continue;
+        for (int i = 0; i < 4; i++)
+            if (flower.required_element == elements[i])
+                grown[i] = true;
+    }
+
+    int count = 0;
+    for (bool g : grown)
+        if (g)
+            count++;
+    return count;
 }
