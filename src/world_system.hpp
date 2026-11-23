@@ -118,6 +118,7 @@ private:
 	void holdObject(Entity object);
 	void placeHoldingObject(vec2 position);
 	bool canPlantAt(glm::vec2 &position);
+	bool canPlaceSeed(vec2 position);
 	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
                           std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
@@ -342,4 +343,9 @@ private:
 	void close_save_dialog();
 	void save_game_from_menu(bool return_home_on_success = false);
 	void handle_save_dialog_button(int index);
+
+
+	// range ring
+	void draw_range_ring(int range_tiles, vec2 origin);
+	int drawn_ring_range = -1; // current range. -1 = no dots
 };

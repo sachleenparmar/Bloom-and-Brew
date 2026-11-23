@@ -29,7 +29,7 @@ const int MAX_PIPS = 10;
 const int POTION_PREVIEW_DOT_COUNT = 15;
 const int MAX_THROW_RANGE_TILES = 3;
 const int MAX_OBSTACLE_PLACEMENT_RANGE_TILES = 3;
-const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
+const int MAX_SEED_PLACEMENT_RANGE_TILES = 2;
 const int MAX_PLANT_EATERS = 6;
 const int MAX_PLANT_DRAINERS = 6;
 const int MAX_OBSTACLE_CREATORS = 5;
@@ -678,6 +678,29 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		{
 			show_preview = false;
 		}
+	}
+
+	// Range preview: ring around the player showinig how far they can reach
+	{
+		const Motion &player_motion = registry.motions.get(player);
+		vec2 range_origin = player_motion.position;
+		// same feet pos as calcualting seed placement
+		vec2 player_feet_pos = player_motion.position + vec2(0.f, glm::abs(player_motion.scale.y) / 2.f);
+
+		int range_tiles = -1;
+
+		if (show_preview) {
+			range_tiles = registry.seeds.has(held_object) ? MAX_SEED_PLACEMENT_RANGE_TILES : MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
+			range_origin = player_feet_pos;
+		} else if (is_in_garden && is_holding_object && registry.potions.has(held_object)) {
+			range_tiles = MAX_THROW_RANGE_TILES; 
+			range_origin = player_feet_pos;
+		} else if (is_in_garden && isFenceSelected()) {
+            range_tiles = MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
+            range_origin = player_feet_pos;
+        }
+
+		draw_range_ring(range_tiles, range_origin);
 	}
 
 	if (ring.open)
@@ -1380,7 +1403,6 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 		/* Initaite map with random rock position */
 		int rock_num = 16;
-		int seed_num = 12;
 		const int max_spawn_attempts = rock_num * 10;
 		int i = 0;
 
@@ -1418,29 +1440,6 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 				continue;
 			}
 
-			if (i < seed_num)
-			{
-				Entity seed = createSeed(renderer, pos);
-				RenderRequest &request = registry.renderRequests.get(seed);
-				request.layer = RENDER_LAYER::WORLD;
-
-				if (i < 3)
-				{
-					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
-				}
-				else if (i < 6)
-				{
-					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
-				}
-				else if (i < 9)
-				{
-					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
-				}
-				else
-				{
-					request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
-				}
-			}
 			createRock(renderer, pos, rand() % 3 == 0);
 			spawned_tiles.push_back({column, row});
 			i++;
@@ -1488,6 +1487,40 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 				continue;
 			createBranch(renderer, pos);
 			spawned_tiles.push_back({column, row});
+			placed++;
+		}
+
+		int seed_num = 12;
+		for (int attempt = 0, placed = 0; attempt < seed_num * 10 && placed < seed_num; attempt++)
+		{
+			int row = 1 + rand() % (garden_rows - 2);
+			int column = 1 + rand() % (garden_columns - 2);
+			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+			// not in the starting area, and a free spot away from other objects
+			if (!spaced(row, column, 0) || !canPlaceSeed(pos))
+				continue;
+
+			Entity seed = createSeed(renderer, pos);
+			RenderRequest &request = registry.renderRequests.get(seed);
+			request.layer = RENDER_LAYER::WORLD;
+
+			if (placed < 3)
+			{
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+			}
+			else if (placed < 6)
+			{
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
+			}
+			else if (placed < 9)
+			{
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
+			}
+			else
+			{
+				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
+			}
 			placed++;
 		}
 
@@ -2248,10 +2281,12 @@ bool WorldSystem::is_within_throw_range()
 {
 	if (!has_valid_throwing_target)
 		return false;
-	const glm::vec2 &player_pos = registry.motions.get(player).position;
+	
+	const Motion &player_motion = registry.motions.get(player);
+	const vec2 player_feet_pos = player_motion.position + vec2(0.f, glm::abs(player_motion.scale.y) / 2.f);
 	const glm::vec2 &tile_pos = registry.motions.get(throwing_target_soil).position;
 
-	float distance = glm::distance(player_pos, tile_pos);
+	float distance = glm::distance(player_feet_pos, tile_pos);
 
 	if (distance <= MAX_THROW_RANGE_TILES * ground_tile_size)
 	{
@@ -2284,11 +2319,12 @@ void WorldSystem::resolve_throw_target()
 	if (is_within_throw_range())
 		return;
 
-	const vec2 player_pos = registry.motions.get(player).position;
+	const Motion &player_motion = registry.motions.get(player);
+	const vec2 player_feet_pos = player_motion.position + vec2(0.f, glm::abs(player_motion.scale.y) / 2.f);
 	const vec2 tile_pos =
 		registry.motions.get(throwing_target_soil).position;
 
-	vec2 clamped_pos = clampTargetToTileRange(player_pos, tile_pos, MAX_THROW_RANGE_TILES);
+	vec2 clamped_pos = clampTargetToTileRange(player_feet_pos, tile_pos, MAX_THROW_RANGE_TILES);
 
 	snap_to_soil_tile(clamped_pos);
 }
@@ -3344,6 +3380,21 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
 	}
 
 	return true;
+}
+
+bool WorldSystem::canPlaceSeed(vec2 position)
+{
+	const ivec2 tile = ivec2(glm::floor(position / ground_tile_size));
+
+	// 2 tiles away from every object
+	for (Entity object : registry.objects.entities)
+	{
+		const ivec2 object_tile = ivec2(glm::floor(registry.motions.get(object).position / ground_tile_size));
+		if (abs(object_tile.x - tile.x) <= 1 && abs(object_tile.y - tile.y) <= 1)
+			return false;
+	}
+
+	return canPlaceObstacle(position, vec2(ground_tile_size * 0.5f), std::nullopt, 0);
 }
 
 bool WorldSystem::canPlaceObstacle(
@@ -5030,4 +5081,57 @@ void WorldSystem::draw_bezier_preview()
         createLine(p2, {18.f, 3.f});
         createLine(p2, {3.f, 18.f});
     }
+}
+
+// range ring
+void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
+{
+	const int RANGE_DOTS = 64;
+	const vec3 INVALID_COLOUR = {0.85f, 0.85f, 0.7f};
+	const vec3 VALID_COLOUR = {1.f, 1.f, 1.f};
+
+	// nothing to show or the range size not equal: remove the old ring
+	if (range_tiles < 0 || range_tiles != drawn_ring_range)
+	{
+		while (registry.rangeDots.entities.size() > 0)
+			registry.remove_all_components_of(registry.rangeDots.entities.back());
+		drawn_ring_range = -1;
+	}
+
+	if (range_tiles < 0) {
+		return;
+	}
+
+	// build the ring
+	if (registry.rangeDots.entities.empty())
+	{
+		const float radius = (range_tiles + 0.5f) * ground_tile_size;
+		for (int i = 0; i < RANGE_DOTS; i++)
+		{
+			float a = i * 2.f * M_PI / RANGE_DOTS;
+			Entity dot = Entity();
+			Motion &m = registry.motions.emplace(dot);
+			m.scale = {4.f, 4.f};
+			registry.colors.insert(dot, INVALID_COLOUR);
+			registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+												 EFFECT_ASSET_ID::EGG,
+												 GEOMETRY_BUFFER_ID::RAIN_DROP,
+												 RENDER_LAYER::GROUND}); // underneath the player and anyother object
+			registry.rangeDots.emplace(dot, RangeDot{radius * vec2(cos(a), sin(a))});
+		}
+		drawn_ring_range = range_tiles;
+	}
+
+	// out of range: faint, smaller dots
+	const vec2 origin_tile = glm::floor((origin - world_bounds.min) / ground_tile_size);
+	const vec2 mouse_tile = glm::floor((renderer->screenToWorld(mouse_pos) - world_bounds.min) / ground_tile_size);
+	const bool out_of_range = abs(mouse_tile.x - origin_tile.x) > range_tiles || abs(mouse_tile.y - origin_tile.y) > range_tiles;
+
+	for (Entity dot : registry.rangeDots.entities)
+	{
+		Motion &m = registry.motions.get(dot);
+		m.position = origin + registry.rangeDots.get(dot).offset;
+		m.scale = out_of_range ? vec2(4.f) : vec2(6.f);
+		registry.colors.get(dot) = out_of_range ? INVALID_COLOUR : VALID_COLOUR;
+	}
 }
