@@ -48,6 +48,7 @@ public:
 	ComponentContainer<CraftingButton> craftingButtons;
 	ComponentContainer<RadialSlot> radialSlots;
 	ComponentContainer<RingDot> ringDots;
+	ComponentContainer<RangeDot> rangeDots;
 	ComponentContainer<PlantEater> plantEaters;
 	ComponentContainer<PlantClaim> plantClaims;
 	ComponentContainer<ObstacleCreator> obstacleCreators;
@@ -111,6 +112,7 @@ public:
 		registry_list.push_back(&craftingButtons);
 		registry_list.push_back(&radialSlots);
 		registry_list.push_back(&ringDots);
+		registry_list.push_back(&rangeDots);
 		registry_list.push_back(&plantEaters);
 		registry_list.push_back(&plantClaims);
 		registry_list.push_back(&obstacleCreators);

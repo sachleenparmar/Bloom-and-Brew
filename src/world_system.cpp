@@ -29,7 +29,7 @@ const int MAX_PIPS = 10;
 const int POTION_PREVIEW_DOT_COUNT = 15;
 const int MAX_THROW_RANGE_TILES = 3;
 const int MAX_OBSTACLE_PLACEMENT_RANGE_TILES = 3;
-const int MAX_SEED_PLACEMENT_RANGE_TILES = 1;
+const int MAX_SEED_PLACEMENT_RANGE_TILES = 2;
 const int MAX_PLANT_EATERS = 6;
 const int MAX_PLANT_DRAINERS = 6;
 const int MAX_OBSTACLE_CREATORS = 5;
@@ -667,6 +667,25 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		{
 			show_preview = false;
 		}
+	}
+
+	// Range preview: ring around the player showinig how far they can reach
+	{
+		const Motion &player_motion = registry.motions.get(player);
+		vec2 range_origin = player_motion.position;
+		// same feet pos as calcualting seed placement
+		vec2 player_feet_pos = player_motion.position + vec2(0.f, glm::abs(player_motion.scale.y) / 2.f);
+
+		int range_tiles = -1;
+
+		if (show_preview) {
+			range_tiles = registry.seeds.has(held_object) ? MAX_SEED_PLACEMENT_RANGE_TILES : MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
+			range_origin = player_feet_pos;
+		} else if (is_in_garden && is_holding_object && registry.potions.has(held_object)) {
+			range_tiles = MAX_THROW_RANGE_TILES; 
+		}
+
+		draw_range_ring(range_tiles, range_origin);
 	}
 
 	if (ring.open)
@@ -5060,4 +5079,53 @@ void WorldSystem::draw_bezier_preview()
         createLine(p2, {18.f, 3.f});
         createLine(p2, {3.f, 18.f});
     }
+}
+
+// range ring
+void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
+{
+	const int RANGE_DOTS = 64;
+	const vec3 INVALID_COLOUR = {0.85f, 0.85f, 0.7f};
+	const vec3 VALID_COLOUR = {1.f, 1.f, 1.f};
+
+	// nothing to show or the range size not equal: remove the old ring
+	if (range_tiles < 0 || range_tiles != drawn_ring_range)
+	{
+		while (registry.rangeDots.entities.size() > 0)
+			registry.remove_all_components_of(registry.rangeDots.entities.back());
+		drawn_ring_range = -1;
+	}
+
+	// build the ring
+	if (registry.rangeDots.entities.empty())
+	{
+		const float radius = (range_tiles + 0.5f) * ground_tile_size;
+		for (int i = 0; i < RANGE_DOTS; i++)
+		{
+			float a = i * 2.f * M_PI / RANGE_DOTS;
+			Entity dot = Entity();
+			Motion &m = registry.motions.emplace(dot);
+			m.scale = {4.f, 4.f};
+			registry.colors.insert(dot, INVALID_COLOUR);
+			registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+												 EFFECT_ASSET_ID::EGG,
+												 GEOMETRY_BUFFER_ID::RAIN_DROP,
+												 RENDER_LAYER::GROUND}); // underneath the player and anyother object
+			registry.rangeDots.emplace(dot, RangeDot{radius * vec2(cos(a), sin(a))});
+		}
+		drawn_ring_range = range_tiles;
+	}
+
+	// out of range: faint, smaller dots
+	const vec2 origin_tile = glm::floor((origin - world_bounds.min) / ground_tile_size);
+	const vec2 mouse_tile = glm::floor((renderer->screenToWorld(mouse_pos) - world_bounds.min) / ground_tile_size);
+	const bool out_of_range = abs(mouse_tile.x - origin_tile.x) > range_tiles || abs(mouse_tile.y - origin_tile.y) > range_tiles;
+
+	for (Entity dot : registry.rangeDots.entities)
+	{
+		Motion &m = registry.motions.get(dot);
+		m.position = origin + registry.rangeDots.get(dot).offset;
+		m.scale = out_of_range ? vec2(4.f) : vec2(6.f);
+		registry.colors.get(dot) = out_of_range ? INVALID_COLOUR : VALID_COLOUR;
+	}
 }

@@ -360,6 +360,12 @@ struct RingDot
 	vec2 offset;
 };
 
+// draws the range outline
+struct RangeDot
+{
+	vec2 offset;
+};
+
 struct GrassTile
 {
 	int row = 0;
