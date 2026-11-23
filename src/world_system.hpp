@@ -216,6 +216,10 @@ private:
 	bool tutorial_shoo_eater = false;
 	bool tutorial_sleep_digger = false;
 
+	std::optional<Entity> panel;
+	void show_panel(TEXTURE_ASSET_ID texture);
+	void hide_panel();
+
 	void begin_tutorial_step();
 	void show_tutorial_ui();
 	void show_tutorial_tick();

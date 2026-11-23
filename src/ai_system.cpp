@@ -304,14 +304,14 @@ void AISystem::rebuild_nav()
 		block_tiles_under(e);
 	for (Entity e : registry.craftingTables.entities)
 		block_tiles_under(e);
-	for (Entity e : registry.grassTiles.entities)
+	/*for (Entity e : registry.grassTiles.entities) WHAT WAS THIS FOR AGAIN? it makes all grass tiles not accessible
 	{
 		if (!registry.motions.has(e))
 			continue;
 		ivec2 tile = world_to_tile(registry.motions.get(e).position);
 		if (nav_.in_bounds(tile.x, tile.y))
 			nav_.cost[tile.y * w + tile.x] = 0.f;
-	}
+	}*/
 
 	nav_dirty_ = false;
 }

@@ -1204,6 +1204,7 @@ void WorldSystem::restart_game()
 	held_object = Entity{0};
 	throwing_target_soil = Entity{0};
 	placement_preview.reset();
+	panel.reset();
 	fence_placement_previews.clear();
 	fence_placement_dragging = false;
 	crafting_open = false; // don't automatically open the crafting ui
@@ -1344,7 +1345,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	if (mode == WorldSetupMode::NEW_GAME)
 	{
-		/* AI FOR DEBUGGING
+		
 		createPlantEater(renderer, {10.f, 10.f});
 		createPlantEater(renderer, {9.f, 10.f});
 		createPlantEater(renderer, {8.f, 10.f});
@@ -1361,7 +1362,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		createObstacleCreator(renderer, {1500.f, 850.f});
 		createObstacleCreator(renderer, {1500.f, 1500.f});
 		createObstacleCreator(renderer, {2000.f, 1800.f});
-		*/
+		
 		createObstacleCreator(renderer, {1000.f, 900.f});
 		createObstacleCreator(renderer, {100.f, 500.f});
 
@@ -1892,7 +1893,11 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			.zoom_to(1.f, 0.f)//snap out
 			.camera_to((start + perch) * 0.5f, 1200.f).with();
 			crow_arrive(s, crow, perch, 0);
-			s.say("walk away from me")
+			s.call([this] { show_panel(TEXTURE_ASSET_ID::TUTORIAL_POTION_THROWING); })//test
+			.say("Rain makes potions SPLATTER everywhere.")
+			.say("Good luck aiming, CAW!")
+			.call([this] { hide_panel(); })
+			.say("walk away from me")
 			.camera_to_player(600.f)
 			.lock_input(false)
 			.wait_until([this, start] {
@@ -4746,7 +4751,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	held_object = Entity{0};
 	renderer->fog_radius = 100000.f;
 	bezier_system.cancel_bezier_animations();
-
+	
 	crafting_open = false;
 	results_open = false;
 	session_over = false;
@@ -4759,8 +4764,10 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	throwing_target_soil = Entity{0};
 
 	placement_preview.reset();
+	panel.reset();
 	fence_placement_previews.clear();
 	fence_placement_dragging = false;
+
 	tutorial_planted_seed = Entity{0};
 
 	initialize_inventory();
@@ -4986,6 +4993,22 @@ void WorldSystem::start_tutorial()
 		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" << std::endl;
 	});
 	cutscene.play(s);
+}
+
+void WorldSystem::show_panel(TEXTURE_ASSET_ID texture)
+{
+	hide_panel();
+	const UIRect rect = getTutorialInstructionRect();
+	panel = createSprite(renderer, rect.position + rect.size / 2.f, rect.size, texture, RENDER_LAYER::TUTORIAL_PANEL);
+}
+
+void WorldSystem::hide_panel()
+{
+	if (panel.has_value())
+	{
+		registry.remove_all_components_of(panel.value());
+		panel.reset();
+	}
 }
 
 void WorldSystem::draw_bezier_preview()
