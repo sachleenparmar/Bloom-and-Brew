@@ -5103,6 +5103,10 @@ void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
 		drawn_ring_range = -1;
 	}
 
+	if (range_tiles < 0) {
+		return;
+	}
+
 	// build the ring
 	if (registry.rangeDots.entities.empty())
 	{
