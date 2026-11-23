@@ -27,6 +27,19 @@ class TutorialSystem{
         // Setters
         void begin_practice();
         void show_instruction();
+
+        // Checks:
+        bool rock_placed = false;
+        bool hidden_seed_collected = false;
+        bool open_inventory = false;
+        bool seed_plant = false;
+        Entity planted_seed{0};
+        bool harvested = false;
+        bool crafted = false;
+        bool shoo_eater = false;
+        bool sleep_digger = false;
+        void reset_checks();
+        int elements_grown(GrowthStage at_least) const;
         
     private:
         enum class TutorialPhase{

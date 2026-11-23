@@ -612,6 +612,17 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 {
+	//keep the player inside the fog circle
+	if (renderer->fog_wall_locked && registry.motions.has(player))
+	{
+		Motion &pm = registry.motions.get(player);
+		const float wall_radius = renderer->fog_radius - 0.5f * ground_tile_size;
+		const vec2 from_centre = pm.position - renderer->fog_centre;
+		const float dist = glm::length(from_centre);
+		if (dist > wall_radius)
+			pm.position = renderer->fog_centre + from_centre / dist * wall_radius;
+	}
+
 	/* M1: Held object follows player */
 	update_Holding_Object_Position();
 	update_occlusion_fade(elapsed_ms_since_last_update);
@@ -911,7 +922,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		case 1:
 		{
-			if (tutorial_rock_placed)
+			if (tutorial.rock_placed)
 			{
 				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Rock pick up and put down complete" << std::endl;
 				tutorial.mark_done();
@@ -922,7 +933,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		case 2:
 		{
 			// Check player pick up seed
-			if (tutorial_hidden_seed_collected)
+			if (tutorial.hidden_seed_collected)
 			{
 				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Pick up seed complete" << std::endl;
 				tutorial.mark_done();
@@ -933,7 +944,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		case 3:
 		{
 			// Check player open inventory and select blue seed
-			if (tutorial_open_inventory && !ring.open &&
+			if (tutorial.open_inventory && !ring.open &&
 				is_holding_object && registry.seeds.has(held_object))
 			{
 				RenderRequest seed = registry.renderRequests.get(held_object);
@@ -949,7 +960,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		case 4:
 		{
 			// Check player plant a seed
-			if (tutorial_seed_plant)
+			if (tutorial.seed_plant)
 			{
 				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Plant a seed complete " << std::endl;
 				tutorial.mark_done();
@@ -959,9 +970,9 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		case 6:
 		{
-			if (registry.flowers.has(tutorial_planted_seed))
+			if (registry.flowers.has(tutorial.planted_seed))
 			{
-				Flower &flower = registry.flowers.get(tutorial_planted_seed);
+				Flower &flower = registry.flowers.get(tutorial.planted_seed);
 				if (flower.stage == GrowthStage::BUD || flower.stage == GrowthStage::MATURE)
 				{
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Growing a flower with potion complete" << std::endl;
@@ -973,9 +984,9 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		case 7:
 		{
-			if (registry.flowers.has(tutorial_planted_seed))
+			if (registry.flowers.has(tutorial.planted_seed))
 			{
-				Flower &flower = registry.flowers.get(tutorial_planted_seed);
+				Flower &flower = registry.flowers.get(tutorial.planted_seed);
 				if (flower.stage == GrowthStage::MATURE)
 				{
 					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Growing a flower to mature complete" << std::endl;
@@ -988,7 +999,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		case 8:
 		{
-			if (tutorial_harvested)
+			if (tutorial.harvested)
 			{
 				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Harvested seed from mature plant complete" << std::endl;
 				tutorial.mark_done();
@@ -999,7 +1010,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		case 9:
 		{
-			if (tutorial_crafted && !crafting_open)
+			if (tutorial.crafted && !crafting_open)
 			{
 				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Crafted a potion complete " << std::endl;
 				tutorial.mark_done();
@@ -1009,7 +1020,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		case 10:
 		{
-			if (tutorial_shoo_eater && tutorial_sleep_digger)
+			if (tutorial.shoo_eater && tutorial.sleep_digger)
 			{
 				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Enemy interaction complete " << std::endl;
 				tutorial.mark_done();
@@ -1232,16 +1243,7 @@ void WorldSystem::restart_game()
 	has_valid_throwing_target = false;
 	initialize_inventory();	   // reset the ring and inventory counts to their starting values
 
-	// Tutorial Flags
-	tutorial_hidden_seed_collected = false;
-	tutorial_open_inventory = false;
-	tutorial_crafted = false;
-	tutorial_seed_plant = false;
-	tutorial_harvested = false;
-	tutorial_rock_placed = false;
-	tutorial_shoo_eater = false;
-	tutorial_sleep_digger = false;
-	tutorial_planted_seed = Entity{0};
+	tutorial.reset_checks();
 
 	createGarden();
 	/*Put each soil tile into the lookup map*/
@@ -1745,18 +1747,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 void WorldSystem::setup_tutorial_world()
 {
-	// create a rock near player
-	int row = 21;
-	int column = 25;
-	vec2 position = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
-
-	// create a new Player
-	player = createPlayer(renderer, position + vec2(0.f, 4.f) * ground_tile_size);
-
-	// hide Seed underneath a rock
-	Entity Seed = createSeed(renderer, position);
-	registry.renderRequests.get(Seed).layer = RENDER_LAYER::WORLD;
-	createRock(renderer, position);
+	const vec2 position = vec2(25.5f, 25.5f) * ground_tile_size;
+	player = createPlayer(renderer, position);
 }
 
 // switch between day and night cycle
@@ -2628,33 +2620,6 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			}
 			return;
 		}
-
-		if (registry.renderRequests.has(tutorial_goal) && getTutorialGoalRect().contains(mouse_pos))
-		{
-			return;
-		}
-
-		const bool over_ui = getTutorialInstructionRect().contains(mouse_pos);
-		if (action == GLFW_RELEASE && over_ui)
-		{
-			if (getTutorialBackRect().contains(mouse_pos) && tutorial.current_step_index() > 0)
-			{
-				tutorial.back();
-				begin_tutorial_step();
-			}
-			else
-			{
-				if (getTutorialNextRect().contains(mouse_pos))
-				{
-					complete_tutorial_step();
-				}
-			}
-			return;
-		}
-		if (over_ui)
-		{
-			return;
-		}
 	}
 
 	if (results_open)
@@ -2868,7 +2833,7 @@ bool WorldSystem::shooCreature()
 
 				if (tutorial.is_active())
 				{
-					tutorial_shoo_eater = true;
+					tutorial.shoo_eater = true;
 				}
 			}
 			return true;
@@ -2896,7 +2861,7 @@ bool WorldSystem::feedCreature(int button, int action)
 
 		if (tutorial.is_active())
 		{
-			tutorial_sleep_digger = true;
+			tutorial.sleep_digger = true;
 		}
 	}
 	return false;
@@ -2920,10 +2885,6 @@ bool WorldSystem::findFeedTarget(Entity &target)
 
 void WorldSystem::collectSeed(float elapsed_ms)
 {
-	if (tutorial.is_active() && tutorial.current_step_index() < 2)
-	{
-		return;
-	}
 
 	Motion &player_motion = registry.motions.get(player);
 	vec2 player_position = player_motion.position;
@@ -3000,9 +2961,9 @@ void WorldSystem::collectSeed(float elapsed_ms)
 				slot.count += cur_seed.amount;
 
 				// Check the player harvesting successfully in tutorial
-				if (tutorial.is_active() && cur_seed.source_flower == tutorial_planted_seed)
+				if (tutorial.is_active() && cur_seed.source_flower == tutorial.planted_seed)
 				{
-					tutorial_harvested = true;
+					tutorial.harvested = true;
 				}
 				collected_seeds.push_back(seed);
 				break;
@@ -3122,7 +3083,7 @@ bool WorldSystem::pickUpObject()
 						slot.count += registry.seeds.get(seed).amount;
 						if (tutorial.is_active())
 						{
-							tutorial_hidden_seed_collected = true;
+							tutorial.hidden_seed_collected = true;
 						}
 						registry.remove_all_components_of(seed);
 						is_aiming = false;
@@ -3305,7 +3266,7 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	// }
 	if (tutorial.is_active() && registry.rocks.has(held_object))
 	{
-		tutorial_rock_placed = true;
+		tutorial.rock_placed = true;
 	}
 
 	is_holding_object = false;
@@ -3719,7 +3680,7 @@ void WorldSystem::plantSeed(vec2 position)
 
 	if (tutorial.is_active())
 	{
-		tutorial_seed_plant = true;
+		tutorial.seed_plant = true;
 	}
 }
 
@@ -3750,9 +3711,9 @@ void WorldSystem::consumeHeldSeed(vec2 position)
 	use_held_item();
 
 	Entity flower = createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
-	if (tutorial.is_active() && !tutorial_seed_plant)
+	if (tutorial.is_active() && !tutorial.seed_plant)
 	{
-		tutorial_planted_seed = flower;
+		tutorial.planted_seed = flower;
 	}
 
 	if (holding_usable(true))
@@ -3852,9 +3813,9 @@ void WorldSystem::craft(int recipe)
 	renderer->material_counts = material_counts;
 	printf("Crafted %s. Inventory: %d\n", get_item_def(crafted_item.type).name, crafted_item.count);
 
-	if (tutorial.is_practicing() && tutorial.current_step_index() == 9)
+	if (tutorial.is_active())
 	{
-		tutorial_crafted = true;
+		tutorial.crafted = true;
 	}
 
 	rebuild_crafting_menu();
@@ -4004,9 +3965,9 @@ void WorldSystem::open_ring()
 		// counter: one pip per item, rows of 5 under the icon
 	}
 
-	if (tutorial.is_practicing() && !tutorial_open_inventory)
+	if (tutorial.is_active())
 	{
-		tutorial_open_inventory = true;
+		tutorial.open_inventory = true;
 	}
 }
 
@@ -4271,10 +4232,10 @@ void WorldSystem::begin_tutorial_step()
 		return;
 	}
 	case 3:
-		tutorial_open_inventory = false;
+		tutorial.open_inventory = false;
 		break;
 	case 4:
-		// std::cout << "[Tutorial] STEP 5: Planting: tutorial_seed_plant=" << (tutorial_seed_plant ? "true" : "false")
+		// std::cout << "[Tutorial] STEP 5: Planting: tutorial.seed_plant=" << (tutorial.seed_plant ? "true" : "false")
 		// 	<< ", done=" << (tutorial.is_done() ? "true" : "false") << std::endl;
 		break;
 	case 5:
@@ -4283,7 +4244,7 @@ void WorldSystem::begin_tutorial_step()
 		return;
 	}
 	case 9:
-		tutorial_crafted = false;
+		tutorial.crafted = false;
 		break;
 	case 11:
 	{
@@ -4750,6 +4711,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	is_holding_object = false;
 	held_object = Entity{0};
 	renderer->fog_radius = 100000.f;
+	renderer->fog_wall_locked = false;
 	bezier_system.cancel_bezier_animations();
 	
 	crafting_open = false;
@@ -4768,7 +4730,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	fence_placement_previews.clear();
 	fence_placement_dragging = false;
 
-	tutorial_planted_seed = Entity{0};
+	tutorial.reset_checks();
 
 	initialize_inventory();
 
@@ -4978,19 +4940,15 @@ void WorldSystem::start_tutorial()
 	Entity crow = createCrowOffscreen(renderer, perch, {900.f, 0.f});
 
 	Cutscene s = tutorial_intro_script(crow, start, perch, perch_h);
-	s.call([this] {//whenever we need to pass the system's members we can use [this]
-		/* Tutorial UI Setup */
-		TutorialUI tuto_ui = createTutorialUI(renderer);
-		tutorial_panel = tuto_ui.panel;
-		tutorial_next_btn = tuto_ui.next_btn;
-		tutorial_back_btn = tuto_ui.back_btn;
-		tutorial_skip_btn = tuto_ui.skip_btn;
-		tutorial_goal = tuto_ui.goal;
-		tutorial_tick = tuto_ui.tick;
-
+	s.call([this] {
 		tutorial.start();
-		begin_tutorial_step();
-		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" << std::endl;
+		ring.slots[0].count = 1;
+	});
+	tutorial_main_script(s, crow, tutorial, [this] {
+		for (int i = 1; i < 4; i++)
+			ring.slots[i].count = 1;
+		for (int i = 5; i < 8; i++)
+			ring.slots[i].count = 5;
 	});
 	cutscene.play(s);
 }
