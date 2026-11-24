@@ -239,6 +239,12 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(salmon_dead_sound);
 	if (salmon_eat_sound != nullptr)
 		Mix_FreeChunk(salmon_eat_sound);
+	for (Mix_Chunk *chunk : crow_short_sounds)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
+	for (Mix_Chunk *chunk : crow_end_sounds)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
 
 	Mix_CloseAudio();
 
@@ -335,6 +341,25 @@ GLFWwindow *WorldSystem::create_window()
 		return nullptr;
 	}
 
+	Mix_ReserveChannels(1); // for crow sounds only
+
+	// const std::string CROW_VOICE = "Birdy";
+	const std::string CROW_VOICE = "Chicky";
+	for (int i = 1; i <= 20; i++)
+	{
+		std::string num = std::to_string(i);
+		crow_short_sounds.push_back(Mix_LoadWAV(audio_path("crow/Dialogue_" + CROW_VOICE + "_ShortA_" + num + ".wav").c_str()));
+		if (i <= 5)
+			crow_end_sounds.push_back(Mix_LoadWAV(audio_path("crow/Dialogue_" + CROW_VOICE + "_End_" + num + ".wav").c_str()));
+	}
+
+	for (Mix_Chunk *chunk : crow_short_sounds)
+		if (chunk == nullptr)
+			fprintf(stderr, "Failed to load a crow voice sound: %s\n", Mix_GetError());
+	for (Mix_Chunk *chunk : crow_end_sounds)
+		if (chunk == nullptr)
+			fprintf(stderr, "Failed to load a crow voice sound: %s\n", Mix_GetError());
+
 	return window;
 }
 
@@ -376,6 +401,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	cutscene.step(elapsed_ms_since_last_update);
 	bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
 
+	play_crow_voice(elapsed_ms_since_last_update, cutscene.current_text());
 	renderer->dialogue_text = cutscene.current_text();
 
 	// first weathers: crow explains (waits until nothing else is open)
@@ -5226,4 +5252,43 @@ void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
 		m.scale = out_of_range ? vec2(4.f) : vec2(6.f);
 		registry.colors.get(dot) = out_of_range ? INVALID_COLOUR : VALID_COLOUR;
 	}
+}
+
+
+void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
+{
+	const float CROW_SOUND_GAP_MS = 150.f;
+
+	if (line != renderer->dialogue_text)
+	{
+		Mix_HaltChannel(CROW_CHANNEL);
+		number_sounds_to_play = 0;
+
+		Mix_VolumeMusic(line.empty() ? MIX_MAX_VOLUME : MIX_MAX_VOLUME / 3); // lower background music
+
+		if (!line.empty())
+		{
+			std::istringstream words(line);
+			std::string word;
+			while (words >> word)
+				number_sounds_to_play++;
+			number_sounds_to_play = std::max(1, number_sounds_to_play * 1/2);
+			crow_sound_timer_ms = 0.f; // first sound right away
+		}
+	}
+
+	if (number_sounds_to_play <= 0)
+		return;
+
+	crow_sound_timer_ms -= elapsed_ms;
+	if (crow_sound_timer_ms > 0.f)
+		return;
+
+	// play end sound for last word 
+	if (number_sounds_to_play == 1)
+		Mix_PlayChannel(CROW_CHANNEL, crow_end_sounds[rng() % crow_end_sounds.size()], 0);
+	else
+		Mix_PlayChannel(CROW_CHANNEL, crow_short_sounds[rng() % crow_short_sounds.size()], 0);
+	number_sounds_to_play--;
+	crow_sound_timer_ms = CROW_SOUND_GAP_MS;
 }

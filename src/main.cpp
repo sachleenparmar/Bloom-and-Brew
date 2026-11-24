@@ -63,7 +63,7 @@ int main()
 	auto t = Clock::now();
 
 	// Debug: print 1 per second
-	double last_print_time = glfwGetTime();
+	// double last_print_time = glfwGetTime();
 
 	while (!world.is_over())
 	{

@@ -355,4 +355,14 @@ private:
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);
 	int drawn_ring_range = -1; // current range. -1 = no dots
+
+	// crow voice:
+	std::vector<Mix_Chunk *> crow_short_sounds;
+	std::vector<Mix_Chunk *> crow_end_sounds;
+	int number_sounds_to_play = 0;
+	float crow_sound_timer_ms = 0.f;
+	void play_crow_voice(float elapsed_ms, const std::string &line);
+
+	// Sound channels:
+	const int CROW_CHANNEL = 0;
 };
