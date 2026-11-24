@@ -5223,7 +5223,7 @@ void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
 	// build the ring
 	if (registry.rangeDots.entities.empty())
 	{
-		const float radius = range_ring_radius(range_tiles);
+		const float radius = range_ring_radius(range_tiles) + 0.5f * ground_tile_size;
 		for (int i = 0; i < RANGE_DOTS; i++)
 		{
 			float a = i * 2.f * M_PI / RANGE_DOTS;
