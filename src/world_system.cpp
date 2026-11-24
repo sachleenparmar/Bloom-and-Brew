@@ -2293,6 +2293,11 @@ void WorldSystem::snap_to_soil_tile(const glm::vec2 &mouse_world_pos)
 	}
 }
 
+static float range_ring_radius(int range_tiles)
+{
+	return (range_tiles + 0.5f) * ground_tile_size;
+}
+
 bool WorldSystem::is_within_throw_range()
 {
 	if (!has_valid_throwing_target)
@@ -2304,7 +2309,7 @@ bool WorldSystem::is_within_throw_range()
 
 	float distance = glm::distance(player_feet_pos, tile_pos);
 
-	if (distance <= MAX_THROW_RANGE_TILES * ground_tile_size)
+	if (distance <= range_ring_radius(MAX_THROW_RANGE_TILES))
 	{
 		return true;
 	}
@@ -2314,18 +2319,13 @@ bool WorldSystem::is_within_throw_range()
 
 vec2 WorldSystem::clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles)
 {
-	const vec2 origin_tile = glm::floor((origin - world_bounds.min) / ground_tile_size);
+	const float radius = range_ring_radius(range_tiles) - 1.f;
+	const vec2 offset = target - origin;
+	if (glm::length(offset) > radius)
+		target = origin + glm::normalize(offset) * radius;
 
 	const vec2 target_tile = glm::floor((target - world_bounds.min) / ground_tile_size);
-
-	const vec2 extent = vec2(static_cast<float>(range_tiles));
-
-	const vec2 clamped_tile = glm::clamp(
-		target_tile,
-		origin_tile - extent,
-		origin_tile + extent);
-
-	return world_bounds.min + (clamped_tile + vec2(0.5f)) * ground_tile_size;
+	return world_bounds.min + (target_tile + vec2(0.5f)) * ground_tile_size;
 }
 
 void WorldSystem::resolve_throw_target()
@@ -5117,7 +5117,7 @@ void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
 	// build the ring
 	if (registry.rangeDots.entities.empty())
 	{
-		const float radius = (range_tiles + 0.5f) * ground_tile_size;
+		const float radius = range_ring_radius(range_tiles);
 		for (int i = 0; i < RANGE_DOTS; i++)
 		{
 			float a = i * 2.f * M_PI / RANGE_DOTS;
@@ -5135,9 +5135,7 @@ void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
 	}
 
 	// out of range: faint, smaller dots
-	const vec2 origin_tile = glm::floor((origin - world_bounds.min) / ground_tile_size);
-	const vec2 mouse_tile = glm::floor((renderer->screenToWorld(mouse_pos) - world_bounds.min) / ground_tile_size);
-	const bool out_of_range = abs(mouse_tile.x - origin_tile.x) > range_tiles || abs(mouse_tile.y - origin_tile.y) > range_tiles;
+	const bool out_of_range = glm::length(renderer->screenToWorld(mouse_pos) - origin) > range_ring_radius(range_tiles);
 
 	for (Entity dot : registry.rangeDots.entities)
 	{
