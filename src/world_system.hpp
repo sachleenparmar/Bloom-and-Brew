@@ -333,6 +333,8 @@ private:
 	void open_ring();
 	// more ring stuff
 	void sync_ring_hud();
+	void open_inventory();
+	void close_inventory();
 	void build_ring_hud();
 	void clear_ring_hud();
 	int get_hud_slot(vec2 mouse_screen);

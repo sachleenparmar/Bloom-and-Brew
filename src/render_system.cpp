@@ -1011,6 +1011,15 @@ void RenderSystem::drawUI()
 		return;
 	}
 
+	// inventory popup: covers the game, no MENU button while it's open
+	if (inventory_open)
+	{
+		drawUIRect(glm::vec2(0.f), glm::vec2(window_width_px, window_height_px),
+				   glm::vec4(0.f, 0.f, 0.f, 0.6f));
+		drawInventoryPopup();
+		return;
+	}
+
 	// Hover
 	const glm::vec3 menu_text_color = menu_button_hovered ? glm::vec3(1.f, 0.9f, 0.5f) : // Hovered : Yellow
 										  glm::vec3(1.f, 0.9f, 0.9f);					 // Normal : White
@@ -1052,6 +1061,20 @@ void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 colo
 	glDrawArrays(GL_TRIANGLES, 0, 6);
 	draw_calls_this_frame++;
 	glBindVertexArray(default_vao);
+}
+
+// plain placeholder for now
+void RenderSystem::drawInventoryPopup()
+{
+	const UIRect panel = getInventoryPanelRect();
+	drawUIRect(panel.position, panel.size, glm::vec4(1.f, 1.f, 1.f, 1.f));
+
+	// renderText measures y from the BOTTOM of the window, so flip it
+	const float title_y = window_height_px - (panel.position.y + 50.f);
+	renderText(FontId::PressStart2PRegular, "INVENTORY", panel.position.x + 30.f, title_y, 0.5f, glm::vec3(0.f));
+
+	const float hint_y = window_height_px - (panel.position.y + panel.size.y - 30.f);
+	renderText(FontId::PressStart2PRegular, "Press 9 or ESC to close", panel.position.x + 30.f, hint_y, 0.3f, glm::vec3(0.3f));
 }
 
 void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint)
@@ -1429,14 +1452,12 @@ void RenderSystem::drawCountLabels()
 		const RadialSlot &slot = registry.radialSlots.components[i];
 		const Motion &m = registry.motions.get(registry.radialSlots.entities[i]);
 
-		// item count, bottom left
 		if (slot.count >= 0)
 		{
 			vec2 p = m.position + vec2(-0.5f, 0.5f) * glm::abs(m.scale);
 			drawBadgeNumber(p, std::to_string(slot.count), 0.8f, slot.count > 0 ? vec3(0.f) : vec3(0.478, 0.129, 0.129), true, slot.count > 0 ? 1.f : 0.35f);
 		}
 
-		// "X" / "INV" written on the special slots
 		if (slot.label)
 			drawBadgeNumber(m.position, slot.label, 0.7f, vec3(1.f), false);
 

@@ -411,7 +411,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	renderer->dialogue_text = cutscene.current_text();
 
 	// first weathers: crow explains (waits until nothing else is open)
-	if (world_mode == WorldMode::GAME && !cutscene.is_playing() && !crafting_open && !results_open)
+	if (world_mode == WorldMode::GAME && !cutscene.is_playing() && !crafting_open && !results_open && !renderer->inventory_open)
 	{
 		if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining())
 		{
@@ -468,7 +468,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		Motion &player_motion = registry.motions.get(player);
 		is_skidding = false;
 
-		if (crafting_open || results_open || cutscene.input_locked())
+		if (crafting_open || results_open || renderer->inventory_open || cutscene.input_locked())
 		{
 			// can't move if crafting table is open
 			player_motion.velocity = vec2(0.f);
@@ -1292,7 +1292,8 @@ void WorldSystem::restart_game()
 	fence_placement_previews.clear();
 	fence_placement_dragging = false;
 	crafting_open = false; // don't automatically open the crafting ui
-	flags.fill(false);	   // for tutorial flags
+	close_inventory();
+	flags.fill(false); // for tutorial flags
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
 	session_over = false;
@@ -1939,6 +1940,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		}
 		else if (renderer->menu_open)
 			setMenuOpen(false);
+		else if (renderer->inventory_open)
+			close_inventory();
 		else if (crafting_open)
 			close_crafting();
 		else if (!results_open)
@@ -1955,6 +1958,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 	if (crafting_open)
 		return;
+
+	if (renderer->inventory_open)
+	{
+		if (action == GLFW_PRESS && key == GLFW_KEY_9)
+			close_inventory();
+		return;
+	}
 
 	// temp: cutscene test (works rn :3)
 	// if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
@@ -2101,7 +2111,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		}
 		else if (position == RING_INVENTORY_SLOT)
 		{
-			printf("Inventory key pressed (window comes in step 2)\n");
+			open_inventory();
 		}
 	}
 
@@ -2148,6 +2158,11 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 		renderer->menu_button_hovered = false;
 		renderer->menu_item_hovered = -1;
 		return;
+	}
+	if (renderer->inventory_open)
+	{
+		renderer->menu_button_hovered = false;
+		return; // later add button hover
 	}
 
 	if (!renderer->home_open && crafting_open && crafting_scrollbar_dragging)
@@ -2428,6 +2443,12 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			}
 		}
 		return;
+	}
+
+	// inventory popup: eat every click so nothing reaches the world or the MENU button
+	if (renderer->inventory_open)
+	{
+		return; // step 3 adds the item / button clicks here
 	}
 
 	// Crafting Menu
@@ -4002,6 +4023,7 @@ void WorldSystem::open_results()
 	if (results_open || session_over)
 		return;
 	close_crafting();
+	close_inventory();
 	if (ring.open)
 		close_ring();
 
@@ -4468,6 +4490,19 @@ void WorldSystem::equip_slot(int index)
 		tutorial.open_inventory = true; // keeps the "select a seed" tutorial step working
 }
 
+void WorldSystem::open_inventory()
+{
+	if (renderer->inventory_open || crafting_open || results_open || renderer->menu_open)
+		return;
+	renderer->inventory_open = true;
+	renderer->menu_button_hovered = false;
+}
+
+void WorldSystem::close_inventory()
+{
+	renderer->inventory_open = false;
+}
+
 // use one of the held item; seed planting / potion throwing will hook in here later
 void WorldSystem::use_held_item()
 {
@@ -4701,6 +4736,7 @@ bool WorldSystem::find_click_target(Entity &out)
 /* Menu UI Function */
 void WorldSystem::setMenuOpen(bool open)
 {
+	close_inventory();
 	if (open && ring.open)
 		close_ring();
 
@@ -5081,6 +5117,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	bezier_system.cancel_bezier_animations();
 
 	crafting_open = false;
+	close_inventory();
 	results_open = false;
 	session_over = false;
 	score_system->reset();
