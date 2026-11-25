@@ -353,6 +353,14 @@ static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID tex
 		anim.rows = 8;
 		anim.row = 0;
 	}
+	else if (texture == TEXTURE_ASSET_ID::WOOD_FENCE ||
+			 texture == TEXTURE_ASSET_ID::WOOD_PATH)
+	{
+		Animation &anim = registry.animations.emplace(e);
+		anim.columns = 4;
+		anim.rows = 4;
+		anim.row = texture == TEXTURE_ASSET_ID::WOOD_FENCE ? 3 : 1;
+	}
 
     registry.colors.insert(e, tint);
     registry.craftingMenus.emplace(e).count = count;
