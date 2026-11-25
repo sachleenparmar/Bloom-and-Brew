@@ -249,6 +249,8 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(rain_sound);
 	if (wind_sound != nullptr)
 		Mix_FreeChunk(wind_sound);
+	if (slime_scream_sound != nullptr)
+		Mix_FreeChunk(slime_scream_sound);
 
 	Mix_CloseAudio();
 
@@ -332,36 +334,37 @@ GLFWwindow *WorldSystem::create_window()
 		return nullptr;
 	}
 
+	Mix_MasterVolume(MIX_MAX_VOLUME/2);
+
 	background_music = Mix_LoadMUS(audio_path("music.wav").c_str());
 	salmon_dead_sound = Mix_LoadWAV(audio_path("death_sound.wav").c_str());
 	salmon_eat_sound = Mix_LoadWAV(audio_path("eat_sound.wav").c_str());
+	rain_sound = Mix_LoadWAV(audio_path("rain_sound.wav").c_str());
+	wind_sound = Mix_LoadWAV(audio_path("wind_sound.wav").c_str());
+	slime_scream_sound = Mix_LoadWAV(audio_path("slime_scream.wav").c_str());
 
-	if (background_music == nullptr || salmon_dead_sound == nullptr || salmon_eat_sound == nullptr)
+	if (background_music == nullptr || salmon_dead_sound == nullptr || salmon_eat_sound == nullptr ||
+		rain_sound == nullptr || wind_sound == nullptr || slime_scream_sound == nullptr)
 	{
-		fprintf(stderr, "Failed to load sounds\n %s\n %s\n %s\n make sure the data directory is present",
+		fprintf(stderr, "Failed to load sounds\n %s\n %s\n %s\n %s\n %s\n %s\n make sure the data directory is present",
 				audio_path("music.wav").c_str(),
 				audio_path("death_sound.wav").c_str(),
-				audio_path("eat_sound.wav").c_str());
+				audio_path("eat_sound.wav").c_str(),
+				audio_path("rain_sound.wav").c_str(),
+				audio_path("wind_sound.wav").c_str(),
+				audio_path("slime_scream.wav").c_str());
 		return nullptr;
 	}
 
 	Mix_ReserveChannels(2);
 
-	rain_sound = Mix_LoadWAV(audio_path("rain_sound.wav").c_str());
-	if (rain_sound == nullptr)
-		fprintf(stderr, "Failed to load rain sound: %s\n", Mix_GetError());
-		
-	wind_sound = Mix_LoadWAV(audio_path("wind_sound.wav").c_str());
-	if (wind_sound == nullptr)
-		fprintf(stderr, "Failed to load wind sound: %s\n", Mix_GetError());
-
 	// const std::string CROW_VOICE = "Birdy";
 	const std::string CROW_VOICE = "Chicky";
-	for (int i = 1; i <= 20; i++)
+	for (int i = 1; i <= 40; i++)
 	{
 		std::string num = std::to_string(i);
 		crow_short_sounds.push_back(Mix_LoadWAV(audio_path("crow/Dialogue_" + CROW_VOICE + "_ShortA_" + num + ".wav").c_str()));
-		if (i <= 5)
+		if (i <= 10)
 			crow_end_sounds.push_back(Mix_LoadWAV(audio_path("crow/Dialogue_" + CROW_VOICE + "_End_" + num + ".wav").c_str()));
 	}
 
@@ -2961,6 +2964,10 @@ bool WorldSystem::shooCreature()
 			{
 				registry.shooables.get(creature).shooed = true;
 				is_aiming = false;
+
+				EaterState state = registry.plantEaters.get(creature).state;
+				if (state == EaterState::EVALUATING || state == EaterState::MOVING || state == EaterState::EATING)
+					Mix_PlayChannel(-1, slime_scream_sound, 0);
 
 				if (tutorial.is_active())
 				{

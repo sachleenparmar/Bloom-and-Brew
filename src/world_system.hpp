@@ -374,6 +374,9 @@ private:
 	bool wind_sound_playing = false;
 	void play_wind_sound();
 
+	// AI sounds:
+	Mix_Chunk *slime_scream_sound = nullptr;
+
 	// Sound channels:
 	const int CROW_CHANNEL = 0;
 	const int WEATHER_CHANNEL = 1;
