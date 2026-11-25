@@ -6,7 +6,7 @@
 // Player component
 struct Player
 {
-	int facing = 4;//going to use for sprite directions, 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW 
+	int facing = 4; // going to use for sprite directions, 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW
 };
 const int PLAYER_SHEET_FRAMES = 8;
 const int PLAYER_SHEET_ROWS = 3;
@@ -89,7 +89,7 @@ struct Object
 
 struct Rock
 {
-	bool small = false;   
+	bool small = false;
 };
 
 struct Mushroom
@@ -124,7 +124,7 @@ enum class MaterialType
 
 struct Breakable
 {
-	MaterialType drop = MaterialType::NONE; // material 
+	MaterialType drop = MaterialType::NONE; // material
 };
 
 struct Material
@@ -262,8 +262,8 @@ struct CraftingButton
 };
 
 /* Tutorial */
-struct ScreenSpaceUI{
-
+struct ScreenSpaceUI
+{
 };
 
 /**
@@ -331,7 +331,7 @@ struct PlacedDecoration
 struct Torch
 {
 	Element element = Element::NEUTRAL;
-	bool placed = false; 
+	bool placed = false;
 };
 
 struct Fence
@@ -385,12 +385,13 @@ enum class RENDER_LAYER
 	RAIN,
 	OVERLAY, // For later added objects
 
-	FLAT_START, //EVERYTHING BELOW THIS RENDERED WITHOUT PERSPECTIVE and overlaps above
+	FLAT_START, // EVERYTHING BELOW THIS RENDERED WITHOUT PERSPECTIVE and overlaps above
+	HUD,
 	TUTORIAL_PANEL,
 	TUTORIAL_BUTTON,
 	MENU_BG, // menu backgrounds
 	UI,		 // menu content
-	
+
 	COUNT
 };
 
@@ -410,7 +411,7 @@ enum class TEXTURE_ASSET_ID
 	POTION_GREEN = POTION_WHITE + 1,
 	POTION_BLACK = POTION_GREEN + 1,
 	ROCK = POTION_BLACK + 1,
-	ROCK_SMALL = ROCK + 1,                 
+	ROCK_SMALL = ROCK + 1,
 	MUSHROOM = ROCK_SMALL + 1,
 	TREE = MUSHROOM + 1,
 	BRANCH = TREE + 1,
@@ -419,10 +420,10 @@ enum class TEXTURE_ASSET_ID
 	SEED_BAG_RED = FLOWER_BLUE_SPROUTS + 1,
 	SEED_BAG_YELLOW = SEED_BAG_RED + 1,
 	SEED_BAG_WHITE = SEED_BAG_YELLOW + 1,
-	SLIME = SEED_BAG_WHITE+ 1,
+	SLIME = SEED_BAG_WHITE + 1,
 	SLIME_WHITE = SLIME + 1,
 	CROW = SLIME_WHITE + 1,
-	
+
 	FLOWER_BLUE_BUD = CROW + 1,
 	FLOWER_RED_SPROUTS = FLOWER_BLUE_BUD + 1,
 	FLOWER_YELLOW_SPROUTS = FLOWER_RED_SPROUTS + 1,
@@ -483,9 +484,9 @@ enum class TEXTURE_ASSET_ID
 	MANUAL_POTIONS = MANUAL_GARDENING + 1,
 	MANUAL_CRAFTING = MANUAL_POTIONS + 1,
 	MANUAL_CREATURES = MANUAL_CRAFTING + 1,
-	
+
 	HOME_BACKGROUND = MANUAL_CREATURES + 1,
-	
+
 	TEXTURE_COUNT = HOME_BACKGROUND + 1,
 };
 
@@ -581,8 +582,9 @@ struct ThrowingElementPreview
 	Element element;
 };
 
-struct PlacementPreview {
-    bool can_place = false;
+struct PlacementPreview
+{
+	bool can_place = false;
 };
 
 struct BreakablePreview
@@ -591,65 +593,68 @@ struct BreakablePreview
 
 struct PickupPreview
 {
-    bool can_pick_up = false;
+	bool can_pick_up = false;
 };
 
 struct FeedPreview
 {
-    bool can_feed = false;
+	bool can_feed = false;
 };
 
 struct AnimationSegment
 {
-    std::vector<int> frames;
-    float frame_duration_ms = 200.f;
-    bool loop = true;
+	std::vector<int> frames;
+	float frame_duration_ms = 200.f;
+	bool loop = true;
 	int column_offset = 0;
 };
 
 struct Animation
 {
-	//spritesheet position
-    int row = 0;
+	// spritesheet position
+	int row = 0;
 
-	//direction
+	// direction
 	int direction = 0;
 
-	//playback
-    float timer_ms = 0.f;
-    int frame_index = 0;
+	// playback
+	float timer_ms = 0.f;
+	int frame_index = 0;
 
-	//spritesheet dimensions
-    int columns = 1;
-    int rows = 1;
+	// spritesheet dimensions
+	int columns = 1;
+	int rows = 1;
 
-	//animations availavle
-    std::vector<AnimationSegment> segments;
+	// animations availavle
+	std::vector<AnimationSegment> segments;
 
-	//current animation
+	// current animation
 	int current_segment = 0;
 
 	bool play = false;
 };
 
-struct Selectable {};
-
-struct SortFollow// helps to sort rendering right in front of specific entity
+struct Selectable
 {
-	Entity target;
-	float bias = 0.1f; 
 };
 
-struct Height { 
-	float h = 0.f; //height from grount, motion.position is ground point (basically z value)
+struct SortFollow // helps to sort rendering right in front of specific entity
+{
+	Entity target;
+	float bias = 0.1f;
+};
+
+struct Height
+{
+	float h = 0.f; // height from grount, motion.position is ground point (basically z value)
 };
 
 struct OcclusionFade
 {
-    float alpha = 1.f; // current opacity 
-    float zone_top = -0.5f, zone_bottom = 0.1f;// trigger area, as fractions of sprite height from its centre (tree default)
-    float zone_half_width = 0.4f;
-    float min_alpha = 0.35f; // how see-through when triggered
+	float alpha = 1.f;							// current opacity
+	float zone_top = -0.5f, zone_bottom = 0.1f; // trigger area, as fractions of sprite height from its centre (tree default)
+	float zone_half_width = 0.4f;
+	float min_alpha = 0.35f; // how see-through when triggered
 };
 
 struct Crow

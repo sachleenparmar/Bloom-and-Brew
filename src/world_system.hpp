@@ -55,7 +55,7 @@ public:
 
 	// starts the game
 	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
-		DayNightSystem *day_night_arg, AISystem* ai_arg, ScoreSystem *score_arg, ParticleSystem *particle_arg);
+			  DayNightSystem *day_night_arg, AISystem *ai_arg, ScoreSystem *score_arg, ParticleSystem *particle_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -86,8 +86,9 @@ public:
 	// Check tutorial's phase
 	bool is_tutorial_instruction_showing();
 
-	bool is_cutscene_locked() const { 
-		return cutscene.input_locked(); 
+	bool is_cutscene_locked() const
+	{
+		return cutscene.input_locked();
 	}
 
 	void start_tutorial();
@@ -120,7 +121,7 @@ private:
 	bool canPlantAt(glm::vec2 &position);
 	bool canPlaceSeed(vec2 position);
 	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
-                          std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
+						  std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
 	bool isFenceSelected() const;
 	std::vector<vec2> getFenceLinePositions(vec2 target_position);
@@ -224,11 +225,13 @@ private:
 
 	CutsceneSystem cutscene;
 	std::array<bool, (int)ProgressFlag::COUNT> flags{};
-	bool has_flag(ProgressFlag f) const { 
-		return flags[(int)f]; 
+	bool has_flag(ProgressFlag f) const
+	{
+		return flags[(int)f];
 	}
-	void set_flag(ProgressFlag f) { 
-		flags[(int)f] = true; 
+	void set_flag(ProgressFlag f)
+	{
+		flags[(int)f] = true;
 	}
 
 	std::optional<Entity> active_visit_crow;
@@ -321,6 +324,13 @@ private:
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();
+	// more ring stuff
+	void sync_ring_hud();
+	void build_ring_hud();
+	void clear_ring_hud();
+	int get_hud_slot(vec2 mouse_screen);
+	void equip_slot(int index);
+
 	void use_held_item();
 	bool holding_usable(bool want_seed);
 	void empty_hands();
@@ -350,7 +360,6 @@ private:
 	void close_save_dialog();
 	void save_game_from_menu(bool return_home_on_success = false);
 	void handle_save_dialog_button(int index);
-
 
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);

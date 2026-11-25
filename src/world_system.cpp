@@ -40,7 +40,13 @@ const float RAIN_SKID_DISTANCE_TILES = 1.f; // how far the player slides after s
 // hit the aimed tile: 1.6-2.9 lands 2 tiles away most of the time and 3 tiles sometimes.
 const float WIND_POTION_DRIFT_MIN_TILES = 1.6f;
 const float WIND_POTION_DRIFT_MAX_TILES = 2.9f;
-const float WIND_WALK_EFFECT = 0.35f;			// walking with the wind: +35% speed, against it: -35%
+const float WIND_WALK_EFFECT = 0.35f; // walking with the wind: +35% speed, against it: -35%
+
+// always-visible ring in the bottom right corner (screen pixels, y goes down)
+// raised a bit so it stays clear of the tutorial goal bar along the bottom
+const float RING_HUD_RADIUS = 100.f;
+const vec2 RING_HUD_CENTER = {window_width_px - RING_HUD_RADIUS - 50.f, window_height_px - RING_HUD_RADIUS - 160.f};
+const vec2 RING_HUD_ICON_SIZE = {30.f, 35.f};
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -204,8 +210,8 @@ static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 posit
 
 	registry.renderRequests.get(glow).used_effect = EFFECT_ASSET_ID::TORCH;
 
-	registry.torches.emplace(torch, Torch{element, !follows_player});//can change 
-	registry.torches.emplace(glow,  Torch{element, !follows_player});
+	registry.torches.emplace(torch, Torch{element, !follows_player}); // can change
+	registry.torches.emplace(glow, Torch{element, !follows_player});
 	return {torch, glow};
 }
 
@@ -364,7 +370,7 @@ GLFWwindow *WorldSystem::create_window()
 }
 
 void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
-	DayNightSystem *day_night_arg, AISystem* ai_arg, ScoreSystem *score_arg, ParticleSystem *particle_arg)
+					   DayNightSystem *day_night_arg, AISystem *ai_arg, ScoreSystem *score_arg, ParticleSystem *particle_arg)
 {
 	this->renderer = renderer_arg;
 	cutscene.init(renderer_arg);
@@ -387,7 +393,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update)
 {
-	/* USE FOR ENTITY COUNTS. 
+	/* USE FOR ENTITY COUNTS.
 	static float log_timer_ms = 0.f;
 	log_timer_ms += elapsed_ms_since_last_update;
 	if (log_timer_ms > 5000.f) {
@@ -411,18 +417,17 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		{
 			set_flag(ProgressFlag::RAIN_TUTORIAL);
 			play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
-
-		}else if (!has_flag(ProgressFlag::WIND_TUTORIAL) && particle_system->is_windy())
+		}
+		else if (!has_flag(ProgressFlag::WIND_TUTORIAL) && particle_system->is_windy())
 		{
 			set_flag(ProgressFlag::WIND_TUTORIAL);
 			play_crow_visit(crow_lines(ProgressFlag::WIND_TUTORIAL));
-
-		}else if (!has_flag(ProgressFlag::WEATHER_3_TUTORIAL) && particle_system->is_sunny())
+		}
+		else if (!has_flag(ProgressFlag::WEATHER_3_TUTORIAL) && particle_system->is_sunny())
 		{
 			set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
 			play_crow_visit(crow_lines(ProgressFlag::WEATHER_3_TUTORIAL));
 		}
-		
 	}
 
 	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
@@ -638,7 +643,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 {
-	//keep the player inside the fog circle
+	// keep the player inside the fog circle
 	if (renderer->fog_wall_locked && registry.motions.has(player))
 	{
 		Motion &pm = registry.motions.get(player);
@@ -715,16 +720,21 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		int range_tiles = -1;
 
-		if (show_preview) {
+		if (show_preview)
+		{
 			range_tiles = registry.seeds.has(held_object) ? MAX_SEED_PLACEMENT_RANGE_TILES : MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
 			range_origin = player_feet_pos;
-		} else if (is_in_garden && is_holding_object && registry.potions.has(held_object)) {
-			range_tiles = MAX_THROW_RANGE_TILES; 
+		}
+		else if (is_in_garden && is_holding_object && registry.potions.has(held_object))
+		{
+			range_tiles = MAX_THROW_RANGE_TILES;
 			range_origin = player_feet_pos;
-		} else if (is_in_garden && isFenceSelected()) {
-            range_tiles = MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
-            range_origin = player_feet_pos;
-        }
+		}
+		else if (is_in_garden && isFenceSelected())
+		{
+			range_tiles = MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
+			range_origin = player_feet_pos;
+		}
 
 		draw_range_ring(range_tiles, range_origin);
 	}
@@ -749,6 +759,8 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			p.active = is_hovered;
 		}
 	}
+
+	sync_ring_hud();
 
 	if (show_preview)
 	{
@@ -1237,7 +1249,8 @@ void WorldSystem::restart_game()
 	crafting_scrollbar_dragging = false;
 	crafting_scrollbar_drag_offset = 0.f;
 
-	if (world_mode == WorldMode::GAME) {
+	if (world_mode == WorldMode::GAME)
+	{
 		const GameSaveData initial = make_initial_game_state();
 		std::string setup_error;
 		bool game_restart_success = restore_game_state(WorldSetupMode::NEW_GAME, initial, setup_error);
@@ -1279,7 +1292,7 @@ void WorldSystem::restart_game()
 	fence_placement_previews.clear();
 	fence_placement_dragging = false;
 	crafting_open = false; // don't automatically open the crafting ui
-	flags.fill(false);//for tutorial flags
+	flags.fill(false);	   // for tutorial flags
 	time_left_ms = SESSION_LENGTH_MS;
 	results_open = false;
 	session_over = false;
@@ -1301,7 +1314,7 @@ void WorldSystem::restart_game()
 	is_aiming = false;
 	is_in_garden = false;
 	has_valid_throwing_target = false;
-	initialize_inventory();	   // reset the ring and inventory counts to their starting values
+	initialize_inventory(); // reset the ring and inventory counts to their starting values
 
 	tutorial.reset_checks();
 
@@ -1328,13 +1341,13 @@ void WorldSystem::restart_game()
 	/* M1 : Create a potion for testing potion trajectory calculation */
 	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 
-    for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++)
-    {
-        float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
-        createPreviewDot(vec2(5, 5), time_fraction);
-    }
-    ai_system->restore_memory(AISaveData{});
-    update_timer_text();
+	for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++)
+	{
+		float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
+		createPreviewDot(vec2(5, 5), time_fraction);
+	}
+	ai_system->restore_memory(AISaveData{});
+	update_timer_text();
 }
 
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data)
@@ -1352,8 +1365,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	renderer->is_night = day_night_system->is_night;
 
 	// Restore weather so future harvests use the same bonus as before saving.
-	particle_system->set_weather(data.weather == "RAIN" ? WeatherType::RAIN :
-		data.weather == "WIND" ? WeatherType::WIND : WeatherType::SUNNY);
+	particle_system->set_weather(data.weather == "RAIN" ? WeatherType::RAIN : data.weather == "WIND" ? WeatherType::WIND
+																									 : WeatherType::SUNNY);
 
 	// Grass Garden
 	createGarden();
@@ -1407,7 +1420,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	if (mode == WorldSetupMode::NEW_GAME)
 	{
-		
+
 		createPlantEater(renderer, {10.f, 10.f});
 		createPlantEater(renderer, {9.f, 10.f});
 		createPlantEater(renderer, {8.f, 10.f});
@@ -1424,7 +1437,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		createObstacleCreator(renderer, {1500.f, 850.f});
 		createObstacleCreator(renderer, {1500.f, 1500.f});
 		createObstacleCreator(renderer, {2000.f, 1800.f});
-		
+
 		createObstacleCreator(renderer, {1000.f, 900.f});
 		createObstacleCreator(renderer, {100.f, 500.f});
 
@@ -1440,9 +1453,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			int col_min, col_max, row_min, row_max;
 		};
 		const TileRect clear_zones[] = {
-			{16, 26, 19, 26},// AREA WERE NOTHING CAN SPAWN FROM BEGINNING
-			{50, 0, 50, 0} 
-		};
+			{16, 26, 19, 26}, // AREA WERE NOTHING CAN SPAWN FROM BEGINNING
+			{50, 0, 50, 0}};
 
 		auto spaced = [&](int row, int col, int spacing)
 		{
@@ -1550,7 +1562,6 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			}
 			placed++;
 		}
-
 	}
 	else
 	{
@@ -1782,10 +1793,12 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	if (restored_object.has_value())
 	{
-		if (!registry.objects.get(restored_object.value()).can_pickup) {
+		if (!registry.objects.get(restored_object.value()).can_pickup)
+		{
 			registry.remove_all_components_of(restored_object.value());
 		}
-		else {
+		else
+		{
 			holdObject(restored_object.value());
 			update_Holding_Object_Position();
 		}
@@ -1890,7 +1903,7 @@ void WorldSystem::handle_collisions()
 	{
 		// The entity and its collider
 		// Entity entity = collisionsRegistry.entities[i];
-		// Entity entity_other = collisionsRegistry.components[i].other;	
+		// Entity entity_other = collisionsRegistry.components[i].other;
 	}
 
 	// Remove all collisions from this simulation step
@@ -1905,23 +1918,31 @@ bool WorldSystem::is_over() const
 
 // On key callback
 void WorldSystem::on_key(int key, int, int action, int mod)
-{	
-	if (renderer->home_open && !renderer->manual_open && !renderer->score_history_open && renderer->save_dialog == SaveDialogState::None) return;
+{
+	if (renderer->home_open && !renderer->manual_open && !renderer->score_history_open && renderer->save_dialog == SaveDialogState::None)
+		return;
 	// ESC key to pause the game
-	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
-		if (renderer->save_dialog != SaveDialogState::None) close_save_dialog();
-		else if (renderer->score_history_open) {
+	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
+	{
+		if (renderer->save_dialog != SaveDialogState::None)
+			close_save_dialog();
+		else if (renderer->score_history_open)
+		{
 			setMenuOpen(true);
 			renderer->home_open = true;
 		}
-		else if (renderer->manual_open) {
+		else if (renderer->manual_open)
+		{
 			const bool return_home = renderer->home_open;
 			setMenuOpen(true);
 			renderer->home_open = return_home;
 		}
-		else if (renderer->menu_open) setMenuOpen(false);
-		else if (crafting_open) close_crafting();
-		else if (!results_open) setMenuOpen(true);
+		else if (renderer->menu_open)
+			setMenuOpen(false);
+		else if (crafting_open)
+			close_crafting();
+		else if (!results_open)
+			setMenuOpen(true);
 
 		return;
 	}
@@ -1936,14 +1957,14 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		return;
 
 	// temp: cutscene test (works rn :3)
-	//if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
+	// if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
 	//	play_crow_visit({"CAW! this is a developer test message", "You weren't supposed to see this...","so...","ya like jazz? o-o","okok, in all seriousness I have been struggling these days", "no one to annoy...","no one to bitch about","until you came along, fuckface","you suck :) and that gives me purpose","thank you for existing", "later dumbass, CAW!"});
-	
+
 	if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
 	{
 		stop_cutscene();
 		const vec2 start = registry.motions.get(player).position;
-		const vec3 fog = FOG_WALL_COLOUR ;
+		const vec3 fog = FOG_WALL_COLOUR;
 		const float side = (start.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
 		const vec2 perch = start + vec2(100.f * side, 0.f);
 		Entity crow = createCrow(renderer, perch + vec2(500.f * side, 0.f));
@@ -1952,38 +1973,47 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 		Cutscene s;
 		s.lock_input(true)
-			.fade(fog, 1.f, 0.f).with().zoom_to(6.f, 0.f)
-			.fade(fog, 0.f, 2500.f).with().zoom_to(3.f, 2500.f)
-			.zoom_to(1.f, 0.f)//snap out
-			.camera_to((start + perch) * 0.5f, 1200.f).with();
-			crow_arrive(s, crow, perch, 0);
-			s.call([this] { show_panel(TEXTURE_ASSET_ID::TUTORIAL_POTION_THROWING); })//test
+			.fade(fog, 1.f, 0.f)
+			.with()
+			.zoom_to(6.f, 0.f)
+			.fade(fog, 0.f, 2500.f)
+			.with()
+			.zoom_to(3.f, 2500.f)
+			.zoom_to(1.f, 0.f) // snap out
+			.camera_to((start + perch) * 0.5f, 1200.f)
+			.with();
+		crow_arrive(s, crow, perch, 0);
+		s.call([this]
+			   { show_panel(TEXTURE_ASSET_ID::TUTORIAL_POTION_THROWING); }) // test
 			.say("Rain makes potions SPLATTER everywhere.")
 			.say("Good luck aiming, CAW!")
-			.call([this] { hide_panel(); })
+			.call([this]
+				  { hide_panel(); })
 			.say("walk away from me")
 			.camera_to_player(600.f)
 			.lock_input(false)
-			.wait_until([this, start] {
-				return glm::distance(registry.motions.get(player).position, start) > 150.f;
-			})
+			.wait_until([this, start]
+						{ return glm::distance(registry.motions.get(player).position, start) > 150.f; })
 			.lock_input(true)
 			.say("rude");
-			crow_leave(s, crow, perch + vec2(500.f * side, 0.f));
-			s.call([this] { cleanup_visit_crow(); })
+		crow_leave(s, crow, perch + vec2(500.f * side, 0.f));
+		s.call([this]
+			   { cleanup_visit_crow(); })
 			.lock_input(false);
 		cutscene.play(s);
 	}
-	
+
 	// Temp : Bezier Preview Toggle
-	if (action == GLFW_RELEASE && key == GLFW_KEY_B) {
+	if (action == GLFW_RELEASE && key == GLFW_KEY_B)
+	{
 		show_bezier_preview = !show_bezier_preview;
 		printf("Bezier preview %s\n", show_bezier_preview ? "on" : "off");
 		return;
 	}
 
 	// Temp: stop the current cutscene
-	if (action == GLFW_RELEASE && key == GLFW_KEY_J) {
+	if (action == GLFW_RELEASE && key == GLFW_KEY_J)
+	{
 		stop_cutscene();
 		printf("Cutscene stopped\n");
 		return;
@@ -1991,7 +2021,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
 		return;
-		
+
 	// crafting menu: Esc closes it
 	// if (crafting_open)
 	// {
@@ -2043,7 +2073,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	{
 		int w, h;
 		glfwGetWindowSize(window, &w, &h);
-		
+
 		stop_cutscene();
 
 		restart_game();
@@ -2060,7 +2090,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (action == GLFW_RELEASE && key == GLFW_KEY_T)
 	{
 		debugging.in_debug_mode = !debugging.in_debug_mode;
-		printf("Debug mode %s\n", debugging.in_debug_mode? "on" : "off");
+		printf("Debug mode %s\n", debugging.in_debug_mode ? "on" : "off");
 	}
 
 	if (action == GLFW_RELEASE && key == GLFW_KEY_Z)
@@ -2101,12 +2131,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		time_left_ms = 60.f * 60.f * 1000.f;
 	}
 
-	// ring hotbar stuff
-	if (action == GLFW_PRESS && key == GLFW_KEY_LEFT_SHIFT)
-	{
-		open_ring();
-	}
-
 	if (action == GLFW_RELEASE && key == GLFW_KEY_LEFT_SHIFT)
 	{
 		close_ring();
@@ -2121,7 +2145,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 void WorldSystem::on_scroll(double, double yoffset)
 {
-	if (renderer->home_open) return;
+	if (renderer->home_open)
+		return;
 	if (!crafting_open || renderer->menu_open || results_open || crafting_scrollbar_dragging || yoffset == 0.0)
 		return;
 
@@ -2142,8 +2167,10 @@ void WorldSystem::on_scroll(double, double yoffset)
 void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
 	mouse_pos = mouse_position;
-	if (renderer->home_open && renderer->save_dialog == SaveDialogState::None) return;
-	if (renderer->manual_open) {
+	if (renderer->home_open && renderer->save_dialog == SaveDialogState::None)
+		return;
+	if (renderer->manual_open)
+	{
 		renderer->menu_button_hovered = false;
 		renderer->menu_item_hovered = -1;
 		return;
@@ -2322,7 +2349,7 @@ bool WorldSystem::is_within_throw_range()
 {
 	if (!has_valid_throwing_target)
 		return false;
-	
+
 	const Motion &player_motion = registry.motions.get(player);
 	const vec2 player_feet_pos = player_motion.position + vec2(0.f, glm::abs(player_motion.scale.y) / 2.f);
 	const glm::vec2 &tile_pos = registry.motions.get(throwing_target_soil).position;
@@ -2367,15 +2394,21 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
-	if (renderer->score_history_open) {
-		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+	if (renderer->score_history_open)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT)
+		{
 			const bool inside = getScoreHistoryBackRect().contains(mouse_pos);
-			if (action == GLFW_PRESS) {
+			if (action == GLFW_PRESS)
+			{
 				score_history_back_pressed = inside;
-			} else if (action == GLFW_RELEASE) {
+			}
+			else if (action == GLFW_RELEASE)
+			{
 				const bool activate = score_history_back_pressed && inside;
 				score_history_back_pressed = false;
-				if (activate) {
+				if (activate)
+				{
 					setMenuOpen(true);
 					renderer->home_open = true;
 				}
@@ -2385,27 +2418,37 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	// Manual
-	if (renderer->manual_open) {
-		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+	if (renderer->manual_open)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT)
+		{
 			int hit_item = -1;
-			for (int index = 0; index <= MANUAL_BACK_INDEX; ++index) {
-				if (getManualButtonRect(index).contains(mouse_pos)) {
+			for (int index = 0; index <= MANUAL_BACK_INDEX; ++index)
+			{
+				if (getManualButtonRect(index).contains(mouse_pos))
+				{
 					hit_item = index;
 					break;
 				}
 			}
 
-			if (action == GLFW_PRESS) {
+			if (action == GLFW_PRESS)
+			{
 				manual_item_pressed = hit_item;
-			} else if (action == GLFW_RELEASE) {
+			}
+			else if (action == GLFW_RELEASE)
+			{
 				const int pressed_item = manual_item_pressed;
 				manual_item_pressed = -1;
-				if (pressed_item >= 0 && pressed_item == hit_item) {
-					if (hit_item == MANUAL_BACK_INDEX) {
+				if (pressed_item >= 0 && pressed_item == hit_item)
+				{
+					if (hit_item == MANUAL_BACK_INDEX)
+					{
 						const bool return_home = renderer->home_open;
 						setMenuOpen(true);
 						renderer->home_open = return_home;
-					} else
+					}
+					else
 						renderer->manual_page = static_cast<ManualPage>(hit_item);
 				}
 			}
@@ -2460,8 +2503,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 	/* UI */
 	// Handle the dialog before the menu underneath
-	if (renderer->save_dialog != SaveDialogState::None) {
-		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+	if (renderer->save_dialog != SaveDialogState::None)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT)
+		{
 			const bool confirmation =
 				renderer->save_dialog == SaveDialogState::ConfirmLoad ||
 				renderer->save_dialog == SaveDialogState::ConfirmOverwrite ||
@@ -2502,23 +2547,32 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	// Home Buttons
-	if (renderer->home_open) {
-		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+	if (renderer->home_open)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT)
+		{
 			int hit_item = -1;
-			for (int index = 0; index < 5; ++index) {
-				if (getHomeButtonRect(index).contains(mouse_pos)) {
+			for (int index = 0; index < 5; ++index)
+			{
+				if (getHomeButtonRect(index).contains(mouse_pos))
+				{
 					hit_item = index;
 					break;
 				}
 			}
-			if (action == GLFW_PRESS) {
+			if (action == GLFW_PRESS)
+			{
 				home_item_pressed = hit_item;
-			} else if (action == GLFW_RELEASE) {
+			}
+			else if (action == GLFW_RELEASE)
+			{
 				const int pressed_item = home_item_pressed;
 				home_item_pressed = -1;
-				
-				if (pressed_item >= 0 && pressed_item == hit_item) {
-					if (hit_item == 0) {
+
+				if (pressed_item >= 0 && pressed_item == hit_item)
+				{
+					if (hit_item == 0)
+					{
 						// Start New Game
 						world_mode = WorldMode::TUTORIAL;
 
@@ -2526,23 +2580,30 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 						restart_game();
 					}
-					else if (hit_item == 1){
+					else if (hit_item == 1)
+					{
 						// Load
 						open_save_dialog(SaveDialogState::ConfirmLoad);
 					}
-					else if (hit_item == 2){
+					else if (hit_item == 2)
+					{
 						// Score History
 						std::vector<ScoreSaveData> scores;
 						std::string error;
-						
-						if (!SaveSystem::loadScore(scores, SCORE_PATH, error)) {
+
+						if (!SaveSystem::loadScore(scores, SCORE_PATH, error))
+						{
 							renderer->score_history_text = "Could not load scores";
 							std::cerr << "[ERROR] Score load: " << error << '\n';
-						} else if (scores.empty()) {
+						}
+						else if (scores.empty())
+						{
 							renderer->score_history_text = "No scores yet";
-						} else {
+						}
+						else
+						{
 							int maximum = scores.front().total_score;
-							for (const ScoreSaveData& score : scores)
+							for (const ScoreSaveData &score : scores)
 								maximum = std::max(maximum, score.total_score);
 							renderer->score_history_text = "Highest Score: " + std::to_string(maximum);
 						}
@@ -2550,13 +2611,15 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						renderer->score_history_open = true;
 						score_history_back_pressed = false;
 					}
-					else if (hit_item == 3){
+					else if (hit_item == 3)
+					{
 						// Manual overlays Home and returns here when closed.
 						renderer->manual_page = ManualPage::GettingStarted;
 						renderer->manual_open = true;
 						manual_item_pressed = -1;
 					}
-					else if (hit_item == 4){
+					else if (hit_item == 4)
+					{
 						// Quit
 						glfwSetWindowShouldClose(window, GLFW_TRUE);
 					}
@@ -2601,15 +2664,18 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						setMenuOpen(false);
 					}
 
-					if (hit_item == 1) {
+					if (hit_item == 1)
+					{
 						renderer->manual_page = ManualPage::GettingStarted;
 						renderer->manual_open = true;
 						manual_item_pressed = -1;
 						renderer->menu_item_hovered = -1;
 					}
 
-					if (hit_item == 2) {
-						if (tutorial.is_active()) {
+					if (hit_item == 2)
+					{
+						if (tutorial.is_active())
+						{
 							open_save_dialog(SaveDialogState::LoadUnavailableInTutorial);
 							return;
 						}
@@ -2618,8 +2684,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						open_save_dialog(SaveDialogState::ConfirmLoad);
 					}
 
-					if (hit_item == 3) {
-						if (tutorial.is_active()) {
+					if (hit_item == 3)
+					{
+						if (tutorial.is_active())
+						{
 							open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
 							return;
 						}
@@ -2642,10 +2710,11 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						}
 					}
 
-					if (hit_item == 4){
+					if (hit_item == 4)
+					{
 						open_save_dialog(tutorial.is_active()
-							? SaveDialogState::ConfirmReturnHomeWithoutSave
-							: SaveDialogState::ConfirmSaveAndReturnHome);
+											 ? SaveDialogState::ConfirmReturnHomeWithoutSave
+											 : SaveDialogState::ConfirmSaveAndReturnHome);
 					}
 				}
 			}
@@ -2690,7 +2759,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	if (cutscene.input_locked())
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
-			cutscene.click();//advances say() text
+			cutscene.click(); // advances say() text
 		return;
 	}
 
@@ -2782,6 +2851,19 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			// craft after the loop, since crafting rebuilds the buttons
 			if (clicked != -1)
 				craft(clicked);
+		}
+		return;
+	}
+
+	// always-visible inventory ring
+	if (button == GLFW_MOUSE_BUTTON_LEFT && get_hud_slot(mouse_pos) != NO_ITEM_EQUIPPED)
+	{
+		if (action == GLFW_PRESS)
+			equip_slot(get_hud_slot(mouse_pos));
+		else
+		{
+			fence_placement_dragging = false;
+			clearFencePlacementPreview();
 		}
 		return;
 	}
@@ -3510,8 +3592,9 @@ bool WorldSystem::canPlaceObstacle(
 	const int center_column = static_cast<int>(local.x / ground_tile_size);
 	const int center_row = static_cast<int>(local.y / ground_tile_size);
 
-	for (int i = -tile_margin; i <= tile_margin; i++){
-   		 for (int j = -tile_margin; j <= tile_margin; j++)
+	for (int i = -tile_margin; i <= tile_margin; i++)
+	{
+		for (int j = -tile_margin; j <= tile_margin; j++)
 		{
 			vec2 check_position = position + vec2(i, j) * ground_tile_size;
 
@@ -3955,8 +4038,9 @@ void WorldSystem::craft(int recipe)
 
 void WorldSystem::open_results()
 {
-	if (results_open || session_over) return;
-	close_crafting(); 
+	if (results_open || session_over)
+		return;
+	close_crafting();
 	if (ring.open)
 		close_ring();
 
@@ -3974,7 +4058,7 @@ void WorldSystem::open_results()
 		"Plant Eaters Shooed: " + std::to_string(score_system->shoo_score()),
 		"Obstacle Creators Slept: " + std::to_string(score_system->sleep_score()),
 		"Flowers Lost: " + std::to_string(score_system->flower_lost_score()),
-		"All Colours Bonus: " + std::to_string(score_system->colour_bonus()), 
+		"All Colours Bonus: " + std::to_string(score_system->colour_bonus()),
 		"Total Score: " + std::to_string(score_system->total_score()),
 	};
 
@@ -3982,9 +4066,12 @@ void WorldSystem::open_results()
 	ScoreSaveData score;
 	score.total_score = score_system->total_score();
 	std::string error;
-	if (SaveSystem::saveScore(score, SCORE_PATH, error)) {
+	if (SaveSystem::saveScore(score, SCORE_PATH, error))
+	{
 		SaveSystem::printScoreData(score);
-	} else {
+	}
+	else
+	{
 		std::cerr << "[ERROR] Score save: " << error << '\n';
 		renderer->results_lines.back() += " (history not saved)";
 	}
@@ -4234,6 +4321,153 @@ void WorldSystem::close_ring()
 	ring.open = false;
 }
 
+void WorldSystem::build_ring_hud()
+{
+	// faint outline
+	const int RING_DOTS = 64;
+	for (int i = 0; i < RING_DOTS; i++)
+	{
+		float a = i * 2.f * M_PI / RING_DOTS;
+		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
+		Entity dot = Entity();
+		Motion &m = registry.motions.emplace(dot);
+		m.position = RING_HUD_CENTER + offset;
+		m.scale = {4.f, 4.f};
+		registry.colors.insert(dot, {1.f, 1.f, 1.f});
+		registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+											 EFFECT_ASSET_ID::EGG,
+											 GEOMETRY_BUFFER_ID::RAIN_DROP,
+											 RENDER_LAYER::HUD});
+		registry.ringDots.emplace(dot, RingDot{offset});
+	}
+
+	// item icons, slot 0 at the top, going clockwise
+	int n = (int)ring.slots.size();
+	float slice = 2.f * M_PI / n;
+	for (int i = 0; i < n; i++)
+	{
+		float a = -M_PI / 2.f + i * slice;
+		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
+		InventorySlot &slot = ring.slots[i];
+		ItemDef def = get_item_def(slot.type);
+
+		Entity e = createSprite(renderer, RING_HUD_CENTER + offset, RING_HUD_ICON_SIZE, def.texture, RENDER_LAYER::HUD);
+		if (is_torch_item(slot.type))
+		{
+			registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
+			Animation &anim = registry.animations.emplace(e);
+			anim.columns = 1;
+			anim.rows = 8;
+			anim.row = 0;
+		}
+		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
+		registry.radialSlots.emplace(e, RadialSlot{i, offset, slot.count});
+		registry.pulses.emplace(e);
+		registry.pulses.get(e).default_scale = RING_HUD_ICON_SIZE;
+		registry.pulses.get(e).intensity = 0.12f;
+	}
+}
+
+void WorldSystem::clear_ring_hud()
+{
+	while (registry.ringDots.entities.size() > 0)
+		registry.remove_all_components_of(registry.ringDots.entities.back());
+	while (registry.radialSlots.entities.size() > 0)
+		registry.remove_all_components_of(registry.radialSlots.entities.back());
+}
+
+// called every frame: makes sure the ring exists and matches the inventory
+void WorldSystem::sync_ring_hud()
+{
+	const bool show = !cutscene.is_playing() && !results_open;
+	if (!show)
+	{
+		if (registry.radialSlots.entities.size() > 0)
+			clear_ring_hud();
+		return;
+	}
+
+	// (re)build if missing, e.g. after a restart cleared every entity
+	if (registry.radialSlots.entities.size() != ring.slots.size())
+	{
+		clear_ring_hud();
+		build_ring_hud();
+	}
+
+	ring.hovered = get_hud_slot(mouse_pos);
+
+	for (Entity e : registry.radialSlots.entities)
+	{
+		RadialSlot &rs = registry.radialSlots.get(e);
+		const InventorySlot &slot = ring.slots[rs.index];
+		ItemDef def = get_item_def(slot.type);
+
+		rs.count = slot.count;
+		registry.colors.get(e) = slot.count > 0 ? def.tint : def.tint * 0.35f;
+
+		// equipped item is drawn bigger, hovered item pulses
+		Pulse &p = registry.pulses.get(e);
+		p.default_scale = (rs.index == ring.held) ? RING_HUD_ICON_SIZE * 1.3f : RING_HUD_ICON_SIZE;
+		p.active = (rs.index == ring.hovered);
+	}
+}
+
+// which ring icon the mouse (screen pixels) is over, or NO_ITEM_EQUIPPED
+int WorldSystem::get_hud_slot(vec2 mouse)
+{
+	for (Entity e : registry.radialSlots.entities)
+	{
+		const RadialSlot &rs = registry.radialSlots.get(e);
+		vec2 c = RING_HUD_CENTER + rs.offset;
+		vec2 half = RING_HUD_ICON_SIZE * 0.65f;
+		if (abs(mouse.x - c.x) <= half.x && abs(mouse.y - c.y) <= half.y)
+			return rs.index;
+	}
+	return NO_ITEM_EQUIPPED;
+}
+
+// put the item in this slot into the player's hands (same logic close_ring used)
+void WorldSystem::equip_slot(int index)
+{
+	if (index < 0 || index >= (int)ring.slots.size())
+		return;
+
+	fence_placement_dragging = false;
+	clearFencePlacementPreview();
+
+	ring.held = index;
+	InventorySlot &slot = ring.slots[ring.held];
+
+	empty_hands();
+
+	if (!is_holding_object && is_torch_item(slot.type) && slot.count > 0)
+	{
+		const std::pair<Entity, Entity> torch = create_torch(
+			renderer, registry.motions.get(player).position,
+			get_torch_element(slot.type), true);
+		held_torch = torch.first;
+		held_torch_light = torch.second;
+	}
+	else if (!is_holding_object && holding_usable(true))
+	{
+		ItemDef def = get_item_def(slot.type);
+		Entity seed_bag = createSeed(renderer, registry.motions.get(player).position);
+		registry.renderRequests.get(seed_bag).used_texture = def.texture;
+		registry.colors.insert(seed_bag, def.tint);
+		holdObject(seed_bag);
+	}
+	else if (!is_holding_object && is_potion_item(slot.type) &&
+			 holding_usable(false) && !registry.potions.get(throwing_potion).is_flying)
+	{
+		holdObject(throwing_potion);
+	}
+
+	printf("Holding %s (x%d)\n", get_item_def(slot.type).name, slot.count);
+
+	if (tutorial.is_active())
+		tutorial.open_inventory = true; // keeps the "select a seed" tutorial step working
+}
+
 // use one of the held item; seed planting / potion throwing will hook in here later
 void WorldSystem::use_held_item()
 {
@@ -4470,18 +4704,18 @@ void WorldSystem::setMenuOpen(bool open)
 	if (open && ring.open)
 		close_ring();
 
-    renderer->menu_open = open;
-    renderer->home_open = false;
-    renderer->score_history_open = false;
-    renderer->manual_open = false;
-    renderer->manual_page = ManualPage::GettingStarted;
+	renderer->menu_open = open;
+	renderer->home_open = false;
+	renderer->score_history_open = false;
+	renderer->manual_open = false;
+	renderer->manual_page = ManualPage::GettingStarted;
 
-    menu_button_pressed = false;
-    menu_item_pressed = -1;
-    manual_item_pressed = -1;
-    home_item_pressed = -1;
-    score_history_back_pressed = false;
-    renderer->menu_item_hovered = -1;
+	menu_button_pressed = false;
+	menu_item_pressed = -1;
+	manual_item_pressed = -1;
+	home_item_pressed = -1;
+	score_history_back_pressed = false;
+	renderer->menu_item_hovered = -1;
 
 	renderer->menu_button_hovered = !open && getMenuButtonRect().contains(mouse_pos);
 }
@@ -4674,8 +4908,8 @@ GameSaveData WorldSystem::capture_game_state()
 		day_night_system->timer_ms};
 	const WeatherType weather = particle_system->get_weather();
 	data.weather =
-		(weather == WeatherType::RAIN ? "RAIN" :
-		weather == WeatherType::WIND ? "WIND" : "SUNNY");
+		(weather == WeatherType::RAIN ? "RAIN" : weather == WeatherType::WIND ? "WIND"
+																			  : "SUNNY");
 
 	// AI
 	// Plant eaters and drainers
@@ -4787,7 +5021,7 @@ GameSaveData WorldSystem::capture_game_state()
 
 		data.materials.push_back(saved);
 	}
-    return data;
+	return data;
 }
 
 bool WorldSystem::load_game(const std::filesystem::path &path, std::string &error)
@@ -4845,7 +5079,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	renderer->fog_radius = 100000.f;
 	renderer->fog_wall_locked = false;
 	bezier_system.cancel_bezier_animations();
-	
+
 	crafting_open = false;
 	results_open = false;
 	session_over = false;
@@ -4906,12 +5140,12 @@ GameSaveData WorldSystem::make_initial_game_state()
 
 void WorldSystem::open_save_dialog(SaveDialogState state)
 {
-    const bool from_home = renderer->home_open ||
-        (renderer->save_dialog != SaveDialogState::None && save_dialog_from_home);
-    // Keep the game paused behind the dialog
-    setMenuOpen(true);
-    renderer->home_open = from_home;
-    save_dialog_from_home = from_home;
+	const bool from_home = renderer->home_open ||
+						   (renderer->save_dialog != SaveDialogState::None && save_dialog_from_home);
+	// Keep the game paused behind the dialog
+	setMenuOpen(true);
+	renderer->home_open = from_home;
+	save_dialog_from_home = from_home;
 
 	renderer->save_dialog = state;
 	renderer->save_dialog_hovered = -1;
@@ -4920,41 +5154,47 @@ void WorldSystem::open_save_dialog(SaveDialogState state)
 
 void WorldSystem::close_save_dialog()
 {
-    const bool return_home = save_dialog_from_home;
-    save_dialog_from_home = false;
-    renderer->save_dialog = SaveDialogState::None;
-    renderer->save_dialog_hovered = -1;
-    save_dialog_pressed = -1;
+	const bool return_home = save_dialog_from_home;
+	save_dialog_from_home = false;
+	renderer->save_dialog = SaveDialogState::None;
+	renderer->save_dialog_hovered = -1;
+	save_dialog_pressed = -1;
 
-    // Return to the screen that opened the dialog.
-    setMenuOpen(true);
-    renderer->home_open = return_home;
+	// Return to the screen that opened the dialog.
+	setMenuOpen(true);
+	renderer->home_open = return_home;
 }
 
 void WorldSystem::save_game_from_menu(bool return_home_on_success)
 {
-    if (tutorial.is_active()) {
-        open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
-        return;
-    }
+	if (tutorial.is_active())
+	{
+		open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
+		return;
+	}
 
-    const GameSaveData data = capture_game_state();
-    std::string error;
+	const GameSaveData data = capture_game_state();
+	std::string error;
 
 	if (SaveSystem::saveGame(data, SAVE_PATH, error))
 	{
 		SaveSystem::printSaveData(data);
 		std::cout << "[INFO] Data save successful\n";
 
-        if (return_home_on_success) {
-            close_save_dialog();
-            renderer->home_open = true;
-        } else {
-            open_save_dialog(SaveDialogState::SaveSucceeded);
-        }
-    } else {
-        std::cerr << "[ERROR] Data save error: "
-                  << error << '\n';
+		if (return_home_on_success)
+		{
+			close_save_dialog();
+			renderer->home_open = true;
+		}
+		else
+		{
+			open_save_dialog(SaveDialogState::SaveSucceeded);
+		}
+	}
+	else
+	{
+		std::cerr << "[ERROR] Data save error: "
+				  << error << '\n';
 
 		open_save_dialog(SaveDialogState::SaveFailed);
 	}
@@ -4977,36 +5217,43 @@ void WorldSystem::handle_save_dialog_button(int index)
 	if (index != 1)
 		return;
 
-    switch (state) {
-        case SaveDialogState::ConfirmSaveAndReturnHome:
-            save_game_from_menu(true);
-            break;
+	switch (state)
+	{
+	case SaveDialogState::ConfirmSaveAndReturnHome:
+		save_game_from_menu(true);
+		break;
 
-        case SaveDialogState::ConfirmReturnHomeWithoutSave:
-            close_save_dialog();
-            renderer->home_open = true;
-            break;
+	case SaveDialogState::ConfirmReturnHomeWithoutSave:
+		close_save_dialog();
+		renderer->home_open = true;
+		break;
 
-        case SaveDialogState::ConfirmOverwrite:
-            save_game_from_menu();
-            break;
+	case SaveDialogState::ConfirmOverwrite:
+		save_game_from_menu();
+		break;
 
-        case SaveDialogState::ConfirmLoad: {
-            const bool from_home = save_dialog_from_home;
-            if (tutorial.is_active() && !from_home) {
-                open_save_dialog(SaveDialogState::LoadUnavailableInTutorial);
-                return;
-            }
+	case SaveDialogState::ConfirmLoad:
+	{
+		const bool from_home = save_dialog_from_home;
+		if (tutorial.is_active() && !from_home)
+		{
+			open_save_dialog(SaveDialogState::LoadUnavailableInTutorial);
+			return;
+		}
 
-            std::string error;
+		std::string error;
 
-            if (load_game(SAVE_PATH, error)) {
-                std::cout << "[INFO] Data load successful\n";
-                close_save_dialog();
-                if (from_home) setMenuOpen(false);
-            } else {
-                std::cerr << "[ERROR] Data load error: "
-                          << error << '\n';
+		if (load_game(SAVE_PATH, error))
+		{
+			std::cout << "[INFO] Data load successful\n";
+			close_save_dialog();
+			if (from_home)
+				setMenuOpen(false);
+		}
+		else
+		{
+			std::cerr << "[ERROR] Data load error: "
+					  << error << '\n';
 
 			open_save_dialog(SaveDialogState::LoadFailed);
 		}
@@ -5056,18 +5303,19 @@ void WorldSystem::cleanup_visit_crow()
 {
 	// crow_flight_id = 0;
 
-	if (!active_visit_crow) return;
+	if (!active_visit_crow)
+		return;
 
-    registry.remove_all_components_of(*active_visit_crow);
-    active_visit_crow.reset();
+	registry.remove_all_components_of(*active_visit_crow);
+	active_visit_crow.reset();
 }
 
 void WorldSystem::stop_cutscene()
 {
 	cutscene.stop();
 	hide_panel();
-    cleanup_visit_crow();
-    bezier_preview_path.segments.clear();
+	cleanup_visit_crow();
+	bezier_preview_path.segments.clear();
 }
 
 void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
@@ -5079,11 +5327,15 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 	float perch_h;
 	if (!findCrowTreeSpot(player_pos, CROW_TREE_SEARCH_DIST, perch, perch_h))
 	{
-		perch = player_pos + vec2(0.f, 0.f);;
-		if(is_holding_object){
-			perch += vec2(80.f, 0.f);//no tree nearby, land next to the player
+		perch = player_pos + vec2(0.f, 0.f);
+		;
+		if (is_holding_object)
+		{
+			perch += vec2(80.f, 0.f); // no tree nearby, land next to the player
 			perch_h = 0.f;
-		}else{
+		}
+		else
+		{
 			perch_h = 100.f;
 		}
 	}
@@ -5091,7 +5343,8 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 	active_visit_crow = crow;
 
 	Cutscene s = crow_visit_script(crow, player_pos, perch, perch_h, lines);
-	s.call([this] { active_visit_crow.reset(); });
+	s.call([this]
+		   { active_visit_crow.reset(); });
 	cutscene.play(s);
 }
 
@@ -5117,22 +5370,22 @@ void WorldSystem::start_tutorial()
 	registry.renderRequests.remove(tutorial_back_btn);
 	registry.renderRequests.remove(tutorial_goal);
 
-	const vec2 perch = start - vec2(0.f, 4.f) * ground_tile_size;//placeholder
+	const vec2 perch = start - vec2(0.f, 4.f) * ground_tile_size; // placeholder
 	const float perch_h = 40.f;
 	Entity crow = createCrowOffscreen(renderer, perch, {900.f, 0.f});
 	active_visit_crow = crow;
 
 	Cutscene s = tutorial_intro_script(crow, start, perch, perch_h);
-	s.call([this] {
+	s.call([this]
+		   {
 		tutorial.start();
-		ring.slots[0].count = 1;
-	});
-	tutorial_main_script(s, crow, tutorial, [this] {
+		ring.slots[0].count = 1; });
+	tutorial_main_script(s, crow, tutorial, [this]
+						 {
 		for (int i = 1; i < 4; i++)
 			ring.slots[i].count = 1;
 		for (int i = 5; i < 8; i++)
-			ring.slots[i].count = 5;
-	});
+			ring.slots[i].count = 5; });
 	cutscene.play(s);
 }
 
@@ -5154,51 +5407,56 @@ void WorldSystem::hide_panel()
 
 void WorldSystem::draw_bezier_preview()
 {
-	if (!show_bezier_preview || bezier_preview_path.segments.empty()) {
-        return;
-    }
+	if (!show_bezier_preview || bezier_preview_path.segments.empty())
+	{
+		return;
+	}
 
-    // Apply height to the screen
-    const auto to_draw_position = [](const glm::vec3& p) -> vec2 {
-        return {p.x, p.y - p.z};
-    };
+	// Apply height to the screen
+	const auto to_draw_position = [](const glm::vec3 &p) -> vec2
+	{
+		return {p.x, p.y - p.z};
+	};
 
-    // Draw line between two point
-    const auto draw_line = [](vec2 a, vec2 b) {
-        const vec2 delta = b - a;
-        const float length = glm::length(delta);
+	// Draw line between two point
+	const auto draw_line = [](vec2 a, vec2 b)
+	{
+		const vec2 delta = b - a;
+		const float length = glm::length(delta);
 
-        if (length <= 0.f) return;
+		if (length <= 0.f)
+			return;
 
-        Entity line = createLine((a + b) * 0.5f, {length, 3.f});
-        registry.motions.get(line).angle = std::atan2(delta.y, delta.x);
-    };
+		Entity line = createLine((a + b) * 0.5f, {length, 3.f});
+		registry.motions.get(line).angle = std::atan2(delta.y, delta.x);
+	};
 
-    for (const auto& segment : bezier_preview_path.segments) {
+	for (const auto &segment : bezier_preview_path.segments)
+	{
 		// Approximate curve with 48 lines
-        const auto samples = bezier::sample_segment_positions(segment, 48);
+		const auto samples = bezier::sample_segment_positions(segment, 48);
 
-        for (size_t i = 1; i < samples.size(); ++i) {
-            draw_line(
-                to_draw_position(samples[i - 1]),
-                to_draw_position(samples[i])
-            );
-        }
+		for (size_t i = 1; i < samples.size(); ++i)
+		{
+			draw_line(
+				to_draw_position(samples[i - 1]),
+				to_draw_position(samples[i]));
+		}
 
-        // p0, p3: start point and end point with square
-        createLine(to_draw_position(segment.p0), {12.f, 12.f});
-        createLine(to_draw_position(segment.p3), {12.f, 12.f});
+		// p0, p3: start point and end point with square
+		createLine(to_draw_position(segment.p0), {12.f, 12.f});
+		createLine(to_draw_position(segment.p3), {12.f, 12.f});
 
-        // p1, p2: control point as cross
-        const vec2 p1 = to_draw_position(segment.p1);
-        const vec2 p2 = to_draw_position(segment.p2);
+		// p1, p2: control point as cross
+		const vec2 p1 = to_draw_position(segment.p1);
+		const vec2 p2 = to_draw_position(segment.p2);
 
-        createLine(p1, {18.f, 3.f});
-        createLine(p1, {3.f, 18.f});
+		createLine(p1, {18.f, 3.f});
+		createLine(p1, {3.f, 18.f});
 
-        createLine(p2, {18.f, 3.f});
-        createLine(p2, {3.f, 18.f});
-    }
+		createLine(p2, {18.f, 3.f});
+		createLine(p2, {3.f, 18.f});
+	}
 }
 
 // range ring
@@ -5216,7 +5474,8 @@ void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
 		drawn_ring_range = -1;
 	}
 
-	if (range_tiles < 0) {
+	if (range_tiles < 0)
+	{
 		return;
 	}
 
@@ -5252,7 +5511,6 @@ void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
 	}
 }
 
-
 void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 {
 	const float CROW_SOUND_GAP_MS = 150.f;
@@ -5270,7 +5528,7 @@ void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 			std::string word;
 			while (words >> word)
 				number_sounds_to_play++;
-			number_sounds_to_play = std::max(1, number_sounds_to_play * 1/2);
+			number_sounds_to_play = std::max(1, number_sounds_to_play * 1 / 2);
 			crow_sound_timer_ms = 0.f; // first sound right away
 		}
 	}
@@ -5282,7 +5540,7 @@ void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 	if (crow_sound_timer_ms > 0.f)
 		return;
 
-	// play end sound for last word 
+	// play end sound for last word
 	if (number_sounds_to_play == 1)
 		Mix_PlayChannel(CROW_CHANNEL, crow_end_sounds[rng() % crow_end_sounds.size()], 0);
 	else
