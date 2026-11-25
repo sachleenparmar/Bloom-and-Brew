@@ -1421,7 +1421,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	if (mode == WorldSetupMode::NEW_GAME)
 	{
-		
+		// ONLY USE FOR DEBUGGING/TESTING!
+		// DON'T PUSH THIS UNCOMMENTED!!!
+		/*
 		createPlantEater(renderer, {10.f, 10.f});
 		createPlantEater(renderer, {9.f, 10.f});
 		createPlantEater(renderer, {8.f, 10.f});
@@ -1438,6 +1440,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		createObstacleCreator(renderer, {1500.f, 850.f});
 		createObstacleCreator(renderer, {1500.f, 1500.f});
 		createObstacleCreator(renderer, {2000.f, 1800.f});
+		*/
 		
 		createObstacleCreator(renderer, {1000.f, 900.f});
 		createObstacleCreator(renderer, {100.f, 500.f});
