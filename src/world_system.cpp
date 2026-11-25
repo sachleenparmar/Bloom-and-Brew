@@ -2131,6 +2131,14 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		time_left_ms = 60.f * 60.f * 1000.f;
 	}
 
+	// inventory ring: keys 1-9 equip slots 0-8 (later slots have no key for now)
+	if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_9)
+	{
+		const int index = key - GLFW_KEY_1;
+		if (index < (int)ring.slots.size())
+			equip_slot(index);
+	}
+
 	if (action == GLFW_RELEASE && key == GLFW_KEY_LEFT_SHIFT)
 	{
 		close_ring();
@@ -2851,19 +2859,6 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			// craft after the loop, since crafting rebuilds the buttons
 			if (clicked != -1)
 				craft(clicked);
-		}
-		return;
-	}
-
-	// always-visible inventory ring
-	if (button == GLFW_MOUSE_BUTTON_LEFT && get_hud_slot(mouse_pos) != NO_ITEM_EQUIPPED)
-	{
-		if (action == GLFW_PRESS)
-			equip_slot(get_hud_slot(mouse_pos));
-		else
-		{
-			fence_placement_dragging = false;
-			clearFencePlacementPreview();
 		}
 		return;
 	}
@@ -4394,8 +4389,6 @@ void WorldSystem::sync_ring_hud()
 		build_ring_hud();
 	}
 
-	ring.hovered = get_hud_slot(mouse_pos);
-
 	for (Entity e : registry.radialSlots.entities)
 	{
 		RadialSlot &rs = registry.radialSlots.get(e);
@@ -4408,7 +4401,7 @@ void WorldSystem::sync_ring_hud()
 		// equipped item is drawn bigger, hovered item pulses
 		Pulse &p = registry.pulses.get(e);
 		p.default_scale = (rs.index == ring.held) ? RING_HUD_ICON_SIZE * 1.3f : RING_HUD_ICON_SIZE;
-		p.active = (rs.index == ring.hovered);
+		p.active = false;
 	}
 }
 

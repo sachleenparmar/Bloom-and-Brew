@@ -1431,6 +1431,12 @@ void RenderSystem::drawCountLabels()
 		float s = 0.8f;
 		vec2 p = m.position + vec2(-0.5f, 0.5f) * glm::abs(m.scale) * s;
 		drawBadgeNumber(p, std::to_string(slot.count), s, slot.count > 0 ? vec3(0.f) : vec3(0.478, 0.129, 0.129), true, slot.count > 0 ? 1.f : 0.35f);
+		// key hint (1-9) at the top right of the first 9 icons
+		if (slot.index < 9)
+		{
+			vec2 key_pos = m.position + vec2(0.5f, -0.5f) * glm::abs(m.scale);
+			drawBadgeNumber(key_pos, std::to_string(slot.index + 1), 0.7f, vec3(1.f), false);
+		}
 	}
 
 	// btm right for manu
