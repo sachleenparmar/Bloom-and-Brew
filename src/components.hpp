@@ -352,6 +352,7 @@ struct RadialSlot
 	int index;
 	vec2 offset;
 	int count = 0;
+	const char *label = nullptr;
 };
 
 // draws the ring outline

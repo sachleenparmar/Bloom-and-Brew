@@ -1423,20 +1423,26 @@ void RenderSystem::drawBadgeNumber(vec2 centre, const std::string &text, float s
 
 void RenderSystem::drawCountLabels()
 {
-	// btm left for ring
+	// inventory ring (HUD positions are already screen pixels)
 	for (size_t i = 0; i < registry.radialSlots.entities.size(); i++)
 	{
 		const RadialSlot &slot = registry.radialSlots.components[i];
 		const Motion &m = registry.motions.get(registry.radialSlots.entities[i]);
-		float s = 0.8f;
-		vec2 p = m.position + vec2(-0.5f, 0.5f) * glm::abs(m.scale) * s;
-		drawBadgeNumber(p, std::to_string(slot.count), s, slot.count > 0 ? vec3(0.f) : vec3(0.478, 0.129, 0.129), true, slot.count > 0 ? 1.f : 0.35f);
-		// key hint (1-9) at the top right of the first 9 icons
-		if (slot.index < 9)
+
+		// item count, bottom left
+		if (slot.count >= 0)
 		{
-			vec2 key_pos = m.position + vec2(0.5f, -0.5f) * glm::abs(m.scale);
-			drawBadgeNumber(key_pos, std::to_string(slot.index + 1), 0.7f, vec3(1.f), false);
+			vec2 p = m.position + vec2(-0.5f, 0.5f) * glm::abs(m.scale);
+			drawBadgeNumber(p, std::to_string(slot.count), 0.8f, slot.count > 0 ? vec3(0.f) : vec3(0.478, 0.129, 0.129), true, slot.count > 0 ? 1.f : 0.35f);
 		}
+
+		// "X" / "INV" written on the special slots
+		if (slot.label)
+			drawBadgeNumber(m.position, slot.label, 0.7f, vec3(1.f), false);
+
+		// key hint (1-9), top right
+		vec2 key_pos = m.position + vec2(0.5f, -0.5f) * glm::abs(m.scale);
+		drawBadgeNumber(key_pos, std::to_string(slot.index + 1), 0.7f, vec3(1.f), false);
 	}
 
 	// btm right for manu

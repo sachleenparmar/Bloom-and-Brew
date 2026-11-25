@@ -2022,52 +2022,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
 		return;
 
-	// crafting menu: Esc closes it
-	// if (crafting_open)
-	// {
-	// 	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
-	// 	{
-	// 		close_crafting();
-	// 	}
-	// 	return; // ignore every other key while the menu is open
-	// }
-
-	// commented out all of this code to change player movement as the current method causes the restart movement bug
-
-	// Motion &player_motion = registry.motions.get(player);
-	/*
-	// Move salmon with WASD keys
-	// W and S move forward and backward, A and D turn left and right
-	if (key == GLFW_KEY_W || key == GLFW_KEY_UP)
-	{
-		if (action == GLFW_PRESS)
-			player_motion.velocity.y -= 100.f;
-		else if (action == GLFW_RELEASE)
-			player_motion.velocity.y += 100.f;
-	}
-	else if (key == GLFW_KEY_S || key == GLFW_KEY_DOWN)
-	{
-		if (action == GLFW_PRESS)
-			player_motion.velocity.y += 100.f;
-		else if (action == GLFW_RELEASE)
-			player_motion.velocity.y -= 100.f;
-	}
-	else if (key == GLFW_KEY_A || key == GLFW_KEY_LEFT)
-	{
-		if (action == GLFW_PRESS)
-			player_motion.velocity.x -= 100.f;
-		else if (action == GLFW_RELEASE)
-			player_motion.velocity.x += 100.f;
-	}
-	else if (key == GLFW_KEY_D || key == GLFW_KEY_RIGHT)
-	{
-		if (action == GLFW_PRESS)
-			player_motion.velocity.x += 100.f;
-		else if (action == GLFW_RELEASE)
-			player_motion.velocity.x -= 100.f;
-	}
-	*/
-
 	// Resetting game
 	if (action == GLFW_RELEASE && key == GLFW_KEY_R)
 	{
@@ -2131,12 +2085,24 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		time_left_ms = 60.f * 60.f * 1000.f;
 	}
 
-	// inventory ring: keys 1-9 equip slots 0-8 (later slots have no key for now)
+	// inventory ring: 1-7 equip ring items, 8 puts away the held item, 9 opens the inventory
 	if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_9)
 	{
-		const int index = key - GLFW_KEY_1;
-		if (index < (int)ring.slots.size())
-			equip_slot(index);
+		const int position = key - GLFW_KEY_1;
+		if (position < RING_ITEM_SLOTS)
+		{
+			if (ring.loadout[position] != NO_ITEM_EQUIPPED)
+				equip_slot(ring.loadout[position]);
+		}
+		else if (position == RING_DESELECT_SLOT)
+		{
+			empty_hands();
+			ring.held = NO_ITEM_EQUIPPED;
+		}
+		else if (position == RING_INVENTORY_SLOT)
+		{
+			printf("Inventory key pressed (window comes in step 2)\n");
+		}
 	}
 
 	if (action == GLFW_RELEASE && key == GLFW_KEY_LEFT_SHIFT)
@@ -4336,39 +4302,60 @@ void WorldSystem::build_ring_hud()
 		registry.ringDots.emplace(dot, RingDot{offset});
 	}
 
-	// item icons, slot 0 at the top, going clockwise
-	int n = (int)ring.slots.size();
-	float slice = 2.f * M_PI / n;
-	for (int i = 0; i < n; i++)
+	// 9 positions, slot 0 at the top, going clockwise
+	const float slice = 2.f * M_PI / RING_HUD_SLOTS;
+	for (int i = 0; i < RING_HUD_SLOTS; i++)
 	{
 		float a = -M_PI / 2.f + i * slice;
 		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
-		InventorySlot &slot = ring.slots[i];
-		ItemDef def = get_item_def(slot.type);
+		vec2 pos = RING_HUD_CENTER + offset;
+		RadialSlot rs{i, offset, -1};
+		Entity e;
 
-		Entity e = createSprite(renderer, RING_HUD_CENTER + offset, RING_HUD_ICON_SIZE, def.texture, RENDER_LAYER::HUD);
-		if (is_torch_item(slot.type))
+		if (i == RING_DESELECT_SLOT)
 		{
-			registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
-			Animation &anim = registry.animations.emplace(e);
-			anim.columns = 1;
-			anim.rows = 8;
-			anim.row = 0;
+			// placeholder art: small red button with an X
+			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, TEXTURE_ASSET_ID::UI_BTN_RED, RENDER_LAYER::HUD);
+			registry.colors.insert(e, {1.f, 1.f, 1.f});
+			rs.label = "X";
 		}
-		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
-		registry.radialSlots.emplace(e, RadialSlot{i, offset, slot.count});
+		else if (i == RING_INVENTORY_SLOT)
+		{
+			// placeholder art: small wood button with INV
+			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
+			registry.colors.insert(e, {1.f, 1.f, 1.f});
+			rs.label = "INV";
+		}
+		else if (ring.loadout[i] == NO_ITEM_EQUIPPED)
+		{
+			// empty ring position: grey dot
+			e = createSprite(renderer, pos, vec2(20.f), TEXTURE_ASSET_ID::UI_BADGE, RENDER_LAYER::HUD);
+			registry.colors.insert(e, vec3(0.35f));
+		}
+		else
+		{
+			const InventorySlot &slot = ring.slots[ring.loadout[i]];
+			ItemDef def = get_item_def(slot.type);
+			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, def.texture, RENDER_LAYER::HUD);
+			if (is_torch_item(slot.type))
+			{
+				registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
+				Animation &anim = registry.animations.emplace(e);
+				anim.columns = 1;
+				anim.rows = 8;
+				anim.row = 0;
+			}
+			registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
+			rs.count = slot.count;
+		}
+
+		registry.radialSlots.emplace(e, rs);
 		registry.pulses.emplace(e);
-		registry.pulses.get(e).default_scale = RING_HUD_ICON_SIZE;
+		registry.pulses.get(e).default_scale = registry.motions.get(e).scale;
 		registry.pulses.get(e).intensity = 0.12f;
 	}
-}
 
-void WorldSystem::clear_ring_hud()
-{
-	while (registry.ringDots.entities.size() > 0)
-		registry.remove_all_components_of(registry.ringDots.entities.back());
-	while (registry.radialSlots.entities.size() > 0)
-		registry.remove_all_components_of(registry.radialSlots.entities.back());
+	built_loadout = ring.loadout;
 }
 
 // called every frame: makes sure the ring exists and matches the inventory
@@ -4382,8 +4369,8 @@ void WorldSystem::sync_ring_hud()
 		return;
 	}
 
-	// (re)build if missing, e.g. after a restart cleared every entity
-	if (registry.radialSlots.entities.size() != ring.slots.size())
+	// rebuild if missing (e.g. after a restart) or if what's in the ring changed
+	if (registry.radialSlots.entities.size() != RING_HUD_SLOTS || built_loadout != ring.loadout)
 	{
 		clear_ring_hud();
 		build_ring_hud();
@@ -4392,17 +4379,37 @@ void WorldSystem::sync_ring_hud()
 	for (Entity e : registry.radialSlots.entities)
 	{
 		RadialSlot &rs = registry.radialSlots.get(e);
-		const InventorySlot &slot = ring.slots[rs.index];
-		ItemDef def = get_item_def(slot.type);
+		vec2 size = RING_HUD_ICON_SIZE;
 
-		rs.count = slot.count;
-		registry.colors.get(e) = slot.count > 0 ? def.tint : def.tint * 0.35f;
+		if (rs.index < RING_ITEM_SLOTS)
+		{
+			const int item = ring.loadout[rs.index];
+			if (item == NO_ITEM_EQUIPPED)
+				size = vec2(20.f);
+			else
+			{
+				const InventorySlot &slot = ring.slots[item];
+				ItemDef def = get_item_def(slot.type);
+				rs.count = slot.count;
+				registry.colors.get(e) = slot.count > 0 ? def.tint : def.tint * 0.35f;
+				if (item == ring.held)
+					size *= 1.3f; // equipped item is drawn bigger
+			}
+		}
 
-		// equipped item is drawn bigger, hovered item pulses
+		// the pulse system sets the icon's size from default_scale every frame
 		Pulse &p = registry.pulses.get(e);
-		p.default_scale = (rs.index == ring.held) ? RING_HUD_ICON_SIZE * 1.3f : RING_HUD_ICON_SIZE;
+		p.default_scale = size;
 		p.active = false;
 	}
+}
+
+void WorldSystem::clear_ring_hud()
+{
+	while (registry.ringDots.entities.size() > 0)
+		registry.remove_all_components_of(registry.ringDots.entities.back());
+	while (registry.radialSlots.entities.size() > 0)
+		registry.remove_all_components_of(registry.radialSlots.entities.back());
 }
 
 // which ring icon the mouse (screen pixels) is over, or NO_ITEM_EQUIPPED
