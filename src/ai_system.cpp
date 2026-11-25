@@ -33,6 +33,8 @@ namespace
 	// movement
 	constexpr float EATER_SPEED = 90.f; // px/s (player is 100)
 	constexpr float FLEE_SPEED = 150.f; // faster than the player when fleeing
+	constexpr float SHOO_HOP_MS = 600.f;	// how long the hop lasts
+	constexpr float SHOO_HOP_HEIGHT = 60.f; // how high it hops
 	constexpr float NIGHT_SPEED_MULT = 0.5f;
 	constexpr float EAT_TIME_MS = 3000.f;  // time to eat a plant
 	constexpr float EVAL_PAUSE_MS = 500.f; // thinking time between each decision
@@ -687,6 +689,7 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 				eater.confidence = 1.f;
 			}
 			start_fleeing(motion, eater, path);
+			eater.hop_ms = SHOO_HOP_MS; // initialize hop countdown
 			score_system->eaters_shooed++;
 			break;
 		}
@@ -810,6 +813,16 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 
 	// Runs to the exit at FLEE_SPEED after being shooed. Re-routes if a rock blocks the way.
 	case EaterState::FLEEING:
+		// stop and hop
+		if (eater.hop_ms > 0.f)
+		{
+			anim.play = false;
+			motion.velocity = {0.f, 0.f};
+			eater.hop_ms = std::max(0.f, eater.hop_ms - dt);
+			float t = 1.f - eater.hop_ms / SHOO_HOP_MS;							  
+			registry.heights.get(e).h = 4.f * SHOO_HOP_HEIGHT * t * (1.f - t); // up and back down
+			break;
+		}
 		anim.current_segment = 1;
 		anim.play = true;
 		if (!path_clear(path))

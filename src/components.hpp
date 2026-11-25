@@ -60,6 +60,8 @@ struct PlantEater
 	vec2 last_known_player_tile = {-1.f, -1.f};
 	float confidence = 0.f;
 	bool drains = false;
+	// shoo: hops
+	float hop_ms = 0.f;
 };
 
 struct ObstacleCreator

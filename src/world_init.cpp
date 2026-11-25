@@ -515,6 +515,7 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos)
 	registry.plantEaters.emplace(e);
 	registry.paths.emplace(e);
 	registry.shooables.emplace(e);
+	registry.heights.emplace(e); // for the hop when shooed
 	registry.colliders.insert(e, {{PLANT_EATER_BB_WIDTH / 8, PLANT_EATER_BB_WIDTH / 8}, {0.f, PLANT_EATER_BB_HEIGHT / 2}});
 	registry.solids.emplace(e);
 	Animation &anim = registry.animations.emplace(e);
