@@ -356,6 +356,7 @@ private:
 	void draw_range_ring(int range_tiles, vec2 origin);
 	int drawn_ring_range = -1; // current range. -1 = no dots
 
+	// Sound Effects:
 	// crow voice:
 	std::vector<Mix_Chunk *> crow_short_sounds;
 	std::vector<Mix_Chunk *> crow_end_sounds;
@@ -363,6 +364,19 @@ private:
 	float crow_sound_timer_ms = 0.f;
 	void play_crow_voice(float elapsed_ms, const std::string &line);
 
+	// rain sound:
+	Mix_Chunk *rain_sound = nullptr;
+	bool rain_sound_playing = false;
+	void play_rain_sound();
+
+	// wind sound:
+	Mix_Chunk *wind_sound = nullptr;
+	bool wind_sound_playing = false;
+	void play_wind_sound();
+
 	// Sound channels:
 	const int CROW_CHANNEL = 0;
+	const int WEATHER_CHANNEL = 1;
+
+	const int WEATHER_SOUND_FADE_MS = 2000;
 };

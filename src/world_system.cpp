@@ -245,6 +245,10 @@ WorldSystem::~WorldSystem()
 	for (Mix_Chunk *chunk : crow_end_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
+	if (rain_sound != nullptr)
+		Mix_FreeChunk(rain_sound);
+	if (wind_sound != nullptr)
+		Mix_FreeChunk(wind_sound);
 
 	Mix_CloseAudio();
 
@@ -341,7 +345,15 @@ GLFWwindow *WorldSystem::create_window()
 		return nullptr;
 	}
 
-	Mix_ReserveChannels(1); // for crow sounds only
+	Mix_ReserveChannels(2);
+
+	rain_sound = Mix_LoadWAV(audio_path("rain_sound.wav").c_str());
+	if (rain_sound == nullptr)
+		fprintf(stderr, "Failed to load rain sound: %s\n", Mix_GetError());
+		
+	wind_sound = Mix_LoadWAV(audio_path("wind_sound.wav").c_str());
+	if (wind_sound == nullptr)
+		fprintf(stderr, "Failed to load wind sound: %s\n", Mix_GetError());
 
 	// const std::string CROW_VOICE = "Birdy";
 	const std::string CROW_VOICE = "Chicky";
@@ -402,6 +414,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
 
 	play_crow_voice(elapsed_ms_since_last_update, cutscene.current_text());
+	play_rain_sound();
+	play_wind_sound();
 	renderer->dialogue_text = cutscene.current_text();
 
 	// first weathers: crow explains (waits until nothing else is open)
@@ -5289,4 +5303,26 @@ void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 		Mix_PlayChannel(CROW_CHANNEL, crow_short_sounds[rng() % crow_short_sounds.size()], 0);
 	number_sounds_to_play--;
 	crow_sound_timer_ms = CROW_SOUND_GAP_MS;
+}
+
+void WorldSystem::play_rain_sound()
+{
+	if (particle_system->is_raining() && !rain_sound_playing) {
+		Mix_FadeInChannel(WEATHER_CHANNEL, rain_sound, -1, WEATHER_SOUND_FADE_MS);
+		rain_sound_playing = true;
+	} else if (!particle_system->is_raining() && rain_sound_playing) {
+		Mix_FadeOutChannel(WEATHER_CHANNEL, WEATHER_SOUND_FADE_MS);
+		rain_sound_playing = false;
+	}
+}
+
+void WorldSystem::play_wind_sound()
+{
+	if (particle_system->is_windy() && !wind_sound_playing) {
+		Mix_FadeInChannel(WEATHER_CHANNEL, wind_sound, -1, WEATHER_SOUND_FADE_MS);
+		wind_sound_playing = true;
+	} else if (!particle_system->is_windy() && wind_sound_playing) {
+		Mix_FadeOutChannel(WEATHER_CHANNEL, WEATHER_SOUND_FADE_MS);
+		wind_sound_playing = false;
+	}
 }
