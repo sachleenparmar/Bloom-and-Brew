@@ -301,6 +301,18 @@ enum class Element
 	LIGHTNING
 };
 
+inline vec3 element_colour(Element e)
+{
+	switch (e)
+	{
+	case Element::FIRE:      return {1.f, 0.f, 0.f};
+	case Element::ICE:       return {0.6f, 0.9f, 1.f};
+	case Element::WATER:     return {0.2f, 0.4f, 1.f};
+	case Element::LIGHTNING: return {1.f, 0.9f, 0.2f};
+	default:                 return {1.f, 1.f, 1.f};
+	}
+}
+
 // used placeholder names for the potions, change once decide on types of potions
 enum class ItemType
 {
@@ -360,6 +372,11 @@ struct RadialSlot
 struct RingDot
 {
 	vec2 offset;
+};
+
+struct DripDrop
+{
+	Element element;
 };
 
 // draws the range outline
@@ -435,7 +452,10 @@ enum class TEXTURE_ASSET_ID
 	FLOWER_WHITE = FLOWER_WHITE_BUD + 1,
 	CRAFTING_TABLE = FLOWER_WHITE + 1,
 
-	TUTORIAL_NEXT = CRAFTING_TABLE + 1,
+	ALTAR = CRAFTING_TABLE + 1,
+	SMOL_ALTAR = ALTAR +1,
+
+	TUTORIAL_NEXT = SMOL_ALTAR + 1,
 	TUTORIAL_SKIP = TUTORIAL_NEXT + 1,
 	TUTORIAL_MOVE = TUTORIAL_SKIP + 1,
 	TUTORIAL_ROCK = TUTORIAL_MOVE + 1,

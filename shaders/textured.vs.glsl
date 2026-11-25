@@ -28,7 +28,7 @@ void main()
 		float d = max(p.y * 0.5 + 0.5, -0.5);
 		fog = (persp > 0.0) ? smoothstep(0.4, 1.1, d) : 0.0;
 		float w = 1.0 + persp * d;
-		gl_Position = vec4(p.x * (1.0 + persp) / w, (d * (1.0 + persp) / w) * 2.0 - 1.0, in_position.z, 1.0);
+		gl_Position = vec4(p.x * (1.0 + persp), d * (1.0 + persp) * 2.0 - w, in_position.z * w, w);//changing the w to GPU helped fix the tetxure issues (they bend weird on diagonal, this was taught in 314 recently)
 		return;
 	}
 

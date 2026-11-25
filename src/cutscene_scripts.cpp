@@ -27,11 +27,11 @@ Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float p
 	s.lock_input(true)
 		.fade(fog, 1.f, 0.f).with().zoom_to(6.f, 0.f)
 		.wait(800.f)
-		.sound(caw, 20).with().fade(fog, 0.6f, 3000.f).with().zoom_to(4.f, 3000.f)//caw 1, far away
-		.sound(caw, 55).with().fade(fog, 0.3f, 2400.f).with().zoom_to(3.f, 2400.f)//caw 2
-		.sound(caw, 90).with().fade(fog, 0.1f, 2000.f).with().zoom_to(2.f, 2000.f)//caw 3
+		.sound(caw, 1).with().fade(fog, 0.6f, 3000.f).with().zoom_to(4.f, 3000.f)//caw 1, far away
+		.sound(caw, 5).with().fade(fog, 0.3f, 2400.f).with().zoom_to(3.f, 2400.f)//caw 2
+		.sound(caw, 10).with().fade(fog, 0.1f, 2000.f).with().zoom_to(2.f, 2000.f)//caw 3
 		.wait(400.f)
-		.sound(caw, MIX_MAX_VOLUME).with().fade(fog, 0.f, 0.f).with().zoom_to(1.f, 0.f)//CAW, sudden cut
+		.sound(caw, 20).with().fade(fog, 0.f, 0.f).with().zoom_to(1.f, 0.f)//CAW, sudden cut
 		.say("CAW! Wake up!")
 		.camera_to((player_pos + perch) * 0.5f, 600.f).with();
 	crow_arrive(s, crow, perch, perch_h);
@@ -59,40 +59,91 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 	return {};
 }
 
+static int mature_flowers()
+{
+	int count = 0;
+	for (const Flower &flower : registry.flowers.components)
+		if (flower.stage == GrowthStage::MATURE)
+			count++;
+	return count;
+}
+
 void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
                            std::function<void()> give_seeds, std::function<void(int)> set_layers)
 {
+	//1st seed
 	s.lock_input(true)
 		.say("Here, take this BLUE seed.")
-		.say("Plant it. Go on.")
+		.say("Plant it on the blue spot, where the sky drips. Go on.")
 		.call([&tutorial] { tutorial.seed_plant = false; })
 		.lock_input(false)
 		.wait_until([&tutorial] { return tutorial.seed_plant; })
 		.lock_input(true)
 		.say("Wow. A seed. In dirt. Groundbreaking.")
-		.say("Now throw a WATER potion on it. Hold SHIFT to pick one.")
+		.say("Just... wait.")
 		.lock_input(false)
-		.wait_until([&tutorial] {//was case 6
-			if (!registry.flowers.has(tutorial.planted_seed))
-				return false;
-			const GrowthStage stage = registry.flowers.get(tutorial.planted_seed).stage;
-			return stage == GrowthStage::BUD || stage == GrowthStage::MATURE;
+		.wait_until([&tutorial] {
+			return registry.flowers.has(tutorial.planted_seed) &&
+				   registry.flowers.get(tutorial.planted_seed).stage == GrowthStage::MATURE;
 		})
-		.call([set_layers] { set_layers(2); })
+		//seeds come from flowers
 		.lock_input(true)
-		.say("It's GROWING. Took you long enough.")
-		.say("WATER flowers drink water (the blue element). Shocking, I know.")
-		.say("There are three more kinds. FIRE, LIGHTNING, ICE.")
+		.say("It bloomed. Took you long enough.")
+		.say("Grown flowers drop seeds. Go grab them.")
+		.call([&tutorial] { tutorial.harvested = false; })
+		.lock_input(false)
+		.wait_until([&tutorial] { return tutorial.harvested; })
+		//primed plot
+		.lock_input(true)
+		.say("Plant one on the OTHER blue spot.")
+		.call([&tutorial] { tutorial.seed_plant = false; })
+		.lock_input(false)
+		.wait_until([&tutorial] { return tutorial.seed_plant; })
+		//crafting
+		.lock_input(true)
+		.say("See? That ground was already charged. Free growth.")
+		.say("But the sky doesn't drip over there. You need a potion.")
+		.say("Three seeds make one. Click the middle of the altar to brew.")
+		.say("Not enough seeds? The first flower keeps dropping more. Patience.")
+		.call([&tutorial] { tutorial.crafted = false; })
+		.lock_input(false)
+		.wait_until([&tutorial] { return tutorial.crafted && registry.craftingMenus.entities.empty(); })
+		//throwing
+		.lock_input(true)
+		.say("Now throw it on that bud. Hold SHIFT to pick the potion.")
+		.lock_input(false)
+		.wait_until([] { return mature_flowers() >= 2; })
+		.call([set_layers] { set_layers(2); })
+		//other 3
+		.lock_input(true)
+		.say("...Fine. You're not hopeless.")
 		.call(give_seeds)
-		.say("Here. One of each. Grow them ALL.")
+		.say("Here. One of each. Same thing, three more times.")
 		.say("...for reasons. Totally normal reasons. CAW.")
 		.lock_input(false)
-		.wait_until([&tutorial] { return tutorial.elements_grown(GrowthStage::SPROUT)>= 4; })
-		.call([set_layers] { set_layers(3); })//full song for the payoff
-		.wait_until([&tutorial] { return tutorial.elements_grown(GrowthStage::MATURE) >= 4; })
+		.wait_until([] { return mature_flowers() >= 4; })
+		.call([set_layers] { set_layers(3); })
+		.wait_until([] { return mature_flowers() >= 8; })
 		.lock_input(true)
 		.say("PERFECT. Hehehe.")
 		.say("I mean. Good job. Bud.")
+		.lock_input(false);
+}
+
+void tutorial_finale_script(Cutscene &s, Entity crow, vec2 perch, std::function<void()> steal_seeds,
+                            std::function<void(int)> set_layers, std::function<void()> enter_game)
+{
+	const vec3 fog = FOG_WALL_COLOUR;
+	s.lock_input(true)
+		.say("Oh, and these leftover seeds? Finders keepers.")
+		.call(steal_seeds)
+		.say("Pleasure doing business, bud. CAW!");
+	crow_leave(s, crow, perch + vec2(900.f, -300.f));
+	s.call([set_layers] { set_layers(0); }).with()
+		.fade(fog, 1.f, 2500.f)
+		.call(enter_game)
+		.wait(500.f)
+		.fade(fog, 0.f, 3000.f)
 		.lock_input(false);
 }
 

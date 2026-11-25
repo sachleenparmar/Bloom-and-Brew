@@ -69,6 +69,7 @@ public:
 	ComponentContainer<Height> heights;
 	ComponentContainer<OcclusionFade> occlusionFades;
 	ComponentContainer<Crow> crows;
+	ComponentContainer<DripDrop> dripDrops;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -133,6 +134,7 @@ public:
 		registry_list.push_back(&heights);
 		registry_list.push_back(&occlusionFades);
 		registry_list.push_back(&crows);
+		registry_list.push_back(&dripDrops);
 	}
 
 	void clear_all_components()

@@ -137,6 +137,9 @@ class RenderSystem
 		textures_path("flower_white.png"),
 		textures_path("crafting.png"),
 
+		textures_path("altar.png"),
+		textures_path("smol_altar.png"),
+
 		textures_path("tutorials/tutorial_btn_next.png"),
 		textures_path("tutorials/tutorial_btn_skip.png"),
 		textures_path("tutorials/tutorial_move.png"),
@@ -176,9 +179,10 @@ class RenderSystem
 		textures_path("torch_red.png"),
 		textures_path("torch_blue.png"),
 		textures_path("torch_yellow.png"),
-		textures_path("torch_white.png"), // Temporary placeholder until torch artwork is added
+		textures_path("torch_white.png"), 
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),
+		
 		textures_path("circle.png"),
 		
 		textures_path("manuals/ui-manual-1-getting-started-panel.png"),
@@ -337,6 +341,7 @@ public:
 	float fog_radius = 100000.f;//hyuuuuge = no fog wall
 	vec3 fog_wall_colour = FOG_WALL_COLOUR ;
 	bool fog_wall_locked = false;
+	bool dream_ground = false;
 
 private:
 	// Internal drawing functions for each entity type

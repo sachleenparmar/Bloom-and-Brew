@@ -91,6 +91,7 @@ public:
 	}
 
 	void start_tutorial();
+	void enter_game_from_tutorial();
 
 private:
 	// Input callback functions
@@ -217,6 +218,18 @@ private:
 	void begin_tutorial_step();
 	void show_tutorial_ui();
 	void show_tutorial_tick();
+
+	struct TutorialPlot
+	{
+		vec2 position;
+		Element element;
+		bool drips;
+		float drip_timer_ms = 0.f;
+		bool revealed = false;
+	};
+	std::vector<TutorialPlot> tutorial_plots;
+	void update_drips(float elapsed_ms);
+	GrassTile *tile_at(vec2 pos);
 
 	void initialize_inventory();
 
@@ -365,6 +378,7 @@ private:
 
 	// Sound channels:
 	const int CROW_CHANNEL = 0;
+	const int CROW_VOICE_VOLUME = 50;
 	//channel 1 is CUTSCENE_SFX_CHANNEL
 	const int INTRO_LEAD_IN_CHANNEL = 2;
 	const int INTRO_FIRST_CHANNEL = 3;
@@ -386,4 +400,10 @@ private:
 
 	float music_duck = 1.f;
 	void update_music_duck(float elapsed_ms);
+
+	std::optional<Entity> altar;
+	vec2 altar_pos = {0.f, 0.f};
+	const float ALTAR_RADIUS =  6.5f * ground_tile_size;
+
+	void WorldSystem::cleanup_tutorial();
 };

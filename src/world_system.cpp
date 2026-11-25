@@ -41,6 +41,7 @@ const float RAIN_SKID_DISTANCE_TILES = 1.f; // how far the player slides after s
 const float WIND_POTION_DRIFT_MIN_TILES = 1.6f;
 const float WIND_POTION_DRIFT_MAX_TILES = 2.9f;
 const float WIND_WALK_EFFECT = 0.35f;			// walking with the wind: +35% speed, against it: -35%
+const vec2 ALTAR_SIZE = vec2(13,13)*ground_tile_size;
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -124,6 +125,18 @@ static Element get_torch_element(ItemType type)
 		return Element::LIGHTNING;
 	default:
 		return Element::NEUTRAL;
+	}
+}
+
+static Element get_seed_element(ItemType type)
+{
+	switch (type)
+	{
+	case ItemType::SEED_1: return Element::WATER;    //blue
+	case ItemType::SEED_2: return Element::FIRE;     //red
+	case ItemType::SEED_3: return Element::LIGHTNING;//yellow
+	case ItemType::SEED_4: return Element::ICE;      //white
+	default:               return Element::NEUTRAL;
 	}
 }
 
@@ -351,6 +364,7 @@ GLFWwindow *WorldSystem::create_window()
 	const int INTRO_LAYER_COUNT = 3;
 	Mix_AllocateChannels(16);//default is only 8 lol
 	Mix_ReserveChannels(INTRO_FIRST_CHANNEL + INTRO_LAYER_COUNT);//crow, cutscene sfx, then the layers
+	Mix_Volume(CROW_CHANNEL, CROW_VOICE_VOLUME);
 
 	// const std::string CROW_VOICE = "Birdy";
 	const std::string CROW_VOICE = "Chicky";
@@ -432,8 +446,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	renderer->dialogue_text = cutscene.current_text();
 	update_music_duck(elapsed_ms_since_last_update);
 	update_intro_music(elapsed_ms_since_last_update);
-
-	update_intro_music(elapsed_ms_since_last_update);
+	update_drips(elapsed_ms_since_last_update);
 
 	renderer->dialogue_text = cutscene.current_text();
 
@@ -675,11 +688,20 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 	if (renderer->fog_wall_locked && registry.motions.has(player))
 	{
 		Motion &pm = registry.motions.get(player);
-		const float wall_radius = renderer->fog_radius - 0.5f * ground_tile_size;
+		const float wall_radius = renderer->fog_radius - 0.1f * ground_tile_size;
 		const vec2 from_centre = pm.position - renderer->fog_centre;
 		const float dist = glm::length(from_centre);
 		if (dist > wall_radius)
 			pm.position = renderer->fog_centre + from_centre / dist * wall_radius;
+	}
+
+	if (altar && registry.motions.has(player))//same but reverse for altar
+	{
+		Motion &pm = registry.motions.get(player);
+		const vec2 from_altar = pm.position - altar_pos;
+		const float dist = glm::length(from_altar);
+		if (dist < ALTAR_RADIUS && dist > 0.001f)
+			pm.position = altar_pos + from_altar / dist * ALTAR_RADIUS;
 	}
 
 	/* M1: Held object follows player */
@@ -1165,7 +1187,9 @@ void WorldSystem::skip_tutorial()
 	world_mode = WorldMode::GAME;
 	set_flag(ProgressFlag::TUTORIAL_DONE);
 	cutscene.stop();
-
+	tutorial_plots.clear();
+	while (registry.dripDrops.entities.size() > 0)
+		registry.remove_all_components_of(registry.dripDrops.entities.back());
 	restart_game();
 }
 
@@ -1260,6 +1284,7 @@ void WorldSystem::spawn_tutorial_crafting_table()
 void WorldSystem::restart_game()
 {
 	stop_cutscene();
+	renderer->dream_ground = false;
 	close_crafting();
 	renderer->save_dialog = SaveDialogState::None;
 	renderer->save_dialog_hovered = -1;
@@ -2824,6 +2849,17 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
+	if (altar && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+	{
+		const bool clicked_centre = glm::distance(renderer->screenToWorld(mouse_pos), altar_pos) <= ALTAR_RADIUS;
+		const bool player_close = glm::distance(registry.motions.get(player).position, altar_pos) <= ALTAR_RADIUS + 1.5f * ground_tile_size;
+		if (clicked_centre && player_close)
+		{
+			open_crafting();
+			return;//this click is used up
+		}
+	}
+
 	if (isFenceSelected())
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE &&
@@ -3450,6 +3486,14 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
 	if (!registry.grassTiles.get(grass).plantable)
 	{
 		return false;
+	}
+
+	for (const TutorialPlot &plot : tutorial_plots)
+	{
+		const bool same_tile = glm::distance(plot.position, position) < 0.5f * ground_tile_size;
+		if (same_tile && ring.held != NO_ITEM_EQUIPPED &&
+			get_seed_element(ring.slots[ring.held].type) != plot.element)
+			return false;
 	}
 
 	// If flower already exists
@@ -4286,8 +4330,8 @@ void WorldSystem::use_held_item()
 	slot.count--;
 
 	// tutorial: avoid soft lock, always have at least 1
-	if (tutorial.is_active() && slot.type <= ItemType::SEED_4 && slot.count == 0)
-		slot.count = 1;
+	//if (tutorial.is_active() && slot.type <= ItemType::SEED_4 && slot.count == 0)
+	//	slot.count = 1;
 
 	printf("Used %s, %d left\n", name, slot.count);
 }
@@ -4436,9 +4480,7 @@ void WorldSystem::initialize_inventory()
 	}
 
 	for (InventorySlot &slot : ring.slots)
-	{
-		slot.count = (slot.type == ItemType::POTION_1) ? 10 : 0;
-	}
+		slot.count = 0;
 }
 
 bool WorldSystem::is_tutorial_active()
@@ -4871,6 +4913,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	// Load currently restores the main game
 	tutorial.skip();
 	world_mode = WorldMode::GAME;
+	cleanup_tutorial();
 
 	// Reset transient gameplay state
 	is_holding_object = false;
@@ -5102,7 +5145,7 @@ void WorldSystem::stop_cutscene()
     cleanup_visit_crow();
     bezier_preview_path.segments.clear();
 	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);
-	stop_intro_music();
+	cleanup_tutorial();
 }
 
 void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
@@ -5133,10 +5176,53 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 void WorldSystem::start_tutorial()
 {
 	stop_cutscene();
-	renderer->fog_radius = 5.f * ground_tile_size;
-	const vec2 start = registry.motions.get(player).position;
-	renderer->fog_centre = start;
+
+
+	auto tile_pos = [](int column, int row) { return (vec2(column, row) + 0.5f) * ground_tile_size; };
+	const int ALTAR_COL = garden_columns / 2;
+	const int ALTAR_ROW = garden_rows / 2;
+
+	altar_pos = tile_pos(ALTAR_COL, ALTAR_ROW);
+	altar = createSprite(renderer, altar_pos, vec2(13.f) * ground_tile_size, TEXTURE_ASSET_ID::ALTAR, RENDER_LAYER::GROUND);
+
+	const vec2 player_spawn = tile_pos(ALTAR_COL, ALTAR_ROW + 2);
+	registry.motions.get(player).position = player_spawn;
+
+	renderer->fog_radius = 14.f * ground_tile_size;
+	renderer->fog_centre = altar_pos;
 	renderer->fog_wall_locked = true;
+
+	int d = 9;
+	tutorial_plots.clear();
+	
+	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW - d), Element::ICE, true});    //NW
+	altar = createSprite(renderer, tile_pos(ALTAR_COL - d, ALTAR_ROW - d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND);
+	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW - d), Element::FIRE, true});     //NE
+	altar = createSprite(renderer, tile_pos(ALTAR_COL + d, ALTAR_ROW - d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND);
+	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW + d), Element::WATER, true});      //SW
+	altar = createSprite(renderer, tile_pos(ALTAR_COL - d, ALTAR_ROW + d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND);
+	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW + d), Element::LIGHTNING, true});//SE
+	altar = createSprite(renderer, tile_pos(ALTAR_COL + d, ALTAR_ROW + d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND);
+
+	d -=2;
+	//primed plots: ground starts charged once, so a seed planted here grows one stage for free
+	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW - d), Element::ICE, false});    //NW
+	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW - d), Element::FIRE, false});     //NE
+	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW + d), Element::WATER, false});      //SW
+	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW + d), Element::LIGHTNING, false});//SE
+
+	//restrict planting
+	for (GrassTile &tile : registry.grassTiles.components)
+		tile.plantable = false;
+	for (const TutorialPlot &plot : tutorial_plots)
+	{
+		if (!plot.drips)
+			continue;
+		if (GrassTile *tile = tile_at(plot.position))
+			tile->plantable = true;
+	}
+	
+	renderer->dream_ground = true;
 
 	/* Tutorial UI Setup */
 	TutorialUI tuto_ui = createTutorialUI(renderer);
@@ -5152,15 +5238,15 @@ void WorldSystem::start_tutorial()
 	registry.renderRequests.remove(tutorial_back_btn);
 	registry.renderRequests.remove(tutorial_goal);
 
-	const vec2 perch = start - vec2(0.f, 4.f) * ground_tile_size;//placeholder
+	const vec2 perch = altar_pos;
 	const float perch_h = 40.f;
 	Entity crow = createCrowOffscreen(renderer, perch, {900.f, 0.f});
 	active_visit_crow = crow;
 
-	start_intro_music();//layers start silent, menu song fades out
+	start_intro_music();
 	auto set_layers = [this](int n) { set_intro_layers(n); };
 
-	Cutscene s = tutorial_intro_script(crow, start, perch, perch_h, crow_caw_sound);
+	Cutscene s = tutorial_intro_script(crow, player_spawn, perch, perch_h, crow_caw_sound);
 	s.call([this] {
 		tutorial.start();
 		ring.slots[0].count = 1;
@@ -5168,11 +5254,33 @@ void WorldSystem::start_tutorial()
 	tutorial_main_script(s, crow, tutorial, [this] {
 		for (int i = 1; i < 4; i++)
 			ring.slots[i].count = 1;
-		for (int i = 5; i < 8; i++)
-			ring.slots[i].count = 5;
 	}, set_layers);
-	s.call([this] { stop_intro_music(); });//placeholder: move to after the altar fades later
+	tutorial_finale_script(s, crow, perch,
+		[this] {
+			empty_hands();
+			ring.held = NO_ITEM_EQUIPPED;
+			for (int i = 0; i < 4; i++)
+				ring.slots[i].count = 0;//crow STEAL<S :0
+		}, set_layers, [this] { enter_game_from_tutorial(); });
 	cutscene.play(s);
+}
+
+void WorldSystem::enter_game_from_tutorial()
+{
+	const vec2 player_pos = registry.motions.get(player).position;
+
+	tutorial_plots.clear();
+	altar.reset();
+	active_visit_crow.reset();
+	renderer->dream_ground = false;
+	stop_intro_music();
+
+	GameSaveData data = make_initial_game_state();
+	data.player.position = player_pos;
+	if (!restore_game_state(WorldSetupMode::NEW_GAME, data, error))
+		std::cerr << "[ERROR] Tutorial -> game: " << error << std::endl;
+
+	set_flag(ProgressFlag::TUTORIAL_DONE);
 }
 
 void WorldSystem::show_panel(TEXTURE_ASSET_ID texture)
@@ -5291,6 +5399,90 @@ void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
 	}
 }
 
+GrassTile *WorldSystem::tile_at(vec2 pos)
+{
+	const vec2 local = pos - world_bounds.min;
+	if (local.x < 0.f || local.y < 0.f || local.x >= garden_columns * ground_tile_size || local.y >= garden_rows * ground_tile_size)
+		return nullptr;
+	const int column = (int)(local.x / ground_tile_size);
+	const int row = (int)(local.y / ground_tile_size);
+	auto it = grass_tile_lookup.find(row * garden_columns + column);
+	if (it == grass_tile_lookup.end())
+		return nullptr;
+	return &registry.grassTiles.get(it->second);
+}
+
+static bool flower_on(vec2 pos)
+{
+	for (Entity flower : registry.flowers.entities)
+		if (glm::distance(registry.motions.get(flower).position, pos) < 0.5f * ground_tile_size)
+			return true;
+	return false;
+}
+
+void WorldSystem::update_drips(float elapsed_ms)
+{
+	const float DRIP_INTERVAL_MS = 2000.f;
+	const float DRIP_HEIGHT = 900.f;
+	const float DRIP_SPEED = 900.f;
+
+	for (TutorialPlot &primed : tutorial_plots)
+	{
+		if (primed.drips || primed.revealed)
+			continue;
+		for (const TutorialPlot &drip : tutorial_plots)
+		{
+			if (!drip.drips || drip.element != primed.element ||!flower_on(drip.position))
+				continue;
+			if (GrassTile *tile = tile_at(primed.position))
+			{
+				tile->plantable = true;
+				tile->element = primed.element;//primed: as if a potion already landed here
+				tile->charge = TILE_CHARGE_MAX;
+			}
+			primed.revealed = true;
+		}
+	}
+
+	for (TutorialPlot &plot : tutorial_plots)
+	{
+		if (!plot.drips)
+			continue;
+		plot.drip_timer_ms -= elapsed_ms;
+		if (plot.drip_timer_ms > 0.f)
+			continue;
+		plot.drip_timer_ms = DRIP_INTERVAL_MS;
+
+		Entity drop = Entity();
+		Motion &m = registry.motions.emplace(drop);
+		m.position = plot.position;
+		m.scale = {3.f, 10.f};
+		registry.heights.emplace(drop).h = DRIP_HEIGHT;
+		registry.colors.insert(drop, element_colour(plot.element));
+		registry.renderRequests.insert(drop, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+											  EFFECT_ASSET_ID::EGG,
+											  GEOMETRY_BUFFER_ID::RAIN_DROP,
+											  RENDER_LAYER::WORLD});
+		registry.dripDrops.emplace(drop, DripDrop{plot.element});
+	}
+
+	//does what a potion does to that tile when hits ground
+	for (int i = (int)registry.dripDrops.entities.size() - 1; i >= 0; --i)
+	{
+		Entity drop = registry.dripDrops.entities[i];
+		float &h = registry.heights.get(drop).h;
+		h -= DRIP_SPEED * elapsed_ms / 1000.f;
+		if (h > 0.f)
+			continue;
+
+		if (GrassTile *tile = tile_at(registry.motions.get(drop).position))
+		{
+			tile->element = registry.dripDrops.get(drop).element;
+			tile->charge = TILE_CHARGE_MAX;//same as a potion landing
+		}
+		registry.remove_all_components_of(drop);
+	}
+}
 
 void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 {
@@ -5330,7 +5522,12 @@ void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 
 void WorldSystem::start_intro_music()
 {
+	Mix_HaltChannel(INTRO_LEAD_IN_CHANNEL);
+	for (int i = 0; i < (int)intro_layers.size(); i++)
+		Mix_HaltChannel(INTRO_FIRST_CHANNEL + i);
+	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);
 	Mix_HaltMusic();
+
 	for (float &vol : intro_layer_volumes)
 		vol = 0.f;
 	intro_layers_on = 0;
@@ -5419,4 +5616,16 @@ void WorldSystem::update_music_duck(float elapsed_ms)
 		music_duck = std::min(music_duck + (1.f - DUCKED) * elapsed_ms / UP_MS, 1.f);
 
 	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck));//normal song
+}
+
+void WorldSystem::cleanup_tutorial()
+{
+	if (!altar)
+		return;
+	registry.remove_all_components_of(*altar);
+	altar.reset();
+	tutorial_plots.clear();
+	while (registry.dripDrops.entities.size() > 0)
+		registry.remove_all_components_of(registry.dripDrops.entities.back());
+	renderer->fog_wall_locked = false;
 }

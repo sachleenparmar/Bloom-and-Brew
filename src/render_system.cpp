@@ -9,23 +9,6 @@
 
 const float PERSPECTIVE = 0.65f;
 
-static vec3 torch_light_color(Element element)
-{
-	switch (element)
-	{
-	case Element::FIRE:
-		return {1.f, 0.f, 0.f};
-	case Element::ICE:
-		return {0.6f, 0.9f, 1.f};
-	case Element::WATER:
-		return {0.2f, 0.4f, 1.f};
-	case Element::LIGHTNING:
-		return {1.f, 0.9f, 0.2f};
-	default:
-		return {1.f, 1.f, 1.f};
-	}
-}
-
 void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 									Motion &motion, const mat3 &projection)
 {
@@ -42,8 +25,11 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	{
 		float h = (render_request.used_effect == EFFECT_ASSET_ID::SHADOW) ? 0.f
 				: registry.heights.get(entity).h;
+		if (registry.dripDrops.has(entity))
+			h = 0.f;
 		transform.translate(draw_position - glm::vec2(0, h));
 	}
+
 	else if (registry.flowers.has(entity))
 	{
 		// Offset the flower sprite to stays at its tile centre.
@@ -151,6 +137,12 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE,
 							  sizeof(ColoredVertex), (void *)sizeof(vec3));
 
+		if (render_request.used_effect == EFFECT_ASSET_ID::EGG)
+		{
+			const float height = registry.dripDrops.has(entity)? registry.heights.get(entity).h : 0.f;
+			glUniform1f(glGetUniformLocation(program, "height"), height);
+		}
+
 		if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER)
 		{
 			// Light up?
@@ -169,7 +161,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	GLint color_uloc = u_loc.fcolor;
 	vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1.f);
 	if (render_request.used_effect == EFFECT_ASSET_ID::TORCH && registry.torches.has(entity))
-		color = torch_light_color(registry.torches.get(entity).element);
+		color = element_colour(registry.torches.get(entity).element);
 
 	/* Preview Color Change */
 	bool use_preview_tint = false;
@@ -238,25 +230,20 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 					display_element = registry.previewThrowing.get(entity).element;
 					tint_opacity = 0.35f;
 		}
-		vec3 element_colour = {1.f, 1.f, 1.f};
+		vec3 element_colour = ::element_colour(display_element);
 		switch (display_element)
 		{
-		case Element::FIRE:
-			element_colour = {1.f, 0.0f, 0.0f};
-			break;
-		case Element::ICE:
-			element_colour = {0.6f, 0.9f, 1.f};
-			break;
-		case Element::WATER:
-			element_colour = {0.2f, 0.4f, 1.f};
-			break;
-		case Element::LIGHTNING:
-			element_colour = {1.f, 0.9f, 0.2f};
-			break;
 		case Element::NEUTRAL:
 			tint_opacity = 0.f;
 			break;
 		}
+		
+		if (dream_ground && !tile.plantable && display_element == Element::NEUTRAL)
+		{
+			element_colour = fog_wall_colour;
+			tint_opacity = 0.65f;
+		}
+
 		GrassInstance g = {registry.motions.get(entity).position, element_colour, tint_opacity};
 		g_instances.push_back(g);
 	}
@@ -458,6 +445,10 @@ void RenderSystem::drawShadow(const mat3& projection)
 
 		// no shadow for any ui 
 		if (request.layer >= RENDER_LAYER::FLAT_START) {
+			continue;
+		}
+
+		if (request.layer == RENDER_LAYER::GROUND) {//same for flat
 			continue;
 		}
 
