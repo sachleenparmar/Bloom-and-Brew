@@ -310,7 +310,7 @@ private:
 			{ItemType::TORCH_LIGHTNING, 0},
 			{ItemType::FENCE, 0}};
 	} ring;
-	std::array<int, 3> material_counts = {};
+	std::array<int, 7> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();

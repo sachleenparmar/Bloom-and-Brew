@@ -81,7 +81,7 @@ static ItemDef get_item_def(ItemType type)
 	case ItemType::TORCH_LIGHTNING:
 		return {"Lightning Torch", TEXTURE_ASSET_ID::TORCH_YELLOW, {1.f, 1.f, 1.f}};
 	case ItemType::FENCE:
-		return {"Fence", TEXTURE_ASSET_ID::BRANCH, {1.f, 1.f, 1.f}};
+		return {"Fence", TEXTURE_ASSET_ID::WOOD_FENCE, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -95,14 +95,16 @@ static ItemType item_type_for_decoration(DecorationType type)
 	}
 }
 
-static TEXTURE_ASSET_ID fenceTextureForConnections(std::uint8_t connections)
+static ivec2 fenceFrameForConnections(std::uint8_t connections)
 {
-	// This is where you can set the textures for the different connections
-	switch (connections)
-	{
-	default:
-		return TEXTURE_ASSET_ID::BRANCH;
-	}
+	const bool north = (connections & Fence::NORTH) != 0;
+	const bool east = (connections & Fence::EAST) != 0;
+	const bool south = (connections & Fence::SOUTH) != 0;
+	const bool west = (connections & Fence::WEST) != 0;
+
+	const int row = north ? (south ? 1 : 2) : (south ? 0 : 3);
+	const int column = west ? (east ? 2 : 3) : (east ? 1 : 0);
+	return {column, row};
 }
 
 static bool is_torch_item(ItemType type)
@@ -3619,7 +3621,11 @@ void WorldSystem::updateFencePlacementPreview()
 	{
 		Entity preview = createSprite(
 			renderer, {0.f, 0.f}, {ground_tile_size, ground_tile_size},
-			TEXTURE_ASSET_ID::BRANCH, RENDER_LAYER::WORLD);
+			TEXTURE_ASSET_ID::WOOD_FENCE, RENDER_LAYER::WORLD);
+		Animation &animation = registry.animations.emplace(preview);
+		animation.columns = 4;
+		animation.rows = 4;
+		animation.row = 3;
 		registry.previewPlacement.emplace(preview);
 		fence_placement_previews.push_back(preview);
 	}
@@ -3714,8 +3720,10 @@ void WorldSystem::refreshFenceConnections()
 			connections = static_cast<std::uint8_t>(connections | Fence::WEST);
 
 		registry.fences.get(fence).connections = connections;
-		registry.renderRequests.get(fence).used_texture =
-			fenceTextureForConnections(connections);
+		const ivec2 frame = fenceFrameForConnections(connections);
+		Animation &animation = registry.animations.get(fence);
+		animation.direction = frame.x;
+		animation.row = frame.y;
 	}
 }
 
@@ -4005,6 +4013,13 @@ void WorldSystem::open_ring()
 			anim.columns = 1;
 			anim.rows = 8;
 			anim.row = 0;
+		}
+		else if (slot.type == ItemType::FENCE)
+		{
+			Animation &anim = registry.animations.emplace(e);
+			anim.columns = 4;
+			anim.rows = 4;
+			anim.row = 3;
 		}
 		// dim the icon when the player has none left
 		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);

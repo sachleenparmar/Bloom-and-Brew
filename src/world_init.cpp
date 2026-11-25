@@ -118,6 +118,18 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 	case MaterialType::WOOD:
 		texture = TEXTURE_ASSET_ID::BRANCH;
 		break;
+	case MaterialType::WATER_FLOWER:
+		texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
+		break;
+	case MaterialType::FIRE_FLOWER:
+		texture = TEXTURE_ASSET_ID::FLOWER_RED;
+		break;
+	case MaterialType::LIGHTNING_FLOWER:
+		texture = TEXTURE_ASSET_ID::FLOWER_YELLOW;
+		break;
+	case MaterialType::ICE_FLOWER:
+		texture = TEXTURE_ASSET_ID::FLOWER_WHITE;
+		break;
 	default:
 		break;
 	}
@@ -198,7 +210,7 @@ DecorationDef getDecorationDef(DecorationType type)
 	switch (type)
 	{
 	case DecorationType::FENCE:
-		return {TEXTURE_ASSET_ID::BRANCH, {ground_tile_size, ground_tile_size},
+		return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true};
 	}
 }
@@ -241,7 +253,13 @@ Entity createDecoration(RenderSystem *renderer, DecorationType type, vec2 pos)
 	registry.heights.emplace(e);
 
 	if (type == DecorationType::FENCE)
+	{
 		registry.fences.emplace(e);
+		Animation &animation = registry.animations.emplace(e);
+		animation.columns = 4;
+		animation.rows = 4;
+		animation.row = 3;
+	}
 
 	return e;
 }

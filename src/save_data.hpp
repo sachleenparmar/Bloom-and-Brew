@@ -226,7 +226,7 @@ struct GameSaveData
 
     std::vector<TorchSaveData> torches;
 
-    // Order matches MaterialType: STONE, MUSHROOM, WOOD.
-    std::array<int, 3> material_counts{};
+    // Order matches MaterialType: STONE, MUSHROOM, WOOD. (Extended array for flowers)
+    std::array<int, 7> material_counts{};
     std::vector<MaterialSaveData> materials;
 };
