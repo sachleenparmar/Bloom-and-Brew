@@ -20,18 +20,18 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
 	return s;
 }
 
-Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h)
+Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h, Mix_Chunk *caw)
 {
 	const vec3 fog = FOG_WALL_COLOUR;
 	Cutscene s;
 	s.lock_input(true)
 		.fade(fog, 1.f, 0.f).with().zoom_to(6.f, 0.f)
 		.wait(800.f)
-		.fade(fog, 0.6f, 1500.f).with().zoom_to(4.f, 1500.f)//caw 1 (sound later)
-		.fade(fog, 0.3f, 1200.f).with().zoom_to(3.f, 1200.f)//caw 2
-		.fade(fog, 0.1f, 1000.f).with().zoom_to(2.f, 1000.f)//caw 3
+		.sound(caw, 20).with().fade(fog, 0.6f, 3000.f).with().zoom_to(4.f, 3000.f)//caw 1, far away
+		.sound(caw, 55).with().fade(fog, 0.3f, 2400.f).with().zoom_to(3.f, 2400.f)//caw 2
+		.sound(caw, 90).with().fade(fog, 0.1f, 2000.f).with().zoom_to(2.f, 2000.f)//caw 3
 		.wait(400.f)
-		.fade(fog, 0.f, 0.f).with().zoom_to(1.f, 0.f)//CAW, sudden cut
+		.sound(caw, MIX_MAX_VOLUME).with().fade(fog, 0.f, 0.f).with().zoom_to(1.f, 0.f)//CAW, sudden cut
 		.say("CAW! Wake up!")
 		.camera_to((player_pos + perch) * 0.5f, 600.f).with();
 	crow_arrive(s, crow, perch, perch_h);
@@ -60,7 +60,7 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 }
 
 void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
-                          std::function<void()> give_seeds)
+                           std::function<void()> give_seeds, std::function<void(int)> set_layers)
 {
 	s.lock_input(true)
 		.say("Here, take this BLUE seed.")
@@ -78,6 +78,7 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 			const GrowthStage stage = registry.flowers.get(tutorial.planted_seed).stage;
 			return stage == GrowthStage::BUD || stage == GrowthStage::MATURE;
 		})
+		.call([set_layers] { set_layers(2); })
 		.lock_input(true)
 		.say("It's GROWING. Took you long enough.")
 		.say("WATER flowers drink water (the blue element). Shocking, I know.")
@@ -86,6 +87,8 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.say("Here. One of each. Grow them ALL.")
 		.say("...for reasons. Totally normal reasons. CAW.")
 		.lock_input(false)
+		.wait_until([&tutorial] { return tutorial.elements_grown(GrowthStage::SPROUT)>= 4; })
+		.call([set_layers] { set_layers(3); })//full song for the payoff
 		.wait_until([&tutorial] { return tutorial.elements_grown(GrowthStage::MATURE) >= 4; })
 		.lock_input(true)
 		.say("PERFECT. Hehehe.")

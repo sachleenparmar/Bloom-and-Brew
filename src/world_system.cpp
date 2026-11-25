@@ -245,6 +245,13 @@ WorldSystem::~WorldSystem()
 	for (Mix_Chunk *chunk : crow_end_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
+	if (crow_caw_sound != nullptr)
+		Mix_FreeChunk(crow_caw_sound);
+	for (Mix_Chunk *chunk : intro_layers)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
+	if (intro_lead_in != nullptr)
+		Mix_FreeChunk(intro_lead_in);
 
 	Mix_CloseAudio();
 
@@ -341,7 +348,9 @@ GLFWwindow *WorldSystem::create_window()
 		return nullptr;
 	}
 
-	Mix_ReserveChannels(1); // for crow sounds only
+	const int INTRO_LAYER_COUNT = 3;
+	Mix_AllocateChannels(16);//default is only 8 lol
+	Mix_ReserveChannels(INTRO_FIRST_CHANNEL + INTRO_LAYER_COUNT);//crow, cutscene sfx, then the layers
 
 	// const std::string CROW_VOICE = "Birdy";
 	const std::string CROW_VOICE = "Chicky";
@@ -359,6 +368,24 @@ GLFWwindow *WorldSystem::create_window()
 	for (Mix_Chunk *chunk : crow_end_sounds)
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a crow voice sound: %s\n", Mix_GetError());
+
+	crow_caw_sound = Mix_LoadWAV(audio_path("crow/caw.wav").c_str());
+	if (crow_caw_sound == nullptr)
+		fprintf(stderr, "Failed to load crow caw: %s\n", Mix_GetError());
+
+
+	for (int i = 1; i <= INTRO_LAYER_COUNT; i++)
+	{
+		Mix_Chunk *layer = Mix_LoadWAV(audio_path("music/intro_layer_" + std::to_string(i) + ".wav").c_str());
+		if (layer == nullptr)
+			fprintf(stderr, "Failed to load intro layer %d: %s\n", i, Mix_GetError());
+		intro_layers.push_back(layer);//keep nullptrs so layer numbers still match channels
+		intro_layer_volumes.push_back(0.f);
+	}
+
+	intro_lead_in = Mix_LoadWAV(audio_path("music/intro_lead_in.wav").c_str());
+	if (intro_lead_in == nullptr)
+		fprintf(stderr, "Failed to load intro lead-in: %s\n", Mix_GetError());
 
 	return window;
 }
@@ -402,6 +429,12 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
 
 	play_crow_voice(elapsed_ms_since_last_update, cutscene.current_text());
+	renderer->dialogue_text = cutscene.current_text();
+	update_music_duck(elapsed_ms_since_last_update);
+	update_intro_music(elapsed_ms_since_last_update);
+
+	update_intro_music(elapsed_ms_since_last_update);
+
 	renderer->dialogue_text = cutscene.current_text();
 
 	// first weathers: crow explains (waits until nothing else is open)
@@ -5068,6 +5101,8 @@ void WorldSystem::stop_cutscene()
 	hide_panel();
     cleanup_visit_crow();
     bezier_preview_path.segments.clear();
+	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);
+	stop_intro_music();
 }
 
 void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
@@ -5122,7 +5157,10 @@ void WorldSystem::start_tutorial()
 	Entity crow = createCrowOffscreen(renderer, perch, {900.f, 0.f});
 	active_visit_crow = crow;
 
-	Cutscene s = tutorial_intro_script(crow, start, perch, perch_h);
+	start_intro_music();//layers start silent, menu song fades out
+	auto set_layers = [this](int n) { set_intro_layers(n); };
+
+	Cutscene s = tutorial_intro_script(crow, start, perch, perch_h, crow_caw_sound);
 	s.call([this] {
 		tutorial.start();
 		ring.slots[0].count = 1;
@@ -5132,7 +5170,8 @@ void WorldSystem::start_tutorial()
 			ring.slots[i].count = 1;
 		for (int i = 5; i < 8; i++)
 			ring.slots[i].count = 5;
-	});
+	}, set_layers);
+	s.call([this] { stop_intro_music(); });//placeholder: move to after the altar fades later
 	cutscene.play(s);
 }
 
@@ -5262,8 +5301,6 @@ void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 		Mix_HaltChannel(CROW_CHANNEL);
 		number_sounds_to_play = 0;
 
-		Mix_VolumeMusic(line.empty() ? MIX_MAX_VOLUME : MIX_MAX_VOLUME / 3); // lower background music
-
 		if (!line.empty())
 		{
 			std::istringstream words(line);
@@ -5289,4 +5326,97 @@ void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 		Mix_PlayChannel(CROW_CHANNEL, crow_short_sounds[rng() % crow_short_sounds.size()], 0);
 	number_sounds_to_play--;
 	crow_sound_timer_ms = CROW_SOUND_GAP_MS;
+}
+
+void WorldSystem::start_intro_music()
+{
+	Mix_HaltMusic();
+	for (float &vol : intro_layer_volumes)
+		vol = 0.f;
+	intro_layers_on = 0;
+	intro_layers_started = false;
+	intro_music_playing = true;
+
+	Mix_Volume(INTRO_LEAD_IN_CHANNEL, MIX_MAX_VOLUME);
+	if (intro_lead_in)
+		Mix_PlayChannel(INTRO_LEAD_IN_CHANNEL, intro_lead_in, 0);//play once
+	else
+		start_intro_layers();//no lead means skip to layers
+}
+
+void WorldSystem::start_intro_layers()
+{
+	intro_layers_on = max(intro_layers_on, 1);
+	if (!intro_layer_volumes.empty())
+		intro_layer_volumes[0] = MIX_MAX_VOLUME;
+
+	for (int i = 0; i < (int)intro_layers.size(); i++)
+	{
+		Mix_Volume(INTRO_FIRST_CHANNEL + i, (int)intro_layer_volumes[i]);
+		if (intro_layers[i])
+			Mix_PlayChannel(INTRO_FIRST_CHANNEL + i, intro_layers[i], -1);//loop forever
+	}
+	intro_layers_started = true;
+}
+
+void WorldSystem::set_intro_layers(int count)
+{
+	intro_layers_on = count;
+}
+
+void WorldSystem::update_intro_music(float elapsed_ms)
+{
+	if (!intro_music_playing)
+		return;
+
+	const float duck = music_duck;
+
+	if (!intro_layers_started)
+	{
+		Mix_Volume(INTRO_LEAD_IN_CHANNEL, (int)(MIX_MAX_VOLUME * duck));
+		if (!Mix_Playing(INTRO_LEAD_IN_CHANNEL))
+			start_intro_layers();
+		return;
+	}
+
+	const float FADE_SPEED = MIX_MAX_VOLUME / 2000.f;
+	for (int i = 0; i < (int)intro_layers.size(); i++)
+	{
+		const float target = (i < intro_layers_on) ? MIX_MAX_VOLUME : 0.f;
+		float &vol = intro_layer_volumes[i];
+		if (vol < target)
+			vol = std::min(vol + FADE_SPEED * elapsed_ms, target);
+		else
+			vol = std::max(vol - FADE_SPEED * elapsed_ms, target);
+		Mix_Volume(INTRO_FIRST_CHANNEL + i, (int)(vol * duck));
+	}
+}
+
+void WorldSystem::stop_intro_music()
+{
+	if (!intro_music_playing)
+		return;
+	Mix_HaltChannel(INTRO_LEAD_IN_CHANNEL);
+	for (int i = 0; i < (int)intro_layers.size(); i++)
+		Mix_HaltChannel(INTRO_FIRST_CHANNEL + i);
+	intro_music_playing = false;
+	intro_layers_started = false;
+
+	Mix_HaltMusic();
+	Mix_FadeInMusic(background_music, -1, 2000);//switches to normal one again (will likely change too)
+}
+
+void WorldSystem::update_music_duck(float elapsed_ms)
+{
+	const float DUCKED = 1.f / 3.f;
+	const float DOWN_MS = 300.f;
+	const float UP_MS = 1000.f;
+
+	const bool talking = !renderer->dialogue_text.empty();
+	if (talking)
+		music_duck = std::max(music_duck - (1.f - DUCKED) * elapsed_ms / DOWN_MS, DUCKED);
+	else
+		music_duck = std::min(music_duck + (1.f - DUCKED) * elapsed_ms / UP_MS, 1.f);
+
+	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck));//normal song
 }

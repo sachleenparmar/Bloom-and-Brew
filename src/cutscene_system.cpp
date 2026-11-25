@@ -141,6 +141,16 @@ Cutscene &Cutscene::move_curve(Entity e, vec2 pos, float height, float ms, vec3 
 	return *this;
 }
 
+Cutscene &Cutscene::sound(Mix_Chunk *chunk, int volume)
+{
+	return call([chunk, volume] {
+		if (!chunk)
+			return;
+		Mix_Volume(CUTSCENE_SFX_CHANNEL, volume);
+		Mix_PlayChannel(CUTSCENE_SFX_CHANNEL, chunk, 0);
+	});
+}
+
 //actually running it
 void CutsceneSystem::init(RenderSystem *renderer_arg)
 {

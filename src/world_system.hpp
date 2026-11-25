@@ -365,4 +365,25 @@ private:
 
 	// Sound channels:
 	const int CROW_CHANNEL = 0;
+	//channel 1 is CUTSCENE_SFX_CHANNEL
+	const int INTRO_LEAD_IN_CHANNEL = 2;
+	const int INTRO_FIRST_CHANNEL = 3;
+
+	Mix_Chunk *crow_caw_sound = nullptr;
+
+	std::vector<Mix_Chunk *> intro_layers;
+	std::vector<float> intro_layer_volumes;//volume per layer
+	int intro_layers_on = 0;//layers we can hear
+	bool intro_music_playing = false;
+	void start_intro_music();
+	void set_intro_layers(int count);
+	void update_intro_music(float elapsed_ms);
+	void stop_intro_music();
+
+	Mix_Chunk *intro_lead_in = nullptr;
+	bool intro_layers_started = false;//true when intro stops
+	void start_intro_layers();
+
+	float music_duck = 1.f;
+	void update_music_duck(float elapsed_ms);
 };

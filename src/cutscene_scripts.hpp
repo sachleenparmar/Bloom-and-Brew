@@ -8,10 +8,10 @@
 Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h,
                            const std::vector<std::string> &lines);
 
-Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h);
+Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h, Mix_Chunk *caw);
 
 void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
-                          std::function<void()> give_seeds);
+                          std::function<void()> give_seeds, std::function<void(int)> set_layers);
 
 std::vector<std::string> crow_lines(ProgressFlag which);
 
