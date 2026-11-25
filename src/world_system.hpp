@@ -123,13 +123,14 @@ private:
 	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
                           std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
-	bool isFenceSelected() const;
-	std::vector<vec2> getFenceLinePositions(vec2 target_position);
-	void updateFencePlacementPreview();
-	void clearFencePlacementPreview();
-	bool canPlaceFenceLine(const std::vector<vec2> &positions);
-	void placeFenceLine(const std::vector<vec2> &positions);
-	void refreshFenceConnections();
+	std::optional<DecorationType> getSelectedDecorationType() const;
+	std::vector<vec2> getDecorationLinePositions(vec2 target_position);
+	void updateDecorationPlacementPreview();
+	void clearDecorationPlacementPreview();
+	void clearHeldDecorationPreview();
+	bool canPlaceDecorationLine(const std::vector<vec2> &positions);
+	void placeDecorationLine(const std::vector<vec2> &positions);
+	void refreshDecorationConnections();
 	void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);
@@ -196,9 +197,10 @@ private:
 
 	// Preview State
 	std::optional<Entity> placement_preview;
-	std::vector<Entity> fence_placement_previews;
-	ivec2 fence_drag_start_tile = {0, 0};
-	bool fence_placement_dragging = false;
+	std::optional<Entity> held_decoration_preview;
+	std::vector<Entity> decoration_placement_previews;
+	ivec2 decoration_drag_start_tile = {0, 0};
+	bool decoration_placement_dragging = false;
 
 	// Tutorial
 	TutorialSystem tutorial;
@@ -313,7 +315,7 @@ private:
 		bool open = false;
 		int hovered = NO_ITEM_EQUIPPED;
 		int held = NO_ITEM_EQUIPPED;
-		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13 decorations
+		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13-14 decorations
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 5},
 			{ItemType::SEED_2, 5},
@@ -328,9 +330,10 @@ private:
 			{ItemType::TORCH_ICE, 0},
 			{ItemType::TORCH_WATER, 0},
 			{ItemType::TORCH_LIGHTNING, 0},
-			{ItemType::FENCE, 0}};
+			{ItemType::FENCE, 0},
+			{ItemType::WOOD_PATH, 0}};
 	} ring;
-	std::array<int, 3> material_counts = {};
+	std::array<int, 7> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();
@@ -369,12 +372,23 @@ private:
 	void draw_range_ring(int range_tiles, vec2 origin);
 	int drawn_ring_range = -1; // current range. -1 = no dots
 
+	// Sound Effects:
 	// crow voice:
 	std::vector<Mix_Chunk *> crow_short_sounds;
 	std::vector<Mix_Chunk *> crow_end_sounds;
 	int number_sounds_to_play = 0;
 	float crow_sound_timer_ms = 0.f;
 	void play_crow_voice(float elapsed_ms, const std::string &line);
+
+	// rain sound:
+	Mix_Chunk *rain_sound = nullptr;
+	bool rain_sound_playing = false;
+	void play_rain_sound();
+
+	// wind sound:
+	Mix_Chunk *wind_sound = nullptr;
+	bool wind_sound_playing = false;
+	void play_wind_sound();
 
 	// Sound channels:
 	const int CROW_CHANNEL = 0;
@@ -406,4 +420,7 @@ private:
 	const float ALTAR_RADIUS =  6.5f * ground_tile_size;
 
 	void WorldSystem::cleanup_tutorial();
+	const int WEATHER_CHANNEL = 5;
+
+	const int WEATHER_SOUND_FADE_MS = 2000;
 };
