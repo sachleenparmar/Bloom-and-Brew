@@ -28,6 +28,7 @@ public:
 	ComponentContainer<Potion> potions;
 	ComponentContainer<Torch> torches;
 	ComponentContainer<Fence> fences;
+	ComponentContainer<DecoPath> decoPaths;
 	ComponentContainer<PlacedDecoration> placedDecorations;
 	ComponentContainer<Flower> flowers;
 	ComponentContainer<Object> objects;
@@ -92,6 +93,7 @@ public:
 		registry_list.push_back(&potions);
 		registry_list.push_back(&torches);
 		registry_list.push_back(&fences);
+		registry_list.push_back(&decoPaths);
 		registry_list.push_back(&placedDecorations);
 		registry_list.push_back(&flowers);
 		registry_list.push_back(&objects);

@@ -118,6 +118,18 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 	case MaterialType::WOOD:
 		texture = TEXTURE_ASSET_ID::BRANCH;
 		break;
+	case MaterialType::WATER_FLOWER:
+		texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
+		break;
+	case MaterialType::FIRE_FLOWER:
+		texture = TEXTURE_ASSET_ID::FLOWER_RED;
+		break;
+	case MaterialType::LIGHTNING_FLOWER:
+		texture = TEXTURE_ASSET_ID::FLOWER_YELLOW;
+		break;
+	case MaterialType::ICE_FLOWER:
+		texture = TEXTURE_ASSET_ID::FLOWER_WHITE;
+		break;
 	default:
 		break;
 	}
@@ -198,8 +210,11 @@ DecorationDef getDecorationDef(DecorationType type)
 	switch (type)
 	{
 	case DecorationType::FENCE:
-		return {TEXTURE_ASSET_ID::BRANCH, {ground_tile_size, ground_tile_size},
+		return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true};
+	case DecorationType::WOOD_PATH:
+		return {TEXTURE_ASSET_ID::WOOD_PATH, {ground_tile_size, ground_tile_size},
+				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, false};
 	}
 }
 
@@ -241,7 +256,21 @@ Entity createDecoration(RenderSystem *renderer, DecorationType type, vec2 pos)
 	registry.heights.emplace(e);
 
 	if (type == DecorationType::FENCE)
+	{
 		registry.fences.emplace(e);
+		Animation &animation = registry.animations.emplace(e);
+		animation.columns = 4;
+		animation.rows = 4;
+		animation.row = 3;
+	}
+	else if (type == DecorationType::WOOD_PATH)
+	{
+		registry.decoPaths.emplace(e);
+		Animation &animation = registry.animations.emplace(e);
+		animation.columns = 4;
+		animation.rows = 4;
+		animation.row = 1;
+	}
 
 	return e;
 }
@@ -323,6 +352,14 @@ static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID tex
 		anim.columns = 1;
 		anim.rows = 8;
 		anim.row = 0;
+	}
+	else if (texture == TEXTURE_ASSET_ID::WOOD_FENCE ||
+			 texture == TEXTURE_ASSET_ID::WOOD_PATH)
+	{
+		Animation &anim = registry.animations.emplace(e);
+		anim.columns = 4;
+		anim.rows = 4;
+		anim.row = texture == TEXTURE_ASSET_ID::WOOD_FENCE ? 3 : 1;
 	}
 
     registry.colors.insert(e, tint);

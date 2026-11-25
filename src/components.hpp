@@ -121,6 +121,10 @@ enum class MaterialType
 	STONE,
 	MUSHROOM,
 	WOOD,
+	WATER_FLOWER,
+	FIRE_FLOWER,
+	LIGHTNING_FLOWER,
+	ICE_FLOWER,
 	NONE // drops nothing
 };
 
@@ -317,12 +321,14 @@ enum class ItemType
 	TORCH_ICE,
 	TORCH_WATER,
 	TORCH_LIGHTNING,
-	FENCE
+	FENCE,
+	WOOD_PATH
 };
 
 enum class DecorationType
 {
-	FENCE
+	FENCE,
+	WOOD_PATH
 };
 
 struct PlacedDecoration
@@ -347,6 +353,19 @@ struct Fence
 	};
 
 	std::uint8_t connections = 0; // Orthogonal neighbor mask: N, E, S, W.
+};
+
+struct DecoPath
+{
+	enum Connection : std::uint8_t
+	{
+		NORTH = 1 << 0,
+		EAST = 1 << 1,
+		SOUTH = 1 << 2,
+		WEST = 1 << 3
+	};
+
+	std::uint8_t connections = 0; // At most two reciprocal orthogonal connections.
 };
 
 struct RadialSlot
@@ -471,11 +490,15 @@ enum class TEXTURE_ASSET_ID
 	UI_BTN_WOOD,
 
 	MUSHROOM_ENEMY = UI_BTN_WOOD + 1,
+
 	TORCH_RED = MUSHROOM_ENEMY + 1,
 	TORCH_BLUE = TORCH_RED + 1,
 	TORCH_YELLOW = TORCH_BLUE + 1,
 	TORCH_WHITE = TORCH_YELLOW + 1,
-	TUTORIAL_BACK = TORCH_WHITE + 1,
+	WOOD_FENCE = TORCH_WHITE + 1,
+	WOOD_PATH = WOOD_FENCE + 1,
+
+	TUTORIAL_BACK = WOOD_PATH + 1,
 	TUTORIAL_GOAL_TICK = TUTORIAL_BACK + 1,
 	UI_BADGE = TUTORIAL_GOAL_TICK + 1,
 
