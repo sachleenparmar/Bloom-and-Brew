@@ -319,12 +319,14 @@ enum class ItemType
 	TORCH_ICE,
 	TORCH_WATER,
 	TORCH_LIGHTNING,
-	FENCE
+	FENCE,
+	WOOD_PATH
 };
 
 enum class DecorationType
 {
-	FENCE
+	FENCE,
+	WOOD_PATH
 };
 
 struct PlacedDecoration
@@ -349,6 +351,19 @@ struct Fence
 	};
 
 	std::uint8_t connections = 0; // Orthogonal neighbor mask: N, E, S, W.
+};
+
+struct DecoPath
+{
+	enum Connection : std::uint8_t
+	{
+		NORTH = 1 << 0,
+		EAST = 1 << 1,
+		SOUTH = 1 << 2,
+		WEST = 1 << 3
+	};
+
+	std::uint8_t connections = 0; // At most two reciprocal orthogonal connections.
 };
 
 struct RadialSlot

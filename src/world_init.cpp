@@ -212,6 +212,9 @@ DecorationDef getDecorationDef(DecorationType type)
 	case DecorationType::FENCE:
 		return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true};
+	case DecorationType::WOOD_PATH:
+		return {TEXTURE_ASSET_ID::WOOD_PATH, {ground_tile_size, ground_tile_size},
+				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, false};
 	}
 }
 
@@ -259,6 +262,14 @@ Entity createDecoration(RenderSystem *renderer, DecorationType type, vec2 pos)
 		animation.columns = 4;
 		animation.rows = 4;
 		animation.row = 3;
+	}
+	else if (type == DecorationType::WOOD_PATH)
+	{
+		registry.decoPaths.emplace(e);
+		Animation &animation = registry.animations.emplace(e);
+		animation.columns = 4;
+		animation.rows = 4;
+		animation.row = 1;
 	}
 
 	return e;

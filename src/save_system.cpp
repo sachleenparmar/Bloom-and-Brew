@@ -198,6 +198,7 @@ namespace SaveSystem {
             case ItemType::TORCH_WATER:     return "TORCH_WATER";
             case ItemType::TORCH_LIGHTNING: return "TORCH_LIGHTNING";
             case ItemType::FENCE:           return "FENCE";
+            case ItemType::WOOD_PATH:       return "WOOD_PATH";
         }
 
         return "UNKNOWN_TYPE";
@@ -602,7 +603,8 @@ namespace SaveSystem {
             {"mushrooms", nlohmann::json::array()},
             {"trees", nlohmann::json::array()},
             {"branches", nlohmann::json::array()},
-            {"fences", nlohmann::json::array()}
+            {"fences", nlohmann::json::array()},
+            {"paths", nlohmann::json::array()}
         };
 
         auto& world = result["world_objects"];
@@ -641,6 +643,13 @@ namespace SaveSystem {
         // Branches
         for (const auto& position : data.world_objects.branches){
             world["branches"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // Paths
+        for (const auto& position : data.world_objects.paths){
+            world["paths"].push_back({
                 {"position", {{"x", position.x},{"y", position.y}}}
             });
         }
@@ -1201,14 +1210,15 @@ namespace SaveSystem {
                     break;
                 }
                 case ItemType::FENCE:
+                case ItemType::WOOD_PATH:
                 {
                     if (slot.count <= 0){
-                        error = "Equipped fence must have a positive inventory count";
+                        error = "Equipped decoration must have a positive inventory count";
                         return false;
                     }
 
                     if (data.held_object.kind != HeldObjectKind::None){
-                        error = "Cannot restore a fence and another held object together";
+                        error = "Cannot restore a decoration and another held object together";
                         return false;
                     }
 
@@ -1262,6 +1272,7 @@ namespace SaveSystem {
         if (!validatePositions(data.world_objects.mushrooms, "mushrooms", error)) return false;
         if (!validatePositions(data.world_objects.trees, "trees", error)) return false;
         if (!validatePositions(data.world_objects.branches, "branches", error)) return false;
+        if (!validatePositions(data.world_objects.paths, "paths", error)) return false;
         for (const glm::vec2 &fence : data.world_objects.fences){
             if (!validatePosition(fence, "fences", error))
                 return false;
@@ -1587,7 +1598,7 @@ namespace SaveSystem {
             const auto& slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 14> expected_types = {
+            constexpr std::array<ItemType, 15> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -1601,7 +1612,8 @@ namespace SaveSystem {
                 ItemType::TORCH_ICE,
                 ItemType::TORCH_WATER,
                 ItemType::TORCH_LIGHTNING,
-                ItemType::FENCE
+                ItemType::FENCE,
+                ItemType::WOOD_PATH
             };
 
             if (!slots.is_array() ||
@@ -1612,7 +1624,7 @@ namespace SaveSystem {
             }
 
             const bool has_legacy_potion_six =
-                slots.size() == expected_types.size() &&
+                slots.size() >= expected_types.size() - 1 &&
                 slots.at(9).is_object() &&
                 slots.at(9).contains("type") &&
                 slots.at(9).at("type").is_string() &&
@@ -1647,8 +1659,16 @@ namespace SaveSystem {
                 loaded.inventory.slots.push_back(slot);
             }
 
-            if (expected_index + 1 == expected_types.size())
-                loaded.inventory.slots.push_back({ItemType::FENCE, 0});
+            while (expected_index < expected_types.size())
+            {
+                const ItemType missing_type = expected_types[expected_index++];
+                if (missing_type != ItemType::FENCE && missing_type != ItemType::WOOD_PATH)
+                {
+                    error = "Missing required inventory slot";
+                    return false;
+                }
+                loaded.inventory.slots.push_back({missing_type, 0});
+            }
 
             // Held object
             const std::string held_name = root.at("held_object").at("kind").get<std::string>();
@@ -1783,6 +1803,13 @@ namespace SaveSystem {
 
                     loaded.world_objects.fences.push_back(fence_position);
                 }
+            }
+
+            if (world.contains("paths") &&
+                !readJsonPositions(world.at("paths"), loaded.world_objects.paths,
+                                   "world_objects.paths", error))
+            {
+                return false;
             }
 
             // Grass Tiles Load
