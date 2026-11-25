@@ -5177,7 +5177,6 @@ void WorldSystem::start_tutorial()
 {
 	stop_cutscene();
 
-
 	auto tile_pos = [](int column, int row) { return (vec2(column, row) + 0.5f) * ground_tile_size; };
 	const int ALTAR_COL = garden_columns / 2;
 	const int ALTAR_ROW = garden_rows / 2;
@@ -5277,6 +5276,7 @@ void WorldSystem::enter_game_from_tutorial()
 
 	GameSaveData data = make_initial_game_state();
 	data.player.position = player_pos;
+	std::string error;
 	if (!restore_game_state(WorldSetupMode::NEW_GAME, data, error))
 		std::cerr << "[ERROR] Tutorial -> game: " << error << std::endl;
 
