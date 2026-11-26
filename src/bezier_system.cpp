@@ -122,7 +122,22 @@ void BezierSystem::update_bezier_animations(float elapsed_ms)
             remaining_ms -= duration_ms;
         }
 
-        const glm::vec3 position = bezier::calculate_position(animation.settings.path.segments[segment_index], t);
+        // const glm::vec3 position = bezier::calculate_position(animation.settings.path.segments[segment_index], t);
+        float path_t = t;
+
+        if (animation.settings.ease_in_out){
+            const float power = 2.f;
+
+            if (t < 0.5f){
+                path_t = 0.5f * std::pow(2.f * t, power);
+            }
+            else {
+                path_t = 1.f - 0.5f * std::pow(2.f * (1.f - t), power);
+            }
+        }
+
+        const glm::vec3 position = bezier::calculate_position(
+            animation.settings.path.segments[segment_index], path_t);
 
         registry.motions.get(animation.entity).position = {position.x, position.y};
         registry.heights.get(animation.entity).h = position.z;

@@ -2172,27 +2172,46 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			test_letter.reset();
 		}
 
-		// Read the player's current position
 		const vec2 player_pos = registry.motions.get(player).position;
+		const vec3 origin = vec3(player_pos, 0.f);
 
-		const vec2 start_ground = player_pos + vec2(-80.f, 0.f);
-		const vec2 landing_ground = player_pos + vec2(80.f, 0.f);
-		const float start_height = 180.f;
+		const vec3 start = origin + vec3(-100.f, 0.f, 220.f);
+		const vec3 right_turn = origin + vec3(100.f, 0.f, 125.f);
+		const vec3 left_turn = origin + vec3(-50.f, 0.f, 50.f);
+		const vec3 landing = origin + vec3(10.f, 0.f, 0.f);
 
-		Entity letter = createEvaluationLetter(renderer, start_ground, start_height);
+		// Shared downward handle at both joins
+		// Horizontal speed becomes zero, but descent continues
+		const vec3 join_handle = {0.f, 0.f, -18.f};
+
+		// Segment 1: descend and drift right
+		bezier::CubicBezierSegment first;
+		first.p0 = start;
+		first.p1 = start 		+ vec3(20.f, 0.f, -75.f);
+		first.p2 = right_turn 	- vec3(75.f, 0.f, 20.f);
+		first.p3 = right_turn;
+
+		// Segment 2: drift back to the left
+		bezier::CubicBezierSegment second;
+		second.p0 = right_turn;
+		second.p1 = right_turn 	+ vec3(-20.f, 0.f, -75.f);
+		second.p2 = left_turn 	- vec3(-75.f, 0.f, 20.f);
+		second.p3 = left_turn;
+
+		// Segment 3: drift right and settle on the ground
+		bezier::CubicBezierSegment third;
+		third.p0 = left_turn;
+		third.p1 = left_turn	+ vec3(20.f, 0.f, -50.f);
+		third.p2 = landing;
+		third.p3 = landing;
+
+		Entity letter = createEvaluationLetter(renderer, vec2(start.x, start.y), start.z);
 		test_letter = letter;
 
-		// Author one cubic Bezier segment
-		bezier::CubicBezierSegment segment;
-
-		segment.p0 = vec3(start_ground, start_height);
-		segment.p1 = segment.p0 + vec3(60.f, 0.f, -30.f);
-		segment.p3 = vec3(landing_ground, 0.f);
-		segment.p2 = segment.p3 + vec3(-60.f, 0.f, 45.f);
-
 		BezierAnimationSettings settings;
-		settings.path.segments.push_back(segment);
-		settings.segment_durations_ms.push_back(1500.f);
+		settings.ease_in_out = true;
+		settings.path.segments = {first, second, third};
+		settings.segment_durations_ms = {700.f, 500.f, 400.f};
 
 		const uint64_t animation_id = bezier_system.add_bezier_animation(letter, settings);
 
