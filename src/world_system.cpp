@@ -455,7 +455,7 @@ GLFWwindow *WorldSystem::create_window()
 	for (int i = 1; i <= 40; i++)
 	{
 		std::string num = std::to_string(i);
-		crow_short_sounds.push_back(Mix_LoadWAV(audio_path("crow/Dialogue_" + CROW_VOICE + "_ShortA_" + num + ".wav").c_str()));
+		crow_short_sounds.push_back(Mix_LoadWAV(audio_path("crow/Dialogue_" + CROW_VOICE + "_Short_" + num + ".wav").c_str()));
 		if (i <= 10)
 			crow_end_sounds.push_back(Mix_LoadWAV(audio_path("crow/Dialogue_" + CROW_VOICE + "_End_" + num + ".wav").c_str()));
 	}
