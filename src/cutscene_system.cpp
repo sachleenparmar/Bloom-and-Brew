@@ -158,6 +158,7 @@ void CutsceneSystem::init(RenderSystem *renderer_arg)
 }
 void CutsceneSystem::play(const Cutscene &scene)
 {
+	bezier_preview_segments.clear();
     steps = scene.steps;
 	index = 0;
 	play_count++;
@@ -165,7 +166,8 @@ void CutsceneSystem::play(const Cutscene &scene)
 
 void CutsceneSystem::stop()
 {
-    	steps.clear();
+	bezier_preview_segments.clear();
+    steps.clear();
 	index = 0;
 	locked = false;
 	play_count++;
@@ -341,6 +343,10 @@ bool CutsceneSystem::run_step(CutsceneStep &s, float elapsed_ms)
             seg.p3 = vec3(s.to_pos, s.to_value);
             seg.p1 = seg.p0 + s.handle_start;
             seg.p2 = seg.p3 + s.handle_end;
+
+			if (!s.step_started){
+				bezier_preview_segments.push_back(seg);
+			}
 
             const vec3 p = bezier::calculate_position(seg, ease(t));
             m.position = {p.x, p.y};

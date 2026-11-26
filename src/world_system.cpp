@@ -5391,7 +5391,6 @@ void WorldSystem::stop_cutscene()
 	cutscene.stop();
 	hide_panel();
     cleanup_visit_crow();
-    bezier_preview_path.segments.clear();
 	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);
 	cleanup_tutorial();
 	stop_intro_music();
@@ -5550,9 +5549,11 @@ void WorldSystem::hide_panel()
 
 void WorldSystem::draw_bezier_preview()
 {
-	if (!show_bezier_preview || bezier_preview_path.segments.empty()) {
-        return;
-    }
+	const auto& segments = cutscene.get_bezier_preview_segments();
+
+	if (!show_bezier_preview || segments.empty()){
+		return;
+	}
 
     // Apply height to the screen
     const auto to_draw_position = [](const glm::vec3& p) -> vec2 {
@@ -5570,7 +5571,7 @@ void WorldSystem::draw_bezier_preview()
         registry.motions.get(line).angle = std::atan2(delta.y, delta.x);
     };
 
-    for (const auto& segment : bezier_preview_path.segments) {
+    for (const auto& segment : segments) {
 		// Approximate curve with 48 lines
         const auto samples = bezier::sample_segment_positions(segment, 48);
 

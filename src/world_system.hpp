@@ -256,7 +256,6 @@ private:
 
 	/* Bezier */
 	bool show_bezier_preview = false;
-	bezier::CubicBezierPath bezier_preview_path;
 	void draw_bezier_preview();
 
 	/* UI */
