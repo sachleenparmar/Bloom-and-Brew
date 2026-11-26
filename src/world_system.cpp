@@ -2095,7 +2095,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		time_left_ms = 60.f * 60.f * 1000.f;
 	}
 
-	// inventory ring: 1-7 equip ring items, 8 puts away the held item, 9 opens the inventory
+	// 1-8 equip ring items, 9 opens the inventory
 	if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_9)
 	{
 		const int position = key - GLFW_KEY_1;
@@ -2103,11 +2103,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		{
 			if (ring.loadout[position] != NO_ITEM_EQUIPPED)
 				equip_slot(ring.loadout[position]);
-		}
-		else if (position == RING_DESELECT_SLOT)
-		{
-			empty_hands();
-			ring.held = NO_ITEM_EQUIPPED;
 		}
 		else if (position == RING_INVENTORY_SLOT)
 		{
@@ -2120,7 +2115,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		close_ring();
 	}
 
-	if (action == GLFW_PRESS && key == GLFW_KEY_X && !ring.open)
+	if (action == GLFW_PRESS && key == GLFW_KEY_Q && !ring.open)
 	{
 		empty_hands();
 		ring.held = NO_ITEM_EQUIPPED;
@@ -2445,10 +2440,29 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
-	// inventory popup: eat every click so nothing reaches the world or the MENU button
+	// inventory popup: handle its own clicks, nothing reaches the world or the MENU button
 	if (renderer->inventory_open)
 	{
-		return; // step 3 adds the item / button clicks here
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+		{
+			for (int i = 0; i < (int)ring.slots.size(); i++)
+			{
+				if (getInventoryCellRect(i).contains(mouse_pos))
+				{
+					renderer->inventory_selected = i;
+					renderer->inventory_message = "";
+					return;
+				}
+			}
+
+			if (getInventoryButtonRect(0).contains(mouse_pos))
+				add_selected_to_ring();
+			else if (getInventoryButtonRect(1).contains(mouse_pos))
+				remove_selected_from_ring();
+			else if (!getInventoryPanelRect().contains(mouse_pos))
+				close_inventory(); // clicked outside the popup
+		}
+		return;
 	}
 
 	// Crafting Menu
@@ -4334,14 +4348,7 @@ void WorldSystem::build_ring_hud()
 		RadialSlot rs{i, offset, -1};
 		Entity e;
 
-		if (i == RING_DESELECT_SLOT)
-		{
-			// placeholder art: small red button with an X
-			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, TEXTURE_ASSET_ID::UI_BTN_RED, RENDER_LAYER::HUD);
-			registry.colors.insert(e, {1.f, 1.f, 1.f});
-			rs.label = "X";
-		}
-		else if (i == RING_INVENTORY_SLOT)
+		if (i == RING_INVENTORY_SLOT)
 		{
 			// placeholder art: small wood button with INV
 			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
@@ -4496,11 +4503,88 @@ void WorldSystem::open_inventory()
 		return;
 	renderer->inventory_open = true;
 	renderer->menu_button_hovered = false;
+	renderer->inventory_selected = -1;
+	renderer->inventory_message = "";
+	refresh_inventory_view();
 }
 
 void WorldSystem::close_inventory()
 {
 	renderer->inventory_open = false;
+	renderer->inventory_selected = -1;
+	renderer->inventory_message = "";
+}
+
+int WorldSystem::ring_position_of(int item) const
+{
+	for (int p = 0; p < RING_ITEM_SLOTS; p++)
+		if (ring.loadout[p] == item)
+			return p;
+	return NO_ITEM_EQUIPPED;
+}
+
+void WorldSystem::refresh_inventory_view()
+{
+	renderer->inventory_items.clear();
+	for (int i = 0; i < (int)ring.slots.size(); i++)
+	{
+		const InventorySlot &slot = ring.slots[i];
+		ItemDef def = get_item_def(slot.type);
+		renderer->inventory_items.push_back({def.texture, def.tint, slot.count, ring_position_of(i),
+											 is_torch_item(slot.type), def.name});
+	}
+}
+
+void WorldSystem::add_selected_to_ring()
+{
+	const int item = renderer->inventory_selected;
+	if (item < 0 || item >= (int)ring.slots.size())
+		return;
+
+	if (ring_position_of(item) != NO_ITEM_EQUIPPED)
+	{
+		renderer->inventory_message = "Already in the ring";
+		return;
+	}
+
+	// first empty ring position
+	for (int p = 0; p < RING_ITEM_SLOTS; p++)
+	{
+		if (ring.loadout[p] == NO_ITEM_EQUIPPED)
+		{
+			ring.loadout[p] = item; // sync_ring_hud sees the change and rebuilds the ring
+			renderer->inventory_message = "Added to the ring on key " + std::to_string(p + 1);
+			refresh_inventory_view();
+			return;
+		}
+	}
+	renderer->inventory_message = "Ring is full - remove something first";
+}
+
+void WorldSystem::remove_selected_from_ring()
+{
+	const int item = renderer->inventory_selected;
+	if (item < 0 || item >= (int)ring.slots.size())
+		return;
+
+	const int p = ring_position_of(item);
+	if (p == NO_ITEM_EQUIPPED)
+	{
+		renderer->inventory_message = "Not in the ring";
+		return;
+	}
+
+	ring.loadout[p] = NO_ITEM_EQUIPPED;
+
+	// don't keep holding something that's no longer in the ring
+	if (ring.held == item)
+	{
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
+	}
+
+	renderer->inventory_message = "Removed from key " + std::to_string(p + 1);
+	refresh_inventory_view();
 }
 
 // use one of the held item; seed planting / potion throwing will hook in here later

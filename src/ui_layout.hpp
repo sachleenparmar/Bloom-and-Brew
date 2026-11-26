@@ -203,3 +203,33 @@ inline UIRect getInventoryPanelRect()
     const glm::vec2 screen(window_width_px, window_height_px);
     return {(screen - size) * 0.5f, size};
 }
+
+inline constexpr int INVENTORY_GRID_COLUMNS = 7;
+
+// item squares: 7 per row, under the title
+inline UIRect getInventoryCellRect(int index)
+{
+    const UIRect panel = getInventoryPanelRect();
+    const float cell = 80.f;
+    const float gap = 16.f;
+    const float grid_width = INVENTORY_GRID_COLUMNS * cell + (INVENTORY_GRID_COLUMNS - 1) * gap;
+
+    const int col = index % INVENTORY_GRID_COLUMNS;
+    const int row = index / INVENTORY_GRID_COLUMNS;
+    return {panel.position + glm::vec2((panel.size.x - grid_width) * 0.5f + col * (cell + gap),
+                                       80.f + row * (cell + gap)),
+            glm::vec2(cell)};
+}
+
+// 0 = add to ring, 1 = remove from ring
+inline UIRect getInventoryButtonRect(int index)
+{
+    if (index < 0 || index > 1)
+        return {glm::vec2(0.f), glm::vec2(0.f)};
+
+    const UIRect panel = getInventoryPanelRect();
+    const glm::vec2 size(260.f, 50.f);
+    const float gap = 30.f;
+    const float total_width = size.x * 2.f + gap;
+    return {panel.position + glm::vec2((panel.size.x - total_width) * 0.5f + index * (size.x + gap), 370.f), size};
+}

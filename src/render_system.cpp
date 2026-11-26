@@ -1063,18 +1063,73 @@ void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 colo
 	glBindVertexArray(default_vao);
 }
 
-// plain placeholder for now
+// plain placeholder look
 void RenderSystem::drawInventoryPopup()
 {
 	const UIRect panel = getInventoryPanelRect();
-	drawUIRect(panel.position, panel.size, glm::vec4(1.f, 1.f, 1.f, 1.f));
+	drawUIRect(panel.position, panel.size, glm::vec4(1.f));
 
-	// renderText measures y from the BOTTOM of the window, so flip it
-	const float title_y = window_height_px - (panel.position.y + 50.f);
-	renderText(FontId::PressStart2PRegular, "INVENTORY", panel.position.x + 30.f, title_y, 0.5f, glm::vec3(0.f));
+	// renderText measures y from the bottom, this lets us give it y from the top
+	auto text_at = [&](const std::string &s, float x, float top_y, float scale, glm::vec3 color)
+	{
+		renderText(FontId::PressStart2PRegular, s, x, window_height_px - top_y, scale, color);
+	};
 
-	const float hint_y = window_height_px - (panel.position.y + panel.size.y - 30.f);
-	renderText(FontId::PressStart2PRegular, "Press 9 or ESC to close", panel.position.x + 30.f, hint_y, 0.3f, glm::vec3(0.3f));
+	text_at("INVENTORY", panel.position.x + 30.f, panel.position.y + 50.f, 0.5f, glm::vec3(0.f));
+
+	// item grid
+	for (int i = 0; i < (int)inventory_items.size(); i++)
+	{
+		const InventoryItemView &item = inventory_items[i];
+		const UIRect cell = getInventoryCellRect(i);
+
+		if (i == inventory_selected)
+			drawUIRect(cell.position - vec2(4.f), cell.size + vec2(8.f), glm::vec4(0.9f, 0.75f, 0.1f, 1.f)); // yellow outline
+
+		// green square = already in the ring
+		drawUIRect(cell.position, cell.size,
+				   item.ring_position >= 0 ? glm::vec4(0.75f, 0.9f, 0.75f, 1.f) : glm::vec4(0.85f, 0.85f, 0.85f, 1.f));
+
+		const vec2 icon_size = {48.f, 56.f};
+		const vec2 uv_max = item.animated ? vec2(1.f, 1.f / 8.f) : vec2(1.f); // first frame only for torches
+		const float shade = item.count > 0 ? 1.f : 0.35f;
+		drawUIImage(cell.position + (cell.size - icon_size) * 0.5f, icon_size, item.texture,
+					vec2(0.f), uv_max, glm::vec4(item.tint * shade, 1.f));
+
+		// count bottom left, ring key top right
+		drawBadgeNumber(cell.position + vec2(14.f, cell.size.y - 14.f), std::to_string(item.count), 0.8f, vec3(0.f), true, shade);
+		if (item.ring_position >= 0)
+			drawBadgeNumber(cell.position + vec2(cell.size.x - 14.f, 14.f), std::to_string(item.ring_position + 1), 0.8f, vec3(0.f), true);
+	}
+
+	// info about the selected item
+	const float left = getInventoryCellRect(0).position.x;
+	const bool has_selection = inventory_selected >= 0 && inventory_selected < (int)inventory_items.size();
+	const bool in_ring = has_selection && inventory_items[inventory_selected].ring_position >= 0;
+
+	if (has_selection)
+	{
+		const InventoryItemView &item = inventory_items[inventory_selected];
+		const std::string where = in_ring ? "In ring on key " + std::to_string(item.ring_position + 1) : "Not in ring";
+		text_at(item.name + "  x" + std::to_string(item.count) + "  -  " + where, left, panel.position.y + 300.f, 0.3f, glm::vec3(0.f));
+	}
+	else
+		text_at("Click an item to select it", left, panel.position.y + 300.f, 0.3f, glm::vec3(0.4f));
+
+	if (!inventory_message.empty())
+		text_at(inventory_message, left, panel.position.y + 335.f, 0.25f, glm::vec3(0.2f, 0.4f, 0.2f));
+
+	// buttons (greyed out when they wouldn't do anything)
+	const char *labels[2] = {"ADD TO RING", "REMOVE FROM RING"};
+	const bool enabled[2] = {has_selection && !in_ring, in_ring};
+	for (int b = 0; b < 2; b++)
+	{
+		const UIRect r = getInventoryButtonRect(b);
+		drawUIRect(r.position, r.size, enabled[b] ? glm::vec4(0.3f, 0.3f, 0.3f, 1.f) : glm::vec4(0.8f, 0.8f, 0.8f, 1.f));
+		drawBadgeNumber(r.position + r.size * 0.5f, labels[b], 0.9f, enabled[b] ? vec3(1.f) : vec3(0.55f), false);
+	}
+
+	text_at("9 / ESC or click outside to close", left, panel.position.y + panel.size.y - 30.f, 0.25f, glm::vec3(0.4f));
 }
 
 void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint)

@@ -31,8 +31,7 @@
 #include <optional>
 
 const int NO_ITEM_EQUIPPED = -1;
-const int RING_ITEM_SLOTS = 7;
-const int RING_DESELECT_SLOT = 7;
+const int RING_ITEM_SLOTS = 8;
 const int RING_INVENTORY_SLOT = 8;
 const int RING_HUD_SLOTS = 9;
 
@@ -308,8 +307,7 @@ private:
 		int hovered = NO_ITEM_EQUIPPED;
 		int held = NO_ITEM_EQUIPPED;
 		// which inventory slot sits in each ring item position (NO_ITEM_EQUIPPED = empty)
-		// default: the 4 seeds + potions 1-3
-		std::array<int, RING_ITEM_SLOTS> loadout = {0, 1, 2, 3, 4, 5, 6};
+		std::array<int, RING_ITEM_SLOTS> loadout = {0, 1, 2, 3, 4, 5, 6, 7};
 		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13 decorations
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 5},
@@ -335,6 +333,10 @@ private:
 	void sync_ring_hud();
 	void open_inventory();
 	void close_inventory();
+	int ring_position_of(int item) const;
+	void refresh_inventory_view();
+	void add_selected_to_ring();
+	void remove_selected_from_ring();
 	void build_ring_hud();
 	void clear_ring_hud();
 	int get_hud_slot(vec2 mouse_screen);

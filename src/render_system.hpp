@@ -78,6 +78,17 @@ struct RainInstance
 	vec2 size;
 };
 
+// what the inventory popup needs to know about one item (filled in by the world system)
+struct InventoryItemView
+{
+	TEXTURE_ASSET_ID texture;
+	vec3 tint;
+	int count;
+	int ring_position;
+	bool animated;
+	std::string name;
+};
+
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem
@@ -313,6 +324,9 @@ public:
 	/* UI */
 	bool menu_button_hovered = false;
 	bool inventory_open = false; // inventory popup (ring slot 9)
+	std::vector<InventoryItemView> inventory_items;
+	int inventory_selected = -1;   // index into inventory_items, -1 = nothing selected
+	std::string inventory_message; // feedback after pressing a button
 	bool menu_open = false;
 	bool home_open = false;
 	bool score_history_open = false;
