@@ -192,7 +192,7 @@ struct TorchSaveData
     Element element = Element::FIRE;
 };
 
-/* ===================== Torches Save Data ===================== */
+/* ===================== Materials Save Data ===================== */
 struct MaterialSaveData
 {
     glm::vec2 position = {0.f, 0.f};
@@ -227,7 +227,7 @@ struct GameSaveData
 
     std::vector<TorchSaveData> torches;
 
-    // Order matches MaterialType: STONE, MUSHROOM, WOOD. (Extended array for flowers)
-    std::array<int, 7> material_counts{};
+    // Order matches MaterialType: STONE, MUSHROOM, WOOD.
+    std::array<int, 3> material_counts{};
     std::vector<MaterialSaveData> materials;
 };

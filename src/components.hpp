@@ -121,10 +121,6 @@ enum class MaterialType
 	STONE,
 	MUSHROOM,
 	WOOD,
-	WATER_FLOWER,
-	FIRE_FLOWER,
-	LIGHTNING_FLOWER,
-	ICE_FLOWER,
 	NONE // drops nothing
 };
 

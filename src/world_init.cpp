@@ -118,18 +118,6 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 	case MaterialType::WOOD:
 		texture = TEXTURE_ASSET_ID::BRANCH;
 		break;
-	case MaterialType::WATER_FLOWER:
-		texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
-		break;
-	case MaterialType::FIRE_FLOWER:
-		texture = TEXTURE_ASSET_ID::FLOWER_RED;
-		break;
-	case MaterialType::LIGHTNING_FLOWER:
-		texture = TEXTURE_ASSET_ID::FLOWER_YELLOW;
-		break;
-	case MaterialType::ICE_FLOWER:
-		texture = TEXTURE_ASSET_ID::FLOWER_WHITE;
-		break;
 	default:
 		break;
 	}

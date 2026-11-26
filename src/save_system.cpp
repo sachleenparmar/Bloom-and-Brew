@@ -294,10 +294,6 @@ namespace SaveSystem {
             case MaterialType::STONE:    return "STONE";
             case MaterialType::MUSHROOM: return "MUSHROOM";
             case MaterialType::WOOD:     return "WOOD";
-            case MaterialType::WATER_FLOWER:     return "WATER_FLOWER";
-            case MaterialType::FIRE_FLOWER:     return "FIRE_FLOWER";
-            case MaterialType::LIGHTNING_FLOWER:     return "LIGHTNING_FLOWER";
-            case MaterialType::ICE_FLOWER:     return "ICE_FLOWER";
             case MaterialType::NONE:     return "NONE";
         }
 
@@ -516,10 +512,6 @@ namespace SaveSystem {
             << "STONE=" << data.material_counts[static_cast<std::size_t>(MaterialType::STONE)]
             << ", MUSHROOM=" << data.material_counts[static_cast<std::size_t>(MaterialType::MUSHROOM)]
             << ", WOOD=" << data.material_counts[static_cast<std::size_t>(MaterialType::WOOD)]
-            << ", WATER_FLOWER=" << data.material_counts[static_cast<std::size_t>(MaterialType::WATER_FLOWER)]
-            << ", FIRE_FLOWER=" << data.material_counts[static_cast<std::size_t>(MaterialType::FIRE_FLOWER)]
-            << ", LIGHTNING_FLOWER=" << data.material_counts[static_cast<std::size_t>(MaterialType::LIGHTNING_FLOWER)]
-            << ", ICE_FLOWER=" << data.material_counts[static_cast<std::size_t>(MaterialType::ICE_FLOWER)]
             << '\n';
 
         // Dropped materials
@@ -2286,7 +2278,7 @@ namespace SaveSystem {
             const auto& counts = root.at("material_counts");
 
             if (!counts.is_array() || counts.size() != loaded.material_counts.size()){
-                error = "Expected material_counts array with 7 entries";
+                error = "Expected material_counts array with 3 entries";
                 return false;
             }
 
@@ -2307,11 +2299,7 @@ namespace SaveSystem {
             const MaterialType material_types[] = {
                 MaterialType::STONE,
                 MaterialType::MUSHROOM,
-                MaterialType::WOOD,
-                MaterialType::WATER_FLOWER,
-                MaterialType::FIRE_FLOWER,
-                MaterialType::LIGHTNING_FLOWER,
-                MaterialType::ICE_FLOWER
+                MaterialType::WOOD
             };
 
             for (const auto& entry : materials){

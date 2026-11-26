@@ -1619,6 +1619,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			createBranch(renderer, position);
 		}
 
+		// Decorations
 		for (const glm::vec2 &position : data.world_objects.fences)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::FENCE, position);
