@@ -324,6 +324,9 @@ WorldSystem::~WorldSystem()
 			Mix_FreeChunk(chunk);
 	if (crow_caw_sound != nullptr)
 		Mix_FreeChunk(crow_caw_sound);
+	for (Mix_Chunk *chunk : item_pickup_sounds)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
 	for (Mix_Chunk *chunk : intro_layers)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -466,6 +469,16 @@ GLFWwindow *WorldSystem::create_window()
 	for (Mix_Chunk *chunk : crow_end_sounds)
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a crow voice sound: %s\n", Mix_GetError());
+
+	for (int i = 1; i <= 10; i++)
+		item_pickup_sounds.push_back(Mix_LoadWAV(audio_path("pop/pop_" + std::to_string(i) + ".wav").c_str()));
+	for (Mix_Chunk *chunk : item_pickup_sounds)
+		if (chunk == nullptr)
+			fprintf(stderr, "Failed to load an item pickup sound: %s\n", Mix_GetError());
+		else
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.15);
+
+	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.6);
 
 	crow_caw_sound = Mix_LoadWAV(audio_path("crow/caw.wav").c_str());
 	if (crow_caw_sound == nullptr)
@@ -3244,6 +3257,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 			if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
 			{
 				slot.count += cur_seed.amount;
+				play_item_pickup_sound();
 
 				// Check the player harvesting successfully in tutorial
 				if (tutorial.is_active() && cur_seed.source_flower == tutorial.planted_seed)
@@ -3297,6 +3311,7 @@ void WorldSystem::collectMaterial(float elapsed_ms)
 		}
 
 		material_counts[static_cast<size_t>(cur_material.type)] += cur_material.amount;
+		play_item_pickup_sound();
 		collected_materials.push_back(material);
 	}
 
@@ -3326,6 +3341,7 @@ bool WorldSystem::pickUpObject()
 				if (slot.type == item_type)
 				{
 					++slot.count;
+					play_item_pickup_sound();
 					registry.remove_all_components_of(decoration);
 					refreshDecorationConnections();
 					is_aiming = false;
@@ -3366,6 +3382,7 @@ bool WorldSystem::pickUpObject()
 					if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
 					{
 						slot.count += registry.seeds.get(seed).amount;
+						play_item_pickup_sound();
 						if (tutorial.is_active())
 						{
 							tutorial.hidden_seed_collected = true;
@@ -3410,6 +3427,7 @@ bool WorldSystem::pickUpObject()
 						}
 
 						slot.count++;
+						play_item_pickup_sound();
 						registry.remove_all_components_of(torch);
 						if (torch_glow.has_value())
 							registry.remove_all_components_of(torch_glow.value());
@@ -5882,4 +5900,11 @@ void WorldSystem::play_wind_sound()
 		Mix_FadeOutChannel(WEATHER_CHANNEL, WEATHER_SOUND_FADE_MS);
 		wind_sound_playing = false;
 	}
+}
+
+void WorldSystem::play_item_pickup_sound()
+{
+	if (item_pickup_sounds.empty())
+		return;
+	Mix_PlayChannel(-1, item_pickup_sounds[rng() % item_pickup_sounds.size()], 0);
 }

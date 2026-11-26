@@ -393,6 +393,10 @@ private:
 	// AI sounds:
 	Mix_Chunk *slime_scream_sound = nullptr;
 
+	// collect sounds: 
+	std::vector<Mix_Chunk *> item_pickup_sounds;
+	void play_item_pickup_sound();
+
 	// Sound channels:
 	const int CROW_CHANNEL = 0;
 	const int CROW_VOICE_VOLUME = 50;
