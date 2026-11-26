@@ -5363,6 +5363,7 @@ void WorldSystem::stop_cutscene()
     bezier_preview_path.segments.clear();
 	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);
 	cleanup_tutorial();
+	stop_intro_music();
 }
 
 void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
@@ -5808,6 +5809,7 @@ void WorldSystem::update_intro_music(float elapsed_ms)
 
 void WorldSystem::stop_intro_music()
 {
+	
 	if (!intro_music_playing)
 		return;
 	Mix_HaltChannel(INTRO_LEAD_IN_CHANNEL);

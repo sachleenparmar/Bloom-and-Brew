@@ -419,7 +419,7 @@ private:
 	vec2 altar_pos = {0.f, 0.f};
 	const float ALTAR_RADIUS =  6.5f * ground_tile_size;
 
-	void WorldSystem::cleanup_tutorial();
+	void cleanup_tutorial();
 	const int WEATHER_CHANNEL = 5;
 
 	const int WEATHER_SOUND_FADE_MS = 2000;
