@@ -42,6 +42,7 @@ const float WIND_POTION_DRIFT_MIN_TILES = 1.6f;
 const float WIND_POTION_DRIFT_MAX_TILES = 2.9f;
 const float WIND_WALK_EFFECT = 0.35f;			// walking with the wind: +35% speed, against it: -35%
 const vec2 ALTAR_SIZE = vec2(13,13)*ground_tile_size;
+const float MUSIC_VOLUME = 0.13f; // background music volume
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -523,6 +524,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	this->particle_system = particle_arg;
 
 	// Playing background music indefinitely
+	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * MUSIC_VOLUME));
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
 
@@ -5866,7 +5868,6 @@ void WorldSystem::stop_intro_music()
 
 void WorldSystem::update_music_duck(float elapsed_ms)
 {
-	const float MUSIC_VOLUME = 0.2f;
 	const float DUCKED = 1.f / 3.f;
 	const float DOWN_MS = 300.f;
 	const float UP_MS = 1000.f;
