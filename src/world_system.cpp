@@ -536,10 +536,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			registry.rainDrops.size());
 	}
 	*/
-	cutscene.step(elapsed_ms_since_last_update);
-	bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
+	if (renderer->evaluation_letter_open) return true;
 
-	update_letter_delivery_state();
+	cutscene.step(elapsed_ms_since_last_update);
+
+	if (!renderer->evaluation_letter_open){
+		bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
+		update_letter_delivery_state();
+	}
 
 	play_crow_voice(elapsed_ms_since_last_update, cutscene.current_text());
 	play_rain_sound();
@@ -547,6 +551,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	renderer->dialogue_text = cutscene.current_text();
 	update_music_duck(elapsed_ms_since_last_update);
 	update_intro_music(elapsed_ms_since_last_update);
+
+	// Cutscene.step might open the letter
+	if (renderer->evaluation_letter_open) return true;
+
 	update_drips(elapsed_ms_since_last_update);
 
 	renderer->dialogue_text = cutscene.current_text();
