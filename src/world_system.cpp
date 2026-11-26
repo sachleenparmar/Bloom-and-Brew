@@ -126,13 +126,13 @@ static ivec2 pathFrameForConnections(std::uint8_t connections)
 	switch (connections)
 	{
 	case DecoPath::NORTH:
-		return {0, 0};
-	case DecoPath::EAST:
-		return {0, 1};
-	case DecoPath::SOUTH:
 		return {0, 2};
-	case DecoPath::WEST:
+	case DecoPath::EAST:
 		return {1, 3};
+	case DecoPath::SOUTH:
+		return {0, 0};
+	case DecoPath::WEST:
+		return {3, 3};
 	case DecoPath::NORTH | DecoPath::SOUTH:
 		return {0, 1};
 	case DecoPath::EAST | DecoPath::WEST:
