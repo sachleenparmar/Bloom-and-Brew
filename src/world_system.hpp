@@ -253,7 +253,16 @@ private:
 	void cleanup_visit_crow();
 	void stop_cutscene();
 	bool seen_rain_tip = false;
-	void play_crow_visit(const std::vector<std::string> &lines);
+	void play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter = false);
+
+	/* Letter */
+	std::optional<Entity> active_visit_letter;
+	uint64_t letter_fall_id = 0;
+	bool letter_landed = false;
+
+	bool start_letter_delivery(Entity crow, vec2 landing_ground);
+	void update_letter_delivery_state();
+	void cleanup_visit_letter();
 
 	/* Bezier */
 	bool show_bezier_preview = false;

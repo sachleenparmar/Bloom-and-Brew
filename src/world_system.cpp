@@ -539,6 +539,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	cutscene.step(elapsed_ms_since_last_update);
 	bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
 
+	update_letter_delivery_state();
+
 	play_crow_voice(elapsed_ms_since_last_update, cutscene.current_text());
 	play_rain_sound();
 	play_wind_sound();
@@ -2161,69 +2163,15 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		
 	// Temporary: single-segment letter fall test
 	if (action == GLFW_RELEASE && key == GLFW_KEY_L) {
-		if (world_mode != WorldMode::GAME ||
-			cutscene.is_playing() || !registry.motions.has(player)) {
-			return;
+		if (world_mode == WorldMode::GAME && !cutscene.is_playing()){
+			play_crow_visit(
+				{
+					"CAW! Your letter has arrived.",
+					"The evaluation letter UI goes here next."
+				},
+				true);
 		}
 
-		// Remove the previous test letter, if it still exists
-		if (test_letter){
-			registry.remove_all_components_of(*test_letter);
-			test_letter.reset();
-		}
-
-		const vec2 player_pos = registry.motions.get(player).position;
-		const vec3 origin = vec3(player_pos, 0.f);
-
-		const vec3 start = origin + vec3(-100.f, 0.f, 220.f);
-		const vec3 right_turn = origin + vec3(100.f, 0.f, 125.f);
-		const vec3 left_turn = origin + vec3(-50.f, 0.f, 50.f);
-		const vec3 landing = origin + vec3(10.f, 0.f, 0.f);
-
-		// Shared downward handle at both joins
-		// Horizontal speed becomes zero, but descent continues
-		const vec3 join_handle = {0.f, 0.f, -18.f};
-
-		// Segment 1: descend and drift right
-		bezier::CubicBezierSegment first;
-		first.p0 = start;
-		first.p1 = start 		+ vec3(20.f, 0.f, -75.f);
-		first.p2 = right_turn 	- vec3(75.f, 0.f, 20.f);
-		first.p3 = right_turn;
-
-		// Segment 2: drift back to the left
-		bezier::CubicBezierSegment second;
-		second.p0 = right_turn;
-		second.p1 = right_turn 	+ vec3(-20.f, 0.f, -75.f);
-		second.p2 = left_turn 	- vec3(-75.f, 0.f, 20.f);
-		second.p3 = left_turn;
-
-		// Segment 3: drift right and settle on the ground
-		bezier::CubicBezierSegment third;
-		third.p0 = left_turn;
-		third.p1 = left_turn	+ vec3(20.f, 0.f, -50.f);
-		third.p2 = landing;
-		third.p3 = landing;
-
-		Entity letter = createEvaluationLetter(renderer, vec2(start.x, start.y), start.z);
-		test_letter = letter;
-
-		BezierAnimationSettings settings;
-		settings.ease_in_out = true;
-		settings.path.segments = {first, second, third};
-		settings.segment_durations_ms = {700.f, 500.f, 400.f};
-
-		const uint64_t animation_id = bezier_system.add_bezier_animation(letter, settings);
-
-		if (animation_id == 0){
-			registry.remove_all_components_of(letter);
-			test_letter.reset();
-
-			printf("Letter fall test: failed to start\n");
-			return;
-		}
-
-		printf("Letter fall test: started\n");
 		return;
 	}
 	// crafting menu: Esc closes it
@@ -5458,20 +5406,21 @@ void WorldSystem::stop_cutscene()
 {
 	cutscene.stop();
 	hide_panel();
+	cleanup_visit_letter();
     cleanup_visit_crow();
 	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);
 	cleanup_tutorial();
 	stop_intro_music();
 }
 
-void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
+void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter)
 {
 	stop_cutscene();
 
 	const vec2 player_pos = registry.motions.get(player).position;
 	vec2 perch;
 	float perch_h;
-	if (!findCrowTreeSpot(player_pos, CROW_TREE_SEARCH_DIST, perch, perch_h))
+	if (!findCrowTreeSpot(player_pos, CROW_TREE_SEARCH_DIST, perch, perch_h) || deliver_letter)
 	{
 		perch = player_pos + vec2(0.f, 0.f);;
 		if(is_holding_object){
@@ -5484,8 +5433,30 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
 	Entity crow = createCrowOffscreen(renderer, perch, {600.f, -300.f});
 	active_visit_crow = crow;
 
-	Cutscene s = crow_visit_script(crow, player_pos, perch, perch_h, lines);
-	s.call([this] { active_visit_crow.reset(); });
+	std::function<void()> release_letter;
+	std::function<bool()> is_letter_landed;
+
+	if (deliver_letter){
+		const vec2 landing_ground = perch + vec2(0.f, 80.f);
+
+		release_letter = [this, crow, landing_ground] {
+			if (!start_letter_delivery(crow, landing_ground)){
+				stop_cutscene();
+			}
+		};
+
+		is_letter_landed = [this] {
+			return letter_landed;
+		};
+	}
+
+
+	Cutscene s = crow_visit_script(crow, player_pos, perch, perch_h, lines,
+		release_letter, is_letter_landed);
+	s.call([this] {
+		cleanup_visit_letter(); 
+		active_visit_crow.reset();
+	});
 	cutscene.play(s);
 }
 
@@ -5613,6 +5584,93 @@ void WorldSystem::hide_panel()
 		registry.remove_all_components_of(panel.value());
 		panel.reset();
 	}
+}
+
+bool WorldSystem::start_letter_delivery(Entity crow, vec2 landing_ground)
+{
+    cleanup_visit_letter();
+
+    if (!registry.motions.has(crow) || !registry.heights.has(crow)) {
+        return false;
+    }
+
+    // Read the actual release position when this function runs
+    const vec3 start = vec3(registry.motions.get(crow).position, registry.heights.get(crow).h);
+
+    const float dir = landing_ground.x >= start.x ? 1.f : -1.f;
+
+    const float height_scale = start.z / 220.f;
+    const vec3 origin = vec3(landing_ground - vec2(10.f * dir, 0.f), 0.f);
+
+    const vec3 right_turn = origin + vec3(100.f * dir, 0.f, 125.f * height_scale);
+    const vec3 left_turn = origin + vec3(-50.f * dir, 0.f, 50.f * height_scale);
+    const vec3 landing = vec3(landing_ground, 0.f);
+
+    bezier::CubicBezierSegment first;
+    first.p0 = start;
+    first.p1 = start + vec3(20.f * dir, 0.f, -75.f * height_scale);
+    first.p2 = right_turn - vec3(75.f * dir, 0.f, 20.f * height_scale);
+    first.p3 = right_turn;
+
+    bezier::CubicBezierSegment second;
+    second.p0 = right_turn;
+    second.p1 = right_turn + vec3(-20.f * dir, 0.f, -75.f * height_scale);
+    second.p2 = left_turn - vec3(-75.f * dir, 0.f, 20.f * height_scale);
+    second.p3 = left_turn;
+
+    bezier::CubicBezierSegment third;
+    third.p0 = left_turn;
+    third.p1 = left_turn + vec3(20.f * dir, 0.f, -50.f * height_scale);
+    third.p2 = landing;
+    third.p3 = landing;
+
+    Entity letter = createEvaluationLetter(renderer, vec2(start.x, start.y), start.z);
+
+    active_visit_letter = letter;
+
+    BezierAnimationSettings settings;
+    settings.ease_in_out = true;
+    settings.path.segments = {first, second, third};
+    settings.segment_durations_ms = {700.f, 500.f, 400.f};
+
+    letter_fall_id = bezier_system.add_bezier_animation(letter, settings);
+
+    if (letter_fall_id == 0) {
+        cleanup_visit_letter();
+        return false;
+    }
+
+    return true;
+}
+
+void WorldSystem::update_letter_delivery_state()
+{
+	if (letter_fall_id == 0) return;
+
+    const auto status = bezier_system.get_bezier_animation_status(letter_fall_id);
+
+    if (!status || *status == BezierAnimationStatus::CANCELLED){
+        // Missing/cancelled animation is not a successful landing
+        stop_cutscene();
+        return;
+    }
+
+    if (*status == BezierAnimationStatus::COMPLETED){
+        // Preserve the result independently of runner record lifetime
+        letter_landed = true;
+        letter_fall_id = 0;
+    }
+}
+
+void WorldSystem::cleanup_visit_letter()
+{
+	if (active_visit_letter) {
+        registry.remove_all_components_of(*active_visit_letter);
+        active_visit_letter.reset();
+    }
+
+    letter_fall_id = 0;
+    letter_landed = false;
 }
 
 void WorldSystem::draw_bezier_preview()
