@@ -418,8 +418,6 @@ GLFWwindow *WorldSystem::create_window()
 		return nullptr;
 	}
 
-	Mix_MasterVolume(MIX_MAX_VOLUME/2);
-
 	background_music = Mix_LoadMUS(audio_path("music.wav").c_str());
 	salmon_dead_sound = Mix_LoadWAV(audio_path("death_sound.wav").c_str());
 	salmon_eat_sound = Mix_LoadWAV(audio_path("eat_sound.wav").c_str());
@@ -5839,6 +5837,7 @@ void WorldSystem::stop_intro_music()
 
 void WorldSystem::update_music_duck(float elapsed_ms)
 {
+	const float MUSIC_VOLUME = 0.2f;
 	const float DUCKED = 1.f / 3.f;
 	const float DOWN_MS = 300.f;
 	const float UP_MS = 1000.f;
@@ -5849,7 +5848,7 @@ void WorldSystem::update_music_duck(float elapsed_ms)
 	else
 		music_duck = std::min(music_duck + (1.f - DUCKED) * elapsed_ms / UP_MS, 1.f);
 
-	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck));//normal song
+	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck * MUSIC_VOLUME));//normal song
 }
 
 void WorldSystem::cleanup_tutorial()
