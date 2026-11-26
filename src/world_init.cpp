@@ -245,7 +245,10 @@ Entity createDecoration(RenderSystem *renderer, DecorationType type, vec2 pos)
 {
 	const DecorationDef def = getDecorationDef(type);
 
-	Entity e = createSprite(renderer, pos, def.size, def.texture, RENDER_LAYER::WORLD);
+	const RENDER_LAYER layer = type == DecorationType::WOOD_PATH
+								   ? RENDER_LAYER::GROUND
+								   : RENDER_LAYER::WORLD;
+	Entity e = createSprite(renderer, pos, def.size, def.texture, layer);
 	registry.colliders.insert(e, {def.collider_size, def.collider_offset});
 	if (def.solid)
 		registry.solids.emplace(e);
