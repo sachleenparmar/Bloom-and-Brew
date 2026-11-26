@@ -345,7 +345,8 @@ public:
 	float fog_radius = 100000.f;//hyuuuuge = no fog wall
 	vec3 fog_wall_colour = FOG_WALL_COLOUR ;
 	bool fog_wall_locked = false;
-	bool dream_ground = false;
+	float dream_ground = 0.f;
+	float element_tint = 1.f;
 
 private:
 	// Internal drawing functions for each entity type

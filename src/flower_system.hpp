@@ -18,6 +18,7 @@ public:
 
 	// Update which plants produce twice as many seeds per bag in the current weather.
 	void set_boost(WeatherType weather);
+	void clear_boost() { boosted_element = Element::NEUTRAL; }
 
 private:
 	RenderSystem *renderer;

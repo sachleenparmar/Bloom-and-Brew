@@ -34,12 +34,14 @@ void main()
 
 	vec2 centre = (projection * transform * vec3(0.0, TILT, 1.0)).xy;
 	vec2 p = (projection * transform * vec3(in_position.xy, 1.0)).xy;
-	float d = max(centre.y * 0.5 + 0.5, -0.5);
+	float d_raw = centre.y * 0.5 + 0.5;
+	float d = max(d_raw, -0.5);
 
 	fog = (persp > 0.0) ? smoothstep(0.4, 1.1, d) : 0.0;
 
 	float w = 1.0 + persp * d;
-	float s = (1.0 + persp) / w;// how much closer this depth is
-	vec2 warped_centre = vec2(centre.x * s, (d * s) * 2.0 - 1.0);
+	float s = (1.0 + persp) / w;// how much closer
+	float past_clamp = min(d_raw + 0.5, 0.0);
+	vec2 warped_centre = vec2(centre.x * s, ((d + past_clamp) * s) * 2.0 - 1.0);
 	gl_Position = vec4(warped_centre + (p - centre) * s, in_position.z, 1.0);
 }

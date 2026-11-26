@@ -92,7 +92,10 @@ int main()
 			if (!world.is_cutscene_locked())
 			{
 				flower_system.set_night(day_night.is_night);
-				flower_system.set_boost(particle_system.get_weather());
+				if (world.is_tutorial_active())
+					flower_system.clear_boost();//tutorial has no weather
+				else
+					flower_system.set_boost(particle_system.get_weather());
 				flower_system.step(elapsed_ms);
 				// double after_flowers = glfwGetTime();
 				ai.step(elapsed_ms);

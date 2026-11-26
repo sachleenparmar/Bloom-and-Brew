@@ -230,6 +230,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 		Element display_element = tile.element;
 		float tint_opacity = 0.7f;
 		tint_opacity *= 0.3f + 0.7f * clamp(tile.charge / TILE_CHARGE_MAX, 0.f, 1.f);
+		tint_opacity *= element_tint;
 		if (registry.previewThrowing.has(entity)) {
 					display_element = registry.previewThrowing.get(entity).element;
 					tint_opacity = 0.35f;
@@ -242,10 +243,10 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 			break;
 		}
 		
-		if (dream_ground && !tile.plantable && display_element == Element::NEUTRAL)
+		if (dream_ground > 0.f && !tile.plantable && display_element == Element::NEUTRAL)
 		{
-			element_colour = fog_wall_colour;
-			tint_opacity = 0.65f;
+			element_colour = {0.85f, 0.85f, 0.9f};
+			tint_opacity = 0.75f * dream_ground;
 		}
 
 		GrassInstance g = {registry.motions.get(entity).position, element_colour, tint_opacity};

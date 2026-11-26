@@ -151,6 +151,17 @@ Cutscene &Cutscene::sound(Mix_Chunk *chunk, int volume)
 	});
 }
 
+Cutscene &Cutscene::tween(float *value, float to, float ms)
+{
+	CutsceneStep s;
+	s.type = CutsceneStep::Type::TWEEN;
+	s.target = value;
+	s.to_value = to;
+	s.duration_ms = ms;
+	steps.push_back(s);
+	return *this;
+}
+
 //actually running it
 void CutsceneSystem::init(RenderSystem *renderer_arg)
 {
@@ -233,8 +244,7 @@ bool CutsceneSystem::run_step(CutsceneStep &s, float elapsed_ms)
 			std::function<void()> fn = s.fn;
 			if (fn)
 				fn();
-			done = true;
-			break;
+			return true;
 		}
         case CutsceneStep::Type::LOCK_INPUT:
         {
@@ -351,6 +361,19 @@ bool CutsceneSystem::run_step(CutsceneStep &s, float elapsed_ms)
             if (registry.animations.has(s.entity) && std::abs(dir.x) > 0.001f)
                 registry.animations.get(s.entity).direction = dir.x > 0.f ? 1 : 3;
             done = (t >= 1.f);
+            break;
+        } 
+		case CutsceneStep::Type::TWEEN:
+        {
+            if (!s.target)
+            {
+                done = true;
+                break;
+            }
+            if (!s.step_started)
+                s.from_value = *s.target;
+            *s.target = mix(s.from_value, s.to_value, ease(t));
+            done = t >= 1.f;
             break;
         }
     }

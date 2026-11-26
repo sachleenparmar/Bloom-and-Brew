@@ -367,7 +367,6 @@ private:
 	void save_game_from_menu(bool return_home_on_success = false);
 	void handle_save_dialog_button(int index);
 
-
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);
 	int drawn_ring_range = -1; // current range. -1 = no dots
@@ -376,6 +375,7 @@ private:
 	// crow voice:
 	std::vector<Mix_Chunk *> crow_short_sounds;
 	std::vector<Mix_Chunk *> crow_end_sounds;
+	Mix_Chunk *crow_steal_sound = nullptr;
 	int number_sounds_to_play = 0;
 	float crow_sound_timer_ms = 0.f;
 	void play_crow_voice(float elapsed_ms, const std::string &line);
@@ -417,10 +417,26 @@ private:
 
 	std::optional<Entity> altar;
 	vec2 altar_pos = {0.f, 0.f};
-	const float ALTAR_RADIUS =  6.5f * ground_tile_size;
+	const float ALTAR_RADIUS = 3.f* ground_tile_size;
 
+	std::vector<Entity> altar_parts;//the 4 small element altars
+	void play_tutorial_finale();
+	void begin_world_reveal();
+	
 	void WorldSystem::cleanup_tutorial();
 	const int WEATHER_CHANNEL = 5;
 
 	const int WEATHER_SOUND_FADE_MS = 2000;
+	void spawn_starting_enemies();
+
+	void WorldSystem::start_new_game()
+	{
+		world_mode = WorldMode::GAME;
+		stop_cutscene();
+		restart_game();//same fresh world a normal new game gets
+		world_mode = WorldMode::TUTORIAL;
+		flags.fill(false);
+		initialize_inventory();//TUTORIAL mode = empty pockets
+		start_tutorial();
+	}
 };
