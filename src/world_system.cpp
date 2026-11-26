@@ -2098,6 +2098,11 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		return;
 	}
 
+	if (action == GLFW_RELEASE && key == GLFW_KEY_J && cutscene.is_playing()){
+		stop_cutscene();
+		return;
+	}
+
 	// ESC key to pause the game
 	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
 		if (renderer->save_dialog != SaveDialogState::None) close_save_dialog();
@@ -5445,6 +5450,20 @@ void WorldSystem::cleanup_visit_crow()
 
 void WorldSystem::stop_cutscene()
 {
+	if (active_weekly_crow_day){
+        const int interrupted_day = *active_weekly_crow_day;
+
+        pending_weekly_crow_day = interrupted_day;
+        active_weekly_crow_day.reset();
+
+        // Retry from the next game day
+        weekly_crow_retry_day = days_passed + 1;
+
+        printf(
+            "Weekly Crow interrupted: scheduled DAY %d, retry from DAY %d\n",
+            interrupted_day + 1,
+            weekly_crow_retry_day + 1);
+    }
 	cutscene.stop();
 	hide_panel();
 	cleanup_visit_letter();
@@ -5833,6 +5852,7 @@ void WorldSystem::reset_weekly_crow_schedule()
 	active_weekly_crow_day.reset();
 
 	crow_intro_mail_pending = (days_passed == 0);
+	weekly_crow_retry_day = 0;
 
 	const int week_index = days_passed / WEEKLY_CROW_INTERVAL_DAYS;
 
@@ -5883,7 +5903,7 @@ void WorldSystem::dispatch_crow_visits()
 	}
 
     // Weekly delivery has priority
-    if (pending_weekly_crow_day && !active_weekly_crow_day){
+    if (pending_weekly_crow_day && !active_weekly_crow_day && days_passed >= weekly_crow_retry_day){
         const int due_day = *pending_weekly_crow_day;
 
         play_crow_visit(
@@ -5895,6 +5915,8 @@ void WorldSystem::dispatch_crow_visits()
 
         active_weekly_crow_day = due_day;
         pending_weekly_crow_day.reset();
+
+		weekly_crow_retry_day = 0;
 
         printf(
             "Weekly Crow started: scheduled DAY %d, current DAY %d\n",
@@ -5930,6 +5952,7 @@ void WorldSystem::complete_weekly_crow_visit()
     const int completed_day = *active_weekly_crow_day;
 
     active_weekly_crow_day.reset();
+	weekly_crow_retry_day = 0;
 
     // Advance from the scheduled day, not the actual completion day
     next_weekly_crow_day = completed_day + WEEKLY_CROW_INTERVAL_DAYS;

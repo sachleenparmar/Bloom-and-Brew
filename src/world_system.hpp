@@ -399,6 +399,8 @@ private:
 
 	void complete_weekly_crow_visit();
 
+	int weekly_crow_retry_day = 0;
+
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);
 	int drawn_ring_range = -1; // current range. -1 = no dots
