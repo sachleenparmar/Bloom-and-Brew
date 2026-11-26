@@ -944,6 +944,11 @@ void RenderSystem::drawUI()
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+	if (evaluation_letter_open){
+		drawEvaluationLetter();
+		return;
+	}
+
 	// Menu Panel
 	if (home_open) {
 		drawHomePage();
@@ -1599,4 +1604,47 @@ void RenderSystem::drawSaveDialog()
             NineSliceBorder{16.f, 16.f, 16.f, 20.f}
         );
     }
+}
+
+void RenderSystem::drawEvaluationLetter()
+{
+	const UIRect panel = getEvaluationLetterPanelRect();
+    const UIRect close_button = getEvaluationLetterCloseRect();
+    const float scale = panel.size.x / 640.f;
+
+    const vec3 ink = {0.25f, 0.2f, 0.15f};
+
+    drawUIRect(
+        {0.f, 0.f},
+        vec2(window_width_px, window_height_px),
+        {0.f, 0.f, 0.f, 0.65f});
+
+    drawNineSliceUI(
+        panel.position, panel.size,
+        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+        NineSliceBorder{24.f * scale, 24.f * scale, 24.f * scale, 24.f * scale});
+
+    const auto draw_line = [&](const std::string& text, float top) {
+        renderText(
+            FontId::PixelifyRegular, text,
+            panel.position.x + 40.f * scale,
+            window_height_px - (panel.position.y + top * scale),
+            0.6f * scale, ink);
+    };
+
+    draw_line("Farm Evaluation", 60.f);
+
+    for (size_t i = 0; i < evaluation_letter_lines.size(); ++i) {
+        draw_line(
+            evaluation_letter_lines[i],
+            125.f + static_cast<float>(i) * 44.f);
+    }
+
+    drawUIButton(
+        close_button.position, close_button.size,
+        "Close", 0.5f * scale, ink,
+        FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_PAPER,
+        NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+        NineSliceBorder{12.f * scale, 12.f * scale, 12.f * scale, 16.f * scale});
 }

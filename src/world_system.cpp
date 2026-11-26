@@ -2076,6 +2076,19 @@ bool WorldSystem::is_over() const
 void WorldSystem::on_key(int key, int, int action, int mod)
 {	
 	if (renderer->home_open && !renderer->manual_open && !renderer->score_history_open && renderer->save_dialog == SaveDialogState::None) return;
+
+	if (renderer->evaluation_letter_open){
+		if (action == GLFW_RELEASE){
+			if (key == GLFW_KEY_ESCAPE || key == GLFW_KEY_ENTER){
+				close_evaluation_letter();
+			} else if (key == GLFW_KEY_J){
+				stop_cutscene();
+			}
+		}
+
+		return;
+	}
+
 	// ESC key to pause the game
 	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
 		if (renderer->save_dialog != SaveDialogState::None) close_save_dialog();
@@ -2151,13 +2164,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		return;
 	}
 
-	// Temp: stop the current cutscene
-	if (action == GLFW_RELEASE && key == GLFW_KEY_J) {
-		stop_cutscene();
-		printf("Cutscene stopped\n");
-		return;
-	}
-
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
 		return;
 		
@@ -2166,8 +2172,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		if (world_mode == WorldMode::GAME && !cutscene.is_playing()){
 			play_crow_visit(
 				{
-					"CAW! Your letter has arrived.",
-					"The evaluation letter UI goes here next."
+					"CAW! That was your first evaluation letter.",
+       				"Next time, I'll have real ratings for you."
 				},
 				true);
 		}
@@ -2549,6 +2555,23 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	if (renderer->evaluation_letter_open){
+		if (button == GLFW_MOUSE_BUTTON_LEFT){
+			const bool inside = getEvaluationLetterCloseRect().contains(mouse_pos);
+
+			if (action == GLFW_PRESS) {
+				letter_close_pressed = inside;
+			} else if (action == GLFW_RELEASE) {
+				const bool activate = letter_close_pressed && inside;
+				letter_close_pressed = false;
+
+				if (activate) close_evaluation_letter();
+			}
+		}
+
+		return;
+	}
+
 	if (renderer->score_history_open) {
 		if (button == GLFW_MOUSE_BUTTON_LEFT) {
 			const bool inside = getScoreHistoryBackRect().contains(mouse_pos);
@@ -5435,6 +5458,8 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 
 	std::function<void()> release_letter;
 	std::function<bool()> is_letter_landed;
+	std::function<void()> open_letter;
+	std::function<bool()> is_letter_closed;
 
 	if (deliver_letter){
 		const vec2 landing_ground = perch + vec2(0.f, 80.f);
@@ -5448,11 +5473,19 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 		is_letter_landed = [this] {
 			return letter_landed;
 		};
+
+		open_letter = [this] {
+			open_evaluation_letter();
+		};
+
+		is_letter_closed = [this] {
+			return letter_closed;
+		};
 	}
 
 
 	Cutscene s = crow_visit_script(crow, player_pos, perch, perch_h, lines,
-		release_letter, is_letter_landed);
+		release_letter, is_letter_landed, open_letter, is_letter_closed);
 	s.call([this] {
 		cleanup_visit_letter(); 
 		active_visit_crow.reset();
@@ -5669,8 +5702,53 @@ void WorldSystem::cleanup_visit_letter()
         active_visit_letter.reset();
     }
 
+	renderer->evaluation_letter_open = false;
+	renderer->evaluation_letter_lines.clear();
+
+	letter_close_pressed = false;
+	letter_closed = false;
+
     letter_fall_id = 0;
     letter_landed = false;
+}
+
+void WorldSystem::open_evaluation_letter()
+{
+	if (!letter_landed || !active_visit_letter || !registry.motions.has(*active_visit_letter)){
+        stop_cutscene();
+        return;
+    }
+
+    letter_closed = false;
+    letter_close_pressed = false;
+
+    // Temporary contents. Real evaluation data will be connected later.
+    renderer->evaluation_letter_lines = {
+        "Flower Count: --",
+        "Element Diversity: --",
+        "Decoration: --"
+    };
+
+    renderer->evaluation_letter_open = true;
+}
+
+void WorldSystem::close_evaluation_letter()
+{
+	if (!renderer->evaluation_letter_open)
+        return;
+
+    renderer->evaluation_letter_open = false;
+    renderer->evaluation_letter_lines.clear();
+    letter_close_pressed = false;
+
+    // Remove the physical letter when the player closes the UI
+    if (active_visit_letter){
+        registry.remove_all_components_of(*active_visit_letter);
+        active_visit_letter.reset();
+    }
+
+    // Resume the waiting scene exactly once
+    letter_closed = true;
 }
 
 void WorldSystem::draw_bezier_preview()

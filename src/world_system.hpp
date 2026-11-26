@@ -264,6 +264,12 @@ private:
 	void update_letter_delivery_state();
 	void cleanup_visit_letter();
 
+	bool letter_closed = false;
+	bool letter_close_pressed = false;
+
+	void open_evaluation_letter();
+	void close_evaluation_letter();
+
 	/* Bezier */
 	bool show_bezier_preview = false;
 	void draw_bezier_preview();

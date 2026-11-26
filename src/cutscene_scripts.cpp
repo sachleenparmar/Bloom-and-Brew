@@ -4,7 +4,8 @@
 
 Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h,
                            const std::vector<std::string> &lines,
-							std::function<void()> release_letter, std::function<bool()> is_letter_landed)
+							std::function<void()> release_letter, std::function<bool()> is_letter_landed,
+							std::function<void()> open_letter, std::function<bool()> is_letter_closed)
 {
 	const vec2 away = registry.motions.get(crow).position;
 	const vec2 leave_to = vec2(perch.x + (perch.x - away.x), away.y);
@@ -29,9 +30,14 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
 	crow_arrive(s, crow, perch, perch_h);
 
 	if (is_letter_landed){
-        // Crow arrival has finished; now also require letter landing
-        s.wait_until(is_letter_landed);
-    }
+		s.wait_until(is_letter_landed);
+
+		if (open_letter && is_letter_closed){
+			s.say("CAW! Your evaluation is in that letter. Take a look.")
+				.call(open_letter)
+				.wait_until(is_letter_closed);
+		}
+	}
 
 	for (const std::string &line : lines)
 		s.say(line);

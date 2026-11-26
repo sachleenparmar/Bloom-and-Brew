@@ -326,6 +326,9 @@ public:
 	bool manual_open = false;
 	ManualPage manual_page = ManualPage::GettingStarted;
 
+	bool evaluation_letter_open = false;
+	std::vector<std::string> evaluation_letter_lines;
+
 	/*  0 → Resume
         1 → Manual
         2 → Load Game
@@ -424,6 +427,7 @@ private:
 	void drawHomePage();
 	void drawScoreHistoryPanel();
 	void drawSaveDialog();
+	void drawEvaluationLetter();
 
 	mat3 inverse_projection = mat3(1.f);
 };
