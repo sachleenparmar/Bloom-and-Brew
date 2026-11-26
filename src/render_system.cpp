@@ -745,9 +745,9 @@ void RenderSystem::draw()
 	}
 
 	// countdown top right like fps counter
-	if (!timer_text.empty())
+	if (show_game_hud)
 	{
-		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		// renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
 		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 365.f, window_height_px - 55.f, 0.4f,w_color);
 		if (!crafting_menu_visible && dialogue_text.empty())
@@ -791,15 +791,15 @@ void RenderSystem::draw()
 			glm::vec3(0.25f, 0.2f, 0.15f));
 	}
 
-	// result screen txt
-	float line_y = 600.f;
-	for (const std::string &line : results_lines)
-	{
-		renderText(FontId::PixelifyRegular, line, 140.f, line_y, 0.6f, glm::vec3(0.1f, 0.1f, 0.1f));
-		line_y -= 60.f;
-	}
-	if (!results_lines.empty())
-		renderText(FontId::PixelifyRegular, "Continue :)", 595.f, 153.f, 0.6f, glm::vec3(0.f, 0.f, 0.f));
+	// // result screen txt
+	// float line_y = 600.f;
+	// for (const std::string &line : results_lines)
+	// {
+	// 	renderText(FontId::PixelifyRegular, line, 140.f, line_y, 0.6f, glm::vec3(0.1f, 0.1f, 0.1f));
+	// 	line_y -= 60.f;
+	// }
+	// if (!results_lines.empty())
+	// 	renderText(FontId::PixelifyRegular, "Continue :)", 595.f, 153.f, 0.6f, glm::vec3(0.f, 0.f, 0.f));
 
 	/* UI Screen */
     drawUI();

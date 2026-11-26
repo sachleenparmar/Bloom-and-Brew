@@ -304,12 +304,14 @@ private:
 	bool crafting_scrollbar_dragging = false;
 	float crafting_scrollbar_drag_offset = 0.f;
 
-	float time_left_ms = SESSION_LENGTH_MS;
-	bool results_open = false;
-	bool session_over = false;
+	// float time_left_ms = SESSION_LENGTH_MS;
+	// bool results_open = false;
+	// bool session_over = false;
 
-	void open_results();
-	void update_timer_text();
+	// void open_results();
+	// void update_timer_text();
+
+	void update_game_hud();
 
 	void open_crafting();
 	void close_crafting();

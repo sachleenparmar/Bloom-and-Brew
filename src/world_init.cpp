@@ -645,15 +645,15 @@ TutorialUI createTutorialUI(RenderSystem *renderer)
 	return {panel, next_btn, back_btn, skip_btn, goal, tick};
 }
 
-Entity createResultsMenu(vec2 center)
-{
-	const float BORDER = 80.f;
-	addMenuRect(center, {window_width_px - 2 * BORDER, window_height_px - 2 * BORDER},
-				{1.f, 1.f, 1.f}, RENDER_LAYER::MENU_BG);
-	Entity button = addMenuRect({center.x, center.y + 200.f}, {240.f, 50.f}, {0.3f, 0.8f, 0.3f});
-	registry.craftingButtons.emplace(button, CraftingButton{-1});
-	return button;
-}
+// Entity createResultsMenu(vec2 center)
+// {
+// 	const float BORDER = 80.f;
+// 	addMenuRect(center, {window_width_px - 2 * BORDER, window_height_px - 2 * BORDER},
+// 				{1.f, 1.f, 1.f}, RENDER_LAYER::MENU_BG);
+// 	Entity button = addMenuRect({center.x, center.y + 200.f}, {240.f, 50.f}, {0.3f, 0.8f, 0.3f});
+// 	registry.craftingButtons.emplace(button, CraftingButton{-1});
+// 	return button;
+// }
 
 Entity createPreviewEntity(Entity source, vec2 position)
 {
