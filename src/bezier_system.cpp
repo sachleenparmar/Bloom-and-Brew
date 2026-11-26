@@ -68,6 +68,20 @@ void BezierSystem::cancel_bezier_animations()
     }
 }
 
+std::vector<bezier::CubicBezierSegment> BezierSystem::get_bezier_preview_segments() const
+{
+    std::vector<bezier::CubicBezierSegment> segments;
+
+    for (const BezierAnimationState& animation : bezier_animations){
+        if (animation.status != BezierAnimationStatus::PLAYING) continue;
+
+        const auto& path_segments = animation.settings.path.segments;
+        segments.insert(segments.end(), path_segments.begin(), path_segments.end());
+    }
+
+    return segments;
+}
+
 void BezierSystem::update_bezier_animations(float elapsed_ms)
 {
     if (elapsed_ms < 0 || !std::isfinite(elapsed_ms)) return;

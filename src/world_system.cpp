@@ -1382,6 +1382,7 @@ void WorldSystem::spawn_tutorial_crafting_table()
 // Reset the world state to its initial state
 void WorldSystem::restart_game()
 {
+	test_letter.reset();
 	stop_cutscene();
 	renderer->dream_ground = false;
 	close_crafting();
@@ -2158,6 +2159,54 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
 		return;
 		
+	// Temporary: single-segment letter fall test
+	if (action == GLFW_RELEASE && key == GLFW_KEY_L) {
+		if (world_mode != WorldMode::GAME ||
+			cutscene.is_playing() || !registry.motions.has(player)) {
+			return;
+		}
+
+		// Remove the previous test letter, if it still exists
+		if (test_letter){
+			registry.remove_all_components_of(*test_letter);
+			test_letter.reset();
+		}
+
+		// Read the player's current position
+		const vec2 player_pos = registry.motions.get(player).position;
+
+		const vec2 start_ground = player_pos + vec2(-80.f, 0.f);
+		const vec2 landing_ground = player_pos + vec2(80.f, 0.f);
+		const float start_height = 180.f;
+
+		Entity letter = createEvaluationLetter(renderer, start_ground, start_height);
+		test_letter = letter;
+
+		// Author one cubic Bezier segment
+		bezier::CubicBezierSegment segment;
+
+		segment.p0 = vec3(start_ground, start_height);
+		segment.p1 = segment.p0 + vec3(60.f, 0.f, -30.f);
+		segment.p3 = vec3(landing_ground, 0.f);
+		segment.p2 = segment.p3 + vec3(-60.f, 0.f, 45.f);
+
+		BezierAnimationSettings settings;
+		settings.path.segments.push_back(segment);
+		settings.segment_durations_ms.push_back(1500.f);
+
+		const uint64_t animation_id = bezier_system.add_bezier_animation(letter, settings);
+
+		if (animation_id == 0){
+			registry.remove_all_components_of(letter);
+			test_letter.reset();
+
+			printf("Letter fall test: failed to start\n");
+			return;
+		}
+
+		printf("Letter fall test: started\n");
+		return;
+	}
 	// crafting menu: Esc closes it
 	// if (crafting_open)
 	// {
@@ -5549,11 +5598,17 @@ void WorldSystem::hide_panel()
 
 void WorldSystem::draw_bezier_preview()
 {
-	const auto& segments = cutscene.get_bezier_preview_segments();
+	if (!show_bezier_preview)
+        return;
 
-	if (!show_bezier_preview || segments.empty()){
-		return;
-	}
+    // Current cutscene curve path
+    auto segments = cutscene.get_bezier_preview_segments();
+
+    // Independent animation curve
+    const auto animation_segments = bezier_system.get_bezier_preview_segments();
+    segments.insert(segments.end(), animation_segments.begin(), animation_segments.end());
+
+    if (segments.empty()) return;
 
     // Apply height to the screen
     const auto to_draw_position = [](const glm::vec3& p) -> vec2 {

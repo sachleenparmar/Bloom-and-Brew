@@ -247,6 +247,7 @@ private:
 	}
 
 	std::optional<Entity> active_visit_crow;
+	std::optional<Entity> test_letter;
 	// uint64_t crow_flight_id = 0;
 	// bool is_crow_flight_complete();
 	void cleanup_visit_crow();

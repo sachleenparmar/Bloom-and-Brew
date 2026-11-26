@@ -198,6 +198,7 @@ class RenderSystem
 		
 		textures_path("home/ui-home-bglogo.png"),
 
+		textures_path("letter.png"),
 	};
 
 	std::array<GLuint, effect_count> effects;
