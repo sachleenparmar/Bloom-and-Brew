@@ -338,6 +338,9 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(wind_sound);
 	if (slime_scream_sound != nullptr)
 		Mix_FreeChunk(slime_scream_sound);
+	for (Mix_Chunk *chunk : build_sounds)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
 
 	Mix_CloseAudio();
 
@@ -477,6 +480,12 @@ GLFWwindow *WorldSystem::create_window()
 			fprintf(stderr, "Failed to load an item pickup sound: %s\n", Mix_GetError());
 		else
 			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.15);
+
+	for (int i = 1; i <= 5; i++)
+		build_sounds.push_back(Mix_LoadWAV(audio_path("building/build_" + std::to_string(i) + ".wav").c_str()));
+	for (Mix_Chunk *chunk : build_sounds)
+		if (chunk == nullptr)
+			fprintf(stderr, "Failed to load a build sound: %s\n", Mix_GetError());
 
 	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.6);
 
@@ -3994,6 +4003,8 @@ void WorldSystem::placeDecorationLine(const std::vector<vec2> &positions)
 	}
 	refreshDecorationConnections();
 
+	play_build_sound();
+
 	if (slot.count == 0)
 		ring.held = NO_ITEM_EQUIPPED;
 }
@@ -5907,4 +5918,11 @@ void WorldSystem::play_item_pickup_sound()
 	if (item_pickup_sounds.empty())
 		return;
 	Mix_PlayChannel(-1, item_pickup_sounds[rng() % item_pickup_sounds.size()], 0);
+}
+
+void WorldSystem::play_build_sound()
+{
+	if (build_sounds.empty())
+		return;
+	Mix_PlayChannel(-1, build_sounds[rng() % build_sounds.size()], 0);
 }

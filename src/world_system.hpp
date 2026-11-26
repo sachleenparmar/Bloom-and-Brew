@@ -397,6 +397,10 @@ private:
 	std::vector<Mix_Chunk *> item_pickup_sounds;
 	void play_item_pickup_sound();
 
+	// Building sounds:
+	std::vector<Mix_Chunk *> build_sounds;
+	void play_build_sound();
+
 	// Sound channels:
 	const int CROW_CHANNEL = 0;
 	const int CROW_VOICE_VOLUME = 50;
