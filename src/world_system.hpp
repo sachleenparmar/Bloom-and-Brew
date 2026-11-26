@@ -27,6 +27,7 @@
 #include "particle_system.hpp"
 #include "cutscene_system.hpp"
 #include "bezier_system.hpp"
+#include "decoration_system.hpp"
 
 #include <optional>
 
@@ -124,13 +125,6 @@ private:
                           std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
 	std::optional<DecorationType> getSelectedDecorationType() const;
-	std::vector<vec2> getDecorationLinePositions(vec2 target_position);
-	void updateDecorationPlacementPreview();
-	void clearDecorationPlacementPreview();
-	void clearHeldDecorationPreview();
-	bool canPlaceDecorationLine(const std::vector<vec2> &positions);
-	void placeDecorationLine(const std::vector<vec2> &positions);
-	void refreshDecorationConnections();
 	void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);
@@ -197,10 +191,6 @@ private:
 
 	// Preview State
 	std::optional<Entity> placement_preview;
-	std::optional<Entity> held_decoration_preview;
-	std::vector<Entity> decoration_placement_previews;
-	ivec2 decoration_drag_start_tile = {0, 0};
-	bool decoration_placement_dragging = false;
 
 	// Tutorial
 	TutorialSystem tutorial;
@@ -236,6 +226,7 @@ private:
 	void initialize_inventory();
 
 	BezierSystem bezier_system;
+	DecorationSystem decoration_system;
 
 	CutsceneSystem cutscene;
 	std::array<bool, (int)ProgressFlag::COUNT> flags{};
@@ -341,8 +332,6 @@ private:
 	bool holding_usable(bool want_seed);
 	void empty_hands();
 	void update_torches();
-	void place_held_torch(vec2 position);
-	bool canPlaceTorch(vec2 position);
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
 	int get_facing_direction(vec2 mouse);

@@ -102,19 +102,6 @@ struct ObjectDef
 
 ObjectDef getObjectDef(ObjectType type);
 
-struct DecorationDef
-{
-	TEXTURE_ASSET_ID texture;
-	vec2 size;
-	vec2 collider_size;
-	vec2 collider_offset;
-	vec2 sprite_offset;
-	bool solid;
-};
-
-DecorationDef getDecorationDef(DecorationType type);
-Entity createDecoration(RenderSystem *renderer, DecorationType type, vec2 pos);
-
 // creates an object from its type
 Entity createObject(RenderSystem *renderer, ObjectType type, vec2 pos);
 

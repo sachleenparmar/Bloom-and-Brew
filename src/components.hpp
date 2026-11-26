@@ -340,7 +340,8 @@ enum class ItemType
 enum class DecorationType
 {
 	FENCE,
-	WOOD_PATH
+	WOOD_PATH,
+	TORCH
 };
 
 struct PlacedDecoration

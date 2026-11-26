@@ -89,7 +89,7 @@ static ItemDef get_item_def(ItemType type)
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
 
-static ItemType item_type_for_decoration(DecorationType type)
+static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 {
 	switch (type)
 	{
@@ -97,75 +97,10 @@ static ItemType item_type_for_decoration(DecorationType type)
 		return ItemType::FENCE;
 	case DecorationType::WOOD_PATH:
 		return ItemType::WOOD_PATH;
+	case DecorationType::TORCH:
+		return std::nullopt;
 	}
-}
-
-static ivec2 decorationFrameForConnections(std::uint8_t connections)
-{
-	const bool north = (connections & Fence::NORTH) != 0;
-	const bool east = (connections & Fence::EAST) != 0;
-	const bool south = (connections & Fence::SOUTH) != 0;
-	const bool west = (connections & Fence::WEST) != 0;
-
-	const int row = north ? (south ? 1 : 2) : (south ? 0 : 3);
-	const int column = west ? (east ? 2 : 3) : (east ? 1 : 0);
-	return {column, row};
-}
-
-static ivec2 pathFrameForConnections(std::uint8_t connections)
-{
-	const std::uint8_t north_east =
-		static_cast<std::uint8_t>(DecoPath::NORTH | DecoPath::EAST);
-	const std::uint8_t east_south =
-		static_cast<std::uint8_t>(DecoPath::EAST | DecoPath::SOUTH);
-	const std::uint8_t south_west =
-		static_cast<std::uint8_t>(DecoPath::SOUTH | DecoPath::WEST);
-	const std::uint8_t west_north =
-		static_cast<std::uint8_t>(DecoPath::WEST | DecoPath::NORTH);
-
-	switch (connections)
-	{
-	case DecoPath::NORTH:
-		return {0, 2};
-	case DecoPath::EAST:
-		return {1, 3};
-	case DecoPath::SOUTH:
-		return {0, 0};
-	case DecoPath::WEST:
-		return {3, 3};
-	case DecoPath::NORTH | DecoPath::SOUTH:
-		return {0, 1};
-	case DecoPath::EAST | DecoPath::WEST:
-		return {2, 3};
-	default:
-		break;
-	}
-
-	if (connections == north_east)
-		return {1, 2};
-	if (connections == east_south)
-		return {1, 1};
-	if (connections == south_west)
-		return {2, 1};
-	if (connections == west_north)
-		return {2, 2};
-
-	return {0, 1};
-}
-
-static std::uint8_t limitPathConnections(std::uint8_t connections)
-{
-	const std::uint8_t horizontal =
-		static_cast<std::uint8_t>(DecoPath::EAST | DecoPath::WEST);
-	const std::uint8_t vertical =
-		static_cast<std::uint8_t>(DecoPath::NORTH | DecoPath::SOUTH);
-	// Prefer a straight run at junctions; horizontal wins four-way ties.
-	if ((connections & horizontal) == horizontal)
-		return horizontal;
-	if ((connections & vertical) == vertical)
-		return vertical;
-
-	return connections;
+	return std::nullopt;
 }
 
 static bool is_torch_item(ItemType type)
@@ -238,52 +173,6 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 	default:
 		return {};
 	}
-}
-
-static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 position, Element element, bool follows_player)
-{
-	TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TORCH_RED;
-
-	switch (element)
-	{
-	case Element::FIRE:
-		texture = TEXTURE_ASSET_ID::TORCH_RED;
-		break;
-	case Element::ICE:
-		texture = TEXTURE_ASSET_ID::TORCH_WHITE;
-		break;
-	case Element::WATER:
-		texture = TEXTURE_ASSET_ID::TORCH_BLUE;
-		break;
-	case Element::LIGHTNING:
-		texture = TEXTURE_ASSET_ID::TORCH_YELLOW;
-		break;
-	default:
-		break;
-	}
-	const RENDER_LAYER visual_layer = RENDER_LAYER::WORLD;
-	vec2 torch_position = position + (follows_player ? vec2(20.f, -8.f) : vec2(0.f));
-	Entity torch = createSprite(renderer, torch_position, {24.f, 34.f}, texture, visual_layer);
-
-	Animation &anim = registry.animations.emplace(torch);
-	anim.columns = 1;
-	anim.rows = 8;
-
-	anim.segments.push_back({{0, 1, 2, 3, 4, 5, 6, 7},
-							 100.f,
-							 true});
-	anim.play = true;
-
-	Entity glow = createSprite(renderer, torch_position,
-							   {420.f, 420.f},
-							   TEXTURE_ASSET_ID::GRASS,
-							   RENDER_LAYER::LIGHT);
-
-	registry.renderRequests.get(glow).used_effect = EFFECT_ASSET_ID::TORCH;
-
-	registry.torches.emplace(torch, Torch{element, !follows_player});//can change 
-	registry.torches.emplace(glow,  Torch{element, !follows_player});
-	return {torch, glow};
 }
 
 // a small white square that follows the player (ring outline and counter pips)
@@ -825,8 +714,6 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 	bool show_preview = is_holding_object && is_in_garden &&
 						(registry.objects.has(held_object) ||
 						 (registry.seeds.has(held_object) && holding_usable(true)));
-	show_preview = show_preview || (held_torch.has_value() && is_in_garden);
-
 	// If mouse is on the feedable creature, disable planting preview
 	if (show_preview && registry.seeds.has(held_object))
 	{
@@ -901,17 +788,10 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			calculatePlacementPosition(position, MAX_SEED_PLACEMENT_RANGE_TILES);
 			can_place = canPlantAt(position);
 		}
-		else if (held_torch.has_value())
-		{
-			calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
-			can_place = has_valid_throwing_target && canPlaceTorch(position);
-		}
-
 		// Create if there's no preview
 		if (!placement_preview.has_value())
 		{
-			const Entity preview_source = held_torch.has_value() ? held_torch.value() : held_object;
-			placement_preview = createPreviewEntity(preview_source, position);
+			placement_preview = createPreviewEntity(held_object, position);
 		}
 
 		Entity preview = placement_preview.value();
@@ -920,29 +800,12 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		registry.motions.get(preview).position = position;
 		registry.previewPlacement.get(preview).can_place = can_place;
 
-		if (held_torch.has_value())
-		{
-			if (!registry.animations.has(preview))
-				registry.animations.emplace(preview);
-			Animation &preview_animation = registry.animations.get(preview);
-			preview_animation.columns = 1;
-			preview_animation.rows = 8;
-			preview_animation.row = 0;
-			preview_animation.play = false;
+		if (registry.animations.has(preview))
+			registry.animations.remove(preview);
 
-			registry.motions.get(preview).scale = registry.motions.get(held_torch.value()).scale;
-			registry.renderRequests.get(preview).used_texture =
-				registry.renderRequests.get(held_torch.value()).used_texture;
-		}
-		else
-		{
-			if (registry.animations.has(preview))
-				registry.animations.remove(preview);
-
-			// Update the seed texture when held seed changed
-			const auto seed_texture = registry.renderRequests.get(held_object).used_texture;
-			registry.renderRequests.get(preview).used_texture = getSproutTexture(seed_texture);
-		}
+		// Update the seed texture when held seed changed
+		const auto seed_texture = registry.renderRequests.get(held_object).used_texture;
+		registry.renderRequests.get(preview).used_texture = getSproutTexture(seed_texture);
 	}
 	else if (placement_preview.has_value())
 	{
@@ -950,7 +813,33 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		placement_preview.reset();
 	}
 
-	updateDecorationPlacementPreview();
+	const std::optional<DecorationType> selected_decoration = getSelectedDecorationType();
+	int decoration_count = 0;
+	if (selected_decoration && ring.held >= 0 &&
+		static_cast<std::size_t>(ring.held) < ring.slots.size())
+	{
+		decoration_count = ring.slots[ring.held].count;
+	}
+
+	const Motion &player_motion = registry.motions.get(player);
+	vec2 player_feet = player_motion.position;
+	player_feet.y += glm::abs(player_motion.scale.y) / 2.f;
+	const vec2 line_target = decoration_system.isLinePlacementDragging()
+								 ? renderer->screenToWorld(mouse_pos)
+								 : mouse_aiming_pos;
+	const vec2 clamped_line_target = clampTargetToTileRange(
+		player_feet, line_target, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+	vec2 torch_target = renderer->screenToWorld(mouse_pos);
+	calculatePlacementPosition(torch_target, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+	decoration_system.updatePlacementPreview(
+		renderer, selected_decoration, decoration_count,
+		ring.open, is_in_garden, has_valid_throwing_target,
+		player_motion.position, player_motion.scale, line_target,
+		clamped_line_target, torch_target, held_torch,
+		[this](vec2 position, vec2 size)
+		{
+			return canPlaceObstacle(position, size, std::nullopt, 0);
+		});
 
 	/* Pick Up Previews Update */
 	registry.previewPickup.clear();
@@ -1411,9 +1300,7 @@ void WorldSystem::restart_game()
 	throwing_target_soil = Entity{0};
 	placement_preview.reset();
 	panel.reset();
-	decoration_placement_previews.clear();
-	held_decoration_preview.reset();
-	decoration_placement_dragging = false;
+	decoration_system.clearPlacementPreview();
 	crafting_open = false; // don't automatically open the crafting ui
 	flags.fill(false);//for tutorial flags
 	time_left_ms = SESSION_LENGTH_MS;
@@ -1734,13 +1621,13 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 		for (const glm::vec2 &position : data.world_objects.fences)
 		{
-			createDecoration(renderer, DecorationType::FENCE, position);
+			decoration_system.createDecoration(renderer, DecorationType::FENCE, position);
 		}
 		for (const glm::vec2 &position : data.world_objects.paths)
 		{
-			createDecoration(renderer, DecorationType::WOOD_PATH, position);
+			decoration_system.createDecoration(renderer, DecorationType::WOOD_PATH, position);
 		}
-		refreshDecorationConnections();
+		decoration_system.refreshConnections();
 
 		// Save-file flower ID -> newly created flower Entity
 		std::unordered_map<int, Entity> restored_flowers;
@@ -1872,7 +1759,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		// Placed torches
 		for (const TorchSaveData &saved : data.torches)
 		{
-			create_torch(renderer, saved.position, saved.element, false);
+			decoration_system.createTorch(renderer, saved.position, saved.element, false);
 		}
 
 		// Dropped materials
@@ -1949,7 +1836,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			ring.held = selected;
 
 			const std::pair<Entity, Entity> torch =
-				create_torch(renderer, registry.motions.get(player).position, get_torch_element(slot.type), true);
+				decoration_system.createTorch(renderer, registry.motions.get(player).position,
+											  get_torch_element(slot.type), true);
 
 			held_torch = torch.first;
 			held_torch_light = torch.second;
@@ -2946,17 +2834,35 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		}
 	}
 
-	if (getSelectedDecorationType().has_value())
+	const std::optional<DecorationType> selected_decoration = getSelectedDecorationType();
+	if (selected_decoration &&
+		(*selected_decoration == DecorationType::FENCE ||
+		 *selected_decoration == DecorationType::WOOD_PATH))
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE &&
-			decoration_placement_dragging)
+			decoration_system.isLinePlacementDragging())
 		{
 			if (is_in_garden && ring.slots[ring.held].count > 0)
 			{
-				placeDecorationLine(getDecorationLinePositions(renderer->screenToWorld(mouse_pos)));
+				vec2 player_feet = registry.motions.get(player).position;
+				player_feet.y += glm::abs(registry.motions.get(player).scale.y) / 2.f;
+				const vec2 target = renderer->screenToWorld(mouse_pos);
+				const vec2 clamped_target = clampTargetToTileRange(
+					player_feet, target, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+				const std::vector<vec2> positions = decoration_system.getLinePositions(
+					ring.slots[ring.held].count, target, clamped_target);
+				InventorySlot &slot = ring.slots[ring.held];
+				const int placed = decoration_system.placeLine(
+					renderer, *selected_decoration, positions, slot.count,
+					[this](vec2 position, vec2 size)
+					{
+						return canPlaceObstacle(position, size, std::nullopt, 0);
+					});
+				slot.count -= placed;
+				if (slot.count == 0)
+					ring.held = NO_ITEM_EQUIPPED;
 			}
-			decoration_placement_dragging = false;
-			clearDecorationPlacementPreview();
+			decoration_system.endLinePlacement();
 			return;
 		}
 
@@ -2972,17 +2878,35 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			player_feet.y += glm::abs(registry.motions.get(player).scale.y) / 2.f;
 			const vec2 start_position = clampTargetToTileRange(
 				player_feet, mouse_aiming_pos, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
-			decoration_drag_start_tile = ivec2(glm::floor(
+			const ivec2 start_tile = ivec2(glm::floor(
 				(start_position - world_bounds.min) / ground_tile_size));
-			decoration_placement_dragging = true;
-			updateDecorationPlacementPreview();
+			decoration_system.beginLinePlacement(start_tile);
 		}
 		return;
 	}
 
-	if (held_torch.has_value() && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+	if (selected_decoration == DecorationType::TORCH && held_torch.has_value() &&
+		button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
-		place_held_torch(mouse_aiming_pos);
+		vec2 position = mouse_aiming_pos;
+		calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+		InventorySlot &slot = ring.slots[ring.held];
+		const Element element = registry.torches.get(held_torch.value()).element;
+		const bool placed = is_in_garden && slot.count > 0 && decoration_system.placeTorch(
+			renderer, position, element, held_torch, has_valid_throwing_target,
+			[this](vec2 obstacle_position, vec2 size)
+			{
+				return canPlaceObstacle(obstacle_position, size, std::nullopt, 0);
+			});
+		if (placed)
+		{
+			--slot.count;
+			if (slot.count == 0)
+			{
+				empty_hands();
+				ring.held = NO_ITEM_EQUIPPED;
+			}
+		}
 		return;
 	}
 
@@ -3301,20 +3225,25 @@ bool WorldSystem::pickUpObject()
 
 	for (Entity decoration : registry.placedDecorations.entities)
 	{
+		const DecorationType type = registry.placedDecorations.get(decoration).type;
+		if (type == DecorationType::TORCH)
+			continue;
+
 		if (!is_mouse_over(decoration))
 			continue;
 
 		if (physics_system->isWithinInteractionRange(player, decoration))
 		{
-			const ItemType item_type =
-				item_type_for_decoration(registry.placedDecorations.get(decoration).type);
+			const std::optional<ItemType> item_type = item_type_for_decoration(type);
+			if (!item_type)
+				continue;
 			for (InventorySlot &slot : ring.slots)
 			{
-				if (slot.type == item_type)
+				if (slot.type == item_type.value())
 				{
 					++slot.count;
 					registry.remove_all_components_of(decoration);
-					refreshDecorationConnections();
+					decoration_system.refreshConnections();
 					is_aiming = false;
 					return true;
 				}
@@ -3773,13 +3702,21 @@ void WorldSystem::calculatePlacementPosition(glm::vec2 &position, int range_tile
 
 std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 {
-	if (is_holding_object || held_torch.has_value() || ring.held < 0 ||
+	if (is_holding_object || ring.held < 0 ||
 		static_cast<std::size_t>(ring.held) >= ring.slots.size())
 	{
 		return std::nullopt;
 	}
 
-	switch (ring.slots[ring.held].type)
+	const ItemType selected_item = ring.slots[ring.held].type;
+	if (is_torch_item(selected_item))
+	{
+		if (held_torch.has_value())
+			return DecorationType::TORCH;
+		return std::nullopt;
+	}
+
+	switch (selected_item)
 	{
 	case ItemType::FENCE:
 		return DecorationType::FENCE;
@@ -3787,297 +3724,6 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::WOOD_PATH;
 	default:
 		return std::nullopt;
-	}
-}
-
-std::vector<vec2> WorldSystem::getDecorationLinePositions(vec2 target_position)
-{
-	std::vector<vec2> positions;
-	if (!getSelectedDecorationType().has_value() || ring.slots[ring.held].count <= 0)
-		return positions;
-
-	const Motion &player_motion = registry.motions.get(player);
-	vec2 player_feet = player_motion.position;
-	player_feet.y += glm::abs(player_motion.scale.y) / 2.f;
-
-	const vec2 clamped_target = clampTargetToTileRange(
-		player_feet, target_position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
-	const ivec2 clamped_target_tile = ivec2(glm::floor(
-		(clamped_target - world_bounds.min) / ground_tile_size));
-
-	ivec2 target_tile = ivec2(glm::floor(
-		(target_position - world_bounds.min) / ground_tile_size));
-	target_tile.x = glm::clamp(target_tile.x, 0, garden_columns - 1);
-	target_tile.y = glm::clamp(target_tile.y, 0, garden_rows - 1);
-
-	const ivec2 start_tile = decoration_placement_dragging
-								 ? decoration_drag_start_tile
-								 : clamped_target_tile;
-	const ivec2 delta = target_tile - start_tile;
-	const bool horizontal = std::abs(delta.x) >= std::abs(delta.y);
-
-	ivec2 end_tile = start_tile;
-	if (horizontal)
-		end_tile.x = clamped_target_tile.x;
-	else
-		end_tile.y = clamped_target_tile.y;
-
-	const int start_axis = horizontal ? start_tile.x : start_tile.y;
-	const int end_axis = horizontal ? end_tile.x : end_tile.y;
-	const int direction = end_axis >= start_axis ? 1 : -1;
-	const int tile_count = std::min(
-		std::abs(end_axis - start_axis) + 1,
-		ring.slots[ring.held].count);
-
-	positions.reserve(static_cast<std::size_t>(tile_count));
-	for (int i = 0; i < tile_count; ++i)
-	{
-		ivec2 tile = start_tile;
-		if (horizontal)
-			tile.x += direction * i;
-		else
-			tile.y += direction * i;
-
-		positions.push_back(world_bounds.min +
-							(vec2(tile) + vec2(0.5f)) * ground_tile_size);
-	}
-
-	return positions;
-}
-
-void WorldSystem::clearDecorationPlacementPreview()
-{
-	for (Entity preview : decoration_placement_previews)
-		registry.remove_all_components_of(preview);
-	decoration_placement_previews.clear();
-}
-
-void WorldSystem::clearHeldDecorationPreview()
-{
-	if (held_decoration_preview.has_value() &&
-		registry.motions.has(held_decoration_preview.value()))
-	{
-		registry.remove_all_components_of(held_decoration_preview.value());
-	}
-	held_decoration_preview.reset();
-}
-
-void WorldSystem::updateDecorationPlacementPreview()
-{
-	const std::optional<DecorationType> decoration_type = getSelectedDecorationType();
-	if (ring.open || !decoration_type.has_value() ||
-		ring.slots[ring.held].count <= 0 || !is_in_garden)
-	{
-		clearDecorationPlacementPreview();
-		clearHeldDecorationPreview();
-		return;
-	}
-
-	const TEXTURE_ASSET_ID texture =
-		*decoration_type == DecorationType::FENCE
-			? TEXTURE_ASSET_ID::WOOD_FENCE
-			: TEXTURE_ASSET_ID::WOOD_PATH;
-	if (!held_decoration_preview.has_value() ||
-		!registry.motions.has(held_decoration_preview.value()))
-	{
-		held_decoration_preview = createSprite(
-			renderer, {0.f, 0.f}, {24.f, 24.f}, texture, RENDER_LAYER::PLAYER);
-		Animation &animation = registry.animations.emplace(held_decoration_preview.value());
-		animation.columns = 4;
-		animation.rows = 4;
-		animation.row = *decoration_type == DecorationType::FENCE ? 3 : 1;
-	}
-	const Motion &player_motion = registry.motions.get(player);
-	Motion &held_motion = registry.motions.get(held_decoration_preview.value());
-	held_motion.position = player_motion.position +
-		vec2(0.f, -glm::abs(player_motion.scale.y) / 2.f - 12.f);
-	registry.renderRequests.get(held_decoration_preview.value()).used_texture = texture;
-	Animation &held_animation = registry.animations.get(held_decoration_preview.value());
-	held_animation.direction = 0;
-	held_animation.row = *decoration_type == DecorationType::FENCE ? 3 : 1;
-
-	const std::vector<vec2> positions = getDecorationLinePositions(
-		decoration_placement_dragging ? renderer->screenToWorld(mouse_pos) : mouse_aiming_pos);
-
-	while (decoration_placement_previews.size() > positions.size())
-	{
-		registry.remove_all_components_of(decoration_placement_previews.back());
-		decoration_placement_previews.pop_back();
-	}
-
-	while (decoration_placement_previews.size() < positions.size())
-	{
-		Entity preview = createSprite(
-			renderer, {0.f, 0.f}, {ground_tile_size, ground_tile_size},
-			texture, RENDER_LAYER::WORLD);
-		Animation &animation = registry.animations.emplace(preview);
-		animation.columns = 4;
-		animation.rows = 4;
-		animation.row = 3;
-		registry.previewPlacement.emplace(preview);
-		decoration_placement_previews.push_back(preview);
-	}
-
-	const bool can_place_line = canPlaceDecorationLine(positions);
-	for (std::size_t i = 0; i < positions.size(); ++i)
-	{
-		const Entity preview = decoration_placement_previews[i];
-		Motion &motion = registry.motions.get(preview);
-		motion.position = positions[i];
-		registry.renderRequests.get(preview).used_texture = texture;
-		Animation &animation = registry.animations.get(preview);
-		animation.direction = 0;
-		animation.row = *decoration_type == DecorationType::FENCE ? 3 : 1;
-		registry.previewPlacement.get(preview).can_place = can_place_line;
-	}
-}
-
-bool WorldSystem::canPlaceDecorationLine(const std::vector<vec2> &positions)
-{
-	if (positions.empty() || !getSelectedDecorationType().has_value() ||
-		ring.slots[ring.held].count < static_cast<int>(positions.size()))
-	{
-		return false;
-	}
-
-	for (vec2 position : positions)
-	{
-		if (!canPlaceObstacle(position, {ground_tile_size, ground_tile_size}, std::nullopt, 0))
-			return false;
-	}
-
-	return true;
-}
-
-void WorldSystem::placeDecorationLine(const std::vector<vec2> &positions)
-{
-	const std::optional<DecorationType> decoration_type = getSelectedDecorationType();
-	if (!decoration_type.has_value() || !canPlaceDecorationLine(positions))
-		return;
-
-	InventorySlot &slot = ring.slots[ring.held];
-	for (vec2 position : positions)
-	{
-		createDecoration(renderer, *decoration_type, position);
-		--slot.count;
-	}
-	refreshDecorationConnections();
-
-	if (slot.count == 0)
-		ring.held = NO_ITEM_EQUIPPED;
-}
-
-void WorldSystem::refreshDecorationConnections()
-{
-	std::unordered_map<int, Entity> fences_by_tile;
-	std::unordered_map<int, Entity> paths_by_tile;
-	const auto tile_for_position = [](vec2 position)
-	{
-		return ivec2(glm::floor((position - world_bounds.min) / ground_tile_size));
-	};
-	const auto tile_key = [](ivec2 tile)
-	{
-		return tile.y * garden_columns + tile.x;
-	};
-
-	for (Entity decoration : registry.placedDecorations.entities)
-	{
-		if (!registry.motions.has(decoration))
-			continue;
-
-		const ivec2 tile = tile_for_position(registry.motions.get(decoration).position);
-		if (tile.x >= 0 && tile.x < garden_columns &&
-			tile.y >= 0 && tile.y < garden_rows)
-		{
-			const int key = tile_key(tile);
-			if (registry.placedDecorations.get(decoration).type == DecorationType::FENCE)
-				fences_by_tile.emplace(key, decoration);
-			else
-				paths_by_tile.emplace(key, decoration);
-		}
-	}
-
-	const std::array<ivec2, 4> directions = {
-		ivec2(0, -1), ivec2(1, 0), ivec2(0, 1), ivec2(-1, 0)};
-	const std::array<std::uint8_t, 4> connection_bits = {
-		DecoPath::NORTH, DecoPath::EAST, DecoPath::SOUTH, DecoPath::WEST};
-	const std::array<std::uint8_t, 4> opposite_bits = {
-		DecoPath::SOUTH, DecoPath::WEST, DecoPath::NORTH, DecoPath::EAST};
-	std::unordered_map<int, std::uint8_t> path_connections_by_tile;
-
-	for (const auto &entry : paths_by_tile)
-	{
-		std::uint8_t connections = 0;
-		const ivec2 tile(entry.first % garden_columns, entry.first / garden_columns);
-		for (std::size_t i = 0; i < directions.size(); ++i)
-		{
-			const ivec2 neighbor = tile + directions[i];
-			if (neighbor.x >= 0 && neighbor.x < garden_columns &&
-				neighbor.y >= 0 && neighbor.y < garden_rows &&
-				paths_by_tile.find(tile_key(neighbor)) != paths_by_tile.end())
-			{
-				connections = static_cast<std::uint8_t>(connections | connection_bits[i]);
-			}
-		}
-
-		path_connections_by_tile.emplace(entry.first, limitPathConnections(connections));
-	}
-
-	for (const auto &entry : fences_by_tile)
-	{
-		const ivec2 tile(entry.first % garden_columns, entry.first / garden_columns);
-		std::uint8_t connections = 0;
-		for (std::size_t i = 0; i < directions.size(); ++i)
-		{
-			const ivec2 neighbor = tile + directions[i];
-			if (neighbor.x >= 0 && neighbor.x < garden_columns &&
-				neighbor.y >= 0 && neighbor.y < garden_rows &&
-				fences_by_tile.find(tile_key(neighbor)) != fences_by_tile.end())
-			{
-				connections = static_cast<std::uint8_t>(connections | connection_bits[i]);
-			}
-		}
-
-		const Entity fence = entry.second;
-		registry.fences.get(fence).connections = connections;
-		const ivec2 frame = decorationFrameForConnections(connections);
-		Animation &animation = registry.animations.get(fence);
-		animation.direction = frame.x;
-		animation.row = frame.y;
-	}
-
-	for (const auto &entry : paths_by_tile)
-	{
-		const ivec2 tile(entry.first % garden_columns, entry.first / garden_columns);
-		const std::uint8_t preferred_connections = path_connections_by_tile.at(entry.first);
-		std::uint8_t connections = 0;
-		for (std::size_t i = 0; i < directions.size(); ++i)
-		{
-			if ((preferred_connections & connection_bits[i]) == 0)
-				continue;
-
-			const ivec2 neighbor = tile + directions[i];
-			if (neighbor.x < 0 || neighbor.x >= garden_columns ||
-				neighbor.y < 0 || neighbor.y >= garden_rows)
-			{
-				continue;
-			}
-
-			const auto neighbor_connections =
-				path_connections_by_tile.find(tile_key(neighbor));
-			if (neighbor_connections != path_connections_by_tile.end() &&
-				(neighbor_connections->second & opposite_bits[i]) != 0)
-			{
-				connections = static_cast<std::uint8_t>(connections | connection_bits[i]);
-			}
-		}
-
-		const Entity path = entry.second;
-		registry.decoPaths.get(path).connections = connections;
-		const ivec2 frame = pathFrameForConnections(connections);
-		Animation &animation = registry.animations.get(path);
-		animation.direction = frame.x;
-		animation.row = frame.y;
 	}
 }
 
@@ -4333,9 +3979,7 @@ void WorldSystem::open_ring()
 {
 	if (ring.open)
 		return; // never build a second ring
-	decoration_placement_dragging = false;
-	clearDecorationPlacementPreview();
-	clearHeldDecorationPreview();
+	decoration_system.clearPlacementPreview();
 	ring.open = true;
 	ring.hovered = NO_ITEM_EQUIPPED;
 	// cancel_throw();  // hook in once the potion throw state exists
@@ -4429,48 +4073,6 @@ void WorldSystem::update_torches()
 	registry.motions.get(held_torch_light.value()).position = player_position;
 }
 
-void WorldSystem::place_held_torch(vec2 position)
-{
-	if (!held_torch.has_value() || !is_in_garden || !has_valid_throwing_target)
-		return;
-
-	InventorySlot &slot = ring.slots[ring.held];
-	if (slot.count <= 0)
-		return;
-
-	calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
-	if (!canPlaceTorch(position))
-		return;
-
-	const Element element = registry.torches.get(held_torch.value()).element;
-	create_torch(renderer, position, element, false);
-	--slot.count;
-
-	if (slot.count == 0)
-	{
-		empty_hands();
-		ring.held = NO_ITEM_EQUIPPED;
-	}
-}
-
-bool WorldSystem::canPlaceTorch(vec2 position)
-{
-	if (!canPlaceObstacle(position, {24.f, 34.f}, std::nullopt, 0))
-		return false;
-
-	for (Entity torch_entity : registry.torches.entities)
-	{
-		if (torch_entity != held_torch.value() &&
-			registry.renderRequests.get(torch_entity).used_effect != EFFECT_ASSET_ID::TORCH &&
-			glm::distance(registry.motions.get(torch_entity).position, position) < ground_tile_size)
-		{
-			return false;
-		}
-	}
-
-	return true;
-}
-
 // what happens when you close the ring
 void WorldSystem::close_ring()
 {
@@ -4486,7 +4088,7 @@ void WorldSystem::close_ring()
 
 		if (!is_holding_object && is_torch_item(slot.type) && slot.count > 0)
 		{
-			const std::pair<Entity, Entity> torch = create_torch(
+			const std::pair<Entity, Entity> torch = decoration_system.createTorch(
 				renderer, registry.motions.get(player).position,
 				get_torch_element(slot.type), true);
 			held_torch = torch.first;
@@ -5151,9 +4753,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 
 	placement_preview.reset();
 	panel.reset();
-	decoration_placement_previews.clear();
-	held_decoration_preview.reset();
-	decoration_placement_dragging = false;
+	decoration_system.clearPlacementPreview();
 
 	tutorial.reset_checks();
 
