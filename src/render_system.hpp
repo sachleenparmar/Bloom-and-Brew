@@ -327,6 +327,8 @@ public:
 	std::vector<InventoryItemView> inventory_items;
 	int inventory_selected = -1;   // index into inventory_items, -1 = nothing selected
 	std::string inventory_message; // feedback after pressing a button
+	int inventory_hovered_item = -1;
+	int inventory_hovered_button = -1; // 0 = add, 1 = remove, 2 = close
 	bool menu_open = false;
 	bool home_open = false;
 	bool score_history_open = false;

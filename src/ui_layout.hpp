@@ -199,7 +199,7 @@ inline UIRect getScoreHistoryBackRect()
 // Inventory popup
 inline UIRect getInventoryPanelRect()
 {
-    const glm::vec2 size(760.f, 480.f);
+    const glm::vec2 size(760.f, 500.f);
     const glm::vec2 screen(window_width_px, window_height_px);
     return {(screen - size) * 0.5f, size};
 }
@@ -217,7 +217,7 @@ inline UIRect getInventoryCellRect(int index)
     const int col = index % INVENTORY_GRID_COLUMNS;
     const int row = index / INVENTORY_GRID_COLUMNS;
     return {panel.position + glm::vec2((panel.size.x - grid_width) * 0.5f + col * (cell + gap),
-                                       80.f + row * (cell + gap)),
+                                       96.f + row * (cell + gap)),
             glm::vec2(cell)};
 }
 
@@ -232,4 +232,11 @@ inline UIRect getInventoryButtonRect(int index)
     const float gap = 30.f;
     const float total_width = size.x * 2.f + gap;
     return {panel.position + glm::vec2((panel.size.x - total_width) * 0.5f + index * (size.x + gap), 370.f), size};
+}
+
+inline UIRect getInventoryCloseRect()
+{
+    const UIRect panel = getInventoryPanelRect();
+    const glm::vec2 size(44.f, 44.f);
+    return {panel.position + glm::vec2(panel.size.x - size.x - 24.f, 24.f), size};
 }

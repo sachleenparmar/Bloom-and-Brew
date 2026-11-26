@@ -1067,69 +1067,87 @@ void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 colo
 void RenderSystem::drawInventoryPopup()
 {
 	const UIRect panel = getInventoryPanelRect();
-	drawUIRect(panel.position, panel.size, glm::vec4(1.f));
+	drawNineSliceUI(panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+					NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+					NineSliceBorder{28.f, 28.f, 28.f, 28.f});
 
-	// renderText measures y from the bottom, this lets us give it y from the top
+	const glm::vec3 brown(0.3f, 0.2f, 0.1f);
+	const glm::vec3 faded_brown(0.55f, 0.45f, 0.35f);
+	const glm::vec3 hover_yellow(0.9f, 0.9f, 0.1f);
+	const glm::vec3 button_white(1.f, 0.9f, 0.9f);
+	const NineSliceBorder btn_src{24.f, 24.f, 24.f, 32.f};
+	const NineSliceBorder btn_dst{16.f, 16.f, 16.f, 20.f};
+
+	// renderText measures y from the bottom
 	auto text_at = [&](const std::string &s, float x, float top_y, float scale, glm::vec3 color)
 	{
 		renderText(FontId::PressStart2PRegular, s, x, window_height_px - top_y, scale, color);
 	};
 
-	text_at("INVENTORY", panel.position.x + 30.f, panel.position.y + 50.f, 0.5f, glm::vec3(0.f));
+	const float left = getInventoryCellRect(0).position.x;
+	text_at("Inventory", left, panel.position.y + 68.f, 0.5f, brown);
 
-	// item grid
+	const UIRect close = getInventoryCloseRect();
+	drawUIButton(close.position, close.size, "X", 0.35f,
+				 inventory_hovered_button == 2 ? hover_yellow : button_white,
+				 FontId::PressStart2PRegular, TEXTURE_ASSET_ID::UI_BTN_RED,
+				 btn_src, NineSliceBorder{12.f, 12.f, 12.f, 14.f});
+
 	for (int i = 0; i < (int)inventory_items.size(); i++)
 	{
 		const InventoryItemView &item = inventory_items[i];
 		const UIRect cell = getInventoryCellRect(i);
 
-		if (i == inventory_selected)
-			drawUIRect(cell.position - vec2(4.f), cell.size + vec2(8.f), glm::vec4(0.9f, 0.75f, 0.1f, 1.f)); // yellow outline
-
-		// green square = already in the ring
-		drawUIRect(cell.position, cell.size,
-				   item.ring_position >= 0 ? glm::vec4(0.75f, 0.9f, 0.75f, 1.f) : glm::vec4(0.85f, 0.85f, 0.85f, 1.f));
+		const TEXTURE_ASSET_ID bg = (i == inventory_selected) ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
+		drawNineSliceUI(cell.position, cell.size, bg, btn_src, btn_dst);
+		if (i == inventory_hovered_item && i != inventory_selected)
+			drawUIRect(cell.position + vec2(4.f), cell.size - vec2(8.f), glm::vec4(1.f, 1.f, 1.f, 0.25f));
 
 		const vec2 icon_size = {48.f, 56.f};
-		const vec2 uv_max = item.animated ? vec2(1.f, 1.f / 8.f) : vec2(1.f); // first frame only for torches
+		const vec2 uv_max = item.animated ? vec2(1.f, 1.f / 8.f) : vec2(1.f);
 		const float shade = item.count > 0 ? 1.f : 0.35f;
-		drawUIImage(cell.position + (cell.size - icon_size) * 0.5f, icon_size, item.texture,
+		drawUIImage(cell.position + (cell.size - icon_size) * 0.5f - vec2(0.f, 2.f), icon_size, item.texture,
 					vec2(0.f), uv_max, glm::vec4(item.tint * shade, 1.f));
 
-		// count bottom left, ring key top right
-		drawBadgeNumber(cell.position + vec2(14.f, cell.size.y - 14.f), std::to_string(item.count), 0.8f, vec3(0.f), true, shade);
+		drawBadgeNumber(cell.position + vec2(14.f, cell.size.y - 14.f), std::to_string(item.count), 0.8f,
+						item.count > 0 ? vec3(0.f) : vec3(0.478f, 0.129f, 0.129f), true, item.count > 0 ? 1.f : 0.6f);
 		if (item.ring_position >= 0)
 			drawBadgeNumber(cell.position + vec2(cell.size.x - 14.f, 14.f), std::to_string(item.ring_position + 1), 0.8f, vec3(0.f), true);
 	}
 
-	// info about the selected item
-	const float left = getInventoryCellRect(0).position.x;
-	const bool has_selection = inventory_selected >= 0 && inventory_selected < (int)inventory_items.size();
+	const int n = (int)inventory_items.size();
+	const bool has_selection = inventory_selected >= 0 && inventory_selected < n;
 	const bool in_ring = has_selection && inventory_items[inventory_selected].ring_position >= 0;
+	const int info_index = has_selection ? inventory_selected : inventory_hovered_item;
+	const float info_y = getInventoryCellRect(n > 0 ? n - 1 : 0).position.y + getInventoryCellRect(0).size.y + 36.f;
 
-	if (has_selection)
+	if (info_index >= 0 && info_index < n)
 	{
-		const InventoryItemView &item = inventory_items[inventory_selected];
-		const std::string where = in_ring ? "In ring on key " + std::to_string(item.ring_position + 1) : "Not in ring";
-		text_at(item.name + "  x" + std::to_string(item.count) + "  -  " + where, left, panel.position.y + 300.f, 0.3f, glm::vec3(0.f));
+		const InventoryItemView &item = inventory_items[info_index];
+		const std::string where = item.ring_position >= 0 ? "In ring on key " + std::to_string(item.ring_position + 1) : "Not in ring";
+		text_at(item.name + "  x" + std::to_string(item.count) + "  -  " + where, left, info_y, 0.3f, has_selection ? brown : faded_brown);
 	}
 	else
-		text_at("Click an item to select it", left, panel.position.y + 300.f, 0.3f, glm::vec3(0.4f));
+		text_at("Click an item to select it", left, info_y, 0.3f, faded_brown);
 
 	if (!inventory_message.empty())
-		text_at(inventory_message, left, panel.position.y + 335.f, 0.25f, glm::vec3(0.2f, 0.4f, 0.2f));
+		text_at(inventory_message, left, info_y + 34.f, 0.25f, glm::vec3(0.2f, 0.4f, 0.15f));
 
-	// buttons (greyed out when they wouldn't do anything)
-	const char *labels[2] = {"ADD TO RING", "REMOVE FROM RING"};
+	const char *labels[2] = {"Add to Ring", "Remove from Ring"};
 	const bool enabled[2] = {has_selection && !in_ring, in_ring};
+	const TEXTURE_ASSET_ID active_tex[2] = {TEXTURE_ASSET_ID::UI_BTN_GREEN, TEXTURE_ASSET_ID::UI_BTN_RED};
 	for (int b = 0; b < 2; b++)
 	{
 		const UIRect r = getInventoryButtonRect(b);
-		drawUIRect(r.position, r.size, enabled[b] ? glm::vec4(0.3f, 0.3f, 0.3f, 1.f) : glm::vec4(0.8f, 0.8f, 0.8f, 1.f));
-		drawBadgeNumber(r.position + r.size * 0.5f, labels[b], 0.9f, enabled[b] ? vec3(1.f) : vec3(0.55f), false);
+		glm::vec3 color = faded_brown;
+		TEXTURE_ASSET_ID tex = TEXTURE_ASSET_ID::UI_BTN_PAPER;
+		if (enabled[b])
+		{
+			tex = active_tex[b];
+			color = (inventory_hovered_button == b) ? hover_yellow : button_white;
+		}
+		drawUIButton(r.position, r.size, labels[b], 0.3f, color, FontId::PressStart2PRegular, tex, btn_src, btn_dst);
 	}
-
-	text_at("9 / ESC or click outside to close", left, panel.position.y + panel.size.y - 30.f, 0.25f, glm::vec3(0.4f));
 }
 
 void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint)

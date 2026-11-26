@@ -1411,6 +1411,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		ring.slots.push_back({slot.type, slot.count});
 	}
 
+	if (data.inventory.loadout.size() == RING_ITEM_SLOTS)
+		std::copy(data.inventory.loadout.begin(), data.inventory.loadout.end(), ring.loadout.begin());
+
 	ring.held = NO_ITEM_EQUIPPED;
 
 	int row = 20;
@@ -1807,7 +1810,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	const int selected = data.inventory.selected_slot;
 
-	if (selected >= 0)
+	if (selected >= 0 && ring_position_of(selected) != NO_ITEM_EQUIPPED)
 	{
 		const InventorySlot &slot = ring.slots[selected];
 
@@ -2157,7 +2160,18 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 	if (renderer->inventory_open)
 	{
 		renderer->menu_button_hovered = false;
-		return; // later add button hover
+		renderer->inventory_hovered_item = -1;
+		renderer->inventory_hovered_button = -1;
+		for (int i = 0; i < (int)ring.slots.size(); i++)
+			if (getInventoryCellRect(i).contains(mouse_position))
+				renderer->inventory_hovered_item = i;
+		for (int b = 0; b < 3; b++)
+		{
+			const UIRect r = (b == 2) ? getInventoryCloseRect() : getInventoryButtonRect(b);
+			if (r.contains(mouse_position))
+				renderer->inventory_hovered_button = b;
+		}
+		return;
 	}
 
 	if (!renderer->home_open && crafting_open && crafting_scrollbar_dragging)
@@ -2455,12 +2469,12 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				}
 			}
 
-			if (getInventoryButtonRect(0).contains(mouse_pos))
+			if (getInventoryCloseRect().contains(mouse_pos))
+				close_inventory();
+			else if (getInventoryButtonRect(0).contains(mouse_pos))
 				add_selected_to_ring();
 			else if (getInventoryButtonRect(1).contains(mouse_pos))
 				remove_selected_from_ring();
-			else if (!getInventoryPanelRect().contains(mouse_pos))
-				close_inventory(); // clicked outside the popup
 		}
 		return;
 	}
@@ -4505,6 +4519,8 @@ void WorldSystem::open_inventory()
 	renderer->menu_button_hovered = false;
 	renderer->inventory_selected = -1;
 	renderer->inventory_message = "";
+	renderer->inventory_hovered_item = -1;
+	renderer->inventory_hovered_button = -1;
 	refresh_inventory_view();
 }
 
@@ -4513,6 +4529,8 @@ void WorldSystem::close_inventory()
 	renderer->inventory_open = false;
 	renderer->inventory_selected = -1;
 	renderer->inventory_message = "";
+	renderer->inventory_hovered_item = -1;
+	renderer->inventory_hovered_button = -1;
 }
 
 int WorldSystem::ring_position_of(int item) const
@@ -4862,6 +4880,7 @@ GameSaveData WorldSystem::capture_game_state()
 	{
 		data.inventory.slots.push_back(InventorySlotSaveData{slot.type, slot.count});
 	}
+	data.inventory.loadout.assign(ring.loadout.begin(), ring.loadout.end());
 
 	// Held Object
 	if (is_holding_object)
@@ -5249,6 +5268,7 @@ GameSaveData WorldSystem::make_initial_game_state()
 	{
 		data.inventory.slots.push_back({slot.type, slot.count});
 	}
+	data.inventory.loadout.assign(defaults.loadout.begin(), defaults.loadout.end());
 
 	// Held Object
 	data.held_object.kind = HeldObjectKind::None;
