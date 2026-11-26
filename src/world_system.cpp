@@ -559,26 +559,30 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	renderer->dialogue_text = cutscene.current_text();
 
-	// first weathers: crow explains (waits until nothing else is open)
-	if (world_mode == WorldMode::GAME && !cutscene.is_playing() && !crafting_open)
-	{
-		if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining())
-		{
-			set_flag(ProgressFlag::RAIN_TUTORIAL);
-			play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
+	// Queue mail
+	queue_weekly_crow_visit_if_due();
+	dispatch_crow_visits(); // Combine weather information queue to this function
 
-		}else if (!has_flag(ProgressFlag::WIND_TUTORIAL) && particle_system->is_windy())
-		{
-			set_flag(ProgressFlag::WIND_TUTORIAL);
-			play_crow_visit(crow_lines(ProgressFlag::WIND_TUTORIAL));
+	// // first weathers: crow explains (waits until nothing else is open)
+	// if (world_mode == WorldMode::GAME && !cutscene.is_playing() && !crafting_open)
+	// {
+	// 	if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining())
+	// 	{
+	// 		set_flag(ProgressFlag::RAIN_TUTORIAL);
+	// 		play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
 
-		}else if (!has_flag(ProgressFlag::WEATHER_3_TUTORIAL) && particle_system->is_sunny())
-		{
-			set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
-			play_crow_visit(crow_lines(ProgressFlag::WEATHER_3_TUTORIAL));
-		}
+	// 	}else if (!has_flag(ProgressFlag::WIND_TUTORIAL) && particle_system->is_windy())
+	// 	{
+	// 		set_flag(ProgressFlag::WIND_TUTORIAL);
+	// 		play_crow_visit(crow_lines(ProgressFlag::WIND_TUTORIAL));
+
+	// 	}else if (!has_flag(ProgressFlag::WEATHER_3_TUTORIAL) && particle_system->is_sunny())
+	// 	{
+	// 		set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+	// 		play_crow_visit(crow_lines(ProgressFlag::WEATHER_3_TUTORIAL));
+	// 	}
 		
-	}
+	// }
 
 	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
 	snap_to_soil_tile(world_mouse_pos);
@@ -1515,6 +1519,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	day_night_system->is_night = data.day_night.is_night;
 	day_night_system->timer_ms = data.day_night.timer_ms;
 
+	reset_weekly_crow_schedule();
+
 	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	renderer->is_night = day_night_system->is_night;
 
@@ -2166,7 +2172,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
 		return;
 		
-	// Temporary: single-segment letter fall test
+	// Temporary: Letter Animation Test
 	if (action == GLFW_RELEASE && key == GLFW_KEY_L) {
 		if (world_mode == WorldMode::GAME && !cutscene.is_playing()){
 			play_crow_visit(
@@ -2179,6 +2185,14 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 		return;
 	}
+
+	// Temp : Finish current night
+	if (action == GLFW_RELEASE && key == GLFW_KEY_N && world_mode == WorldMode::GAME){
+		day_night_system->is_night = true;
+		day_night_system->timer_ms = DAY_NIGHT_SWITCH_MS;
+		return;
+	}
+
 	// crafting menu: Esc closes it
 	// if (crafting_open)
 	// {
@@ -5493,6 +5507,7 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 	s.call([this] {
 		cleanup_visit_letter(); 
 		active_visit_crow.reset();
+		complete_weekly_crow_visit();
 	});
 	cutscene.play(s);
 }
@@ -5810,6 +5825,123 @@ void WorldSystem::draw_bezier_preview()
         createLine(p2, {18.f, 3.f});
         createLine(p2, {3.f, 18.f});
     }
+}
+
+void WorldSystem::reset_weekly_crow_schedule()
+{
+	pending_weekly_crow_day.reset();
+	active_weekly_crow_day.reset();
+
+	crow_intro_mail_pending = (days_passed == 0);
+
+	const int week_index = days_passed / WEEKLY_CROW_INTERVAL_DAYS;
+
+    next_weekly_crow_day = (week_index + 1) * WEEKLY_CROW_INTERVAL_DAYS - 1;
+
+    printf(
+		"Weekly Crow schedule: current DAY %d, next visit DAY %d\n",
+		days_passed + 1, next_weekly_crow_day + 1);
+}
+
+void WorldSystem::queue_weekly_crow_visit_if_due()
+{
+	if (world_mode != WorldMode::GAME || next_weekly_crow_day < 0 ||
+		pending_weekly_crow_day.has_value() || active_weekly_crow_day.has_value()){
+        return;
+    }
+
+    if (days_passed >= next_weekly_crow_day){
+        pending_weekly_crow_day = next_weekly_crow_day;
+
+        printf(
+            "Weekly Crow queued: scheduled DAY %d, current DAY %d\n",
+            *pending_weekly_crow_day + 1,
+            days_passed + 1);
+    }
+}
+
+void WorldSystem::dispatch_crow_visits()
+{
+	// Wait until a visit can start safely
+    if (world_mode != WorldMode::GAME ||
+        renderer->menu_open || renderer->evaluation_letter_open || crafting_open ||
+        cutscene.is_playing() || active_visit_crow.has_value() ||
+		!registry.motions.has(player)){
+        return;
+    }
+
+	if (crow_intro_mail_pending){
+		play_crow_visit(
+			{
+				"CAW! That was your first evaluation letter.",
+				"Next time, I'll have real ratings for you."
+			},
+			true);
+
+		crow_intro_mail_pending = false;
+		return;
+	}
+
+    // Weekly delivery has priority
+    if (pending_weekly_crow_day && !active_weekly_crow_day){
+        const int due_day = *pending_weekly_crow_day;
+
+        play_crow_visit(
+            {
+                "CAW! That's this week's report.",
+                "Let's see how much this place changes by next week!"
+            },
+            true);
+
+        active_weekly_crow_day = due_day;
+        pending_weekly_crow_day.reset();
+
+        printf(
+            "Weekly Crow started: scheduled DAY %d, current DAY %d\n",
+            due_day + 1, days_passed + 1);
+
+        return;
+    }
+
+    // Informational weather visits
+    if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining()){
+        set_flag(ProgressFlag::RAIN_TUTORIAL);
+        play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
+        return;
+    }
+
+    if (!has_flag(ProgressFlag::WIND_TUTORIAL) && particle_system->is_windy()) {
+        set_flag(ProgressFlag::WIND_TUTORIAL);
+        play_crow_visit(crow_lines(ProgressFlag::WIND_TUTORIAL));
+        return;
+    }
+
+    if (!has_flag(ProgressFlag::WEATHER_3_TUTORIAL) && particle_system->is_sunny()) {
+        set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+        play_crow_visit(crow_lines(ProgressFlag::WEATHER_3_TUTORIAL));
+    }
+}
+
+void WorldSystem::complete_weekly_crow_visit()
+{
+	// Introductory/manual/weather visits do not advance the schedule
+    if (!active_weekly_crow_day) return;
+
+    const int completed_day = *active_weekly_crow_day;
+
+    active_weekly_crow_day.reset();
+
+    // Advance from the scheduled day, not the actual completion day
+    next_weekly_crow_day = completed_day + WEEKLY_CROW_INTERVAL_DAYS;
+
+    // Skip missed dates instead of immediately replaying old visits
+    while (next_weekly_crow_day <= days_passed) {
+        next_weekly_crow_day += WEEKLY_CROW_INTERVAL_DAYS;
+    }
+
+    printf(
+        "Weekly Crow completed: scheduled DAY %d, next visit DAY %d\n",
+        completed_day + 1, next_weekly_crow_day + 1);
 }
 
 // range ring

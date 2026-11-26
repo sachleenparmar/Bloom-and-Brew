@@ -384,6 +384,20 @@ private:
 	void save_game_from_menu(bool return_home_on_success = false);
 	void handle_save_dialog_button(int index);
 
+	// Weekly Crow schedule
+	static constexpr int WEEKLY_CROW_INTERVAL_DAYS = 7;
+	bool crow_intro_mail_pending = false;
+
+	int next_weekly_crow_day = -1;
+	void reset_weekly_crow_schedule();
+
+	std::optional<int> pending_weekly_crow_day;
+	void queue_weekly_crow_visit_if_due();
+
+	std::optional<int> active_weekly_crow_day;
+	void dispatch_crow_visits();
+
+	void complete_weekly_crow_visit();
 
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);
