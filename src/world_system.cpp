@@ -342,6 +342,8 @@ WorldSystem::~WorldSystem()
 	for (Mix_Chunk *chunk : build_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
+	if (bomb_sound != nullptr)
+		Mix_FreeChunk(bomb_sound);
 
 	Mix_CloseAudio();
 
@@ -488,6 +490,12 @@ GLFWwindow *WorldSystem::create_window()
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a build sound: %s\n", Mix_GetError());
 
+	bomb_sound = Mix_LoadWAV(audio_path("bomb_explosion.wav").c_str());
+	if (bomb_sound == nullptr)
+		fprintf(stderr, "Failed to load bomb sound: %s\n", Mix_GetError());
+	else
+		Mix_VolumeChunk(bomb_sound, MIX_MAX_VOLUME * 0.5);
+
 	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.6);
 
 	crow_caw_sound = Mix_LoadWAV(audio_path("crow/caw.wav").c_str());
@@ -517,6 +525,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	this->renderer = renderer_arg;
 	cutscene.init(renderer_arg);
 	this->potion_system = potion_arg;
+	potion_system->bomb_sound = bomb_sound;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
 	this->ai_system = ai_arg;

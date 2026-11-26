@@ -6,6 +6,7 @@
 #include "score_system.hpp"
 
 #include <random>
+#include <SDL_mixer.h>
 
 class PotionSystem{
 public:
@@ -31,6 +32,8 @@ public:
     void launchPotion(Entity potion_entity, vec2 target_pos, vec2 wind_offset = {0.f, 0.f});
 
     static constexpr float FLIGHT_DURATION_SECONDS = 0.8f;
+
+    Mix_Chunk *bomb_sound = nullptr;
 private:
     RenderSystem *renderer = nullptr;
     ScoreSystem *score_system = nullptr;

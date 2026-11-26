@@ -390,6 +390,9 @@ private:
 	bool wind_sound_playing = false;
 	void play_wind_sound();
 
+	// Potion sounds:
+	Mix_Chunk *bomb_sound = nullptr;
+
 	// AI sounds:
 	Mix_Chunk *slime_scream_sound = nullptr;
 
