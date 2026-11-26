@@ -28,6 +28,7 @@ public:
 	ComponentContainer<Potion> potions;
 	ComponentContainer<Torch> torches;
 	ComponentContainer<Fence> fences;
+	ComponentContainer<DecoPath> decoPaths;
 	ComponentContainer<PlacedDecoration> placedDecorations;
 	ComponentContainer<Flower> flowers;
 	ComponentContainer<Object> objects;
@@ -69,6 +70,7 @@ public:
 	ComponentContainer<Height> heights;
 	ComponentContainer<OcclusionFade> occlusionFades;
 	ComponentContainer<Crow> crows;
+	ComponentContainer<DripDrop> dripDrops;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -92,6 +94,7 @@ public:
 		registry_list.push_back(&potions);
 		registry_list.push_back(&torches);
 		registry_list.push_back(&fences);
+		registry_list.push_back(&decoPaths);
 		registry_list.push_back(&placedDecorations);
 		registry_list.push_back(&flowers);
 		registry_list.push_back(&objects);
@@ -133,6 +136,7 @@ public:
 		registry_list.push_back(&heights);
 		registry_list.push_back(&occlusionFades);
 		registry_list.push_back(&crows);
+		registry_list.push_back(&dripDrops);
 	}
 
 	void clear_all_components()

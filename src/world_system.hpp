@@ -91,6 +91,7 @@ public:
 	}
 
 	void start_tutorial();
+	void enter_game_from_tutorial();
 
 private:
 	// Input callback functions
@@ -122,13 +123,14 @@ private:
 	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
                           std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
-	bool isFenceSelected() const;
-	std::vector<vec2> getFenceLinePositions(vec2 target_position);
-	void updateFencePlacementPreview();
-	void clearFencePlacementPreview();
-	bool canPlaceFenceLine(const std::vector<vec2> &positions);
-	void placeFenceLine(const std::vector<vec2> &positions);
-	void refreshFenceConnections();
+	std::optional<DecorationType> getSelectedDecorationType() const;
+	std::vector<vec2> getDecorationLinePositions(vec2 target_position);
+	void updateDecorationPlacementPreview();
+	void clearDecorationPlacementPreview();
+	void clearHeldDecorationPreview();
+	bool canPlaceDecorationLine(const std::vector<vec2> &positions);
+	void placeDecorationLine(const std::vector<vec2> &positions);
+	void refreshDecorationConnections();
 	void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);
@@ -195,9 +197,10 @@ private:
 
 	// Preview State
 	std::optional<Entity> placement_preview;
-	std::vector<Entity> fence_placement_previews;
-	ivec2 fence_drag_start_tile = {0, 0};
-	bool fence_placement_dragging = false;
+	std::optional<Entity> held_decoration_preview;
+	std::vector<Entity> decoration_placement_previews;
+	ivec2 decoration_drag_start_tile = {0, 0};
+	bool decoration_placement_dragging = false;
 
 	// Tutorial
 	TutorialSystem tutorial;
@@ -217,6 +220,18 @@ private:
 	void begin_tutorial_step();
 	void show_tutorial_ui();
 	void show_tutorial_tick();
+
+	struct TutorialPlot
+	{
+		vec2 position;
+		Element element;
+		bool drips;
+		float drip_timer_ms = 0.f;
+		bool revealed = false;
+	};
+	std::vector<TutorialPlot> tutorial_plots;
+	void update_drips(float elapsed_ms);
+	GrassTile *tile_at(vec2 pos);
 
 	void initialize_inventory();
 
@@ -300,7 +315,7 @@ private:
 		bool open = false;
 		int hovered = NO_ITEM_EQUIPPED;
 		int held = NO_ITEM_EQUIPPED;
-		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13 decorations
+		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13-14 decorations
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 5},
 			{ItemType::SEED_2, 5},
@@ -315,9 +330,10 @@ private:
 			{ItemType::TORCH_ICE, 0},
 			{ItemType::TORCH_WATER, 0},
 			{ItemType::TORCH_LIGHTNING, 0},
-			{ItemType::FENCE, 0}};
+			{ItemType::FENCE, 0},
+			{ItemType::WOOD_PATH, 0}};
 	} ring;
-	std::array<int, 3> material_counts = {};
+	std::array<int, 7> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();
@@ -379,7 +395,35 @@ private:
 
 	// Sound channels:
 	const int CROW_CHANNEL = 0;
-	const int WEATHER_CHANNEL = 1;
+	const int CROW_VOICE_VOLUME = 50;
+	//channel 1 is CUTSCENE_SFX_CHANNEL
+	const int INTRO_LEAD_IN_CHANNEL = 2;
+	const int INTRO_FIRST_CHANNEL = 3;
+
+	Mix_Chunk *crow_caw_sound = nullptr;
+
+	std::vector<Mix_Chunk *> intro_layers;
+	std::vector<float> intro_layer_volumes;//volume per layer
+	int intro_layers_on = 0;//layers we can hear
+	bool intro_music_playing = false;
+	void start_intro_music();
+	void set_intro_layers(int count);
+	void update_intro_music(float elapsed_ms);
+	void stop_intro_music();
+
+	Mix_Chunk *intro_lead_in = nullptr;
+	bool intro_layers_started = false;//true when intro stops
+	void start_intro_layers();
+
+	float music_duck = 1.f;
+	void update_music_duck(float elapsed_ms);
+
+	std::optional<Entity> altar;
+	vec2 altar_pos = {0.f, 0.f};
+	const float ALTAR_RADIUS =  6.5f * ground_tile_size;
+
+	void cleanup_tutorial();
+	const int WEATHER_CHANNEL = 5;
 
 	const int WEATHER_SOUND_FADE_MS = 2000;
 };

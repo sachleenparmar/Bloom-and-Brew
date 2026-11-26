@@ -10,6 +10,7 @@ out vec3 vcolor;
 uniform mat3 transform;
 uniform mat3 projection;
 uniform float persp;   
+uniform float height;
 
 void main()
 {
@@ -19,5 +20,6 @@ void main()
 	float w = 1.0 + persp * d;                         
 	pos.x *= (1.0 + persp) / w;                        
 	pos.y  = (d * (1.0 + persp) / w) * 2.0 - 1.0;      
+	pos.y -= height * projection[1][1];
 	gl_Position = vec4(pos.xy, in_position.z, 1.0);
 }

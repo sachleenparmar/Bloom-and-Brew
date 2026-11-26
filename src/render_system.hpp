@@ -137,6 +137,9 @@ class RenderSystem
 		textures_path("flower_white.png"),
 		textures_path("crafting.png"),
 
+		textures_path("altar.png"),
+		textures_path("smol_altar.png"),
+
 		textures_path("tutorials/tutorial_btn_next.png"),
 		textures_path("tutorials/tutorial_btn_skip.png"),
 		textures_path("tutorials/tutorial_move.png"),
@@ -173,12 +176,17 @@ class RenderSystem
 		textures_path("ui/ui_9slice_btn_wood.png"),
 
 		textures_path("mushroom.png"),
+
 		textures_path("torch_red.png"),
 		textures_path("torch_blue.png"),
 		textures_path("torch_yellow.png"),
-		textures_path("torch_white.png"), // Temporary placeholder until torch artwork is added
+		textures_path("torch_white.png"), 
+		textures_path("decorations/Fences.png"),
+		textures_path("decorations/Paths.png"),
+
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),
+		
 		textures_path("circle.png"),
 		
 		textures_path("manuals/ui-manual-1-getting-started-panel.png"),
@@ -299,7 +307,7 @@ public:
 	std::string timer_text;
 	std::string dialogue_text;//cutscene text, empty = hidden					
 	std::vector<std::string> results_lines; //empty = hidden
-	std::array<int, 3> material_counts = {};
+	std::array<int, 7> material_counts = {};
 	std::array<int, 4> crafting_seed_counts = {};
 	std::string crafting_hover_description = "Hover over a recipe for more information.";
 
@@ -337,6 +345,7 @@ public:
 	float fog_radius = 100000.f;//hyuuuuge = no fog wall
 	vec3 fog_wall_colour = FOG_WALL_COLOUR ;
 	bool fog_wall_locked = false;
+	bool dream_ground = false;
 
 private:
 	// Internal drawing functions for each entity type

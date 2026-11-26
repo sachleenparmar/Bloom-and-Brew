@@ -4,9 +4,15 @@
 #include <vector>
 #include <string>
 #include "common.hpp"
-
 #include "bezier.hpp"
 #include <optional>
+#ifndef SDL_MAIN_HANDLED
+#define SDL_MAIN_HANDLED
+#endif
+
+#include <SDL_mixer.h>
+
+const int CUTSCENE_SFX_CHANNEL = 1;
 
 class RenderSystem;
 
@@ -66,6 +72,7 @@ public:
 	Cutscene &with();//a.with().b runs a and b together
 	Cutscene &anim(Entity e, int segment);
 	Cutscene &move_curve(Entity e, vec2 pos, float height, float ms, vec3 handle_start, vec3 handle_end);
+	Cutscene &sound(Mix_Chunk *chunk, int volume = MIX_MAX_VOLUME);
 
 	std::vector<CutsceneStep> steps;
 };
