@@ -2900,15 +2900,14 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			}
 		}
 
-		if (shooCreature())
-		{
-			return;
-		}
 		if (pickUpObject())
 		{
 			return;
 		}
 	}
+
+	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && shooCreature())
+		return;
 
 	// Put down the held rock.
 	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && registry.objects.has(held_object))
@@ -2977,7 +2976,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 /* Shoo a creature the mouse is on, if the player is close enough */
 bool WorldSystem::shooCreature()
 {
-	if (is_holding_object || !is_in_garden)
+	if (!is_in_garden)
 	{
 		return false;
 	}
