@@ -1542,7 +1542,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			Seed &seed = registry.seeds.get(entity);
 			seed.is_harvested = true;
 			seed.amount = saved.amount;
-			seed.pickup_delay_ms = saved.pickup_delay_ms;
+			seed.pickup_delay_ms = std::max(0.f, saved.pickup_delay_ms);
 			seed.collecting = saved.collecting;
 
 			seed.source_flower = Entity{0};
@@ -3090,7 +3090,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 
 		if (cur_seed.pickup_delay_ms > 0.f)
 		{
-			cur_seed.pickup_delay_ms -= elapsed_ms;
+			cur_seed.pickup_delay_ms = std::max(0.f, cur_seed.pickup_delay_ms - elapsed_ms);
 			continue;
 		}
 
@@ -4701,7 +4701,7 @@ GameSaveData WorldSystem::capture_game_state()
 			saved.position = position;
 			saved.seed_type = seed_type;
 			saved.amount = seed.amount;
-			saved.pickup_delay_ms = seed.pickup_delay_ms;
+			saved.pickup_delay_ms = std::max(0.f, seed.pickup_delay_ms);
 			saved.collecting = seed.collecting;
 
 			const auto source = flower_save_ids.find(static_cast<unsigned int>(seed.source_flower));
