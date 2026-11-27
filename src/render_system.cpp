@@ -521,7 +521,12 @@ void RenderSystem::drawShadow(const mat3 &projection)
 
 		RenderRequest shadow = request;
 		shadow.used_effect = EFFECT_ASSET_ID::SHADOW;
-		drawTexturedMesh(entity, shadow, motion, projection);
+
+		Motion shadow_motion = motion;
+		if (registry.fences.has(entity))
+			shadow_motion.position.y -= glm::abs(motion.scale.y) * 1/4;
+
+		drawTexturedMesh(entity, shadow, shadow_motion, projection);
 	}
 	glDisable(GL_DEPTH_TEST); // stops everything from breaking (looked so crazy)
 }
