@@ -82,6 +82,21 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 				{60.f, 60.f},
 				{144.f, 144.f}, {0.f, 0.f}, {0.f, 0.f}, false,
 				PlacementMode::SINGLE, RENDER_LAYER::GROUND};
+	case DecorationType::STONE_BENCH:
+		return {TEXTURE_ASSET_ID::STONE_BENCH, {84.f, 60.f}, 
+				{48.f, 32.f},
+				{84.f, 60.f}, {0.f, 0.f}, {0.f, 0.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::PRAYER_STATUE:
+		return {TEXTURE_ASSET_ID::PRAYER_STATUE, {108.f, 168.f}, 
+				{64.f, 64.f},
+				{108.f, 48.f}, {0.f, 0.f}, {0.f, -60.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::POND:
+		return {TEXTURE_ASSET_ID::POND, {96.f, 96.f}, 
+				{36.f, 36.f},
+				{96.f, 96.f}, {0.f, 0.f}, {0.f, 0.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::GROUND};
 	}
 	return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 			{24.f, 24.f},

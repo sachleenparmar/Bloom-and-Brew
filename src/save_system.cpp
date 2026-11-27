@@ -1,4 +1,5 @@
 #include "save_system.hpp"
+#include "potion_system.hpp"
 #include <iostream>
 #include <fstream>
 #include <utility>
@@ -514,7 +515,7 @@ namespace SaveSystem {
             case ItemType::POTION_3: 		return "POTION_3";
             case ItemType::POTION_4: 		return "POTION_4";
             case ItemType::POTION_5: 		return "POTION_5";
-            case ItemType::POTION_6:	return "POTION_6";
+            case ItemType::POTION_6:	    return "POTION_6";
 
             case ItemType::TORCH_FIRE:      return "TORCH_FIRE";
             case ItemType::TORCH_ICE:       return "TORCH_ICE";
@@ -528,23 +529,12 @@ namespace SaveSystem {
             case ItemType::WOOD_BENCH:      return "WOOD_BENCH";
             case ItemType::PICNIC_BASKET:   return "PICNIC_BASKET";
             case ItemType::PICNIC_BLANKET:  return "PICNIC_BLANKET";
+            case ItemType::STONE_BENCH:     return "STONE_BENCH";
+            case ItemType::PRAYER_STATUE:   return "PRAYER_STATUE";
+            case ItemType::POND:            return "POND";
         }
 
         return "UNKNOWN_TYPE";
-    }
-
-    const char* heldObjectKindName(HeldObjectKind kind)
-    {
-        switch (kind){
-            case HeldObjectKind::None:      return "None";
-            case HeldObjectKind::Rock:      return "Rock";
-            case HeldObjectKind::Seed:      return "Seed";
-            case HeldObjectKind::Potion:    return "Potion";
-            case HeldObjectKind::Mushroom:  return "Mushroom";
-            case HeldObjectKind::Branch:    return "Branch";
-        }
-
-        return "UNKNOWN_HELD_OBJECT_KIND";
     }
 
     const char* elementName(Element element)
@@ -648,11 +638,14 @@ namespace SaveSystem {
                 << ", count: " << slot.count << '\n';
         }
 
-        // Held Item
-        std::cout
-            << "Held kind: "
-            << heldObjectKindName(data.held_object.kind)
-            << '\n';
+        // Held Object = Selected inventory slot
+        const int selected = data.inventory.selected_slot;
+        std::cout << "Selected slot: " << selected;
+        if (selected >= 0 && static_cast<std::size_t>(selected) < data.inventory.slots.size()) {
+            const auto& slot = data.inventory.slots[selected];
+            std::cout << ", item: " << itemTypeName(slot.type) << ", count: " << slot.count;
+        }
+        std::cout << '\n';
 
         std::cout << "======== World Objects ========\n";
 
@@ -881,6 +874,28 @@ namespace SaveSystem {
             std::cout << "Issued evaluation: none\n";
         }
 
+        std::cout << "======== Tutorial Progress ========\n";
+        std::cout
+            << "Rain tutorial: " << (data.tutorial_progress.rain_tutorial ? "true" : "false") << '\n'
+            << "Wind tutorial: " << (data.tutorial_progress.wind_tutorial ? "true" : "false") << '\n'
+            << "Weather 3 tutorial: " << (data.tutorial_progress.weather_3_tutorial ? "true" : "false") << '\n';
+
+        std::cout << "======== In-flight Potion ========\n";
+        if (data.potion_flight) {
+            const auto& potion = *data.potion_flight;
+            std::cout << "Target tile: (" << potion.target_tile.x << ", " << potion.target_tile.y << ")\n"
+                << "Start: (" << potion.start_pos.x << ", " << potion.start_pos.y << ")\n"
+                << "Velocity: (" << potion.velocity.x << ", " << potion.velocity.y << ")\n"
+                << "Elapsed seconds: " << potion.elapsed_seconds << '\n'
+                << "Wind offset: (" << potion.wind_offset.x << ", " << potion.wind_offset.y << ")\n"
+                << "Element: " << elementName(potion.target_element) << '\n'
+                << "Destroys obstacles: " << potion.destroys_obstacles << '\n'
+                << "Destroys flowers: " << potion.destroys_flowers << '\n'
+                << "Splatters: " << potion.splatters << '\n';
+        } else {
+            std::cout << "None\n";
+        }
+
         // const int seconds = static_cast<int>(std::ceil(static_cast<double>(data.time_left_ms) / 1000.0));
 
         // const std::string timer_text =
@@ -939,12 +954,6 @@ namespace SaveSystem {
             {"loadout", data.inventory.loadout}
         };
 
-        // Held Object Save
-        result["held_object"] = {
-            {"kind", heldObjectKindName(data.held_object.kind)},
-            {"small", data.held_object.small}
-        };
-
         // World Objects Save
         result["world_objects"] = {
             {"rocks", nlohmann::json::array()},
@@ -959,7 +968,10 @@ namespace SaveSystem {
             {"christmas_trees", nlohmann::json::array()},
             {"wood_benches", nlohmann::json::array()},
             {"picnic_baskets", nlohmann::json::array()},
-            {"picnic_blankets", nlohmann::json::array()}
+            {"picnic_blankets", nlohmann::json::array()},
+            {"stone_benches", nlohmann::json::array()},
+            {"prayer_statues", nlohmann::json::array()},
+            {"ponds", nlohmann::json::array()}
         };
 
         auto& world = result["world_objects"];
@@ -1054,6 +1066,27 @@ namespace SaveSystem {
         // picnic blankets
         for (const auto& position : data.world_objects.picnic_blankets){
             world["picnic_blanket"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // stone benches
+        for (const auto& position : data.world_objects.stone_benches){
+            world["stone_benches"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // prayer statues
+        for (const auto& position : data.world_objects.prayer_statues){
+            world["prayer_statues"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // ponds
+        for (const auto& position : data.world_objects.ponds){
+            world["ponds"].push_back({
                 {"position", {{"x", position.x},{"y", position.y}}}
             });
         }
@@ -1203,6 +1236,30 @@ namespace SaveSystem {
                     : nlohmann::json(nullptr)}
         };
         
+        // Potion In-Flight
+        result["potion_flight"] = nullptr;
+        if (data.potion_flight) {
+            const auto& potion = *data.potion_flight;
+            result["potion_flight"] = {
+                {"target_tile", {{"x", potion.target_tile.x}, {"y", potion.target_tile.y}}},
+                {"start_pos", {{"x", potion.start_pos.x}, {"y", potion.start_pos.y}}},
+                {"velocity", {{"x", potion.velocity.x}, {"y", potion.velocity.y}}},
+                {"elapsed_seconds", potion.elapsed_seconds},
+                {"wind_offset", {{"x", potion.wind_offset.x}, {"y", potion.wind_offset.y}}},
+                {"target_element", elementName(potion.target_element)},
+                {"destroys_obstacles", potion.destroys_obstacles},
+                {"destroys_flowers", potion.destroys_flowers},
+                {"splatters", potion.splatters}
+            };
+        }
+
+        // Tutorial Progress
+        result["tutorial_progress"] = {
+            {"rain_tutorial", data.tutorial_progress.rain_tutorial},
+            {"wind_tutorial", data.tutorial_progress.wind_tutorial},
+            {"weather_3_tutorial", data.tutorial_progress.weather_3_tutorial}
+        };
+
         return result;
     }
 
@@ -1614,6 +1671,51 @@ namespace SaveSystem {
         return true;
     }
 
+    bool validatePotionFlight(const GameSaveData& data, std::string& error)
+    {
+        if (!data.potion_flight) return true;
+        const auto& potion = *data.potion_flight;
+
+        if (!validatePosition(potion.start_pos, "potion_flight.start_pos", error) ||
+            !validatePosition(potion.velocity, "potion_flight.velocity", error) ||
+            !validatePosition(potion.wind_offset, "potion_flight.wind_offset", error))
+            return false;
+
+        if (!std::isfinite(potion.elapsed_seconds) || potion.elapsed_seconds < 0.f ||
+            potion.elapsed_seconds >= PotionSystem::FLIGHT_DURATION_SECONDS) {
+            error = "Invalid potion flight elapsed time";
+            return false;
+        }
+
+        // A finite input can still overflow while evaluating the trajectory
+        for (int axis = 0; axis < 2; ++axis) {
+            const double bound = std::abs(static_cast<double>(potion.start_pos[axis])) +
+                std::abs(static_cast<double>(potion.velocity[axis])) * PotionSystem::FLIGHT_DURATION_SECONDS +
+                std::abs(static_cast<double>(potion.wind_offset[axis]));
+            if (bound > std::numeric_limits<float>::max()) {
+                error = "Potion flight trajectory exceeds finite position range";
+                return false;
+            }
+        }
+
+        // setup_game_world creates the whole garden before resolving this tile
+        if (potion.target_tile.x < 0 || potion.target_tile.x >= garden_columns ||
+            potion.target_tile.y < 0 || potion.target_tile.y >= garden_rows) {
+            error = "Potion flight target tile is out of range";
+            return false;
+        }
+        
+        if (std::string(elementName(potion.target_element)) == "UNKNOWN_ELEMENT" ||
+            (potion.destroys_obstacles && potion.destroys_flowers) ||
+            ((potion.destroys_obstacles || potion.destroys_flowers)
+                ? potion.target_element != Element::NEUTRAL
+                : potion.target_element == Element::NEUTRAL)) {
+            error = "Invalid potion flight effect combination";
+            return false;
+        }
+        return true;
+    }
+
     bool validateSaveData(const GameSaveData &data, std::string &error)
     {
         error.clear();
@@ -1676,6 +1778,11 @@ namespace SaveSystem {
             }
         }
 
+        if (!data.inventory.loadout.empty() && data.inventory.loadout.size() != InventorySaveData::LOADOUT_SIZE) {
+            error = "Invalid ring loadout length";
+            return false;
+        }
+
         // Ring Loadout Check
         std::unordered_set<int> loadout_items;
         for (int item : data.inventory.loadout){
@@ -1689,59 +1796,10 @@ namespace SaveSystem {
             }
         }
 
-        // Equipped torch
-        if (selected >= 0){
-            const InventorySlotSaveData& slot = data.inventory.slots[selected];
-
-            switch (slot.type)
-            {
-                case ItemType::TORCH_FIRE:
-                case ItemType::TORCH_ICE:
-                case ItemType::TORCH_WATER:
-                case ItemType::TORCH_LIGHTNING:
-                {
-                    if (slot.count <= 0){
-                        error = "Equipped torch must have a positive inventory count";
-                        return false;
-                    }
-
-                    if (data.held_object.kind != HeldObjectKind::None){
-                        error = "Cannot restore a torch and another held object together";
-                        return false;
-                    }
-
-                    break;
-                }
-                case ItemType::FENCE:
-                case ItemType::WOOD_PATH:
-                case ItemType::BED:
-                case ItemType::STONE_POT:
-                case ItemType::CHRISTMAS_TREE:
-                case ItemType::WOOD_BENCH:
-                case ItemType::PICNIC_BASKET:
-                case ItemType::PICNIC_BLANKET:
-                {
-                    if (slot.count <= 0){
-                        error = "Equipped decoration must have a positive inventory count";
-                        return false;
-                    }
-
-                    if (data.held_object.kind != HeldObjectKind::None){
-                        error = "Cannot restore a decoration and another held object together";
-                        return false;
-                    }
-
-                    break;
-                }
-
-                default:
-                    break;
-            }
-        }
-
-        // Held Object Kind Check
-        if (std::string(heldObjectKindName(data.held_object.kind)) == "UNKNOWN_HELD_OBJECT_KIND"){
-            error = "Invalid held object kind";
+        // Empty Hand
+        if (selected >= 0 &&
+            (data.inventory.loadout.empty() ? selected >= InventorySaveData::LOADOUT_SIZE : loadout_items.count(selected) == 0)) {
+            error = "Selected item is not in the ring loadout";
             return false;
         }
 
@@ -1791,6 +1849,9 @@ namespace SaveSystem {
         if (!validatePositions(data.world_objects.wood_benches, "wood_benches", error)) return false;
         if (!validatePositions(data.world_objects.picnic_baskets, "picnic_baskets", error)) return false;
         if (!validatePositions(data.world_objects.picnic_blankets, "picnic_blankets", error)) return false;
+        if (!validatePositions(data.world_objects.stone_benches, "stone_benches", error)) return false;
+        if (!validatePositions(data.world_objects.prayer_statues, "prayer_statues", error)) return false;
+        if (!validatePositions(data.world_objects.ponds, "ponds", error)) return false;
 
         // Garden tiles
         if (!validateGrassTiles(data.grass_tiles, error)) return false;
@@ -1814,6 +1875,9 @@ namespace SaveSystem {
 
         // Crow
         if (!validateCrow(data, error)) return false;
+
+        // Potion In-Flight
+        if (!validatePotionFlight(data, error)) return false;
 
         // AI
         if (!validateAI(data.ai, error)) return false;
@@ -2166,7 +2230,7 @@ namespace SaveSystem {
             const auto& slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 22> expected_types = {
+            constexpr std::array<ItemType, 25> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -2188,39 +2252,36 @@ namespace SaveSystem {
                 ItemType::CHRISTMAS_TREE,
                 ItemType::WOOD_BENCH,
                 ItemType::PICNIC_BASKET,
-                ItemType::PICNIC_BLANKET
+                ItemType::PICNIC_BLANKET,
+                ItemType::STONE_BENCH,
+                ItemType::PRAYER_STATUE,
+                ItemType::POND
             };
 
-            if (!slots.is_array() ||
-                (slots.size() != expected_types.size() &&
-                 slots.size() != expected_types.size() - 1)){
+            // Older inventories may omit Potion 6 and/or trailing decorations.
+            if (!slots.is_array() || slots.size() < expected_types.size() - 2 || slots.size() > expected_types.size()){
                 error = "Invalid inventory slot count";
                 return false;
             }
 
-            const bool has_legacy_potion_six =
-                slots.size() >= expected_types.size() - 1 &&
+            const bool missing_potion_six =
                 slots.at(9).is_object() &&
                 slots.at(9).contains("type") &&
                 slots.at(9).at("type").is_string() &&
-                slots.at(9).at("type").get<std::string>() == "POTION_6";
+                slots.at(9).at("type").get<std::string>() == "TORCH_FIRE";
+                
             std::size_t expected_index = 0;
             for (std::size_t i = 0; i < slots.size(); ++i){
                 const auto& entry = slots.at(i);
 
                 const std::string type_name = entry.at("type").get<std::string>();
-                if (has_legacy_potion_six && i == 9){
-                    int count = 0;
-                    if (!readJsonInt(entry.at("count"), count, "inventory.slots.count", error))
-                        return false;
-                    if (count != 0){
-                        error = "Cannot restore a non-empty legacy Potion 6 slot";
-                        return false;
-                    }
-                    continue;
+                if (missing_potion_six && i == 9){
+                    loaded.inventory.slots.push_back({ItemType::POTION_6, 0});
+                    ++expected_index;
                 }
 
-                if (type_name != itemTypeName(expected_types[expected_index])){
+                if (expected_index >= expected_types.size() ||
+                    type_name != itemTypeName(expected_types[expected_index])){
                     error = "Invalid inventory slot type or order";
                     return false;
                 }
@@ -2244,7 +2305,10 @@ namespace SaveSystem {
                     missing_type != ItemType::CHRISTMAS_TREE &&
                     missing_type != ItemType::WOOD_BENCH &&
                     missing_type != ItemType::PICNIC_BASKET &&
-                    missing_type != ItemType::PICNIC_BLANKET)
+                    missing_type != ItemType::PICNIC_BLANKET &&
+                    missing_type != ItemType::STONE_BENCH &&
+                    missing_type != ItemType::PRAYER_STATUE &&
+                    missing_type != ItemType::POND)
                 {
                     error = "Missing required inventory slot";
                     return false;
@@ -2252,35 +2316,32 @@ namespace SaveSystem {
                 loaded.inventory.slots.push_back({missing_type, 0});
             }
 
-            // Held object
-            const std::string held_name = root.at("held_object").at("kind").get<std::string>();
-
-            // Current heldable objects
-            constexpr std::array<HeldObjectKind, 6> held_kinds = {
-                HeldObjectKind::None,
-                HeldObjectKind::Rock,
-                HeldObjectKind::Seed,
-                HeldObjectKind::Potion,
-                HeldObjectKind::Mushroom,
-                HeldObjectKind::Branch
+            // References use the saved slot order. Check bounds before migration
+            // so inserting Potion 6 cannot make an invalid old index appear valid.
+            const auto restore_slot_index = [&](int& index) {
+                if (index < -1 || (index >= 0 &&
+                    static_cast<std::size_t>(index) >= slots.size()))
+                    return false;
+                if (missing_potion_six && index >= 9)
+                    ++index;
+                return true;
             };
-
-            bool found_kind = false;
-
-            for (HeldObjectKind kind : held_kinds){
-                if (held_name == heldObjectKindName(kind)) {
-                    loaded.held_object.kind = kind;
-                    found_kind = true;
-                    break;
+            if (!restore_slot_index(loaded.inventory.selected_slot)) {
+                error = "Invalid saved selected slot";
+                return false;
+            }
+            for (int& item : loaded.inventory.loadout) {
+                if (!restore_slot_index(item)) {
+                    error = "Invalid saved ring loadout index";
+                    return false;
                 }
             }
 
-            loaded.held_object.small = root.at("held_object").value("small", false);
-
-            if (!found_kind){
-                error = "Invalid held object kind";
-                return false;
-            }
+            // Selected Inventory Load
+            if (loaded.inventory.loadout.empty() && loaded.inventory.selected_slot >= InventorySaveData::LOADOUT_SIZE)
+                // Older files without a custom loadout use slots 0..7. An old
+                // out-of-ring selection has no restorable ring position.
+                loaded.inventory.selected_slot = -1;
 
             // World Objects Load
             const auto& world = root.at("world_objects");
@@ -2410,6 +2471,15 @@ namespace SaveSystem {
                 return false;
 
             if (!readJsonPositions(world.at("picnic_blankets"), loaded.world_objects.picnic_blankets, "world_objects.picnic_blankets", error))
+                return false;
+
+            if (!readJsonPositions(world.at("stone_benches"), loaded.world_objects.stone_benches, "world_objects.stone_benches", error))
+                return false;
+
+            if (!readJsonPositions(world.at("prayer_statues"), loaded.world_objects.prayer_statues, "world_objects.prayer_statues", error))
+                return false;
+
+            if (!readJsonPositions(world.at("ponds"), loaded.world_objects.ponds, "world_objects.ponds", error))
                 return false;
 
             // Grass Tiles Load
@@ -3024,6 +3094,95 @@ namespace SaveSystem {
                 loaded.crow.last_completed_weekly_crow_day.reset();
                 loaded.crow.crow_intro_completed = true;
             }
+
+            // Tutorial Progress Load
+            if (root.contains("tutorial_progress")) {
+                const auto& tutorial_progress = root.at("tutorial_progress");
+                if (!tutorial_progress.is_object()) {
+                    error = "Expected object: tutorial_progress";
+                    return false;
+                }
+
+                if (!readJsonBool(tutorial_progress.at("rain_tutorial"), loaded.tutorial_progress.rain_tutorial,
+                        "tutorial_progress.rain_tutorial", error))
+                    return false;
+                if (!readJsonBool(tutorial_progress.at("wind_tutorial"), loaded.tutorial_progress.wind_tutorial,
+                        "tutorial_progress.wind_tutorial", error))
+                    return false;
+                if (!readJsonBool(tutorial_progress.at("weather_3_tutorial"), loaded.tutorial_progress.weather_3_tutorial,
+                        "tutorial_progress.weather_3_tutorial", error))
+                    return false;
+            }
+
+            // Potion In-Flight Load
+            if (root.contains("potion_flight") && !root.at("potion_flight").is_null()) {
+                const auto& value = root.at("potion_flight");
+
+                if (!value.is_object()) {
+                    error = "Expected object: potion_flight";
+                    return false;
+                }
+
+                PotionFlightSaveData potion;
+
+                if (!readJsonTile(value.at("target_tile"), potion.target_tile, "potion_flight.target_tile", error) ||
+                    !readJsonPosition(value.at("start_pos"), potion.start_pos, "potion_flight.start_pos", error) ||
+                    !readJsonPosition(value.at("velocity"), potion.velocity, "potion_flight.velocity", error) ||
+                    !readJsonFloat(value.at("elapsed_seconds"), potion.elapsed_seconds, "potion_flight.elapsed_seconds", error) ||
+                    !readJsonPosition(value.at("wind_offset"), potion.wind_offset, "potion_flight.wind_offset", error) ||
+                    !readJsonBool(value.at("destroys_obstacles"), potion.destroys_obstacles, "potion_flight.destroys_obstacles", error) ||
+                    !readJsonBool(value.at("destroys_flowers"), potion.destroys_flowers, "potion_flight.destroys_flowers", error) ||
+                    !readJsonBool(value.at("splatters"), potion.splatters, "potion_flight.splatters", error))
+                    return false;
+
+                const std::string element_name = value.at("target_element").get<std::string>();
+                bool found_element = false;
+
+                for (Element element : {Element::NEUTRAL, Element::FIRE, Element::ICE, Element::WATER, Element::LIGHTNING}) {
+                    if (element_name == elementName(element)) {
+                        potion.target_element = element;
+                        found_element = true;
+                        break;
+                    }
+                }
+
+                if (!found_element) {
+                    error = "Unknown potion flight element: " + element_name;
+                    return false;
+                }
+                
+                loaded.potion_flight = potion;
+            }
+
+            // Version 1 : Held Object Legacy
+            if (root.contains("held_object")) {
+                const auto& held = root.at("held_object");
+
+                if (!held.is_object()) {
+                    error = "Expected object: held_object";
+                    return false;
+                }
+
+                const std::string kind = held.at("kind").get<std::string>();
+                bool small = false;
+
+                if (held.contains("small") && !readJsonBool(held.at("small"), small, "held_object.small", error))
+                    return false;
+                
+                if (kind == "Rock")
+                    loaded.world_objects.rocks.push_back({loaded.player.position, small});
+                else if (kind == "Mushroom")
+                    loaded.world_objects.mushrooms.push_back(loaded.player.position);
+                else if (kind == "Branch")
+                    loaded.world_objects.branches.push_back(loaded.player.position);
+                else if (kind != "None" && kind != "Seed" && kind != "Potion") {
+                    error = "Invalid legacy held object kind";
+                    return false;
+                }
+
+                // Legacy seed/potion representations were already backed by inventory
+            }
+
             // Normalize after parsing and applying compatibility defaults
             loaded.version = CURRENT_SAVE_VERSION;
 

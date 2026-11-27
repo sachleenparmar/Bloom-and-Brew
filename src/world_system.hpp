@@ -32,7 +32,7 @@
 #include <optional>
 
 const int NO_ITEM_EQUIPPED = -1;
-const int RING_ITEM_SLOTS = 8;
+const int RING_ITEM_SLOTS = InventorySaveData::LOADOUT_SIZE;
 const int RING_INVENTORY_SLOT = 8;
 const int RING_HUD_SLOTS = 9;
 
@@ -334,7 +334,10 @@ private:
 			{ItemType::CHRISTMAS_TREE, 0},
 			{ItemType::WOOD_BENCH, 0},
 			{ItemType::PICNIC_BASKET, 0},
-			{ItemType::PICNIC_BLANKET, 0}};
+			{ItemType::PICNIC_BLANKET, 0},
+			{ItemType::STONE_BENCH, 0},
+			{ItemType::PRAYER_STATUE, 0},
+			{ItemType::POND, 0}};
 	} ring;
 	std::array<int, 3> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};

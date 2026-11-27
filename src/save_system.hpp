@@ -25,7 +25,6 @@ namespace SaveSystem
     bool validateEvaluation(const CrowEvaluationResult& data, std::string& error);
 
     const char* itemTypeName(ItemType type);
-    const char* heldObjectKindName(HeldObjectKind kind);
     const char* elementName(Element element);
     const char* eaterStateName(EaterState state);
     const char* creatorStateName(CreatorState state);
@@ -49,6 +48,7 @@ namespace SaveSystem
     bool validateTorches(const std::vector<TorchSaveData>& torches,std::string& error);
     bool validateMaterials(const GameSaveData& data, std::string& error);
     bool validateCrow(const GameSaveData& data, std::string& error);
+    bool validatePotionFlight(const GameSaveData& data, std::string& error);
     
     bool validateSaveData(const GameSaveData& data, std::string& error);
 
