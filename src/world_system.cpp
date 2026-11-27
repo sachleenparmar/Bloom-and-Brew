@@ -543,6 +543,12 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			registry.rainDrops.size());
 	}
 	*/
+	const bool holding = !registry.rangeDots.entities.empty();
+	const float GRID_FADE_MS = 150.f;
+	const float target = holding ? 1.f : 0.f;
+	const float max_change = elapsed_ms_since_last_update / GRID_FADE_MS;
+	renderer->grid_alpha += glm::clamp(target - renderer->grid_alpha, -max_change, max_change);
+
 	if (renderer->evaluation_letter_open) return true;
 
 	cutscene.step(elapsed_ms_since_last_update);
@@ -1000,6 +1006,8 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 								 : mouse_aiming_pos;
 	const vec2 clamped_line_target = clampTargetToTileRange(
 		player_feet, line_target, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+	renderer->grid_centre = clamped_line_target;
+	renderer->grid_radius = 3.f * ground_tile_size;
 	vec2 torch_target = renderer->screenToWorld(mouse_pos);
 	calculatePlacementPosition(torch_target, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
 	decoration_system.updatePlacementPreview(
@@ -5729,6 +5737,9 @@ void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
 		}
 		drawn_ring_range = range_tiles;
 	}
+	vec2 &target_pos = registry.motions.get(throwing_target_soil).position;
+	renderer->grid_centre = target_pos;
+	renderer->grid_radius = 3.f * ground_tile_size;
 
 	// out of range: faint, smaller dots
 	const bool out_of_range = glm::length(renderer->screenToWorld(mouse_pos) - origin) > range_ring_radius(range_tiles);

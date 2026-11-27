@@ -191,6 +191,9 @@ void RenderSystem::GrassInstancedInit()
 	bool ok = loadEffectFromFile(shader_path("grass.vs.glsl"), shader_path("grass.fs.glsl"), effects[(int)EFFECT_ASSET_ID::GRASS]);
 	assert(ok);
 	m_grass_tile_size_loc = glGetUniformLocation(effects[(int)EFFECT_ASSET_ID::GRASS], "tile_size");
+	m_grass_grid_alpha_loc = glGetUniformLocation(effects[(int)EFFECT_ASSET_ID::GRASS], "grid_alpha");
+	m_grass_grid_centre_loc = glGetUniformLocation(effects[(int)EFFECT_ASSET_ID::GRASS], "grid_centre");
+	m_grass_grid_radius_loc = glGetUniformLocation(effects[(int)EFFECT_ASSET_ID::GRASS], "grid_radius");
 
 	glGenVertexArrays(1, &m_grass_vao);
 	glGenBuffers(1, &m_grass_instance_vbo);
