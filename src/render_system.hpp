@@ -212,7 +212,7 @@ class RenderSystem
 		textures_path("manuals/ui-manual-6-creatures-panel.png"),
 
 		textures_path("home/ui-home-bglogo.png"),
-		textures_path("rune_strip.png")
+		textures_path("rune_strip.png"),
 
 		textures_path("letter.png"),
 		textures_path("rating/ui-evaluation-star-filled.png"),

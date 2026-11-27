@@ -1846,12 +1846,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		printf("Bezier preview %s\n", show_bezier_preview ? "on" : "off");
 		return;
 	}
-
-	// Temp: stop the current cutscene
-	if (action == GLFW_RELEASE && key == GLFW_KEY_L && world_mode == WorldMode::TUTORIAL) {
-		play_tutorial_finale();
-		return;
-		
 	// Temporary: Letter Animation Test
 	if (action == GLFW_RELEASE && key == GLFW_KEY_L) {
 		if (world_mode == WorldMode::GAME && !cutscene.is_playing()){
@@ -2009,7 +2003,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	}
 }
 
-void WorldSystem::on_scroll(double, double yoffset)
+void WorldSystem::on_scroll(double xoffset, double yoffset)
 {
 	if (renderer->home_open) return;
 	if (!crafting_open || renderer->menu_open || crafting_scrollbar_dragging || yoffset == 0.0)
@@ -4177,278 +4171,6 @@ void WorldSystem::equip_slot(int index)
 	if (index < 0 || index >= (int)ring.slots.size())
 		return;
 
-	decoration_placement_dragging = false;
-	clearDecorationPlacementPreview();
-
-	ring.held = index;
-	InventorySlot &slot = ring.slots[ring.held];
-
-	empty_hands();
-
-	if (!is_holding_object && is_torch_item(slot.type) && slot.count > 0)
-	{
-		const std::pair<Entity, Entity> torch = decoration_system.createTorch(
-			renderer, registry.motions.get(player).position,
-			get_torch_element(slot.type), true);
-		held_torch = torch.first;
-		held_torch_light = torch.second;
-	}
-	else if (!is_holding_object && holding_usable(true))
-	{
-		ItemDef def = get_item_def(slot.type);
-		Entity seed_bag = createSeed(renderer, registry.motions.get(player).position);
-		registry.renderRequests.get(seed_bag).used_texture = def.texture;
-		registry.colors.insert(seed_bag, def.tint);
-		holdObject(seed_bag);
-	}
-	else if (!is_holding_object && is_potion_item(slot.type) &&
-			 holding_usable(false) && !registry.potions.get(throwing_potion).is_flying)
-	{
-		holdObject(throwing_potion);
-	}
-
-	printf("Holding %s (x%d)\n", get_item_def(slot.type).name, slot.count);
-
-	if (tutorial.is_active())
-		tutorial.open_inventory = true; // keeps the "select a seed" tutorial step working
-}
-
-void WorldSystem::open_inventory()
-{
-	if (renderer->inventory_open || crafting_open || renderer->menu_open)
-		return;
-	renderer->inventory_open = true;
-	renderer->menu_button_hovered = false;
-	renderer->inventory_selected = -1;
-	renderer->inventory_message = "";
-	renderer->inventory_hovered_item = -1;
-	renderer->inventory_hovered_button = -1;
-	refresh_inventory_view();
-}
-
-void WorldSystem::close_inventory()
-{
-	renderer->inventory_open = false;
-	renderer->inventory_selected = -1;
-	renderer->inventory_message = "";
-	renderer->inventory_hovered_item = -1;
-	renderer->inventory_hovered_button = -1;
-}
-
-int WorldSystem::ring_position_of(int item) const
-{
-	for (int p = 0; p < RING_ITEM_SLOTS; p++)
-		if (ring.loadout[p] == item)
-			return p;
-	return NO_ITEM_EQUIPPED;
-}
-
-void WorldSystem::refresh_inventory_view()
-{
-	renderer->inventory_items.clear();
-	for (int i = 0; i < (int)ring.slots.size(); i++)
-	{
-		const InventorySlot &slot = ring.slots[i];
-		ItemDef def = get_item_def(slot.type);
-		renderer->inventory_items.push_back({def.texture, def.tint, slot.count, ring_position_of(i),
-											 is_torch_item(slot.type), def.name});
-	}
-}
-
-void WorldSystem::add_selected_to_ring()
-{
-	const int item = renderer->inventory_selected;
-	if (item < 0 || item >= (int)ring.slots.size())
-		return;
-
-	if (ring_position_of(item) != NO_ITEM_EQUIPPED)
-	{
-		renderer->inventory_message = "Already in the ring";
-		return;
-	}
-	// first empty ring position
-	for (int p = 0; p < RING_ITEM_SLOTS; p++)
-	{
-		if (ring.loadout[p] == NO_ITEM_EQUIPPED)
-		{
-			ring.loadout[p] = item; // sync_ring_hud sees the change and rebuilds the ring
-			renderer->inventory_message = "Added to the ring on key " + std::to_string(p + 1);
-			refresh_inventory_view();
-			return;
-		}
-	}
-	renderer->inventory_message = "Ring is full - remove something first";
-}
-
-void WorldSystem::remove_selected_from_ring()
-{
-	const int item = renderer->inventory_selected;
-	if (item < 0 || item >= (int)ring.slots.size())
-		return;
-
-	const int p = ring_position_of(item);
-	if (p == NO_ITEM_EQUIPPED)
-	{
-		renderer->inventory_message = "Not in the ring";
-		return;
-	}
-
-	ring.loadout[p] = NO_ITEM_EQUIPPED;
-
-	// don't keep holding something that's no longer in the ring
-	if (ring.held == item)
-	{
-		empty_hands();
-		ring.held = NO_ITEM_EQUIPPED;
-	}
-
-	renderer->inventory_message = "Removed from key " + std::to_string(p + 1);
-	refresh_inventory_view();
-}
-
-void WorldSystem::build_ring_hud()
-{
-	// faint outline
-	const int RING_DOTS = 64;
-	for (int i = 0; i < RING_DOTS; i++)
-	{
-		float a = i * 2.f * M_PI / RING_DOTS;
-		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
-		Entity dot = Entity();
-		Motion &m = registry.motions.emplace(dot);
-		m.position = RING_HUD_CENTER + offset;
-		m.scale = {4.f, 4.f};
-		registry.colors.insert(dot, {1.f, 1.f, 1.f});
-		registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
-											 EFFECT_ASSET_ID::EGG,
-											 GEOMETRY_BUFFER_ID::RAIN_DROP,
-											 RENDER_LAYER::HUD});
-		registry.ringDots.emplace(dot, RingDot{offset});
-	}
-
-	// 9 positions, slot 0 at the top, going clockwise
-	const float slice = 2.f * M_PI / RING_HUD_SLOTS;
-	for (int i = 0; i < RING_HUD_SLOTS; i++)
-	{
-		float a = -M_PI / 2.f + i * slice;
-		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
-		vec2 pos = RING_HUD_CENTER + offset;
-		RadialSlot rs{i, offset, -1};
-		Entity e;
-
-		if (i == RING_INVENTORY_SLOT)
-		{
-			// placeholder art: small wood button with INV
-			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
-			registry.colors.insert(e, {1.f, 1.f, 1.f});
-			rs.label = "INV";
-		}
-		else if (ring.loadout[i] == NO_ITEM_EQUIPPED)
-		{
-			// empty ring position: grey dot
-			e = createSprite(renderer, pos, vec2(20.f), TEXTURE_ASSET_ID::UI_BADGE, RENDER_LAYER::HUD);
-			registry.colors.insert(e, vec3(0.35f));
-		}
-		else
-		{
-			const InventorySlot &slot = ring.slots[ring.loadout[i]];
-			ItemDef def = get_item_def(slot.type);
-			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, def.texture, RENDER_LAYER::HUD);
-			if (is_torch_item(slot.type))
-			{
-				registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
-				Animation &anim = registry.animations.emplace(e);
-				anim.columns = 1;
-				anim.rows = 8;
-				anim.row = 0;
-			}
-			registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
-			rs.count = slot.count;
-		}
-
-		registry.radialSlots.emplace(e, rs);
-		registry.pulses.emplace(e);
-		registry.pulses.get(e).default_scale = registry.motions.get(e).scale;
-		registry.pulses.get(e).intensity = 0.12f;
-	}
-
-	built_loadout = ring.loadout;
-}
-
-// called every frame: makes sure the ring exists and matches the inventory
-void WorldSystem::sync_ring_hud()
-{
-	const bool show = !cutscene.is_playing();
-	if (!show)
-	{
-		if (registry.radialSlots.entities.size() > 0)
-			clear_ring_hud();
-		return;
-	}
-
-	// rebuild if missing (e.g. after a restart) or if what's in the ring changed
-	if (registry.radialSlots.entities.size() != RING_HUD_SLOTS || built_loadout != ring.loadout)
-	{
-		clear_ring_hud();
-		build_ring_hud();
-	}
-
-	for (Entity e : registry.radialSlots.entities)
-	{
-		RadialSlot &rs = registry.radialSlots.get(e);
-		vec2 size = RING_HUD_ICON_SIZE;
-
-		if (rs.index < RING_ITEM_SLOTS)
-		{
-			const int item = ring.loadout[rs.index];
-			if (item == NO_ITEM_EQUIPPED)
-				size = vec2(20.f);
-			else
-			{
-				const InventorySlot &slot = ring.slots[item];
-				ItemDef def = get_item_def(slot.type);
-				rs.count = slot.count;
-				registry.colors.get(e) = slot.count > 0 ? def.tint : def.tint * 0.35f;
-				if (item == ring.held)
-					size *= 1.3f; // equipped item is drawn bigger
-			}
-		}
-
-		// the pulse system sets the icon's size from default_scale every frame
-		Pulse &p = registry.pulses.get(e);
-		p.default_scale = size;
-		p.active = false;
-	}
-}
-
-void WorldSystem::clear_ring_hud()
-{
-	while (registry.ringDots.entities.size() > 0)
-		registry.remove_all_components_of(registry.ringDots.entities.back());
-	while (registry.radialSlots.entities.size() > 0)
-		registry.remove_all_components_of(registry.radialSlots.entities.back());
-}
-
-// which ring icon the mouse (screen pixels) is over, or NO_ITEM_EQUIPPED
-int WorldSystem::get_hud_slot(vec2 mouse)
-{
-	for (Entity e : registry.radialSlots.entities)
-	{
-		const RadialSlot &rs = registry.radialSlots.get(e);
-		vec2 c = RING_HUD_CENTER + rs.offset;
-		vec2 half = RING_HUD_ICON_SIZE * 0.65f;
-		if (abs(mouse.x - c.x) <= half.x && abs(mouse.y - c.y) <= half.y)
-			return rs.index;
-	}
-	return NO_ITEM_EQUIPPED;
-}
-
-// put the item in this slot into the player's hands (same logic close_ring used)
-void WorldSystem::equip_slot(int index)
-{
-	if (index < 0 || index >= (int)ring.slots.size())
-		return;
-
 	decoration_system.clearPlacementPreview();
 
 	ring.held = index;
@@ -4479,9 +4201,6 @@ void WorldSystem::equip_slot(int index)
 	}
 
 	printf("Holding %s (x%d)\n", get_item_def(slot.type).name, slot.count);
-
-	if (tutorial.is_active())
-		tutorial.open_inventory = true; // keeps the "select a seed" tutorial step working
 }
 
 void WorldSystem::open_inventory()
@@ -5318,6 +5037,9 @@ void WorldSystem::update_occlusion_fade(float elapsed_ms)
 void WorldSystem::cleanup_visit_crow()
 {
 	// crow_flight_id = 0;
+	for (Entity seed : stolen_seeds)
+		registry.remove_all_components_of(seed);
+	stolen_seeds.clear();
 
 	if (!active_visit_crow)
 		return;

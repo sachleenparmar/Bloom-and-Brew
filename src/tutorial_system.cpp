@@ -194,22 +194,22 @@ void TutorialSystem::update_drips(float elapsed_ms)
 Entity TutorialSystem::spawn_rune_strip(vec2 from, vec2 to, Element element)
 {
 	const float TILE_DIAGONAL = std::sqrt(2.f) * ground_tile_size;
-	const float RUNE_WIDTH = 2.5*ground_tile_size; // tweak to suit the sprite
+	const float RUNE_WIDTH = 2.5*ground_tile_size;
 
 	const vec2 dir = glm::normalize(to - from);
-	// only the tiles strictly between the two points: skip half a diagonal at each end
+	
 	const float length = glm::distance(from, to) - TILE_DIAGONAL;
 	const int tiles = std::max(1, (int)std::round(length / TILE_DIAGONAL));
 
 	Entity strip = createSprite(renderer, (from + to) * 0.5f, vec2(RUNE_WIDTH, tiles * TILE_DIAGONAL),
 								TEXTURE_ASSET_ID::RUNE_STRIP, RENDER_LAYER::GROUND);
-	registry.motions.get(strip).angle = std::atan2(dir.x, -dir.y); // sprite's top points at `to`
+	registry.motions.get(strip).angle = std::atan2(dir.x, -dir.y);
 
 	UVScroll &scroll = registry.uvScrolls.emplace(strip);
-	scroll.repeat = {1.f, (float)tiles}; // one copy of the texture per tile
-	scroll.speed = {0.f, 0.6f};          // runes flow toward `to`
+	scroll.repeat = {1.f, (float)tiles}; 
+	scroll.speed = {0.f, 0.6f}; 
 
-	fade_in(strip, 1000.f);  // skip if you haven't done Glow yet
+	fade_in(strip, 1000.f); 
 	registry.colors.insert(strip, element_colour(element));
 
 	rune_strips.push_back(strip);
@@ -218,7 +218,7 @@ Entity TutorialSystem::spawn_rune_strip(vec2 from, vec2 to, Element element)
 
 void TutorialSystem::begin_world_reveal()
 {
-	const float FADE_MS = 2500.f; // under REVEAL_MS so it's done before the game starts
+	const float FADE_MS = 2500.f; 
 
 	for (const TutorialPlot &plot : tutorial_plots)
 	{
@@ -238,7 +238,6 @@ void TutorialSystem::begin_world_reveal()
 		fade_out(seed, FADE_MS);
 	}
 
-	// fade the altar pieces, then "forget" them so cleanup_tutorial doesn't delete them instantly
 	for (Entity part : altar_parts)
 		fade_out(part, FADE_MS);
 	altar_parts.clear();
