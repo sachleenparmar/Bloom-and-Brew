@@ -71,6 +71,9 @@ public:
 	ComponentContainer<OcclusionFade> occlusionFades;
 	ComponentContainer<Crow> crows;
 	ComponentContainer<DripDrop> dripDrops;
+	ComponentContainer<Fade> fades;
+	ComponentContainer<Glow> glows;
+	ComponentContainer<UVScroll> uvScrolls;
 
 	// constructor that adds all containers for looping over them
 	// IMPORTANT: Don't forget to add any newly added containers!
@@ -137,6 +140,9 @@ public:
 		registry_list.push_back(&occlusionFades);
 		registry_list.push_back(&crows);
 		registry_list.push_back(&dripDrops);
+		registry_list.push_back(&fades);
+		registry_list.push_back(&glows);
+		registry_list.push_back(&uvScrolls);
 	}
 
 	void clear_all_components()

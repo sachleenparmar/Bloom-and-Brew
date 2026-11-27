@@ -197,6 +197,7 @@ class RenderSystem
 		textures_path("manuals/ui-manual-6-creatures-panel.png"),
 		
 		textures_path("home/ui-home-bglogo.png"),
+		textures_path("rune_strip.png")
 
 	};
 
@@ -238,7 +239,9 @@ class RenderSystem
 		inverse_projection, 
 		fog_centre, 
 		fog_radius, 
-		fog_wall_colour;
+		fog_wall_colour,
+		glow,
+		glow_colour;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 

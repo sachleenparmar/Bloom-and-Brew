@@ -83,15 +83,14 @@ public:
 	// Check the tutorial's active state
 	bool is_tutorial_active();
 
-	// Check tutorial's phase
-	bool is_tutorial_instruction_showing();
-
 	bool is_cutscene_locked() const { 
 		return cutscene.input_locked(); 
 	}
 
 	void start_tutorial();
 	void enter_game_from_tutorial();
+	
+	GrassTile *tile_at(vec2 pos);
 
 private:
 	// Input callback functions
@@ -104,8 +103,6 @@ private:
 	vec2 clampTargetToTileRange(vec2 origin, vec2 target, int range_tiles);
 	void resolve_throw_target();
 	void on_mouse_button(int button, int action, int mod);
-
-	void hide_tutorial_ui();
 
 	// Keep Mouse Position
 	vec2 mouse_pos;
@@ -155,10 +152,6 @@ private:
 	// Game World Setup
 	void setup_game_world(WorldSetupMode mode, const GameSaveData &data);
 
-	// Tutorial World Setup
-	void setup_tutorial_world();
-	void spawn_tutorial_crafting_table();
-
 	// weather particles (rain)
 	ParticleSystem *particle_system;
 	bool is_skidding = false; // player let go of the keys and is sliding on wet ground
@@ -204,34 +197,12 @@ private:
 
 	// Tutorial
 	TutorialSystem tutorial;
-	Entity tutorial_panel;
-	Entity tutorial_next_btn;
-	Entity tutorial_back_btn;
 	Entity tutorial_skip_btn;
-	Entity tutorial_goal;
-	Entity tutorial_tick;
 	WorldMode world_mode = WorldMode::TUTORIAL;
-	vec2 tutorial_practice_start_position = {0.f, 0.f};
 
 	std::optional<Entity> panel;
 	void show_panel(TEXTURE_ASSET_ID texture);
 	void hide_panel();
-
-	void begin_tutorial_step();
-	void show_tutorial_ui();
-	void show_tutorial_tick();
-
-	struct TutorialPlot
-	{
-		vec2 position;
-		Element element;
-		bool drips;
-		float drip_timer_ms = 0.f;
-		bool revealed = false;
-	};
-	std::vector<TutorialPlot> tutorial_plots;
-	void update_drips(float elapsed_ms);
-	GrassTile *tile_at(vec2 pos);
 
 	void initialize_inventory();
 
@@ -429,7 +400,7 @@ private:
 	const int WEATHER_SOUND_FADE_MS = 2000;
 	void spawn_starting_enemies();
 
-	void WorldSystem::start_new_game()
+	void start_new_game()
 	{
 		world_mode = WorldMode::GAME;
 		stop_cutscene();
@@ -439,4 +410,8 @@ private:
 		initialize_inventory();//TUTORIAL mode = empty pockets
 		start_tutorial();
 	}
+
+	std::vector<Entity> rune_strips;
+	Entity spawn_rune_strip(vec2 from, vec2 to, Element element);
+	std::vector<Entity> stolen_seeds;
 };

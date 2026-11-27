@@ -16,6 +16,7 @@
 #include "day_night_system.hpp"
 #include "score_system.hpp"
 #include "particle_system.hpp"
+#include "vfx_system.hpp"
 
 // random seed
 #include <cstdlib>
@@ -40,6 +41,7 @@ int main()
 	DayNightSystem day_night;
 	ScoreSystem score;
 	ParticleSystem particle_system;
+	VfxSystem vfx;
 
 	// Initializing window
 	GLFWwindow *window = world.create_window();
@@ -103,6 +105,7 @@ int main()
 			}
 			animation_system.step(elapsed_ms);
 			// double after_animation = glfwGetTime();
+			vfx.step(elapsed_ms);
 			physics.step(elapsed_ms);
 			// double after_physics = glfwGetTime();
 			if (potion.step(elapsed_ms))

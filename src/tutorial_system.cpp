@@ -1,142 +1,274 @@
 #include "tutorial_system.hpp"
+#include "world_system.hpp"
+#include "vfx_system.hpp"
+#include "world_init.hpp"
 #include "tiny_ecs_registry.hpp"
 
-static const int STEP_COUNT = 12;
+void TutorialSystem::init(RenderSystem *renderer_arg, WorldSystem *world_arg)
+{
+	renderer = renderer_arg;
+	world = world_arg;
+}
 
 void TutorialSystem::start()
 {
-    done.fill(false);
-    advance_timer_ms = 0.f;
-    step_index = 0;
-    active = true;
-    phase = TutorialPhase::INSTRUCTION;
-}
+	auto tile_pos = [](int column, int row) { return (vec2(column, row) + 0.5f) * ground_tile_size; };
+	const int ALTAR_COL = garden_columns / 2;
+	const int ALTAR_ROW = garden_rows / 2;
+	altar_pos = tile_pos(ALTAR_COL, ALTAR_ROW);
+	altar = createSprite(renderer, altar_pos, vec2(2.f) * ALTAR_RADIUS, TEXTURE_ASSET_ID::ALTAR, RENDER_LAYER::GROUND);
+	Animation &anim = registry.animations.emplace(*altar);
+	anim.columns = 1;
+	anim.rows = 4;
+	anim.play = true;
 
-void TutorialSystem::next()
-{
-    if (!active) {
-        return;
-    }
-    advance_timer_ms = 0.f;
-    if (step_index >= STEP_COUNT - 1){
-        skip();
-        return;
-    } else {
-        step_index++;
-    }
-}
+	anim.segments.push_back({{0, 1, 2, 3},
+							 110.f,
+							 true,
+							 0});
 
-void TutorialSystem::back()
-{
-    if (!active || step_index == 0) {
-        return;
-    }
+	renderer->fog_radius = 7.f * ground_tile_size;
+	renderer->fog_centre = altar_pos;
+	renderer->fog_wall_locked = true;
 
-    advance_timer_ms = 0.f;
-    --step_index;
+	int d = 5;
+	tutorial_plots.clear();
+	
+	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW - d), Element::ICE, true});    //NW
+	altar_parts.push_back(createSprite(renderer, tile_pos(ALTAR_COL - d, ALTAR_ROW - d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND));
+	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW - d), Element::FIRE, true});     //NE
+	altar_parts.push_back(createSprite(renderer, tile_pos(ALTAR_COL + d, ALTAR_ROW - d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND));
+	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW + d), Element::WATER, true});      //SW
+	altar_parts.push_back(createSprite(renderer, tile_pos(ALTAR_COL - d, ALTAR_ROW + d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND));
+	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW + d), Element::LIGHTNING, true});//SE
+	altar_parts.push_back(createSprite(renderer, tile_pos(ALTAR_COL + d, ALTAR_ROW + d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND));
+
+	d -=2;
+	//primed plots: ground starts charged once, so a seed planted here grows one stage for free
+	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW - d), Element::ICE, false});    //NW
+	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW - d), Element::FIRE, false});     //NE
+	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW + d), Element::WATER, false});      //SW
+	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW + d), Element::LIGHTNING, false});//SE
+
+	//restrict planting
+	for (GrassTile &tile : registry.grassTiles.components)
+		tile.plantable = false;
+	for (const TutorialPlot &plot : tutorial_plots)
+	{
+		if (!plot.drips)
+			continue;
+		if (GrassTile *tile = world->tile_at(plot.position))
+			tile->plantable = true;
+	}
+	
+	renderer->dream_ground = 1.0;
+	active = true;
 }
 
 void TutorialSystem::skip()
 {
-    advance_timer_ms = 0.f;
-    active = false;
+	active = false;
 }
 
 bool TutorialSystem::is_active() const
 {
-    return active;
-}
-
-int TutorialSystem::current_step_index() const
-{
-    return step_index;
-}
-
-bool TutorialSystem::is_showing_instruction() const
-{
-    return active && (phase == TutorialPhase::INSTRUCTION);
-}
-
-bool TutorialSystem::is_practicing() const
-{
-    return active && (phase == TutorialPhase::PRACTICE);
-}
-
-TEXTURE_ASSET_ID TutorialSystem::current_texture() const
-{
-    return tutorial_textures[current_step_index()];
-}
-
-TEXTURE_ASSET_ID TutorialSystem::current_goal_texture() const
-{
-    return tutorial_goal_textures[current_step_index()];
-}
-
-void TutorialSystem::begin_practice()
-{
-    phase = TutorialPhase::PRACTICE;
-}
-
-void TutorialSystem::show_instruction()
-{
-    phase = TutorialPhase::INSTRUCTION;
-}
-
-void TutorialSystem::mark_done()
-{
-    if (!active || done[step_index]) {
-        return;
-    } else {
-        done[step_index] = true;
-        advance_timer_ms = ADVANCE_TIMER_MS;
-    }
-}
-
-bool TutorialSystem::is_done() const
-{
-    return done[step_index];
-}
-
-bool TutorialSystem::ready_to_advance(float elapsed_ms)
-{
-    if (!active || advance_timer_ms <= 0.f) {
-        return false;
-    } else {
-        advance_timer_ms -= elapsed_ms;
-        return advance_timer_ms <= 0.f;
-    }
+	return active;
 }
 
 void TutorialSystem::reset_checks()
 {
-    rock_placed = false;
-    hidden_seed_collected = false;
-    open_inventory = false;
-    seed_plant = false;
-    planted_seed = Entity{0};
-    harvested = false;
-    crafted = false;
-    shoo_eater = false;
-    sleep_digger = false;
+	seed_plant = false;
+	planted_seed = Entity{0};
+	harvested = false;
+	crafted = false;
 }
 
-int TutorialSystem::elements_grown(GrowthStage at_least) const
+static bool flower_on(vec2 pos)
 {
-    bool grown[4] = {false, false, false, false};
-    const Element elements[4] = {Element::WATER, Element::FIRE, Element::LIGHTNING, Element::ICE};
+	for (Entity flower : registry.flowers.entities)
+		if (glm::distance(registry.motions.get(flower).position, pos) < 0.5f * ground_tile_size)
+			return true;
+	return false;
+}
 
-    for (const Flower &flower : registry.flowers.components)
-    {
-        if (flower.stage < at_least)
-            continue;
-        for (int i = 0; i < 4; i++)
-            if (flower.required_element == elements[i])
-                grown[i] = true;
-    }
+static bool bloomed_on(vec2 pos)
+{
+	for (Entity flower : registry.flowers.entities)
+		if (registry.flowers.get(flower).stage == GrowthStage::MATURE &&
+			glm::distance(registry.motions.get(flower).position, pos) < 0.5f * ground_tile_size)
+			return true;
+	return false;
+}
 
-    int count = 0;
-    for (bool g : grown)
-        if (g)
-            count++;
-    return count;
+void TutorialSystem::update_drips(float elapsed_ms)
+{
+	const float DRIP_INTERVAL_MS = 2000.f;
+	const float DRIP_HEIGHT = 900.f;
+	const float DRIP_SPEED = 900.f;
+
+	for (TutorialPlot &primed : tutorial_plots)
+	{
+		if (primed.drips || primed.revealed)
+			continue;
+		for (const TutorialPlot &drip : tutorial_plots)
+		{
+			if (!drip.drips || drip.element != primed.element ||!flower_on(drip.position))
+				continue;
+			if (GrassTile *tile = world->tile_at(primed.position))
+			{
+				tile->plantable = true;
+				tile->element = primed.element;//primed: as if a potion already landed here
+				tile->charge = TILE_CHARGE_MAX;
+			}
+			primed.revealed = true;
+			break; // this primed plot is done; don't let a second match spawn another strip
+		}
+	}
+
+	for (TutorialPlot &primed : tutorial_plots)
+	{
+		if (primed.drips)
+			continue;
+
+		// its starting plot's flower bloomed -> strip from there to here
+		if (!primed.strip)
+		{
+			for (const TutorialPlot &drip : tutorial_plots)
+			{
+				if (!drip.drips || drip.element != primed.element || !bloomed_on(drip.position))
+					continue;
+				spawn_rune_strip(drip.position, primed.position, primed.element);
+				primed.strip = true;
+				break;
+			}
+		}
+
+		// this primed plot's own flower bloomed -> strip to the altar
+		if (!primed.altar_strip && bloomed_on(primed.position))
+		{
+			spawn_rune_strip(primed.position, altar_pos, primed.element);
+			primed.altar_strip = true;
+		}
+	}
+
+	for (TutorialPlot &plot : tutorial_plots)
+	{
+		if (!plot.drips)
+			continue;
+		plot.drip_timer_ms -= elapsed_ms;
+		if (plot.drip_timer_ms > 0.f)
+			continue;
+		plot.drip_timer_ms = DRIP_INTERVAL_MS;
+
+		Entity drop = Entity();
+		Motion &m = registry.motions.emplace(drop);
+		m.position = plot.position;
+		m.scale = {3.f, 10.f};
+		registry.heights.emplace(drop).h = DRIP_HEIGHT;
+		registry.colors.insert(drop, element_colour(plot.element));
+		registry.renderRequests.insert(drop, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+											  EFFECT_ASSET_ID::EGG,
+											  GEOMETRY_BUFFER_ID::RAIN_DROP,
+											  RENDER_LAYER::WORLD});
+		registry.dripDrops.emplace(drop, DripDrop{plot.element});
+	}
+
+	//does what a potion does to that tile when hits ground
+	for (int i = (int)registry.dripDrops.entities.size() - 1; i >= 0; --i)
+	{
+		Entity drop = registry.dripDrops.entities[i];
+		float &h = registry.heights.get(drop).h;
+		h -= DRIP_SPEED * elapsed_ms / 1000.f;
+		if (h > 0.f)
+			continue;
+
+		if (GrassTile *tile = world->tile_at(registry.motions.get(drop).position))
+		{
+			tile->element = registry.dripDrops.get(drop).element;
+			tile->charge = TILE_CHARGE_MAX;//same as a potion landing
+		}
+		registry.remove_all_components_of(drop);
+	}
+}
+
+Entity TutorialSystem::spawn_rune_strip(vec2 from, vec2 to, Element element)
+{
+	const float TILE_DIAGONAL = std::sqrt(2.f) * ground_tile_size;
+	const float RUNE_WIDTH = 2.5*ground_tile_size; // tweak to suit the sprite
+
+	const vec2 dir = glm::normalize(to - from);
+	// only the tiles strictly between the two points: skip half a diagonal at each end
+	const float length = glm::distance(from, to) - TILE_DIAGONAL;
+	const int tiles = std::max(1, (int)std::round(length / TILE_DIAGONAL));
+
+	Entity strip = createSprite(renderer, (from + to) * 0.5f, vec2(RUNE_WIDTH, tiles * TILE_DIAGONAL),
+								TEXTURE_ASSET_ID::RUNE_STRIP, RENDER_LAYER::GROUND);
+	registry.motions.get(strip).angle = std::atan2(dir.x, -dir.y); // sprite's top points at `to`
+
+	UVScroll &scroll = registry.uvScrolls.emplace(strip);
+	scroll.repeat = {1.f, (float)tiles}; // one copy of the texture per tile
+	scroll.speed = {0.f, 0.6f};          // runes flow toward `to`
+
+	fade_in(strip, 1000.f);  // skip if you haven't done Glow yet
+	registry.colors.insert(strip, element_colour(element));
+
+	rune_strips.push_back(strip);
+	return strip;
+}
+
+void TutorialSystem::begin_world_reveal()
+{
+	const float FADE_MS = 2500.f; // under REVEAL_MS so it's done before the game starts
+
+	for (const TutorialPlot &plot : tutorial_plots)
+	{
+		if (plot.drips)
+			continue;
+		for (Entity flower : registry.flowers.entities)
+			if (glm::distance(registry.motions.get(flower).position, plot.position) < 0.5f * ground_tile_size)
+				fade_out(flower, FADE_MS);
+	}
+
+	for (int i = (int)registry.seeds.entities.size() - 1; i >= 0; --i)
+	{
+		Entity seed = registry.seeds.entities[i];
+		if (!registry.seeds.get(seed).is_harvested)
+			continue;
+		registry.seeds.remove(seed); // no longer a seed, so collectSeed can't grab it mid-fade (after the crow stole them!)
+		fade_out(seed, FADE_MS);
+	}
+
+	// fade the altar pieces, then "forget" them so cleanup_tutorial doesn't delete them instantly
+	for (Entity part : altar_parts)
+		fade_out(part, FADE_MS);
+	altar_parts.clear();
+	if (altar)
+	{
+		fade_out(*altar, FADE_MS);
+		altar.reset();
+	}
+	for (Entity strip : rune_strips)
+		fade_out(strip, FADE_MS);
+	rune_strips.clear();
+	cleanup();
+	renderer->fog_wall_locked = true;
+}
+
+void TutorialSystem::cleanup()
+{
+	for (Entity part : altar_parts)
+		registry.remove_all_components_of(part);
+	altar_parts.clear();
+	if (altar)
+	{
+		registry.remove_all_components_of(*altar);
+		altar.reset();
+	}
+	for (Entity strip : rune_strips)
+		registry.remove_all_components_of(strip);
+	rune_strips.clear();
+	tutorial_plots.clear();
+	while (registry.dripDrops.entities.size() > 0)
+		registry.remove_all_components_of(registry.dripDrops.entities.back());
+	renderer->fog_wall_locked = false;
 }

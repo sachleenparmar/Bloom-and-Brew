@@ -52,9 +52,21 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	// menus and UI stay flat, everything else gets the perspective
 	float persp = (render_request.layer >= RENDER_LAYER::FLAT_START) ? 0.f : PERSPECTIVE;
 	glUniform1f(u_loc.persp, persp);
+
 	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
-    	glUniform1f(u_loc.ground_warp, render_request.layer == RENDER_LAYER::GROUND ? 1.f : 0.f);
-		glUniform1f(u_loc.alpha_mul, registry.occlusionFades.has(entity)? registry.occlusionFades.get(entity).alpha : 1.f);
+	{
+		glUniform1f(u_loc.ground_warp, render_request.layer == RENDER_LAYER::GROUND ? 1.f : 0.f);
+		const bool glows = registry.glows.has(entity);
+		const vec3 glow_col = glows ? registry.glows.get(entity).colour : vec3(1.f);
+		glUniform1f(u_loc.glow, glows ? registry.glows.get(entity).amount : 0.f);
+		glUniform3f(u_loc.glow_colour, glow_col.r, glow_col.g, glow_col.b);
+	}
+	float alpha = 1.f;
+	if (registry.occlusionFades.has(entity) && render_request.used_effect != EFFECT_ASSET_ID::SHADOW)
+		alpha = registry.occlusionFades.get(entity).alpha;
+	if (registry.fades.has(entity))
+		alpha *= registry.fades.get(entity).alpha;
+	glUniform1f(u_loc.alpha_mul, alpha);
 		
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
@@ -123,6 +135,12 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 					column * uv_scale.x,
 					anim.row * uv_scale.y
 				);
+			}
+			if (registry.uvScrolls.has(entity))
+			{
+				const UVScroll &scroll = registry.uvScrolls.get(entity);
+				uv_scale *= scroll.repeat;
+				uv_offset += scroll.offset;
 			}
 			glUniform2f(u_loc.uv_scale, uv_scale.x, uv_scale.y);
 			glUniform2f(u_loc.uv_offset, uv_offset.x, uv_offset.y);

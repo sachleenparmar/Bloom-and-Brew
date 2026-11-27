@@ -56,7 +56,7 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 	case ProgressFlag::WIND_TUTORIAL:
 		return {"CAW! WIND!", "You wouldn't BELIEVE how hard it was to fly here","currently WHITE SEEDS give double on windy days","(if the developers forget to add more weather like snow)", "Good luck AIMING your potion thingies in THIS wretched gusts :P","later tater, CAW!"};
 	case ProgressFlag::WEATHER_3_TUTORIAL:
-		return {"CAW! oh god its so WAAARM", "Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ","Oh well, YELLOW SEEDS give double on sunny days.", "Don't get used to it, developers plan on changing this to be the norm","(hopefully)","CAW! ;)"};
+		return {"CAW! wait wasnt I just here, why did I come back?? (pls fix devs)", "oh god its so WAAARM", "Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ","Oh well, YELLOW SEEDS give double on sunny days.", "Don't get used to it, developers plan on changing this to be the norm","(hopefully)","CAW! ;)"};
 	case ProgressFlag::TUTORIAL_DONE:
 	case ProgressFlag::COUNT:
 		break;
@@ -156,7 +156,7 @@ Cutscene tutorial_finale_script(Entity crow, vec2 player_pos, vec2 flee_to,
 		.call(steal_seeds).with()
 		.sound(steal_sound).with()
 		.call([crow] { registry.animations.get(crow).play = false; }).with()
-		.camera_to(head, 0.f).with()
+		.camera_to(head + vec2(0.f, 25.f), 0.f).with()
 		.zoom_to(3.f, 0.f)
 		.wait(1000.f)
 		.call([crow] { registry.animations.get(crow).play = true; }).with()

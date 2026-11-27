@@ -1,87 +1,52 @@
 #pragma once
 
-#include <array>
+#include <optional>
+#include <vector>
 
 #include "common.hpp"
 #include "components.hpp"
 
-class TutorialSystem{
-    public:
-        void start();
-        void next();
-        void back();
-        void skip();
-        void mark_done(); // mark current step done
-        bool is_done() const;  // if current step is done
-        bool ready_to_advance(float elapsed_ms); // timer to next step
+class RenderSystem;
+class WorldSystem;
 
-        // Getters
-        bool is_active() const;
-        int current_step_index() const;
-        bool is_showing_instruction() const;
-        bool is_practicing() const;
+class TutorialSystem
+{
+public:
+	void init(RenderSystem *renderer_arg, WorldSystem *world_arg);
+	void start();
+	void skip();
+	bool is_active() const;
+	void update_drips(float elapsed_ms);
+	void begin_world_reveal();
+	void cleanup();
 
-        TEXTURE_ASSET_ID current_texture() const;
-        TEXTURE_ASSET_ID current_goal_texture() const;
+	struct TutorialPlot
+	{
+		vec2 position;
+		Element element;
+		bool drips;
+		float drip_timer_ms = 0.f;
+		bool revealed = false;
+		bool strip = false;
+		bool altar_strip = false;
+	};
+	std::vector<TutorialPlot> tutorial_plots;
+	std::optional<Entity> altar;
+	vec2 altar_pos = {0.f, 0.f};
+	const float ALTAR_RADIUS = 3.f * ground_tile_size;
+	std::vector<Entity> altar_parts;
+	std::vector<Entity> rune_strips;
+    
+	bool seed_plant = false;
+	Entity planted_seed{0};
+	bool harvested = false;
+	bool crafted = false;
+	void reset_checks();
 
-        // Setters
-        void begin_practice();
-        void show_instruction();
+private:
+	RenderSystem *renderer = nullptr;
+	WorldSystem *world = nullptr;
+	bool active = false;
 
-        // Checks:
-        bool rock_placed = false;
-        bool hidden_seed_collected = false;
-        bool open_inventory = false;
-        bool seed_plant = false;
-        Entity planted_seed{0};
-        bool harvested = false;
-        bool crafted = false;
-        bool shoo_eater = false;
-        bool sleep_digger = false;
-        void reset_checks();
-        int elements_grown(GrowthStage at_least) const;
-        
-    private:
-        enum class TutorialPhase{
-            INSTRUCTION,
-            PRACTICE
-        };
-
-        const std::array<TEXTURE_ASSET_ID, 12> tutorial_textures = {
-            TEXTURE_ASSET_ID::TUTORIAL_MOVE,
-            TEXTURE_ASSET_ID::TUTORIAL_ROCK,
-            TEXTURE_ASSET_ID::TUTORIAL_SEED_REVEAL,
-            TEXTURE_ASSET_ID::TUTORIAL_INVENTORY,
-            TEXTURE_ASSET_ID::TUTORIAL_SEED_PLANT,
-            TEXTURE_ASSET_ID::TUTORIAL_ELEMENT_MATCHING,
-            TEXTURE_ASSET_ID::TUTORIAL_POTION_THROWING,
-            TEXTURE_ASSET_ID::TUTORIAL_GROWTH_STAGE,
-            TEXTURE_ASSET_ID::TUTORIAL_HARVESTING,
-            TEXTURE_ASSET_ID::TUTORIAL_CRAFTING_POTION,
-            TEXTURE_ASSET_ID::TUTORIAL_ENEMIES,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL,
-        };
-
-        const std::array<TEXTURE_ASSET_ID, 12> tutorial_goal_textures = {
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_MOVE,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_ROCK,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_SEED_REVEAL,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_INVENTORY,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_SEED_PLANT,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_ELEMENT_MATCHING,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_POTION_THROWING,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_GROWTH_STAGE,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_HARVESTING,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_CRAFTING_POTION,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_ENEMIES,
-            TEXTURE_ASSET_ID::TUTORIAL_GOAL_START,
-        };
-
-        std::array<bool, 12> done = {};
-        float advance_timer_ms = 0.f;
-        bool active = false;
-        int step_index = 0;
-        TutorialPhase phase = TutorialPhase::INSTRUCTION;
-
-        float ADVANCE_TIMER_MS = 1300.f; // time it takes to advance to next step
+	Entity spawn_rune_strip(vec2 from, vec2 to, Element element);
 };
