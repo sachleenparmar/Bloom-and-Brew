@@ -21,6 +21,8 @@
 
 #include "ai_system.hpp"
 
+#include <iomanip>
+
 // moved max rain to common
 const float RING_RADIUS = 140.f;
 const float RING_DEADZONE = 20.f;
@@ -1187,6 +1189,8 @@ void WorldSystem::restart_game()
 
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data)
 {
+	run_id = data.run_id;
+
 	// Remaining session time
 	// time_left_ms = data.time_left_ms;
 	// update_timer_text();
@@ -2575,10 +2579,32 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						}
 						else
 						{
-							int maximum = scores.front().total_score;
-							for (const ScoreSaveData &score : scores)
-								maximum = std::max(maximum, score.total_score);
-							renderer->score_history_text = "Highest Score: " + std::to_string(maximum);
+							std::optional<float> maximum;
+							int legacy_count = 0;
+
+							for (const ScoreSaveData& score : scores) {
+								if (score.evaluation) {
+									const float value = score.evaluation->total_score;
+
+									if (!maximum || value > *maximum)
+										maximum = value;
+								} else {
+									++legacy_count;
+								}
+							}
+
+							if (maximum) {
+								std::ostringstream text;
+								text << std::fixed << std::setprecision(1) << "Highest Crow Score: " << *maximum;
+
+								renderer->score_history_text = text.str();
+							} else {
+								renderer->score_history_text = "No Crow evaluations yet.";
+							}
+
+							if (legacy_count > 0) {
+								renderer->score_history_text += " Legacy records: " + std::to_string(legacy_count);
+							}
 						}
 
 						renderer->score_history_open = true;
@@ -4545,6 +4571,7 @@ GameSaveData WorldSystem::capture_game_state()
 	GameSaveData data;
 
 	// data.time_left_ms = time_left_ms;
+	data.run_id = run_id;
 
 	// Player
 	data.player.position = registry.motions.get(player).position;
@@ -4961,6 +4988,7 @@ GameSaveData WorldSystem::make_initial_game_state()
 
 	data.version = SaveSystem::CURRENT_SAVE_VERSION;
 	// data.time_left_ms = SESSION_LENGTH_MS;
+	data.run_id = SaveSystem::generateRunId();
 
 	// Player
 	data.player.position = (vec2(garden_columns / 2, garden_rows / 2 + 4) + 0.5f) * ground_tile_size;
@@ -5709,7 +5737,26 @@ void WorldSystem::complete_weekly_crow_visit()
 	// Introductory/manual/weather visits do not advance the schedule
     if (!active_weekly_crow_day) return;
 
-    const int completed_day = *active_weekly_crow_day;
+	const int completed_day = *active_weekly_crow_day;
+
+	if (!crow_evaluation_result || crow_evaluation_result->scheduled_day != completed_day) {
+		std::cerr << "Missing or mismatched Crow evaluation result\n";
+		stop_cutscene();
+		return;
+	}
+
+	ScoreSaveData record;
+	record.run_id = run_id;
+	record.evaluation = *crow_evaluation_result;
+
+    std::string error;
+	if (!SaveSystem::saveScore(record, SCORE_PATH, error)) {
+		std::cerr << "Could not save Crow evaluation: " << error << '\n';
+
+		// Preserve the result and requeue the unfinished visit
+		stop_cutscene();
+		return;
+	}
 
 	last_completed_weekly_crow_day = completed_day;
 
@@ -5723,6 +5770,8 @@ void WorldSystem::complete_weekly_crow_visit()
     while (next_weekly_crow_day <= days_passed) {
         next_weekly_crow_day += WEEKLY_CROW_INTERVAL_DAYS;
     }
+
+	crow_evaluation_result.reset();
 
     printf(
         "Weekly Crow completed: scheduled DAY %d, next visit DAY %d\n",

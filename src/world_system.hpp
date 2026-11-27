@@ -222,6 +222,7 @@ private:
 
 	std::optional<Entity> active_visit_crow;
 	std::optional<Entity> test_letter;
+	std::optional<CrowEvaluationResult> crow_evaluation_result;
 	// uint64_t crow_flight_id = 0;
 	// bool is_crow_flight_complete();
 	void cleanup_visit_crow();
@@ -372,6 +373,8 @@ private:
 	AISystem *ai_system = nullptr;
 
 	/* Save and Load */
+	std::string run_id;
+	
 	GameSaveData capture_game_state();
 	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
 	std::string SCORE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_score.json";

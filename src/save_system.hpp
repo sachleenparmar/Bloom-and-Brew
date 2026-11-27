@@ -11,12 +11,18 @@
 namespace SaveSystem
 {
     const int CURRENT_SAVE_VERSION = 2;
-    const int CURRENT_SCORE_VERSION = 1;
+    const int CURRENT_SCORE_VERSION = 2;
+
+    std::string generateRunId();
 
     void printScoreData(const ScoreSaveData& data);
     bool validateScoreData(const ScoreSaveData& data, std::string& error);
     bool saveScore(ScoreSaveData& data, const std::string& path, std::string& error);
     bool loadScore(std::vector<ScoreSaveData>& out_data, const std::string& path, std::string& error);
+
+    nlohmann::json makeEvaluationJson(const CrowEvaluationResult& data);
+    bool readEvaluationJson(const nlohmann::json& value, CrowEvaluationResult& out, std::string& error);
+    bool validateEvaluation(const CrowEvaluationResult& data, std::string& error);
 
     const char* itemTypeName(ItemType type);
     const char* heldObjectKindName(HeldObjectKind kind);
