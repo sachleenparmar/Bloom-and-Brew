@@ -3051,10 +3051,6 @@ void WorldSystem::collectSeed(float elapsed_ms)
 		}
 
 		Seed &cur_seed = registry.seeds.get(seed);
-		if (!cur_seed.is_harvested)
-		{
-			continue;
-		}
 
 		if (cur_seed.pickup_delay_ms > 0.f)
 		{
@@ -3114,7 +3110,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 				play_item_pickup_sound();
 
 				// Check the player harvesting successfully in tutorial
-				if (tutorial.is_active() && cur_seed.source_flower == tutorial.planted_seed)
+				if (tutorial.is_active() && cur_seed.is_harvested && cur_seed.source_flower == tutorial.planted_seed)
 				{
 					tutorial.harvested = true;
 				}
@@ -3224,34 +3220,6 @@ bool WorldSystem::pickUpObject()
 		}
 	}
 
-	for (Entity seed : registry.seeds.entities)
-	{
-		if (registry.seeds.get(seed).is_harvested)
-		{
-			continue;
-		}
-
-		if (is_mouse_over(seed))
-		{
-			if (physics_system->isWithinInteractionRange(player, seed))
-			{
-				// Add the seed to its matching inventory slot.
-				for (InventorySlot &slot : ring.slots)
-				{
-					if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
-					{
-						slot.count += registry.seeds.get(seed).amount;
-						play_item_pickup_sound();
-						registry.remove_all_components_of(seed);
-						is_aiming = false;
-						return true;
-					}
-				}
-			}
-			return true;
-		}
-	}
-
 	for (Entity torch : registry.torches.entities)
 	{
 		// Torch light entities have a large hitbox, but are not inventory items.
@@ -3315,15 +3283,6 @@ bool WorldSystem::findPickupTarget(Entity &out)
 		if (is_mouse_over(obstacle) && registry.objects.get(obstacle).can_pickup)
 		{
 			out = obstacle;
-			return true;
-		}
-	}
-
-	for (Entity seed : registry.seeds.entities)
-	{
-		if (is_mouse_over(seed))
-		{
-			out = seed;
 			return true;
 		}
 	}
