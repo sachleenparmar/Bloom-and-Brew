@@ -941,7 +941,7 @@ namespace SaveSystem {
         result["run_id"] = data.run_id;
 
         // Game Timer Save
-        result["time_left_ms"] = data.time_left_ms;
+        // result["time_left_ms"] = data.time_left_ms;
 
         // Player Save
         result["player"] = {
@@ -1762,18 +1762,18 @@ namespace SaveSystem {
         }
 
         // Remaining session time
-        if (!std::isfinite(data.time_left_ms) || data.time_left_ms < 0.f){
-            error = "Invalid remaining session time";
-            return false;
-        }
+        // if (!std::isfinite(data.time_left_ms) || data.time_left_ms < 0.f){
+        //     error = "Invalid remaining session time";
+        //     return false;
+        // }
 
         // Ensure the displayed seconds fit in an int
-        const double remaining_seconds = std::ceil(static_cast<double>(data.time_left_ms) / 1000.0);
+        // const double remaining_seconds = std::ceil(static_cast<double>(data.time_left_ms) / 1000.0);
 
-        if (remaining_seconds > std::numeric_limits<int>::max()){
-            error = "Remaining session time is too large";
-            return false;
-        }
+        // if (remaining_seconds > std::numeric_limits<int>::max()){
+        //     error = "Remaining session time is too large";
+        //     return false;
+        // }
 
         // Player Position Check
         if (!validatePosition(data.player.position, "player", error)) return false;
@@ -2274,8 +2274,9 @@ namespace SaveSystem {
             }
 
             // Remaining session time
-            if (!readJsonFloat(root.at("time_left_ms"), loaded.time_left_ms, "time_left_ms", error))
-                return false;
+            // Older saves may contain this unused key; it is no longer required or read.
+            // if (!readJsonFloat(root.at("time_left_ms"), loaded.time_left_ms, "time_left_ms", error))
+            //     return false;
 
             // Player Load
             const auto& player = root.at("player");
