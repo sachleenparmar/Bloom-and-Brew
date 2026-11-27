@@ -1,5 +1,6 @@
 #include "save_system.hpp"
 #include "potion_system.hpp"
+#include "world_init.hpp"
 #include <iostream>
 #include <fstream>
 #include <utility>
@@ -659,7 +660,9 @@ namespace SaveSystem {
         for (const auto& bag : data.world_objects.seed_bags){
             std::cout << "Seed bag: " << itemTypeName(bag.seed_type)
                     << " x" << bag.amount
-                    << " at (" << bag.position.x << ", " << bag.position.y << ")\n";
+                    << " at (" << bag.position.x << ", " << bag.position.y << ')'
+                    << ", pickup_delay_ms=" << bag.pickup_delay_ms
+                    << ", collecting=" << bag.collecting << '\n';
         }
 
         // Mushrooms
@@ -797,6 +800,7 @@ namespace SaveSystem {
                 << "  growth_timer_ms=" << flower.growth_timer_ms
                 << ", seed_spawn_timer_ms=" << flower.seed_spawn_timer_ms
                 << ", growth_paused=" << flower.growth_paused
+                << ", next_seed_slot=" << flower.next_seed_slot
                 << '\n';
         }
 
@@ -816,6 +820,12 @@ namespace SaveSystem {
                 << ", collecting=" << seed.collecting
                 << ", source_flower_id=" << seed.source_flower_id
                 << '\n';
+
+            if (seed.landing_position)
+                std::cout << "  landing_position=(" << seed.landing_position->x
+                    << ", " << seed.landing_position->y << ")\n";
+            else
+                std::cout << "  landing_position=none\n";
         }
 
         // Placed torches
@@ -989,7 +999,9 @@ namespace SaveSystem {
             world["seed_bags"].push_back({
                 {"position", {{"x", bag.position.x},{"y", bag.position.y}}},
                 {"seed_type", itemTypeName(bag.seed_type)},
-                {"amount", bag.amount}
+                {"amount", bag.amount},
+                {"pickup_delay_ms", bag.pickup_delay_ms},
+                {"collecting", bag.collecting}
             });
         }
 
@@ -1171,7 +1183,8 @@ namespace SaveSystem {
                 {"stage", growthStageName(flower.stage)},
                 {"growth_timer_ms", flower.growth_timer_ms},
                 {"seed_spawn_timer_ms", flower.seed_spawn_timer_ms},
-                {"growth_paused", flower.growth_paused}
+                {"growth_paused", flower.growth_paused},
+                {"next_seed_slot", flower.next_seed_slot}
             });
         }
 
@@ -1185,6 +1198,9 @@ namespace SaveSystem {
                 {"amount", seed.amount},
                 {"pickup_delay_ms", seed.pickup_delay_ms},
                 {"collecting", seed.collecting},
+                {"landing_position", seed.landing_position
+                    ? nlohmann::json{{"x", seed.landing_position->x}, {"y", seed.landing_position->y}}
+                    : nlohmann::json(nullptr)},
                 {"source_flower_id", seed.source_flower_id}
             });
         }
@@ -1475,6 +1491,11 @@ namespace SaveSystem {
                 error = "Invalid flower timer";
                 return false;
             }
+
+            if (flower.next_seed_slot < 0 || flower.next_seed_slot >= MAX_UNCOLLECTED_SEEDS) {
+                error = "Invalid flower next seed slot";
+                return false;
+            }
         }
 
         // Harvested seeds
@@ -1482,6 +1503,14 @@ namespace SaveSystem {
         {
             if (!validatePosition(seed.position, "harvested_seed.position", error)){
                 return false;
+            }
+            if (seed.landing_position) {
+                if (!validatePosition(*seed.landing_position, "harvested_seed.landing_position", error))
+                    return false;
+                if (seed.collecting) {
+                    error = "Collecting seed cannot have an unfinished landing position";
+                    return false;
+                }
             }
 
             switch (seed.seed_type)
@@ -1831,6 +1860,11 @@ namespace SaveSystem {
             // Seed Amount Check
             if (bag.amount <= 0){
                 error = "Seed bag amount must be positive";
+                return false;
+            }
+
+            if (!std::isfinite(bag.pickup_delay_ms) || bag.pickup_delay_ms < 0.f) {
+                error = "Invalid seed bag pickup delay";
                 return false;
             }
         }
@@ -2414,6 +2448,15 @@ namespace SaveSystem {
                 if (!readJsonInt(entry.at("amount"), bag.amount, "world_objects.seed_bags.amount", error))
                     return false;
 
+                // Older saves recreated ordinary bags with the default 500 ms delay
+                if (entry.contains("pickup_delay_ms") &&
+                    !readJsonFloat(entry.at("pickup_delay_ms"), bag.pickup_delay_ms, "world_objects.seed_bags.pickup_delay_ms", error))
+                    return false;
+
+                if (entry.contains("collecting") &&
+                    !readJsonBool(entry.at("collecting"), bag.collecting, "world_objects.seed_bags.collecting", error))
+                    return false;
+
                 loaded.world_objects.seed_bags.push_back(bag);
             }
             
@@ -2827,6 +2870,11 @@ namespace SaveSystem {
                         "flowers.growth_paused", error))
                     return false;
 
+                if (entry.contains("next_seed_slot") &&
+                    !readJsonInt(entry.at("next_seed_slot"), flower.next_seed_slot,
+                        "flowers.next_seed_slot", error))
+                    return false;
+
                 loaded.flowers.push_back(flower);
             }
 
@@ -2896,6 +2944,14 @@ namespace SaveSystem {
                         entry.at("source_flower_id"), seed.source_flower_id,
                         "harvested_seeds.source_flower_id", error))
                     return false;
+
+                if (entry.contains("landing_position") && !entry.at("landing_position").is_null()) {
+                    glm::vec2 landing;
+
+                    if (!readJsonPosition(entry.at("landing_position"), landing, "harvested_seeds.landing_position", error))
+                        return false;
+                    seed.landing_position = landing;
+                }
 
                 loaded.harvested_seeds.push_back(seed);
             }
