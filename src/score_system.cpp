@@ -1,6 +1,14 @@
 #include "score_system.hpp"
 #include "tiny_ecs_registry.hpp"
 
+namespace
+{
+    // Minimum flower count for each half-star step
+    constexpr int FLOWER_RATING_THRESHOLDS[] = {
+        1, 2, 4, 5, 8, 10, 13, 15, 18, 20
+    };
+}
+
 void ScoreSystem::reset()
 {
 	sprouts = 0, buds = 0, matures = 0;
@@ -43,7 +51,17 @@ void ScoreSystem::count_flowers(bool is_holding_object, Entity held_object)
 
 int ScoreSystem::flower_rating() const
 {
-    return 5;
+    const int flower_count = sprouts + buds + matures;
+
+    int rating = 0;
+
+    for (const int threshold : FLOWER_RATING_THRESHOLDS){
+        if (flower_count < threshold) break;
+
+        rating++;
+    }
+
+    return rating;
 }
 
 int ScoreSystem::element_variety_rating() const
