@@ -21,7 +21,7 @@ public:
 		// Note, indices of already deleted entities arent re-used in this simple implementation.
 	}
 	explicit Entity(unsigned int existing_id) : id(existing_id) {} // wraps an existing id, does not allocate
-	operator unsigned int() { return id; } // this enables automatic casting to int
+	operator unsigned int() const { return id; } // this enables automatic casting to int
 };
 
 // Common interface to refer to all containers in the ECS registry

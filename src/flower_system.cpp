@@ -206,8 +206,18 @@ bool FlowerSystem::produceSeed(Entity entity)
 			bool taken = slot_used[i];
 			for (Entity s : registry.seeds.entities)
 			{
-				if (registry.seeds.get(s).source_flower == entity &&
-					glm::distance(registry.motions.get(s).position, p) < ground_tile_size * 0.2f)
+				const Seed &seed = registry.seeds.get(s);
+
+				if (seed.source_flower != entity) continue;
+
+				vec2 occupied_position = registry.motions.get(s).position;
+
+				if (!seed.collecting) {
+					if (const auto endpoint = world->getBezierSystem().get_active_endpoint(s))
+						occupied_position = vec2(endpoint->x, endpoint->y);
+				}
+
+				if (glm::distance(occupied_position, p) < ground_tile_size * 0.2f)
 					taken = true;
 			}
 			if (!taken)

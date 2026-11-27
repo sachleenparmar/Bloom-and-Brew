@@ -1487,10 +1487,13 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 			RenderRequest &request = registry.renderRequests.get(seed);
 			request.used_texture = def.texture;
-			request.layer = RENDER_LAYER::WORLD;
+			request.layer = bag.collecting ? RENDER_LAYER::OVERLAY : RENDER_LAYER::WORLD;
 
 			registry.colors.insert(seed, def.tint);
+			
 			registry.seeds.get(seed).amount = bag.amount;
+			registry.seeds.get(seed).pickup_delay_ms = bag.pickup_delay_ms;
+			registry.seeds.get(seed).collecting = bag.collecting;
 		}
 
 		// Mushrooms
@@ -1573,6 +1576,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			flower.growth_timer_ms = saved.growth_timer_ms;
 			flower.seed_spawn_timer_ms = saved.seed_spawn_timer_ms;
 			flower.growth_paused = saved.growth_paused;
+			flower.next_seed_slot = saved.next_seed_slot;
 
 			restored_flowers.emplace(saved.id, entity);
 		}
@@ -1580,9 +1584,11 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		// Harvested seeds
 		for (const HarvestedSeedSaveData &saved : data.harvested_seeds)
 		{
-			Entity entity = createSeed(renderer, saved.position);
-
-			registry.motions.get(entity).position = saved.position;
+			// Resume logical collection, not the interrupted visual spawn arc.
+			const vec2 position = saved.landing_position.value_or(saved.position);
+			Entity entity = createSeed(renderer, position);
+			registry.motions.get(entity).position = position;
+			registry.heights.get(entity).h = 0.f;
 
 			Seed &seed = registry.seeds.get(entity);
 			seed.is_harvested = true;
@@ -3121,6 +3127,10 @@ void WorldSystem::collectSeed(float elapsed_ms)
 			cur_seed.pickup_delay_ms = std::max(0.f, cur_seed.pickup_delay_ms - elapsed_ms);
 			continue;
 		}
+		// Spawn and collection timers can start on different frames. Let the arc
+		// finish before magnet collection starts writing this seed's position.
+		if (cur_seed.is_harvested && bezier_system.get_active_endpoint(seed))
+			continue;
 
 		Motion &seed_motion = registry.motions.get(seed);
 		vec2 direction = player_position - seed_motion.position;
@@ -4678,6 +4688,7 @@ GameSaveData WorldSystem::capture_game_state()
 		saved.growth_timer_ms = flower.growth_timer_ms;
 		saved.seed_spawn_timer_ms = flower.seed_spawn_timer_ms;
 		saved.growth_paused = flower.growth_paused;
+		saved.next_seed_slot = flower.next_seed_slot;
 
 		flower_save_ids.emplace(static_cast<unsigned int>(entity), saved.id);
 
@@ -4720,6 +4731,10 @@ GameSaveData WorldSystem::capture_game_state()
 		{
 			HarvestedSeedSaveData saved;
 			saved.position = position;
+			if (!seed.collecting) {
+				if (const auto endpoint = bezier_system.get_active_endpoint(entity))
+					saved.landing_position = vec2(endpoint->x, endpoint->y);
+			}
 			saved.seed_type = seed_type;
 			saved.amount = seed.amount;
 			saved.pickup_delay_ms = std::max(0.f, seed.pickup_delay_ms);
@@ -4741,6 +4756,8 @@ GameSaveData WorldSystem::capture_game_state()
 			saved.position = position;
 			saved.seed_type = seed_type;
 			saved.amount = seed.amount;
+			saved.pickup_delay_ms = std::max(0.f, seed.pickup_delay_ms);
+			saved.collecting = seed.collecting;
 
 			data.world_objects.seed_bags.push_back(saved);
 		}
