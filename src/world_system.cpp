@@ -272,6 +272,8 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(crafting_success_sound);
 	if (crafting_fail_sound != nullptr)
 		Mix_FreeChunk(crafting_fail_sound);
+	if (ui_click_sound != nullptr)
+		Mix_FreeChunk(ui_click_sound);
 	for (Mix_Chunk *chunk : drainer_slurp_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -439,6 +441,14 @@ GLFWwindow *WorldSystem::create_window()
 		fprintf(stderr, "Failed to load crafting success sound: %s\n", Mix_GetError());
 	else
 		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * 0.5);
+
+	// UI click sound
+	ui_click_sound = Mix_LoadWAV(audio_path("ui_click.wav").c_str());
+	// ui_click_sound = Mix_LoadWAV(audio_path("ui_click_pop.wav").c_str());
+	if (ui_click_sound == nullptr)
+		fprintf(stderr, "Failed to load ui click sound: %s\n", Mix_GetError());
+	else
+		Mix_VolumeChunk(ui_click_sound, MIX_MAX_VOLUME * 0.5);
 
 	crafting_fail_sound = Mix_LoadWAV(audio_path("crafting_fail.wav").c_str());
 	if (crafting_fail_sound == nullptr)
@@ -2501,6 +2511,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				home_item_pressed = -1;
 				
 				if (pressed_item >= 0 && pressed_item == hit_item) {
+					if (hit_item != 4) // no sound for QUIT
+						play_ui_click();
 					if (hit_item == 0) {
 						stop_cutscene();
 						if (world_mode == WorldMode::TUTORIAL)
@@ -2586,6 +2598,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				// Only clicked when relased at the same item
 				if (pressed_item >= 0 && pressed_item == hit_item)
 				{
+					if (hit_item != 0) // no click sound for Resume
+						play_ui_click();
 					if (hit_item == 0)
 					{
 						// Resume
@@ -2669,6 +2683,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			if (inside)
 			{
 				std::cout << "[UI] Menu clicked\n";
+				play_ui_click();
 				setMenuOpen(true);
 			}
 
@@ -5882,4 +5897,20 @@ void WorldSystem::play_slime_eating_sound(float elapsed_ms)
 			eater.eat_sound_timer_ms = CHEW_GAP_MS;
 		}
 	}
+}
+
+// pause the background music
+void WorldSystem::update_pause_music()
+{
+	const bool paused = renderer->menu_open && !renderer->home_open;
+
+	if (paused)
+		Mix_PauseMusic();
+	else
+		Mix_ResumeMusic();
+}
+
+void WorldSystem::play_ui_click()
+{
+	Mix_PlayChannel(-1, ui_click_sound, 0);
 }
