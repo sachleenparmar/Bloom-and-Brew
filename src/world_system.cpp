@@ -313,6 +313,10 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(crafting_fail_sound);
 	if (ui_click_sound != nullptr)
 		Mix_FreeChunk(ui_click_sound);
+	if (menu_open_sound != nullptr)
+		Mix_FreeChunk(menu_open_sound);
+	if (menu_close_sound != nullptr)
+		Mix_FreeChunk(menu_close_sound);
 	for (Mix_Chunk *chunk : drainer_slurp_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -479,7 +483,7 @@ GLFWwindow *WorldSystem::create_window()
 	if (crafting_success_sound == nullptr)
 		fprintf(stderr, "Failed to load crafting success sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * 0.5);
+		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * 0.30);
 
 	// UI click sound
 	ui_click_sound = Mix_LoadWAV(audio_path("ui_click.wav").c_str());
@@ -489,11 +493,20 @@ GLFWwindow *WorldSystem::create_window()
 	else
 		Mix_VolumeChunk(ui_click_sound, MIX_MAX_VOLUME * 0.5);
 
+	menu_open_sound = Mix_LoadWAV(audio_path("menu_open.wav").c_str());
+	menu_close_sound = Mix_LoadWAV(audio_path("menu_close.wav").c_str());
+	if (menu_open_sound == nullptr || menu_close_sound == nullptr)
+		fprintf(stderr, "Failed to load menu popup sound: %s\n", Mix_GetError());
+	if (menu_open_sound != nullptr)
+		Mix_VolumeChunk(menu_open_sound, MIX_MAX_VOLUME * 0.3);
+	if (menu_close_sound != nullptr)
+		Mix_VolumeChunk(menu_close_sound, MIX_MAX_VOLUME * 0.3);
+
 	crafting_fail_sound = Mix_LoadWAV(audio_path("crafting_fail.wav").c_str());
 	if (crafting_fail_sound == nullptr)
 		fprintf(stderr, "Failed to load crafting fail sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(crafting_fail_sound, MIX_MAX_VOLUME * 0.5);
+		Mix_VolumeChunk(crafting_fail_sound, MIX_MAX_VOLUME * 0.22);
 
 	for (int i = 1; i <= 4; i++)
 		drainer_slurp_sounds.push_back(Mix_LoadWAV(audio_path("drainer_slurp/slurp_" + std::to_string(i) + ".wav").c_str()));
@@ -1885,9 +1898,18 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			setMenuOpen(true);
 			renderer->home_open = return_home;
 		}
-		else if (renderer->menu_open) setMenuOpen(false);
+		else if (renderer->menu_open)
+		{
+			if (!renderer->home_open)
+				Mix_PlayChannel(-1, menu_close_sound, 0);
+			setMenuOpen(false);
+		}
 		else if (crafting_open) close_crafting();
-		else setMenuOpen(true);
+		else
+		{
+			Mix_PlayChannel(-1, menu_open_sound, 0);
+			setMenuOpen(true);
+		}
 		return;
 	}
 
@@ -2707,6 +2729,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					if (hit_item == 0)
 					{
 						// Resume
+						Mix_PlayChannel(-1, menu_close_sound, 0);
 						setMenuOpen(false);
 					}
 
@@ -2787,7 +2810,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			if (inside)
 			{
 				std::cout << "[UI] Menu clicked\n";
-				play_ui_click();
+				Mix_PlayChannel(-1, menu_open_sound, 0);
 				setMenuOpen(true);
 			}
 
