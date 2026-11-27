@@ -457,6 +457,8 @@ private:
 	// UI sounds:
 	Mix_Chunk *ui_click_sound = nullptr;
 	void play_ui_click();
+	Mix_Chunk *menu_open_sound = nullptr;
+	Mix_Chunk *menu_close_sound = nullptr;
 
 	// collect sounds:
 	std::vector<Mix_Chunk *> item_pickup_sounds;
