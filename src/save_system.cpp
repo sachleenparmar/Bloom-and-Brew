@@ -1183,7 +1183,7 @@ namespace SaveSystem {
 
         // Save Version Check
         if (data.version != CURRENT_SAVE_VERSION){
-            error = "Unsupported save version (Current Version = 1)";
+            error = "Unsupported save version (Current Version = 2)";
             return false;
         }
 

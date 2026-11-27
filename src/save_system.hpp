@@ -10,7 +10,7 @@
 
 namespace SaveSystem
 {
-    const int CURRENT_SAVE_VERSION = 1;
+    const int CURRENT_SAVE_VERSION = 2;
     const int CURRENT_SCORE_VERSION = 1;
 
     void printScoreData(const ScoreSaveData& data);

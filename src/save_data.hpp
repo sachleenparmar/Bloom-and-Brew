@@ -213,7 +213,7 @@ struct MaterialSaveData
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
-    int version = 1;
+    int version = 2;
 
     // Game Timer
     float time_left_ms = 0.f;
