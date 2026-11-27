@@ -6,11 +6,43 @@
 #include <cmath>
 #include <limits>
 #include <algorithm>
+#include <random>
+#include <sstream>
+#include <iomanip>
+#include <set>
 
 namespace SaveSystem {
+    std::string generateRunId()
+    {
+        std::random_device random;
+        std::uniform_int_distribution<unsigned int> byte(0, 255);
+
+        std::ostringstream result;
+        result << std::hex << std::setfill('0');
+
+        for (int i = 0; i < 16; ++i)
+            result << std::setw(2) << byte(random);
+
+        return result.str();
+    }
+
     void printScoreData(const ScoreSaveData& data)
     {
-        std::cout << "[Score] id=" << data.id << " points=" << data.total_score << '\n';
+        std::cout << "[Score] id=" << data.id;
+
+        if (data.evaluation) {
+            const auto& evaluation = *data.evaluation;
+
+            std::cout
+                << " run=" << data.run_id
+                << " scheduled_day=" << evaluation.scheduled_day
+                << " points=" << evaluation.total_score
+                << " grade=" << evaluation.grade;
+        } else if (data.legacy_total_score) {
+            std::cout << " legacy_points=" << *data.legacy_total_score;
+        }
+
+        std::cout << '\n';
     }
 
     bool validateScoreData(const ScoreSaveData& data, std::string& error)
@@ -24,6 +56,25 @@ namespace SaveSystem {
             error = "Score ID must be a positive integer";
             return false;
         }
+
+        if (data.evaluation.has_value() == data.legacy_total_score.has_value()) {
+            error = "Score record must contain exactly one score format";
+            return false;
+        }
+
+        if (data.evaluation) {
+            if (data.run_id.empty()) {
+                error = "Crow score record requires run_id";
+                return false;
+            }
+
+            if (!validateEvaluation(*data.evaluation, error))
+                return false;
+        } else if (!data.run_id.empty()) {
+            error = "Legacy score record must not contain run_id";
+            return false;
+        }
+
         return true;
     }
 
@@ -56,33 +107,77 @@ namespace SaveSystem {
         // Version Check
         int version;
         if (!readJsonInt(json.at("version"), version, "scores.version", error)) return false;
-        if (version != CURRENT_SCORE_VERSION) {
+        if (version != 1 && version != CURRENT_SCORE_VERSION) {
             error = "Unsupported score version";
             return false;
         }
 
 
         std::unordered_set<int> ids;
+        std::set<std::pair<std::string, int>> evaluation_keys;
         for (const auto& json_score : json.at("scores")) {
             // Score Validity Check
-            if (!json_score.is_object() || !json_score.contains("id") || !json_score.contains("total_score")) {
-                error = "Malformed score record";
+            if (!json_score.is_object()) {
+                error = "Expected object: score record";
                 return false;
             }
 
             ScoreSaveData score;
-
-            score.version = version;
+            score.version = CURRENT_SCORE_VERSION;
 
             // Read Data
-            if (!readJsonInt(json_score.at("id"), score.id, "score.id", error) ||
-                !readJsonInt(json_score.at("total_score"), score.total_score, "score.total_score", error) ||
-                !validateScoreData(score, error)) return false;
+            if (!readJsonInt(json_score.at("id"), score.id,"score.id", error)) return false;
+
+            if (version == 1) {
+                int legacy_score = 0;
+
+                if (!readJsonInt(json_score.at("total_score"), legacy_score, "score.total_score", error))
+                    return false;
+
+                score.legacy_total_score = legacy_score;
+            } else {
+                const auto& run_id = json_score.at("run_id");
+
+                if (!run_id.is_string()) {
+                    error = "Expected string: score.run_id";
+                    return false;
+                }
+
+                score.run_id = run_id.get<std::string>();
+
+                const auto& evaluation = json_score.at("evaluation");
+                if (!evaluation.is_null()) {
+                    CrowEvaluationResult parsed;
+
+                    if (!readEvaluationJson(evaluation, parsed, error))
+                        return false;
+
+                    score.evaluation = std::move(parsed);
+                }
+
+                if (!readJsonOptionalInt(
+                        json_score.at("legacy_total_score"), score.legacy_total_score,
+                        "score.legacy_total_score", error))
+                    return false;
+            }
+
+            if (!validateScoreData(score, error))
+                return false;
 
             // Duplicate ID Check
             if (!ids.insert(score.id).second) {
                 error = "Duplicate score ID";
                 return false;
+            }
+
+            // Duplicate evaluation period check
+            if (score.evaluation) {
+                const auto key = std::make_pair(score.run_id, score.evaluation->scheduled_day);
+
+                if (!evaluation_keys.insert(key).second) {
+                    error = "Duplicate Crow evaluation for the same game and period";
+                    return false;
+                }
             }
 
             loaded.push_back(score);
@@ -106,6 +201,45 @@ namespace SaveSystem {
             if (!readScoreHistory(scores, path, error)) return false;
 
             ScoreSaveData saved = data;
+
+            // Validate the request before checking for an existing evaluation
+            // ID 0 means "allocate an ID", so use a temporary ID for validation only
+            ScoreSaveData validation_data = saved;
+
+            if (validation_data.id == 0)
+                validation_data.id = 1;
+
+            if (!validateScoreData(validation_data, error))
+                return false;
+
+            if (saved.evaluation) {
+                for (const ScoreSaveData& existing : scores) {
+                    if (!existing.evaluation)
+                        continue;
+
+                    const bool same_period =
+                        existing.run_id == saved.run_id &&
+                        existing.evaluation->scheduled_day == saved.evaluation->scheduled_day;
+
+                    if (!same_period)
+                        continue;
+
+                    if (saved.id != 0 && saved.id != existing.id) {
+                        error = "Score ID does not match the existing Crow evaluation";
+                        return false;
+                    }
+
+                    if (makeEvaluationJson(*existing.evaluation) != makeEvaluationJson(*saved.evaluation)) {
+                        error = "Conflicting Crow evaluation for the same game and period";
+                        return false;
+                    }
+
+                    // Already persisted: return the existing record without writing.
+                    data = existing;
+                    return true;
+                }
+            }
+
             int maximum_id = 0;
             for (const ScoreSaveData& score : scores) {
                 maximum_id = std::max(maximum_id, score.id);
@@ -129,8 +263,22 @@ namespace SaveSystem {
             // Convert the complete history into json format
             nlohmann::json records = nlohmann::json::array();
 
-            for (const ScoreSaveData& score : scores){
-                records.push_back({{"id", score.id}, {"total_score", score.total_score}});
+            // for (const ScoreSaveData& score : scores){
+            //     records.push_back({{"id", score.id}, {"total_score", score.total_score}});
+            // }
+            for (const ScoreSaveData& score : scores) {
+                records.push_back({
+                    {"id", score.id},
+                    {"run_id", score.run_id},
+                    {"evaluation",
+                        score.evaluation
+                            ? makeEvaluationJson(*score.evaluation)
+                            : nlohmann::json(nullptr)},
+                    {"legacy_total_score",
+                        score.legacy_total_score
+                            ? nlohmann::json(*score.legacy_total_score)
+                            : nlohmann::json(nullptr)}
+                });
             }
                 
             const std::string contents = nlohmann::json{{"version", CURRENT_SCORE_VERSION}, {"scores", records}}.dump(4);
@@ -179,6 +327,180 @@ namespace SaveSystem {
         }
     }
 
+    nlohmann::json makeEvaluationJson(const CrowEvaluationResult &data)
+    {
+        return {
+            {"grading_version", data.grading_version},
+            {"scheduled_day", data.scheduled_day},
+            {"flower_count", data.flower_count},
+            {"element_variety_count", data.element_variety_count},
+            {"decoration_count", data.decoration_count},
+            {"decoration_variety_count", data.decoration_variety_count},
+            {"flower_rating", data.flower_rating},
+            {"element_variety_rating", data.element_variety_rating},
+            {"decoration_rating", data.decoration_rating},
+            {"decoration_variety_rating", data.decoration_variety_rating},
+            {"total_score", data.total_score},
+            {"grade", data.grade}
+        };
+    }
+
+    bool readEvaluationJson(const nlohmann::json &value, CrowEvaluationResult &out, std::string &error)
+    {
+        error.clear();
+
+        if (!value.is_object()) {
+            error = "Expected object: evaluation";
+            return false;
+        }
+
+        try {
+            CrowEvaluationResult loaded;
+
+            // Grading rule and scheduled period
+            if (!readJsonInt(value.at("grading_version"), loaded.grading_version, "evaluation.grading_version", error))
+                return false;
+
+            if (!readJsonInt(value.at("scheduled_day"), loaded.scheduled_day, "evaluation.scheduled_day", error))
+                return false;
+
+            // Captured metrics
+            if (!readJsonInt(value.at("flower_count"), loaded.flower_count, "evaluation.flower_count", error))
+                return false;
+
+            if (!readJsonInt(value.at("element_variety_count"), loaded.element_variety_count, "evaluation.element_variety_count", error))
+                return false;
+
+            if (!readJsonInt(value.at("decoration_count"), loaded.decoration_count, "evaluation.decoration_count", error))
+                return false;
+
+            if (!readJsonInt(value.at("decoration_variety_count"), loaded.decoration_variety_count, "evaluation.decoration_variety_count", error))
+                return false;
+
+            // Issued ratings
+            if (!readJsonInt(value.at("flower_rating"), loaded.flower_rating, "evaluation.flower_rating", error))
+                return false;
+
+            if (!readJsonInt(value.at("element_variety_rating"), loaded.element_variety_rating, "evaluation.element_variety_rating", error))
+                return false;
+
+            if (!readJsonInt(value.at("decoration_rating"), loaded.decoration_rating, "evaluation.decoration_rating", error))
+                return false;
+
+            if (!readJsonInt(value.at("decoration_variety_rating"), loaded.decoration_variety_rating, "evaluation.decoration_variety_rating", error))
+                return false;
+
+            // Issued total and grade
+            if (!readJsonFloat(value.at("total_score"), loaded.total_score, "evaluation.total_score", error))
+                return false;
+
+            const auto& grade = value.at("grade");
+
+            if (!grade.is_string()) {
+                error = "Expected string: evaluation.grade";
+                return false;
+            }
+
+            loaded.grade = grade.get<std::string>();
+
+            if (!validateEvaluation(loaded, error))
+                return false;
+
+            out = std::move(loaded);
+            return true;
+        }
+        catch (const std::exception& exception) {
+            error = std::string("Invalid evaluation JSON: ") + exception.what();
+            return false;
+        }
+    }
+
+    bool validateEvaluation(const CrowEvaluationResult &data, std::string &error)
+    {
+        error.clear();
+
+        if (data.grading_version <= 0) {
+            error = "Invalid evaluation.grading_version";
+            return false;
+        }
+
+        // Internal scheduled days: 6, 13, 20, ...
+        if (data.scheduled_day < 6 || data.scheduled_day % 7 != 6) {
+            error = "Invalid evaluation.scheduled_day";
+            return false;
+        }
+
+        // Captured metrics
+        if (data.flower_count < 0) {
+            error = "Invalid evaluation.flower_count";
+            return false;
+        }
+
+        if (data.element_variety_count < 0 || data.element_variety_count > 4 ||
+            data.element_variety_count > data.flower_count) {
+            error = "Invalid evaluation.element_variety_count";
+            return false;
+        }
+
+        if (data.decoration_count < 0) {
+            error = "Invalid evaluation.decoration_count";
+            return false;
+        }
+
+        if (data.decoration_variety_count < 0 ||
+            data.decoration_variety_count > data.decoration_count) {
+            error = "Invalid evaluation.decoration_variety_count";
+            return false;
+        }
+
+        // Ratings
+        const int ratings[] = {
+            data.flower_rating,
+            data.element_variety_rating,
+            data.decoration_rating,
+            data.decoration_variety_rating
+        };
+
+        for (int rating : ratings) {
+            if (rating < 0 || rating > 10) {
+                error = "Evaluation ratings must be between 0 and 10";
+                return false;
+            }
+        }
+
+        if (!std::isfinite(data.total_score) || data.total_score < 0.f || data.total_score > 100.f) {
+            error = "Invalid evaluation.total_score";
+            return false;
+        }
+
+        const int rating_sum =
+            data.flower_rating +
+            data.element_variety_rating +
+            data.decoration_rating +
+            data.decoration_variety_rating;
+
+        const float expected_score =
+            static_cast<float>(rating_sum) * 2.5f;
+
+        if (data.total_score != expected_score) {
+            error = "Evaluation total_score does not match ratings";
+            return false;
+        }
+
+        if (data.grade != "S" &&
+            data.grade != "A" &&
+            data.grade != "B" &&
+            data.grade != "C" &&
+            data.grade != "D" &&
+            data.grade != "E" &&
+            data.grade != "F") {
+            error = "Invalid evaluation.grade";
+            return false;
+        }
+
+        return true;
+    }
+
     const char* itemTypeName(ItemType type)
     {
         switch (type){
@@ -192,6 +514,7 @@ namespace SaveSystem {
             case ItemType::POTION_3: 		return "POTION_3";
             case ItemType::POTION_4: 		return "POTION_4";
             case ItemType::POTION_5: 		return "POTION_5";
+            case ItemType::POTION_6:	return "POTION_6";
 
             case ItemType::TORCH_FIRE:      return "TORCH_FIRE";
             case ItemType::TORCH_ICE:       return "TORCH_ICE";
@@ -309,6 +632,8 @@ namespace SaveSystem {
     void printSaveData(const GameSaveData &data)
     {
         std::cout << "======== CURRENT DATA ========" << '\n';
+
+        std::cout << "Run ID: " << data.run_id << '\n';
 
         // Player
         std::cout
@@ -534,14 +859,36 @@ namespace SaveSystem {
                 << '\n';
         }
 
-        const int seconds = static_cast<int>(std::ceil(static_cast<double>(data.time_left_ms) / 1000.0));
+        // Crow
+        const CrowSaveData& crow = data.crow;
 
-        const std::string timer_text =
-            std::to_string(seconds / 60) + ":" +
-            (seconds % 60 < 10 ? "0" : "") +
-            std::to_string(seconds % 60);
+        const auto optional_day_text = [](const std::optional<int>& day) {
+            return day.has_value() ? std::to_string(*day) : std::string("none");
+        };
 
-        std::cout << "Remaining session time: " << timer_text << '\n';
+        std::cout << "======== Crow ========\n";
+        std::cout << "Dates use internal days_passed (DAY 7 = 6)\n";
+        std::cout
+            << "Next weekly day: " << crow.next_weekly_crow_day << '\n'
+            << "Pending weekly day: " << optional_day_text(crow.pending_weekly_crow_day) << '\n'
+            << "Retry day: " << crow.weekly_crow_retry_day << '\n'
+            << "Last completed weekly day: " << optional_day_text(crow.last_completed_weekly_crow_day) << '\n'
+            << "Intro completed: " << (crow.crow_intro_completed ? "true" : "false") << '\n';
+        
+        if (crow.issued_result) {
+            std::cout << "Issued evaluation:\n" << makeEvaluationJson(*crow.issued_result).dump(2) << '\n';
+        } else {
+            std::cout << "Issued evaluation: none\n";
+        }
+
+        // const int seconds = static_cast<int>(std::ceil(static_cast<double>(data.time_left_ms) / 1000.0));
+
+        // const std::string timer_text =
+        //     std::to_string(seconds / 60) + ":" +
+        //     (seconds % 60 < 10 ? "0" : "") +
+        //     std::to_string(seconds % 60);
+
+        // std::cout << "Remaining session time: " << timer_text << '\n';
     }
 
     nlohmann::json makePathJson(const PathSaveData& path)
@@ -564,6 +911,9 @@ namespace SaveSystem {
 
         // Version Save
         result["version"] = data.version;
+
+        // Game Identity Save
+        result["run_id"] = data.run_id;
 
         // Game Timer Save
         result["time_left_ms"] = data.time_left_ms;
@@ -831,6 +1181,27 @@ namespace SaveSystem {
                 {"collecting", material.collecting}
             });
         }
+
+        // Crow Save
+        const CrowSaveData& crow = data.crow;
+
+        result["crow"] = {
+            {"next_weekly_crow_day", crow.next_weekly_crow_day},
+            {"pending_weekly_crow_day",
+                crow.pending_weekly_crow_day.has_value()
+                    ? nlohmann::json(*crow.pending_weekly_crow_day)
+                    : nlohmann::json(nullptr)},
+            {"weekly_crow_retry_day", crow.weekly_crow_retry_day},
+            {"last_completed_weekly_crow_day",
+                crow.last_completed_weekly_crow_day.has_value()
+                    ? nlohmann::json(*crow.last_completed_weekly_crow_day)
+                    : nlohmann::json(nullptr)},
+            {"crow_intro_completed", crow.crow_intro_completed},
+            {"issued_result",
+                crow.issued_result
+                    ? makeEvaluationJson(*crow.issued_result)
+                    : nlohmann::json(nullptr)}
+        };
         
         return result;
     }
@@ -1177,13 +1548,85 @@ namespace SaveSystem {
         return true;
     }
 
+    bool validateCrow(const GameSaveData &data, std::string &error)
+    {
+        const CrowSaveData& crow = data.crow;
+        const int current_day = data.day_night.days_passed;
+
+        const auto is_weekly_day = [](int day) {return day >= 6 && day % 7 == 6;};
+
+        if (!is_weekly_day(crow.next_weekly_crow_day)) {
+            error = "Invalid crow.next_weekly_crow_day";
+            return false;
+        }
+
+        if (crow.weekly_crow_retry_day < 0) {
+            error = "Invalid crow.weekly_crow_retry_day";
+            return false;
+        }
+
+        if (crow.pending_weekly_crow_day.has_value()) {
+            const int pending_day = *crow.pending_weekly_crow_day;
+
+            if (!is_weekly_day(pending_day) || pending_day != crow.next_weekly_crow_day || pending_day > current_day) {
+                error = "Invalid crow.pending_weekly_crow_day";
+                return false;
+            }
+
+            if (crow.weekly_crow_retry_day != 0) {
+                const long long latest_retry_day =static_cast<long long>(current_day) + 1;
+
+                if (crow.weekly_crow_retry_day <= pending_day ||
+                    static_cast<long long>(crow.weekly_crow_retry_day) > latest_retry_day) {
+                    error = "Invalid crow retry timing";
+                    return false;
+                }
+            }
+        } else if (crow.weekly_crow_retry_day != 0) {
+            error = "Crow retry day requires a pending evaluation";
+            return false;
+        }
+
+        if (crow.last_completed_weekly_crow_day.has_value()) {
+            const int completed_day =*crow.last_completed_weekly_crow_day;
+
+            if (!is_weekly_day(completed_day) || completed_day > current_day || completed_day >= crow.next_weekly_crow_day) {
+                error = "Invalid crow.last_completed_weekly_crow_day";
+                return false;
+            }
+        }
+
+        if (crow.issued_result) {
+            if (!validateEvaluation(*crow.issued_result, error))
+                return false;
+
+            if (!crow.pending_weekly_crow_day) {
+                error = "Issued evaluation requires a pending weekly visit";
+                return false;
+            }
+
+            if (crow.issued_result->scheduled_day != *crow.pending_weekly_crow_day) {
+                error = "Issued evaluation does not match pending weekly day";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     bool validateSaveData(const GameSaveData &data, std::string &error)
     {
         error.clear();
 
         // Save Version Check
         if (data.version != CURRENT_SAVE_VERSION){
-            error = "Unsupported save version (Current Version = 1)";
+            error = "Unsupported save version (Current Version = 2)";
+            return false;
+        }
+
+        // Game ID Check
+        if (data.run_id.empty()) {
+            error = "Game save requires run_id";
             return false;
         }
 
@@ -1368,6 +1811,9 @@ namespace SaveSystem {
             error = "Invalid weather";
             return false;
         }
+
+        // Crow
+        if (!validateCrow(data, error)) return false;
 
         // AI
         if (!validateAI(data.ai, error)) return false;
@@ -1615,6 +2061,20 @@ namespace SaveSystem {
         return true;
     }
 
+    bool readJsonOptionalInt(const nlohmann::json &value, std::optional<int> &out, const char *field, std::string &error)
+    {
+        if (value.is_null()) {
+            out.reset();
+            return true;
+        }
+
+        int parsed = 0;
+        if (!readJsonInt(value, parsed, field, error)) return false;
+
+        out = parsed;
+        return true;
+    }
+
     bool loadGame(GameSaveData &out_data, const std::filesystem::path &path, std::string &error)
     {
         error.clear();
@@ -1634,18 +2094,41 @@ namespace SaveSystem {
             GameSaveData loaded;
 
             // Version Load
-            if (!readJsonInt(root.at("version"), loaded.version, "version", error))
+            int file_version = 0;
+
+            if (!readJsonInt(root.at("version"), file_version, "version", error))
                 return false;
 
-            if (loaded.version != CURRENT_SAVE_VERSION) {
+            if (file_version != 1 && file_version != CURRENT_SAVE_VERSION) {
                 error = "Unsupported save version";
                 return false;
+            }
+
+            // Game identity
+            const bool needs_run_id = !root.contains("run_id");
+
+            if (needs_run_id) {
+                // Old saves did not contain a game identity
+                loaded.run_id = generateRunId();
+            } else {
+                const auto& value = root.at("run_id");
+
+                if (!value.is_string()) {
+                    error = "Expected string: run_id";
+                    return false;
+                }
+
+                loaded.run_id = value.get<std::string>();
+
+                if (loaded.run_id.empty()) {
+                    error = "run_id must not be empty";
+                    return false;
+                }
             }
 
             // Remaining session time
             if (!readJsonFloat(root.at("time_left_ms"), loaded.time_left_ms, "time_left_ms", error))
                 return false;
-            
 
             // Player Load
             const auto& player = root.at("player");
@@ -1683,7 +2166,7 @@ namespace SaveSystem {
             const auto& slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 21> expected_types = {
+            constexpr std::array<ItemType, 22> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -1693,6 +2176,7 @@ namespace SaveSystem {
                 ItemType::POTION_3,
                 ItemType::POTION_4,
                 ItemType::POTION_5,
+                ItemType::POTION_6,
                 ItemType::TORCH_FIRE,
                 ItemType::TORCH_ICE,
                 ItemType::TORCH_WATER,
@@ -2467,10 +2951,98 @@ namespace SaveSystem {
 
                 loaded.materials.push_back(material);
             }
+            
+            // Crow Load
+            if (root.contains("crow")) {
+                const auto& crow = root.at("crow");
+
+                if (!crow.is_object()) {
+                    error = "Expected object: crow";
+                    return false;
+                }
+
+                if (!readJsonInt(
+                        crow.at("next_weekly_crow_day"), loaded.crow.next_weekly_crow_day,
+                        "crow.next_weekly_crow_day", error))
+                    return false;
+
+                if (!readJsonOptionalInt(
+                        crow.at("pending_weekly_crow_day"), loaded.crow.pending_weekly_crow_day,
+                        "crow.pending_weekly_crow_day", error))
+                    return false;
+
+                if (!readJsonInt(
+                        crow.at("weekly_crow_retry_day"), loaded.crow.weekly_crow_retry_day,
+                        "crow.weekly_crow_retry_day", error))
+                    return false;
+
+                if (!readJsonOptionalInt(
+                        crow.at("last_completed_weekly_crow_day"), loaded.crow.last_completed_weekly_crow_day,
+                        "crow.last_completed_weekly_crow_day", error))
+                    return false;
+
+                if (!readJsonBool(
+                        crow.at("crow_intro_completed"), loaded.crow.crow_intro_completed,
+                        "crow.crow_intro_completed", error))
+                    return false;
+
+                loaded.crow.issued_result.reset();
+
+                if (crow.contains("issued_result")) {
+                    const auto& issued = crow.at("issued_result");
+
+                    if (!issued.is_null()) {
+                        CrowEvaluationResult result;
+
+                        if (!readEvaluationJson(issued, result, error))
+                            return false;
+
+                        loaded.crow.issued_result = std::move(result);
+                    }
+                }
+            } else {
+                // Compatibility defaults for saves without Crow data
+                const int saved_day = loaded.day_night.days_passed;
+
+                if (saved_day < 0) {
+                    error = "Invalid day count";
+                    return false;
+                }
+
+                // First weekly evaluation strictly after the saved day
+                const long long next_day = ((static_cast<long long>(saved_day) + 1) / 7 + 1) * 7 - 1;
+
+                if (next_day > std::numeric_limits<int>::max()) {
+                    error = "Day count is too large for Crow scheduling";
+                    return false;
+                }
+
+                loaded.crow = CrowSaveData{};
+                loaded.crow.next_weekly_crow_day = static_cast<int>(next_day);
+                loaded.crow.pending_weekly_crow_day.reset();
+                loaded.crow.weekly_crow_retry_day = 0;
+                loaded.crow.last_completed_weekly_crow_day.reset();
+                loaded.crow.crow_intro_completed = true;
+            }
+            // Normalize after parsing and applying compatibility defaults
+            loaded.version = CURRENT_SAVE_VERSION;
 
             // Loaded data Validity Check
             if (!validateSaveData(loaded, error))
                 return false;
+
+            // Persist the generated ID before this game can produce history
+            if (needs_run_id) {
+                // Close the source file before replacing it on Windows
+                file.close();
+
+                std::string migration_error;
+
+                if (!saveGame(loaded, path, migration_error)) {
+                    error = "Could not persist run_id migration: " + migration_error;
+                    return false;
+                }
+            }
 
             out_data = std::move(loaded);
             return true;

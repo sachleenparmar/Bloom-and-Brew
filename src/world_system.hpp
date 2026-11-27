@@ -222,6 +222,7 @@ private:
 
 	std::optional<Entity> active_visit_crow;
 	std::optional<Entity> test_letter;
+	std::optional<CrowEvaluationResult> crow_evaluation_result;
 	// uint64_t crow_flight_id = 0;
 	// bool is_crow_flight_complete();
 	void cleanup_visit_crow();
@@ -310,7 +311,7 @@ private:
 		int held = NO_ITEM_EQUIPPED;
 		// which inventory slot sits in each ring item position (NO_ITEM_EQUIPPED = empty)
 		std::array<int, RING_ITEM_SLOTS> loadout = {0, 1, 2, 3, 4, 5, 6, 7};
-		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13+ decorations
+		// slots 0-3 seeds, 4-9 potions, 10-13 torches, 14+ decorations
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 5},
 			{ItemType::SEED_2, 5},
@@ -321,6 +322,7 @@ private:
 			{ItemType::POTION_3, 2},
 			{ItemType::POTION_4, 2},
 			{ItemType::POTION_5, 0},
+			{ItemType::POTION_6, 0},
 			{ItemType::TORCH_FIRE, 0},
 			{ItemType::TORCH_ICE, 0},
 			{ItemType::TORCH_WATER, 0},
@@ -372,6 +374,8 @@ private:
 	AISystem *ai_system = nullptr;
 
 	/* Save and Load */
+	std::string run_id;
+
 	GameSaveData capture_game_state();
 	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
 	std::string SCORE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_score.json";
@@ -393,7 +397,7 @@ private:
 	bool crow_intro_mail_pending = false;
 
 	int next_weekly_crow_day = -1;
-	void reset_weekly_crow_schedule();
+	// void reset_weekly_crow_schedule();
 
 	std::optional<int> pending_weekly_crow_day;
 	void queue_weekly_crow_visit_if_due();
@@ -404,6 +408,12 @@ private:
 	void complete_weekly_crow_visit();
 
 	int weekly_crow_retry_day = 0;
+	std::optional<int> last_completed_weekly_crow_day;
+
+	bool crow_intro_completed = false;
+	bool active_crow_intro = false;
+
+	bool prepare_weekly_crow_evaluation(int scheduled_day);
 
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);

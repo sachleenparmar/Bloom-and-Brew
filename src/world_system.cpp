@@ -21,6 +21,8 @@
 
 #include "ai_system.hpp"
 
+#include <iomanip>
+
 // moved max rain to common
 const float RING_RADIUS = 140.f;
 const float RING_DEADZONE = 20.f;
@@ -80,6 +82,8 @@ static ItemDef get_item_def(ItemType type)
 		return {"Potion 4", TEXTURE_ASSET_ID::POTION_WHITE, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_5:
 		return {"Potion 5", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
+	case ItemType::POTION_6:
+		return {"Flower-clearing Potion", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_FIRE:
 		return {"Fire Torch", TEXTURE_ASSET_ID::TORCH_RED, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_ICE:
@@ -175,7 +179,7 @@ static Element get_seed_element(ItemType type)
 
 static bool is_potion_item(ItemType type)
 {
-	return type >= ItemType::POTION_1 && type <= ItemType::POTION_5;
+	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
 }
 
 static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
@@ -191,7 +195,7 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 	case TEXTURE_ASSET_ID::POTION_WHITE:
 		return "Ice Potion: Turns ground to ice, which ice plants absorb to grow.";
 	case TEXTURE_ASSET_ID::POTION_GREEN:
-		return "Repellant Potion: Coats the ground so enemies can't walk on or through it.";
+		return "Flower-clearing Potion: Destroys the flower on the targeted tile.";
 	case TEXTURE_ASSET_ID::POTION_BLACK:
 		return "Clearing 'Potion': Destroys obstacles in an area, leaving behind materials to collect.";
 	case TEXTURE_ASSET_ID::TORCH_RED:
@@ -1078,6 +1082,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		registry.potions.get(throwing_potion).target_element = get_potion_element(slot.type);
 		registry.potions.get(throwing_potion).destroys_obstacles = slot.type == ItemType::POTION_5;
+		registry.potions.get(throwing_potion).destroys_flowers = slot.type == ItemType::POTION_6;
 	}
 
 	// Remove Previous Preview Entities when player is not aiming
@@ -1117,15 +1122,21 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 				preview_dot.ground_y = point.position.y + push.y;
 			}
 
-			std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(landing_soil));
 			Potion &potion = registry.potions.get(held_object);
-			if (potion.destroys_obstacles)
+			if (potion.destroys_flowers)
 			{
+				for (Entity flower : PotionSystem::find_flowers_on_tile(registry.grassTiles.get(landing_soil)))
+					registry.breakablePreviews.emplace(flower);
+			}
+			else if (potion.destroys_obstacles)
+			{
+				std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(landing_soil));
 				for (Entity obstacle : PotionSystem::find_breakable_targets(targets))
 					registry.breakablePreviews.emplace(obstacle);
 			}
 			else
 			{
+				std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(landing_soil));
 				for (Entity e : targets)
 				{
 					ThrowingElementPreview &preview = registry.previewThrowing.emplace(e);
@@ -1197,6 +1208,8 @@ void WorldSystem::restart_game()
 
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data)
 {
+	run_id = data.run_id;
+
 	// Remaining session time
 	// time_left_ms = data.time_left_ms;
 	// update_timer_text();
@@ -1207,7 +1220,21 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	day_night_system->is_night = data.day_night.is_night;
 	day_night_system->timer_ms = data.day_night.timer_ms;
 
-	reset_weekly_crow_schedule();
+	// Crow state
+	const CrowSaveData& crow = data.crow;
+
+	next_weekly_crow_day = crow.next_weekly_crow_day;
+	pending_weekly_crow_day = crow.pending_weekly_crow_day;
+	weekly_crow_retry_day = crow.weekly_crow_retry_day;
+	last_completed_weekly_crow_day = crow.last_completed_weekly_crow_day;
+	crow_intro_completed = crow.crow_intro_completed;
+
+	crow_evaluation_result = data.crow.issued_result;
+
+	// Active visits are restored as pending work.
+	active_weekly_crow_day.reset();
+	active_crow_intro = false;
+	crow_intro_mail_pending = !crow_intro_completed;
 
 	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	renderer->is_night = day_night_system->is_night;
@@ -2573,10 +2600,32 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						}
 						else
 						{
-							int maximum = scores.front().total_score;
-							for (const ScoreSaveData &score : scores)
-								maximum = std::max(maximum, score.total_score);
-							renderer->score_history_text = "Highest Score: " + std::to_string(maximum);
+							std::optional<float> maximum;
+							int legacy_count = 0;
+
+							for (const ScoreSaveData& score : scores) {
+								if (score.evaluation) {
+									const float value = score.evaluation->total_score;
+
+									if (!maximum || value > *maximum)
+										maximum = value;
+								} else {
+									++legacy_count;
+								}
+							}
+
+							if (maximum) {
+								std::ostringstream text;
+								text << std::fixed << std::setprecision(1) << "Highest Crow Score: " << *maximum;
+
+								renderer->score_history_text = text.str();
+							} else {
+								renderer->score_history_text = "No Crow evaluations yet.";
+							}
+
+							if (legacy_count > 0) {
+								renderer->score_history_text += " Legacy records: " + std::to_string(legacy_count);
+							}
 						}
 
 						renderer->score_history_open = true;
@@ -2948,6 +2997,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 		potion.target_element = get_potion_element(slot.type);
 		potion.destroys_obstacles = slot.type == ItemType::POTION_5;
+		potion.destroys_flowers = slot.type == ItemType::POTION_6;
 
 		// wind blows the potion downwind of where it was aimed: it lands (and splashes) on another tile
 		vec2 wind_offset;
@@ -4543,6 +4593,7 @@ GameSaveData WorldSystem::capture_game_state()
 	GameSaveData data;
 
 	// data.time_left_ms = time_left_ms;
+	data.run_id = run_id;
 
 	// Player
 	data.player.position = registry.motions.get(player).position;
@@ -4855,6 +4906,17 @@ GameSaveData WorldSystem::capture_game_state()
 
 		data.materials.push_back(saved);
 	}
+
+	// Crows
+	data.crow.next_weekly_crow_day = next_weekly_crow_day;
+
+	// Save an active visit as unfinished pending work
+	data.crow.pending_weekly_crow_day = active_weekly_crow_day.has_value() ? active_weekly_crow_day : pending_weekly_crow_day;
+	data.crow.weekly_crow_retry_day = weekly_crow_retry_day;
+	data.crow.last_completed_weekly_crow_day = last_completed_weekly_crow_day;
+	data.crow.crow_intro_completed = crow_intro_completed;
+	data.crow.issued_result = crow_evaluation_result;
+
 	return data;
 }
 
@@ -4879,8 +4941,6 @@ bool WorldSystem::load_game(const std::filesystem::path &path, std::string &erro
 		return false;
 	}
 
-	stop_cutscene();
-
 	// Keep the game paused after loading
 	setMenuOpen(true);
 
@@ -4894,6 +4954,8 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 
 	if (!SaveSystem::validateSaveData(data, error))
 		return false;
+
+	stop_cutscene();
 
 	registry.list_all_components();
 	printf("Restoring Saved Game\n");
@@ -4950,6 +5012,7 @@ GameSaveData WorldSystem::make_initial_game_state()
 
 	data.version = SaveSystem::CURRENT_SAVE_VERSION;
 	// data.time_left_ms = SESSION_LENGTH_MS;
+	data.run_id = SaveSystem::generateRunId();
 
 	// Player
 	data.player.position = (vec2(garden_columns / 2, garden_rows / 2 + 4) + 0.5f) * ground_tile_size;
@@ -5151,6 +5214,11 @@ void WorldSystem::cleanup_visit_crow()
 
 void WorldSystem::stop_cutscene()
 {
+	if (active_crow_intro) {
+		active_crow_intro = false;
+		crow_intro_mail_pending = !crow_intro_completed;
+	}
+
 	if (active_weekly_crow_day){
         const int interrupted_day = *active_weekly_crow_day;
 
@@ -5237,6 +5305,13 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 	s.call([this] {
 		cleanup_visit_letter(); 
 		active_visit_crow.reset();
+
+		if (active_crow_intro) {
+			crow_intro_completed = true;
+			crow_intro_mail_pending = false;
+			active_crow_intro = false;
+		}
+
 		complete_weekly_crow_visit();
 	});
 	cutscene.play(s);
@@ -5478,22 +5553,42 @@ void WorldSystem::open_evaluation_letter()
     letter_closed = false;
     letter_close_pressed = false;
 
-    // Temporary contents. Real evaluation data will be connected later.
-    renderer->evaluation_letter_lines = {
-        "Flower Count:",
-        "Element Diversity:",
-        "Decoration:",
+	renderer->evaluation_letter_lines = {
+		"Flower Count:",
+		"Element Diversity:",
+		"Decoration:",
 		"Decoration Diversity:"
-    };
-
-	renderer->evaluation_letter_ratings = {
-		score_system->flower_rating(),
-		score_system->element_variety_rating(),
-		score_system->decoration_rating(),
-		score_system->decoration_variety_rating()
 	};
 
-	renderer->evaluation_letter_grade = score_system->evaluation_grade();
+
+    if (active_weekly_crow_day) {
+		if (!crow_evaluation_result || crow_evaluation_result->scheduled_day != *active_weekly_crow_day) {
+			std::cerr << "Missing or mismatched weekly evaluation\n";
+			stop_cutscene();
+			return;
+		}
+
+		const CrowEvaluationResult& result = *crow_evaluation_result;
+
+		renderer->evaluation_letter_ratings = {
+			result.flower_rating,
+			result.element_variety_rating,
+			result.decoration_rating,
+			result.decoration_variety_rating
+		};
+
+		renderer->evaluation_letter_grade = result.grade;
+	} else {
+		// Keep the existing behavior for introduction/manual letters
+		renderer->evaluation_letter_ratings = {
+			score_system->flower_rating(),
+			score_system->element_variety_rating(),
+			score_system->decoration_rating(),
+			score_system->decoration_variety_rating()
+		};
+
+		renderer->evaluation_letter_grade = score_system->evaluation_grade();
+	}
 
     renderer->evaluation_letter_open = true;
 }
@@ -5577,22 +5672,27 @@ void WorldSystem::draw_bezier_preview()
 	}
 }
 
-void WorldSystem::reset_weekly_crow_schedule()
-{
-	pending_weekly_crow_day.reset();
-	active_weekly_crow_day.reset();
+// void WorldSystem::reset_weekly_crow_schedule()
+// {
+// 	pending_weekly_crow_day.reset();
+// 	active_weekly_crow_day.reset();
 
-	crow_intro_mail_pending = (days_passed == 0);
-	weekly_crow_retry_day = 0;
+// 	last_completed_weekly_crow_day.reset();
+// 	active_crow_intro = false;
 
-	const int week_index = days_passed / WEEKLY_CROW_INTERVAL_DAYS;
+// 	crow_intro_completed = (days_passed != 0);
+// 	crow_intro_mail_pending = !crow_intro_completed;
 
-    next_weekly_crow_day = (week_index + 1) * WEEKLY_CROW_INTERVAL_DAYS - 1;
+// 	weekly_crow_retry_day = 0;
 
-    printf(
-		"Weekly Crow schedule: current DAY %d, next visit DAY %d\n",
-		days_passed + 1, next_weekly_crow_day + 1);
-}
+// 	const int week_index = days_passed / WEEKLY_CROW_INTERVAL_DAYS;
+
+//     next_weekly_crow_day = (week_index + 1) * WEEKLY_CROW_INTERVAL_DAYS - 1;
+
+//     printf(
+// 		"Weekly Crow schedule: current DAY %d, next visit DAY %d\n",
+// 		days_passed + 1, next_weekly_crow_day + 1);
+// }
 
 void WorldSystem::queue_weekly_crow_visit_if_due()
 {
@@ -5629,6 +5729,7 @@ void WorldSystem::dispatch_crow_visits()
 			},
 			true);
 
+		active_crow_intro = true;
 		crow_intro_mail_pending = false;
 		return;
 	}
@@ -5636,6 +5737,8 @@ void WorldSystem::dispatch_crow_visits()
     // Weekly delivery has priority
     if (pending_weekly_crow_day && !active_weekly_crow_day && days_passed >= weekly_crow_retry_day){
         const int due_day = *pending_weekly_crow_day;
+
+		if (!prepare_weekly_crow_evaluation(due_day)) return;
 
         play_crow_visit(
             {
@@ -5680,7 +5783,30 @@ void WorldSystem::complete_weekly_crow_visit()
 	// Introductory/manual/weather visits do not advance the schedule
     if (!active_weekly_crow_day) return;
 
-    const int completed_day = *active_weekly_crow_day;
+	const int completed_day = *active_weekly_crow_day;
+
+	if (!crow_evaluation_result || crow_evaluation_result->scheduled_day != completed_day) {
+		std::cerr << "Missing or mismatched Crow evaluation result\n";
+		stop_cutscene();
+		return;
+	}
+
+	ScoreSaveData record;
+	record.run_id = run_id;
+	record.evaluation = *crow_evaluation_result;
+
+    std::string error;
+	if (!SaveSystem::saveScore(record, SCORE_PATH, error)) {
+		std::cerr << "Could not save Crow evaluation: " << error << '\n';
+
+		// Preserve the result and requeue the unfinished visit
+		stop_cutscene();
+		return;
+	}
+
+	SaveSystem::printScoreData(record);
+
+	last_completed_weekly_crow_day = completed_day;
 
     active_weekly_crow_day.reset();
 	weekly_crow_retry_day = 0;
@@ -5693,9 +5819,66 @@ void WorldSystem::complete_weekly_crow_visit()
         next_weekly_crow_day += WEEKLY_CROW_INTERVAL_DAYS;
     }
 
+	crow_evaluation_result.reset();
+
     printf(
         "Weekly Crow completed: scheduled DAY %d, next visit DAY %d\n",
         completed_day + 1, next_weekly_crow_day + 1);
+}
+
+bool WorldSystem::prepare_weekly_crow_evaluation(int scheduled_day)
+{
+    // A previously issued report must be reused unchanged
+    if (crow_evaluation_result) {
+        if (crow_evaluation_result->scheduled_day != scheduled_day) {
+            std::cerr << "Crow evaluation period does not match pending visit\n";
+            return false;
+        }
+
+        std::string error;
+        if (!SaveSystem::validateEvaluation(*crow_evaluation_result, error)) {
+            std::cerr << "Invalid existing Crow evaluation: " << error << '\n';
+            return false;
+        }
+
+        return true;
+    }
+
+    // Capture the farm only when issuing a report for the first time
+    score_system->count_flowers(is_holding_object, held_object);
+    score_system->count_decorations(is_holding_object, held_object);
+
+    CrowEvaluationResult result;
+    result.grading_version = 1;
+    result.scheduled_day = scheduled_day;
+
+    result.flower_count = score_system->sprouts + score_system->buds + score_system->matures;
+
+    result.element_variety_count =
+        (score_system->blue > 0) +
+        (score_system->red > 0) +
+        (score_system->yellow > 0) +
+        (score_system->white > 0);
+
+    result.decoration_count = score_system->decoration_count;
+    result.decoration_variety_count = score_system->decoration_variety_count;
+
+    result.flower_rating = score_system->flower_rating();
+    result.element_variety_rating = score_system->element_variety_rating();
+    result.decoration_rating = score_system->decoration_rating();
+    result.decoration_variety_rating = score_system->decoration_variety_rating();
+
+    result.total_score = score_system->total_score();
+    result.grade = score_system->evaluation_grade();
+
+    std::string error;
+    if (!SaveSystem::validateEvaluation(result, error)) {
+        std::cerr << "Could not create Crow evaluation: " << error << '\n';
+        return false;
+    }
+
+    crow_evaluation_result = result;
+    return true;
 }
 
 // range ring

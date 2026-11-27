@@ -327,6 +327,7 @@ enum class ItemType
 	POTION_3,
 	POTION_4,
 	POTION_5,
+	POTION_6,
 	TORCH_FIRE,
 	TORCH_ICE,
 	TORCH_WATER,
@@ -644,6 +645,7 @@ struct Potion
 	Entity target_soil;
 	Element target_element;
 	bool destroys_obstacles = false;
+	bool destroys_flowers = false;
 
 	vec2 wind_offset = {0.f, 0.f}; // how far the wind has pushed it sideways by the time it lands
 	bool splatters = false;		   // thrown in the rain: the splash around the centre tile lands in random spots
