@@ -41,6 +41,10 @@ public:
 	int placeLine(RenderSystem *renderer, DecorationType type,
 				  const std::vector<vec2> &positions, int available_count,
 				  const PlacementCheck &can_place_obstacle);
+	bool placeSingle(RenderSystem *renderer, DecorationType type, vec2 position,
+					 const PlacementCheck &can_place_obstacle);
+	bool isSinglePlaceable(DecorationType type) const;
+	bool isLinePlaceable(DecorationType type) const;
 	bool placeTorch(RenderSystem *renderer, vec2 position, Element element,
 					std::optional<Entity> held_torch, bool has_valid_target,
 					const PlacementCheck &can_place_obstacle);
@@ -54,9 +58,11 @@ private:
 	bool canPlaceTorch(vec2 position, std::optional<Entity> held_torch,
 					   const PlacementCheck &can_place_obstacle) const;
 	void clearHeldDecorationPreview();
+	void clearSingleDecorationPreview();
 	void clearTorchPlacementPreview();
 
 	std::optional<Entity> held_decoration_preview;
+	std::optional<Entity> single_decoration_preview;
 	std::optional<Entity> torch_placement_preview;
 	std::vector<Entity> line_placement_previews;
 	ivec2 line_drag_start_tile = {0, 0};

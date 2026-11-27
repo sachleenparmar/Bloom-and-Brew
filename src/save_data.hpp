@@ -74,6 +74,7 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> branches;
     std::vector<glm::vec2> fences;
     std::vector<glm::vec2> paths;
+    std::vector<glm::vec2> beds;
 };
 
 // Grass Element 

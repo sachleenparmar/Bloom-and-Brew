@@ -13,14 +13,24 @@
 
 namespace
 {
+enum class PlacementMode
+{
+	SINGLE,
+	LINE,
+	TORCH
+};
+
 struct DecorationDefinition
 {
 	TEXTURE_ASSET_ID texture;
 	vec2 size;
+	vec2 held_size;
 	vec2 collider_size;
 	vec2 collider_offset;
 	vec2 sprite_offset;
 	bool solid;
+	PlacementMode placement_mode;
+	RENDER_LAYER render_layer;
 };
 
 DecorationDefinition getDecorationDefinition(DecorationType type)
@@ -29,16 +39,29 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 	{
 	case DecorationType::FENCE:
 		return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
-				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true};
+				{24.f, 24.f},
+				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true,
+				PlacementMode::LINE, RENDER_LAYER::WORLD};
 	case DecorationType::WOOD_PATH:
 		return {TEXTURE_ASSET_ID::WOOD_PATH, {ground_tile_size, ground_tile_size},
-				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, false};
+				{24.f, 24.f},
+				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, false,
+				PlacementMode::LINE, RENDER_LAYER::GROUND};
 	case DecorationType::TORCH:
 		return {TEXTURE_ASSET_ID::TORCH_RED, {24.f, 34.f},
-				{24.f, 34.f}, {0.f, 0.f}, {0.f, 0.f}, false};
+				{24.f, 34.f},
+				{24.f, 34.f}, {0.f, 0.f}, {0.f, 0.f}, false,
+				PlacementMode::TORCH, RENDER_LAYER::WORLD};
+	case DecorationType::BED:
+		return {TEXTURE_ASSET_ID::BED, {72.f, 108.f},
+				{48.f, 64.f},
+				{72.f, 108.f}, {0.f, 0.f}, {0.f, 0.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::GROUND};
 	}
 	return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
-			{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true};
+			{24.f, 24.f},
+			{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true,
+			PlacementMode::SINGLE, RENDER_LAYER::WORLD};
 }
 
 TEXTURE_ASSET_ID torchTexture(Element element)
@@ -60,9 +83,7 @@ TEXTURE_ASSET_ID torchTexture(Element element)
 
 vec2 decorationSize(DecorationType type)
 {
-	if (type == DecorationType::TORCH)
-		return {24.f, 34.f};
-	return {ground_tile_size, ground_tile_size};
+	return getDecorationDefinition(type).collider_size;
 }
 
 ivec2 decorationFrameForConnections(std::uint8_t connections)
@@ -141,10 +162,7 @@ Entity DecorationSystem::createDecoration(RenderSystem *renderer, DecorationType
 		return createTorch(renderer, position, element, false).first;
 
 	const DecorationDefinition def = getDecorationDefinition(type);
-	const RENDER_LAYER layer = type == DecorationType::WOOD_PATH
-								   ? RENDER_LAYER::GROUND
-								   : RENDER_LAYER::WORLD;
-	Entity entity = createSprite(renderer, position, def.size, def.texture, layer);
+	Entity entity = createSprite(renderer, position, def.size, def.texture, def.render_layer);
 	registry.colliders.insert(entity, {def.collider_size, def.collider_offset});
 	if (def.solid)
 		registry.solids.emplace(entity);
@@ -161,7 +179,7 @@ Entity DecorationSystem::createDecoration(RenderSystem *renderer, DecorationType
 		animation.rows = 4;
 		animation.row = 3;
 	}
-	else
+	else if (type == DecorationType::WOOD_PATH)
 	{
 		registry.decoPaths.emplace(entity);
 		Animation &animation = registry.animations.emplace(entity);
@@ -225,6 +243,13 @@ void DecorationSystem::clearHeldDecorationPreview()
 	held_decoration_preview.reset();
 }
 
+void DecorationSystem::clearSingleDecorationPreview()
+{
+	if (single_decoration_preview.has_value())
+		registry.remove_all_components_of(single_decoration_preview.value());
+	single_decoration_preview.reset();
+}
+
 void DecorationSystem::clearTorchPlacementPreview()
 {
 	if (torch_placement_preview.has_value())
@@ -237,6 +262,7 @@ void DecorationSystem::clearPlacementPreview()
 	line_placement_dragging = false;
 	clearLinePreview();
 	clearHeldDecorationPreview();
+	clearSingleDecorationPreview();
 	clearTorchPlacementPreview();
 }
 
@@ -292,7 +318,7 @@ bool DecorationSystem::canPlaceLine(DecorationType type,
 									int available_count,
 									const PlacementCheck &can_place_obstacle) const
 {
-	if ((type != DecorationType::FENCE && type != DecorationType::WOOD_PATH) ||
+	if (getDecorationDefinition(type).placement_mode != PlacementMode::LINE ||
 		positions.empty() || available_count < static_cast<int>(positions.size()))
 	{
 		return false;
@@ -343,6 +369,7 @@ void DecorationSystem::updatePlacementPreview(
 	{
 		clearLinePreview();
 		clearHeldDecorationPreview();
+		clearSingleDecorationPreview();
 		if (!held_torch || !registry.motions.has(held_torch.value()))
 		{
 			clearTorchPlacementPreview();
@@ -375,15 +402,56 @@ void DecorationSystem::updatePlacementPreview(
 	}
 
 	clearTorchPlacementPreview();
-	const TEXTURE_ASSET_ID texture = *type == DecorationType::FENCE
-										 ? TEXTURE_ASSET_ID::WOOD_FENCE
-										 : TEXTURE_ASSET_ID::WOOD_PATH;
+	const DecorationDefinition definition = getDecorationDefinition(*type);
+	if (definition.placement_mode == PlacementMode::SINGLE)
+	{
+		clearLinePreview();
+		if (!single_decoration_preview.has_value() ||
+			!registry.motions.has(single_decoration_preview.value()))
+		{
+			single_decoration_preview = createSprite(
+				renderer, torch_target_position, definition.size, definition.texture,
+				definition.render_layer);
+			registry.previewPlacement.emplace(single_decoration_preview.value());
+		}
+
+		const Entity preview = single_decoration_preview.value();
+		registry.motions.get(preview).position = torch_target_position;
+		registry.motions.get(preview).scale = definition.size;
+		registry.renderRequests.get(preview).used_texture = definition.texture;
+		registry.renderRequests.get(preview).layer = definition.render_layer;
+		registry.previewPlacement.get(preview).can_place =
+			can_place_obstacle(torch_target_position, definition.collider_size);
+
+		if (!held_decoration_preview.has_value() ||
+			!registry.motions.has(held_decoration_preview.value()))
+		{
+			held_decoration_preview = createSprite(
+				renderer, {0.f, 0.f}, definition.held_size, definition.texture,
+				RENDER_LAYER::PLAYER);
+		}
+		Motion &held_motion = registry.motions.get(held_decoration_preview.value());
+		held_motion.position =
+			player_position + vec2(0.f, -glm::abs(player_scale.y) / 2.f - 12.f);
+		held_motion.scale = definition.held_size;
+		registry.renderRequests.get(held_decoration_preview.value()).used_texture =
+			definition.texture;
+		if (registry.animations.has(held_decoration_preview.value()))
+			registry.animations.remove(held_decoration_preview.value());
+		return;
+	}
+
+	clearSingleDecorationPreview();
+	const TEXTURE_ASSET_ID texture = definition.texture;
 	const int preview_row = *type == DecorationType::FENCE ? 3 : 1;
 	if (!held_decoration_preview.has_value() ||
 		!registry.motions.has(held_decoration_preview.value()))
 	{
 		held_decoration_preview = createSprite(
-			renderer, {0.f, 0.f}, {24.f, 24.f}, texture, RENDER_LAYER::PLAYER);
+			renderer, {0.f, 0.f}, definition.held_size, texture, RENDER_LAYER::PLAYER);
+	}
+	if (!registry.animations.has(held_decoration_preview.value()))
+	{
 		Animation &animation = registry.animations.emplace(held_decoration_preview.value());
 		animation.columns = 4;
 		animation.rows = 4;
@@ -391,6 +459,7 @@ void DecorationSystem::updatePlacementPreview(
 
 	Motion &held_motion = registry.motions.get(held_decoration_preview.value());
 	held_motion.position = player_position + vec2(0.f, -glm::abs(player_scale.y) / 2.f - 12.f);
+	held_motion.scale = definition.held_size;
 	registry.renderRequests.get(held_decoration_preview.value()).used_texture = texture;
 	Animation &held_animation = registry.animations.get(held_decoration_preview.value());
 	held_animation.direction = 0;
@@ -441,6 +510,31 @@ int DecorationSystem::placeLine(RenderSystem *renderer, DecorationType type,
 		createDecoration(renderer, type, position);
 	refreshConnections();
 	return static_cast<int>(positions.size());
+}
+
+bool DecorationSystem::isSinglePlaceable(DecorationType type) const
+{
+	const DecorationDefinition definition = getDecorationDefinition(type);
+	return definition.placement_mode == PlacementMode::SINGLE && definition.solid;
+}
+
+bool DecorationSystem::isLinePlaceable(DecorationType type) const
+{
+	return getDecorationDefinition(type).placement_mode == PlacementMode::LINE;
+}
+
+bool DecorationSystem::placeSingle(RenderSystem *renderer, DecorationType type,
+								   vec2 position,
+								   const PlacementCheck &can_place_obstacle)
+{
+	if (!isSinglePlaceable(type) ||
+		!can_place_obstacle(position, decorationSize(type)))
+	{
+		return false;
+	}
+
+	createDecoration(renderer, type, position);
+	return true;
 }
 
 bool DecorationSystem::placeTorch(RenderSystem *renderer, vec2 position, Element element,

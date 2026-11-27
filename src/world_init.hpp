@@ -54,7 +54,7 @@ const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 const int OBSTACLE_CREATOR_ANIM_WALK = 0;
 const int OBSTACLE_CREATOR_ANIM_SLEEP = 1;
 
-const int NUM_RECIPES = 11;
+const int NUM_RECIPES = 12;
 
 const int CRAFTING_VISIBLE_RECIPES = 5;
 const float CRAFTING_ROW_SPACING = 88.f;
@@ -197,7 +197,10 @@ const Recipe RECIPES[NUM_RECIPES] = {
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH}},
      TEXTURE_ASSET_ID::WOOD_FENCE},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH}},
-     TEXTURE_ASSET_ID::WOOD_PATH}};
+     TEXTURE_ASSET_ID::WOOD_PATH},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 3, TEXTURE_ASSET_ID::BRANCH},
+      {Recipe::Ingredient::Type::SEED, 1, 3, TEXTURE_ASSET_ID::SEED_BAG_RED}},
+     TEXTURE_ASSET_ID::BED}};
 Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES], int first_recipe_index);
 
 /* AI System */

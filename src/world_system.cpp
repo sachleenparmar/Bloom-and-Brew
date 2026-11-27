@@ -85,6 +85,8 @@ static ItemDef get_item_def(ItemType type)
 		return {"Fence", TEXTURE_ASSET_ID::WOOD_FENCE, {1.f, 1.f, 1.f}};
 	case ItemType::WOOD_PATH:
 		return {"Wood Path", TEXTURE_ASSET_ID::WOOD_PATH, {1.f, 1.f, 1.f}};
+	case ItemType::BED:
+		return {"Bed", TEXTURE_ASSET_ID::BED, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -99,6 +101,8 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 		return ItemType::WOOD_PATH;
 	case DecorationType::TORCH:
 		return std::nullopt;
+	case DecorationType::BED:
+		return ItemType::BED;
 	}
 	return std::nullopt;
 }
@@ -170,6 +174,8 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Fence: A solid, wood fence guaranteed to keep out pests.";
 	case TEXTURE_ASSET_ID::WOOD_PATH:
 		return "Wood Path: A simple wood path to mark your routes.";
+	case TEXTURE_ASSET_ID::BED:
+		return "Bed: A comfey bed that strangely has no sheets under the blanket.";
 	default:
 		return {};
 	}
@@ -1628,6 +1634,10 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		{
 			decoration_system.createDecoration(renderer, DecorationType::WOOD_PATH, position);
 		}
+		for (const glm::vec2 &position : data.world_objects.beds)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BED, position);
+		}
 		decoration_system.refreshConnections();
 
 		// Save-file flower ID -> newly created flower Entity
@@ -1828,9 +1838,12 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	{
 		const InventorySlot &slot = ring.slots[selected];
 
-		if ((slot.type == ItemType::FENCE || slot.type == ItemType::WOOD_PATH) &&
-			slot.count > 0 && !is_holding_object)
+		if (slot.count > 0 && !is_holding_object)
+		{
 			ring.held = selected;
+			if (!getSelectedDecorationType())
+				ring.held = NO_ITEM_EQUIPPED;
+		}
 
 		if (is_torch_item(slot.type) && slot.count > 0 && !is_holding_object)
 		{
@@ -2837,8 +2850,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 	const std::optional<DecorationType> selected_decoration = getSelectedDecorationType();
 	if (selected_decoration &&
-		(*selected_decoration == DecorationType::FENCE ||
-		 *selected_decoration == DecorationType::WOOD_PATH))
+		decoration_system.isLinePlaceable(*selected_decoration))
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE &&
 			decoration_system.isLinePlacementDragging())
@@ -2907,6 +2919,32 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				empty_hands();
 				ring.held = NO_ITEM_EQUIPPED;
 			}
+		}
+		return;
+	}
+
+	if (selected_decoration &&
+		decoration_system.isSinglePlaceable(*selected_decoration) &&
+		button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+	{
+		if (pickUpObject())
+			return;
+
+		vec2 position = mouse_aiming_pos;
+		calculatePlacementPosition(position, MAX_OBSTACLE_PLACEMENT_RANGE_TILES);
+		InventorySlot &slot = ring.slots[ring.held];
+		const bool placed = is_in_garden && slot.count > 0 &&
+			decoration_system.placeSingle(
+				renderer, *selected_decoration, position,
+				[this](vec2 obstacle_position, vec2 size)
+				{
+					return canPlaceObstacle(obstacle_position, size, std::nullopt, 0);
+				});
+		if (placed)
+		{
+			--slot.count;
+			if (slot.count == 0)
+				ring.held = NO_ITEM_EQUIPPED;
 		}
 		return;
 	}
@@ -3723,6 +3761,8 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::FENCE;
 	case ItemType::WOOD_PATH:
 		return DecorationType::WOOD_PATH;
+	case ItemType::BED:
+		return DecorationType::BED;
 	default:
 		return std::nullopt;
 	}
@@ -4550,6 +4590,8 @@ GameSaveData WorldSystem::capture_game_state()
 			data.world_objects.fences.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::WOOD_PATH)
 			data.world_objects.paths.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BED)
+			data.world_objects.beds.push_back(registry.motions.get(entity).position);
 	}
 
 	// Garden tile elements

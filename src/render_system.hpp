@@ -183,6 +183,7 @@ class RenderSystem
 		textures_path("torch_white.png"), 
 		textures_path("decorations/Fences.png"),
 		textures_path("decorations/Paths.png"),
+		textures_path("decorations/bed.png"),
 
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),
