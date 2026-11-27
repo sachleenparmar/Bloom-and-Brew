@@ -767,13 +767,13 @@ void RenderSystem::draw()
 	if (show_fps)
 	{
 		renderText(FontId::PressStart2PRegular, "FPS: " + std::to_string(fps_display), 30.f, window_height_px - 170.f, 0.4f, glm::vec3(1.f, 1.f, 0.f)); // format is (string,x pos, y pos, size, color)
-		renderText(FontId::PressStart2PRegular, "[drawCalls] world: " + std::to_string((int)world_calls_display) + " | total(world+UI):" + std::to_string((int)total_calls_display), 200.f, window_height_px - 35.f, 0.4f, glm::vec3(1.f, 1.f, 0.f));
+		renderText(FontId::PressStart2PRegular, "[drawCalls] world: " + std::to_string((int)world_calls_display) + " | total(world+UI):" + std::to_string((int)total_calls_display), 245.f, window_height_px - 35.f, 0.4f, glm::vec3(1.f, 1.f, 0.f));
 
 		/* debug: time of the day, for checking the day/night cycle */
-		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + " time: " + std::to_string(day_time).substr(0, 4) + " darkness: " + std::to_string(night_darkness).substr(0, 4), 200.f, window_height_px - 57.f, 0.25f,
+		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + " time: " + std::to_string(day_time).substr(0, 4) + " darkness: " + std::to_string(night_darkness).substr(0, 4), 245.f, window_height_px - 57.f, 0.25f,
 				   glm::vec3(1.f, 1.f, 0.f));
 
-		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 200.f, window_height_px - 85.f, 0.4f, vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 245.f, window_height_px - 85.f, 0.4f, vec3(1.f, 1.f, 1.f));
 				renderText(FontId::PressStart2PRegular, current_weather + w_msg, 345.f + 200.f, window_height_px - 85.f, 0.4f,w_color);
 	}
 	// fonts text test
