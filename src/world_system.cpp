@@ -2,6 +2,7 @@
 #include "world_system.hpp"
 #include "world_init.hpp"
 #include "cutscene_scripts.hpp"
+#include "vfx_system.hpp"
 
 // stlib
 #include <algorithm>
@@ -261,6 +262,8 @@ WorldSystem::~WorldSystem()
 			Mix_FreeChunk(chunk);
 	if (crow_caw_sound != nullptr)
 		Mix_FreeChunk(crow_caw_sound);
+	if (crow_steal_sound != nullptr)
+		Mix_FreeChunk(crow_steal_sound);
 	for (Mix_Chunk *chunk : item_pickup_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -283,6 +286,10 @@ WorldSystem::~WorldSystem()
 	for (Mix_Chunk *chunk : slime_chew_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
+	if (crafting_success_sound != nullptr)
+		Mix_FreeChunk(crafting_success_sound);
+	if (crafting_fail_sound != nullptr)
+		Mix_FreeChunk(crafting_fail_sound);
 	for (Mix_Chunk *chunk : drainer_slurp_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -417,7 +424,6 @@ GLFWwindow *WorldSystem::create_window()
 	for (Mix_Chunk *chunk : crow_end_sounds)
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a crow voice sound: %s\n", Mix_GetError());
-
 	for (int i = 1; i <= 10; i++)
 		item_pickup_sounds.push_back(Mix_LoadWAV(audio_path("pop/pop_" + std::to_string(i) + ".wav").c_str()));
 	for (Mix_Chunk *chunk : item_pickup_sounds)
@@ -446,6 +452,18 @@ GLFWwindow *WorldSystem::create_window()
 		else
 			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.20);
 
+	crafting_success_sound = Mix_LoadWAV(audio_path("crafting_success.wav").c_str());
+	if (crafting_success_sound == nullptr)
+		fprintf(stderr, "Failed to load crafting success sound: %s\n", Mix_GetError());
+	else
+		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * 0.5);
+
+	crafting_fail_sound = Mix_LoadWAV(audio_path("crafting_fail.wav").c_str());
+	if (crafting_fail_sound == nullptr)
+		fprintf(stderr, "Failed to load crafting fail sound: %s\n", Mix_GetError());
+	else
+		Mix_VolumeChunk(crafting_fail_sound, MIX_MAX_VOLUME * 0.5);
+
 	for (int i = 1; i <= 4; i++)
 		drainer_slurp_sounds.push_back(Mix_LoadWAV(audio_path("drainer_slurp/slurp_" + std::to_string(i) + ".wav").c_str()));
 	for (Mix_Chunk *chunk : drainer_slurp_sounds)
@@ -459,7 +477,9 @@ GLFWwindow *WorldSystem::create_window()
 	crow_caw_sound = Mix_LoadWAV(audio_path("crow/caw.wav").c_str());
 	if (crow_caw_sound == nullptr)
 		fprintf(stderr, "Failed to load crow caw: %s\n", Mix_GetError());
-
+	crow_steal_sound = Mix_LoadWAV(audio_path("crow/steal.wav").c_str());
+	if (crow_steal_sound == nullptr)
+		fprintf(stderr, "Failed to load crow steal sound: %s\n", Mix_GetError());
 	for (int i = 1; i <= INTRO_LAYER_COUNT; i++)
 	{
 		Mix_Chunk *layer = Mix_LoadWAV(audio_path("music/intro_layer_" + std::to_string(i) + ".wav").c_str());
@@ -481,6 +501,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 {
 	this->renderer = renderer_arg;
 	cutscene.init(renderer_arg);
+	tutorial.init(renderer_arg, this);
 	this->potion_system = potion_arg;
 	potion_system->bomb_sound = bomb_sound;
 	this->physics_system = physics_arg;
@@ -522,7 +543,18 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		update_letter_delivery_state();
 	}
 
-	play_crow_voice(elapsed_ms_since_last_update, cutscene.current_text());
+	const vec2 SEED_OFFSETS[4] = {{-20.f, 0.f}, {20.f, 0.f}, {-6.f, 10.f}, {6.f, 10.f}};
+	if (active_visit_crow && registry.motions.has(*active_visit_crow))
+	{
+		const Motion &crow_motion = registry.motions.get(*active_visit_crow);
+		const vec2 feet = crow_motion.position + vec2(0.f, abs(crow_motion.scale.y) / 2.f); // bottom edge of the crow sprite
+		for (size_t i = 0; i < stolen_seeds.size(); i++)
+		{
+			registry.motions.get(stolen_seeds[i]).position = feet + SEED_OFFSETS[i];
+			registry.heights.get(stolen_seeds[i]).h = registry.heights.get(*active_visit_crow).h;
+		}
+	}
+	play_crow_voice(elapsed_ms_since_last_update, active_visit_crow ? cutscene.current_text() : "");
 	play_rain_sound();
 	play_wind_sound();
 	play_slime_eating_sound(elapsed_ms_since_last_update);
@@ -533,7 +565,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	// Cutscene.step might open the letter
 	if (renderer->evaluation_letter_open) return true;
 
-	update_drips(elapsed_ms_since_last_update);
+	tutorial.update_drips(elapsed_ms_since_last_update);
 
 	renderer->dialogue_text = cutscene.current_text();
 
@@ -629,7 +661,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			6, -1, 2, // W, (none), E
 			5, 4, 3	  // SW, S, SE
 		};
-		if (!is_aiming)
+		if (!is_aiming && !cutscene.input_locked())
 		{
 			int f = DIR_TO_FACING[((int)dir.y + 1) * 3 + ((int)dir.x + 1)];
 			if (f >= 0)
@@ -782,13 +814,14 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			pm.position = renderer->fog_centre + from_centre / dist * wall_radius;
 	}
 
-	if (altar && registry.motions.has(player)) // same but reverse for altar
+	if (tutorial.altar && registry.motions.has(player))//same but reverse for altar
 	{
 		Motion &pm = registry.motions.get(player);
-		const vec2 from_altar = pm.position - altar_pos;
-		const float dist = glm::length(from_altar);
-		if (dist < ALTAR_RADIUS && dist > 0.001f)
-			pm.position = altar_pos + from_altar / dist * ALTAR_RADIUS;
+		const vec2 feet_offset = vec2(0.f, std::abs(pm.scale.y) / 2.f);
+		const vec2 from_altar = (pm.position + feet_offset) - tutorial.altar_pos;
+		const float dist = glm::length(from_altar) - 0.2f * ground_tile_size;
+		if (dist < tutorial.ALTAR_RADIUS && dist > 0.001f)
+			pm.position = tutorial.altar_pos + from_altar / dist * tutorial.ALTAR_RADIUS - feet_offset;
 	}
 
 	/* M1: Held object follows player */
@@ -819,8 +852,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			{
 				p.counter_ms = 0;
 			}
-			float half = p.duration_ms / 2;
-			float t = (p.counter_ms < half) ? p.counter_ms / half : (p.duration_ms - p.counter_ms) / half;
+			float t = pulse_wave(p.counter_ms, p.duration_ms);
 			m.scale = p.default_scale * mix(1.f, 1.f + p.intensity, t);
 		}
 		else
@@ -1099,180 +1131,6 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		anim.frame_index = 0; // reset animation index
 		anim.timer_ms = 0.f;
 	}
-
-	/* Tutorial Practice Check */
-	if (tutorial.is_practicing() && !tutorial.is_done())
-	{
-		switch (tutorial.current_step_index())
-		{
-		case 0:
-		{
-			// Check moving distance of player
-			float distance = glm::distance(tutorial_practice_start_position, registry.motions.get(player).position);
-
-			if (distance > 2 * ground_tile_size)
-			{
-				tutorial.mark_done();
-			}
-
-			break;
-		}
-
-		case 1:
-		{
-			if (tutorial.rock_placed)
-			{
-				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Rock pick up and put down complete" << std::endl;
-				tutorial.mark_done();
-			}
-			break;
-		}
-
-		case 2:
-		{
-			// Check player pick up seed
-			if (tutorial.hidden_seed_collected)
-			{
-				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Pick up seed complete" << std::endl;
-				tutorial.mark_done();
-			}
-			break;
-		}
-
-		case 3:
-		{
-			// Check player open inventory and select blue seed
-			if (tutorial.open_inventory && !ring.open &&
-				is_holding_object && registry.seeds.has(held_object))
-			{
-				RenderRequest seed = registry.renderRequests.get(held_object);
-				if (seed.used_texture == TEXTURE_ASSET_ID::SEED_BAG_BLUE)
-				{
-					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Select seed from inventory complete " << std::endl;
-					tutorial.mark_done();
-				}
-			}
-			break;
-		}
-
-		case 4:
-		{
-			// Check player plant a seed
-			if (tutorial.seed_plant)
-			{
-				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Plant a seed complete " << std::endl;
-				tutorial.mark_done();
-			}
-			break;
-		}
-
-		case 6:
-		{
-			if (registry.flowers.has(tutorial.planted_seed))
-			{
-				Flower &flower = registry.flowers.get(tutorial.planted_seed);
-				if (flower.stage == GrowthStage::BUD || flower.stage == GrowthStage::MATURE)
-				{
-					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Growing a flower with potion complete" << std::endl;
-					tutorial.mark_done();
-				}
-			}
-			break;
-		}
-
-		case 7:
-		{
-			if (registry.flowers.has(tutorial.planted_seed))
-			{
-				Flower &flower = registry.flowers.get(tutorial.planted_seed);
-				if (flower.stage == GrowthStage::MATURE)
-				{
-					std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Growing a flower to mature complete" << std::endl;
-					tutorial.mark_done();
-				}
-			}
-
-			break;
-		}
-
-		case 8:
-		{
-			if (tutorial.harvested)
-			{
-				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Harvested seed from mature plant complete" << std::endl;
-				tutorial.mark_done();
-			}
-
-			break;
-		}
-
-		case 9:
-		{
-			if (tutorial.crafted && !crafting_open)
-			{
-				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Crafted a potion complete " << std::endl;
-				tutorial.mark_done();
-			}
-			break;
-		}
-
-		case 10:
-		{
-			if (tutorial.shoo_eater && tutorial.sleep_digger)
-			{
-				std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Enemy interaction complete " << std::endl;
-				tutorial.mark_done();
-			}
-			break;
-		}
-
-		default:
-			break;
-		}
-	}
-	show_tutorial_tick();
-	if (tutorial.ready_to_advance(elapsed_ms_since_last_update))
-	{
-		complete_tutorial_step();
-	}
-}
-
-void WorldSystem::complete_tutorial_step()
-{
-	hide_tutorial_ui();
-	tutorial.next();
-
-	if (tutorial.is_active())
-	{
-		begin_tutorial_step();
-
-		std::cout << "[Tutorial] Step " << tutorial.current_step_index() + 1 << " Start" << std::endl;
-
-		if (tutorial.current_step_index() == 9 && registry.craftingTables.entities.empty())
-		{
-			spawn_tutorial_crafting_table();
-		}
-
-		if (tutorial.current_step_index() == 10)
-		{
-			const vec2 player_pos = registry.motions.get(player).position;
-
-			if (registry.plantEaters.entities.empty())
-			{
-				createPlantEater(renderer, player_pos + vec2(-2.f, -4.f) * ground_tile_size);
-			}
-			if (registry.obstacleCreators.entities.empty())
-			{
-				createObstacleCreator(renderer, player_pos + vec2(2.f, -4.f) * ground_tile_size);
-			}
-		}
-	}
-	else
-	{
-		world_mode = WorldMode::GAME;
-		restart_game();
-		return;
-	}
 }
 
 void WorldSystem::skip_tutorial()
@@ -1281,97 +1139,8 @@ void WorldSystem::skip_tutorial()
 	world_mode = WorldMode::GAME;
 	set_flag(ProgressFlag::TUTORIAL_DONE);
 	cutscene.stop();
-	tutorial_plots.clear();
-	while (registry.dripDrops.entities.size() > 0)
-		registry.remove_all_components_of(registry.dripDrops.entities.back());
 	restart_game();
-}
-
-void WorldSystem::spawn_tutorial_crafting_table()
-{
-	const vec2 player_pos = registry.motions.get(player).position;
-	const vec2 preferred_pos = player_pos + vec2(-5.f * ground_tile_size, 0.f);
-	const vec2 table_half_size = vec2(100.f, 96.f) * 0.5f;
-
-	auto can_place = [&](vec2 position)
-	{
-		// Keep the entire table inside the map.
-		if (position.x - table_half_size.x < world_bounds.min.x ||
-			position.y - table_half_size.y < world_bounds.min.y ||
-			position.x + table_half_size.x > world_bounds.max.x ||
-			position.y + table_half_size.y > world_bounds.max.y)
-		{
-			return false;
-		}
-
-		auto overlaps = [&](Entity entity)
-		{
-			const Motion &motion = registry.motions.get(entity);
-			const vec2 distance = glm::abs(position - motion.position);
-			const vec2 min_distance = table_half_size + glm::abs(motion.scale) * 0.5f + vec2(4.f);
-
-			return distance.x < min_distance.x &&
-				   distance.y < min_distance.y;
-		};
-
-		if (overlaps(player))
-			return false;
-
-		for (Entity rock : registry.rocks.entities)
-		{
-			if (overlaps(rock))
-				return false;
-		}
-		for (Entity flower : registry.flowers.entities)
-		{
-			if (overlaps(flower))
-				return false;
-		}
-		for (Entity seed : registry.seeds.entities)
-		{
-			if (overlaps(seed))
-				return false;
-		}
-		for (Entity table : registry.craftingTables.entities)
-		{
-			if (overlaps(table))
-				return false;
-		}
-
-		return true;
-	};
-
-	bool found = false;
-	vec2 best_position = preferred_pos;
-	float best_distance = 0.f;
-
-	for (int row = 0; row < garden_rows; ++row)
-	{
-		for (int col = 0; col < garden_columns; ++col)
-		{
-			const vec2 candidate = world_bounds.min + vec2(col + 0.5f, row + 0.5f) * ground_tile_size;
-
-			if (!can_place(candidate))
-				continue;
-
-			const float distance = glm::distance(candidate, preferred_pos);
-			if (!found || distance < best_distance)
-			{
-				found = true;
-				best_distance = distance;
-				best_position = candidate;
-			}
-		}
-	}
-
-	if (found)
-	{
-		createCraftingTable(renderer, best_position);
-	}
-	else
-	{
-		std::cout << "[Tutorial] No space for crafting table" << std::endl;
-	}
+	spawn_starting_enemies();
 }
 
 // Reset the world state to its initial state
@@ -1379,7 +1148,7 @@ void WorldSystem::restart_game()
 {
 	test_letter.reset();
 	stop_cutscene();
-	renderer->dream_ground = false;
+	renderer->dream_ground = 0.f;
 	close_crafting();
 	renderer->save_dialog = SaveDialogState::None;
 	renderer->save_dialog_hovered = -1;
@@ -1389,106 +1158,21 @@ void WorldSystem::restart_game()
 	first_visible_recipe = 0;
 	crafting_scrollbar_dragging = false;
 	crafting_scrollbar_drag_offset = 0.f;
-
-	if (world_mode == WorldMode::GAME)
-	{
-		const GameSaveData initial = make_initial_game_state();
-		std::string setup_error;
-		bool game_restart_success = restore_game_state(WorldSetupMode::NEW_GAME, initial, setup_error);
-
-		if (game_restart_success)
-		{
-			std::cout << "[INFO] Initial Game World Setup Success" << std::endl;
-		}
-		else
-		{
-			std::cerr << "[ERROR] Initial Game World Setup Error : " << setup_error << std::endl;
-		}
-
-		return;
-	}
-
-	// weather back to the start-of-game state
-	particle_system->reset();
-
-	/* Reset the registry */
-	// Debugging for memory/component leaks
-	registry.list_all_components();
-	printf("Restarting\n");
-
-	// Remove all entities that we created
-	// All that have a motion, we could also iterate over all fish, eels, ... but that would be more cumbersome
-	while (registry.motions.entities.size() > 0)
-		registry.remove_all_components_of(registry.motions.entities.back());
-
-	// Debugging for memory/component leaks
-	registry.list_all_components();
-
-	/* Reset the flags & Inventory */
-	is_holding_object = false;
-	held_object = Entity{0};
-	throwing_target_soil = Entity{0};
-	placement_preview.reset();
-	panel.reset();
 	decoration_system.clearPlacementPreview();
-	crafting_open = false; // don't automatically open the crafting ui
-	flags.fill(false);//for tutorial flags
-	// time_left_ms = SESSION_LENGTH_MS;
-	// results_open = false;
-	// session_over = false;
-	days_passed = 0;
-	day_night_system->reset();
-	renderer->fog_amount = 0.f;
-	renderer->overhead_colour = vec3(1.);
-	renderer->overhead_strength = 0.f;
-	renderer->day_time = 0.5f;
-	renderer->is_night = false;
-	renderer->night_darkness = 0.f;
-	score_system->reset();
-	// renderer->results_lines.clear();
-	renderer->fog_radius = 100000.f;
-	renderer->fog_wall_locked = false;
-	bezier_system.cancel_bezier_animations();
 
-	// Potion Flags
-	is_aiming = false;
-	is_in_garden = false;
-	has_valid_throwing_target = false;
-	initialize_inventory(); // reset the ring and inventory counts to their starting values
+	//fresh regular worls
+	const GameSaveData initial = make_initial_game_state();
+	std::string setup_error;
+	bool game_restart_success = restore_game_state(WorldSetupMode::NEW_GAME, initial, setup_error);
 
-	tutorial.reset_checks();
-
-	createGarden();
-	/*Put each soil tile into the lookup map*/
-	grass_tile_lookup.clear();
-	grass_tile_lookup.reserve(registry.grassTiles.components.size());
-
-	for (int i = static_cast<int>(registry.grassTiles.components.size()) - 1;
-		 i >= 0; --i)
+	if (game_restart_success)
 	{
-		const GrassTile &tile = registry.grassTiles.components[i];
-		const int key = tile.row * garden_columns + tile.column;
-
-		grass_tile_lookup.emplace(key, registry.grassTiles.entities[i]);
+		std::cout << "[INFO] Initial Game World Setup Success" << std::endl;
 	}
-
-	if (world_mode == WorldMode::TUTORIAL)
+	else
 	{
-		setup_tutorial_world();
-		start_tutorial();
+		std::cerr << "[ERROR] Initial Game World Setup Error : " << setup_error << std::endl;
 	}
-
-	/* M1 : Create a potion for testing potion trajectory calculation */
-	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
-
-    for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++)
-    {
-        float time_fraction = static_cast<float>(i) / (POTION_PREVIEW_DOT_COUNT - 1);
-        createPreviewDot(vec2(5, 5), time_fraction);
-    }
-    ai_system->restore_memory(AISaveData{});
-    // update_timer_text();
-	update_game_hud();
 }
 
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data)
@@ -1559,11 +1243,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	ring.held = NO_ITEM_EQUIPPED;
 
-	int row = 20;
-	int column = 22;
-	vec2 position = vec2(column, row) * ground_tile_size;
-
-	createCraftingTable(renderer, position + vec2(-3.f, 0.5f) * ground_tile_size);
+	createCraftingTable(renderer, (vec2(garden_columns / 2, garden_rows / 2) + 0.5f) * ground_tile_size);
 
 	if (mode == WorldSetupMode::NEW_GAME)
 	{
@@ -1587,9 +1267,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		createObstacleCreator(renderer, {1500.f, 1500.f});
 		createObstacleCreator(renderer, {2000.f, 1800.f});
 		*/
-
-		createObstacleCreator(renderer, {1000.f, 900.f});
-		createObstacleCreator(renderer, {100.f, 500.f});
+		
+	
 
 		/* Initaite map with random rock position */
 		int rock_num = 16;
@@ -1603,11 +1282,17 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			int col_min, col_max, row_min, row_max;
 		};
 		const TileRect clear_zones[] = {
-			{16, 26, 19, 26}, // AREA WERE NOTHING CAN SPAWN FROM BEGINNING
-			{50, 0, 50, 0}};
+			// AREA WERE NOTHING CAN SPAWN FROM BEGINNING
+			{50, 0, 50, 0} 
+		};
 
 		auto spaced = [&](int row, int col, int spacing)
 		{
+			const vec2 ALTAR_TILE = vec2(garden_columns / 2, garden_rows / 2);
+			const float TUTORIAL_CLEAR_RADIUS = 12.f;
+			if (glm::distance(vec2(col, row), ALTAR_TILE) < TUTORIAL_CLEAR_RADIUS)
+				return false;
+
 			for (const TileRect &z : clear_zones) // CHECKS TO PREVENT SPAWNING IN UNWANTED AREAS
 				if (col >= z.col_min && col <= z.col_max && row >= z.row_min && row <= z.row_max)
 					return false;
@@ -1657,7 +1342,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			int column = 1 + rand() % (garden_columns - 2);
 			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(TREE_BB_WIDTH, TREE_BB_HEIGHT))) // trees spaced 2 away
+			if (!spaced(row, column, 4) || !canPlaceObstacle(pos, vec2(TREE_BB_WIDTH, TREE_BB_HEIGHT))) // trees spaced 2 away
 				continue;
 			createTree(renderer, pos);
 			spawned_tiles.push_back({column, row});
@@ -2012,19 +1697,13 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	}
 }
 
-void WorldSystem::setup_tutorial_world()
-{
-	const vec2 position = vec2(25.5f, 25.5f) * ground_tile_size;
-	player = createPlayer(renderer, position);
-}
-
 // switch between day and night cycle
 void WorldSystem::update_day_night(float elapsed_ms)
 {
 	if (world_mode != WorldMode::GAME)
 	{
 		day_night_system->reset();
-		renderer->day_time = 0.5f; // always bright during tutorial
+		renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS; // always bright during tutorial
 	}
 	else
 	{
@@ -2200,7 +1879,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			.lock_input(false);
 		cutscene.play(s);
 	}
-
+	
+	if (action == GLFW_RELEASE && key == GLFW_KEY_L && tutorial.altar && !cutscene.input_locked()) {
+		play_tutorial_finale();
+		return;
+	}
+	
 	// Temp : Bezier Preview Toggle
 	if (action == GLFW_RELEASE && key == GLFW_KEY_B)
 	{
@@ -2208,10 +1892,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		printf("Bezier preview %s\n", show_bezier_preview ? "on" : "off");
 		return;
 	}
-
-	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
-		return;
-		
 	// Temporary: Letter Animation Test
 	if (action == GLFW_RELEASE && key == GLFW_KEY_L) {
 		if (world_mode == WorldMode::GAME && !cutscene.is_playing()){
@@ -2369,7 +2049,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	}
 }
 
-void WorldSystem::on_scroll(double, double yoffset)
+void WorldSystem::on_scroll(double xoffset, double yoffset)
 {
 	if (renderer->home_open) return;
 	if (!crafting_open || renderer->menu_open || crafting_scrollbar_dragging || yoffset == 0.0)
@@ -2849,17 +2529,14 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			{
 				const int pressed_item = home_item_pressed;
 				home_item_pressed = -1;
-
-				if (pressed_item >= 0 && pressed_item == hit_item)
-				{
-					if (hit_item == 0)
-					{
-						// Start New Game
-						world_mode = WorldMode::TUTORIAL;
-
+				
+				if (pressed_item >= 0 && pressed_item == hit_item) {
+					if (hit_item == 0) {
 						stop_cutscene();
-
-						restart_game();
+						if (world_mode == WorldMode::TUTORIAL)
+							start_new_game();
+						else
+							restart_game();
 					}
 					else if (hit_item == 1)
 					{
@@ -3044,74 +2721,6 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
-	// /* Tutorial */
-	// if (tutorial.is_active() && button == GLFW_MOUSE_BUTTON_LEFT)
-	// {
-	// 	if (getTutorialSkipRect().contains(mouse_pos))
-	// 	{
-	// 		if (action == GLFW_RELEASE)
-	// 		{
-	// 			tutorial.skip();
-	// 			world_mode = WorldMode::GAME;
-
-	// 			stop_cutscene();
-
-	// 			restart_game();
-	// 		}
-	// 		return;
-	// 	}
-
-	// 	if (registry.renderRequests.has(tutorial_goal) && getTutorialGoalRect().contains(mouse_pos))
-	// 	{
-	// 		return;
-	// 	}
-
-	// 	const bool over_ui = getTutorialInstructionRect().contains(mouse_pos);
-	// 	if (action == GLFW_RELEASE && over_ui)
-	// 	{
-	// 		if (getTutorialBackRect().contains(mouse_pos) && tutorial.current_step_index() > 0)
-	// 		{
-	// 			tutorial.back();
-	// 			begin_tutorial_step();
-	// 		}
-	// 		else
-	// 		{
-	// 			if (getTutorialNextRect().contains(mouse_pos))
-	// 			{
-	// 				complete_tutorial_step();
-	// 			}
-	// 		}
-	// 		return;
-	// 	}
-	// 	if (over_ui)
-	// 	{
-	// 		return;
-	// 	}
-	// }
-
-	// if (results_open)
-	// {
-	// 	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
-	// 	{
-	// 		vec2 click = renderer->screenToWorldFlat(mouse_pos);
-	// 		for (Entity b : registry.craftingButtons.entities)
-	// 		{
-	// 			const Motion &m = registry.motions.get(b);
-	// 			vec2 half = m.scale / 2.f;
-	// 			if (abs(click.x - m.position.x) <= half.x && abs(click.y - m.position.y) <= half.y)
-	// 			{
-	// 				// continue playing
-	// 				while (registry.craftingMenus.entities.size() > 0)
-	// 					registry.remove_all_components_of(registry.craftingMenus.entities.back());
-	// 				renderer->results_lines.clear();
-	// 				results_open = false;
-	// 				return;
-	// 			}
-	// 		}
-	// 	}
-	// 	return;
-	// }
-
 	// while the crafting menu is open, clicks only go to its buttons
 	if (crafting_open)
 	{
@@ -3141,10 +2750,12 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
-	if (altar && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+	if (tutorial.altar && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
-		const bool clicked_centre = glm::distance(renderer->screenToWorld(mouse_pos), altar_pos) <= ALTAR_RADIUS;
-		const bool player_close = glm::distance(registry.motions.get(player).position, altar_pos) <= ALTAR_RADIUS + 1.5f * ground_tile_size;
+		const bool clicked_centre = glm::distance(renderer->screenToWorld(mouse_pos), tutorial.altar_pos) <= tutorial.ALTAR_RADIUS;
+		const Motion &pm = registry.motions.get(player);
+		const vec2 feet = pm.position + vec2(0.f, std::abs(pm.scale.y) / 2.f);
+		const bool player_close = glm::distance(feet, tutorial.altar_pos) <= tutorial.ALTAR_RADIUS + 0.5f * ground_tile_size;
 		if (clicked_centre && player_close)
 		{
 			open_crafting();
@@ -3369,15 +2980,9 @@ bool WorldSystem::shooCreature()
 			{
 				registry.shooables.get(creature).shooed = true;
 				is_aiming = false;
-
 				EaterState state = registry.plantEaters.get(creature).state;
 				if (state == EaterState::EVALUATING || state == EaterState::MOVING || state == EaterState::EATING)
 					Mix_PlayChannel(-1, slime_scream_sound, 0);
-
-				if (tutorial.is_active())
-				{
-					tutorial.shoo_eater = true;
-				}
 			}
 			return true;
 		}
@@ -3400,11 +3005,6 @@ bool WorldSystem::feedCreature(int button, int action)
 		if (!holding_usable(true))
 		{
 			empty_hands();
-		}
-
-		if (tutorial.is_active())
-		{
-			tutorial.sleep_digger = true;
 		}
 	}
 	return false;
@@ -3633,10 +3233,6 @@ bool WorldSystem::pickUpObject()
 					{
 						slot.count += registry.seeds.get(seed).amount;
 						play_item_pickup_sound();
-						if (tutorial.is_active())
-						{
-							tutorial.hidden_seed_collected = true;
-						}
 						registry.remove_all_components_of(seed);
 						is_aiming = false;
 						return true;
@@ -3817,11 +3413,6 @@ void WorldSystem::placeHoldingObject(vec2 position)
 	// {
 	// 	registry.flowers.get(held_object).growth_paused = false;
 	// }
-	if (tutorial.is_active() && registry.rocks.has(held_object))
-	{
-		tutorial.rock_placed = true;
-	}
-
 	is_holding_object = false;
 }
 
@@ -3855,7 +3446,7 @@ bool WorldSystem::canPlantAt(glm::vec2 &position)
 		return false;
 	}
 
-	for (const TutorialPlot &plot : tutorial_plots)
+	for (const auto &plot : tutorial.tutorial_plots)
 	{
 		const bool same_tile = glm::distance(plot.position, position) < 0.5f * ground_tile_size;
 		if (same_tile && ring.held != NO_ITEM_EQUIPPED &&
@@ -4225,6 +3816,7 @@ void WorldSystem::craft(int recipe)
 		if (available < ingredient.count)
 		{
 			printf("Not enough ingredients for recipe %d\n", recipe);
+			Mix_PlayChannel(-1, crafting_fail_sound, 0);
 			return;
 		}
 	}
@@ -4241,6 +3833,7 @@ void WorldSystem::craft(int recipe)
 	crafted_item.count += 1;
 	renderer->material_counts = material_counts;
 	printf("Crafted %s. Inventory: %d\n", get_item_def(crafted_item.type).name, crafted_item.count);
+	Mix_PlayChannel(-1, crafting_success_sound, 0);
 
 	if (tutorial.is_active())
 	{
@@ -4336,12 +3929,7 @@ int WorldSystem::get_facing_direction(vec2 mouse) // adapted from get ring secto
 	vec2 d = renderer->screenToWorld(mouse) - registry.motions.get(player).position;
 	if (length(d) < FACING_DEADZONE)
 		return -1;
-
-	const float slice = 2.f * M_PI / 8.f;
-	float angle = atan2(d.y, d.x);	   // -pi..pi, y points down
-	angle += M_PI / 2.f + slice / 2.f; // direction 0 (north) centred at the top, going clockwise
-	angle = fmod(angle + 2.f * M_PI, 2.f * M_PI);
-	return (int)(angle / slice) % 8;
+	return facing_toward(d);
 }
 
 // what happens when the player opens the ring
@@ -4399,11 +3987,6 @@ void WorldSystem::open_ring()
 
 		// counter: one pip per item, rows of 5 under the icon
 	}
-
-	if (tutorial.is_active())
-	{
-		tutorial.open_inventory = true;
-	}
 }
 
 // helper to make player be able to hold nothing in their hands
@@ -4442,7 +4025,6 @@ void WorldSystem::update_torches()
 	registry.motions.get(held_torch.value()).position = player_position + vec2(20.f, -8.f);
 	registry.motions.get(held_torch_light.value()).position = player_position;
 }
-
 // what happens when you close the ring
 void WorldSystem::close_ring()
 {
@@ -4567,7 +4149,7 @@ void WorldSystem::build_ring_hud()
 // called every frame: makes sure the ring exists and matches the inventory
 void WorldSystem::sync_ring_hud()
 {
-	const bool show = !cutscene.is_playing();
+	const bool show = !cutscene.input_locked();
 	if (!show)
 	{
 		if (registry.radialSlots.entities.size() > 0)
@@ -4668,9 +4250,6 @@ void WorldSystem::equip_slot(int index)
 	}
 
 	printf("Holding %s (x%d)\n", get_item_def(slot.type).name, slot.count);
-
-	if (tutorial.is_active())
-		tutorial.open_inventory = true; // keeps the "select a seed" tutorial step working
 }
 
 void WorldSystem::open_inventory()
@@ -4786,7 +4365,6 @@ void WorldSystem::use_held_item()
 	slot.count--;
 
 	// tutorial: avoid soft lock, always have at least 1
-	// if (tutorial.is_active() && slot.type <= ItemType::SEED_4 && slot.count == 0)
 	//	slot.count = 1;
 
 	printf("Used %s, %d left\n", name, slot.count);
@@ -4823,105 +4401,6 @@ Element WorldSystem::get_potion_element(ItemType type)
 	return Element::NEUTRAL;
 }
 
-/* Tutorial Helper Functions */
-void WorldSystem::hide_tutorial_ui()
-{
-	registry.renderRequests.remove(tutorial_panel);
-	registry.renderRequests.remove(tutorial_next_btn);
-	registry.renderRequests.remove(tutorial_back_btn);
-	registry.renderRequests.remove(tutorial_skip_btn);
-	registry.renderRequests.remove(tutorial_goal);
-	registry.renderRequests.remove(tutorial_tick);
-}
-
-void WorldSystem::show_tutorial_ui()
-{
-	hide_tutorial_ui();
-	registry.renderRequests.insert(tutorial_panel, {tutorial.current_texture(),
-													EFFECT_ASSET_ID::TEXTURED,
-													GEOMETRY_BUFFER_ID::SPRITE,
-													RENDER_LAYER::TUTORIAL_PANEL});
-
-	// no Back btn on the first step
-	if (tutorial.current_step_index() != 0)
-	{
-		registry.renderRequests.insert(tutorial_back_btn, {TEXTURE_ASSET_ID::TUTORIAL_BACK,
-														   EFFECT_ASSET_ID::TEXTURED,
-														   GEOMETRY_BUFFER_ID::SPRITE,
-														   RENDER_LAYER::TUTORIAL_BUTTON});
-	}
-
-	// the last step shows Final btn instead of Next
-	registry.renderRequests.insert(tutorial_next_btn, {tutorial.current_step_index() == 11 ? TEXTURE_ASSET_ID::TUTORIAL_END_BTN : TEXTURE_ASSET_ID::TUTORIAL_NEXT,
-													   EFFECT_ASSET_ID::TEXTURED,
-													   GEOMETRY_BUFFER_ID::SPRITE,
-													   RENDER_LAYER::TUTORIAL_BUTTON});
-
-	registry.renderRequests.insert(tutorial_skip_btn, {TEXTURE_ASSET_ID::TUTORIAL_SKIP,
-													   EFFECT_ASSET_ID::TEXTURED,
-													   GEOMETRY_BUFFER_ID::SPRITE,
-													   RENDER_LAYER::TUTORIAL_BUTTON});
-
-	if (tutorial.current_step_index() != 5 && tutorial.current_step_index() != 11)
-	{
-		registry.renderRequests.insert(tutorial_goal, {tutorial.current_goal_texture(),
-													   EFFECT_ASSET_ID::TEXTURED,
-													   GEOMETRY_BUFFER_ID::SPRITE,
-													   RENDER_LAYER::TUTORIAL_PANEL});
-		show_tutorial_tick();
-	}
-}
-
-void WorldSystem::show_tutorial_tick()
-{
-	if (tutorial.is_active() && tutorial.is_done() && registry.renderRequests.has(tutorial_goal) && !registry.renderRequests.has(tutorial_tick))
-	{
-		registry.renderRequests.insert(tutorial_tick, {TEXTURE_ASSET_ID::TUTORIAL_GOAL_TICK,
-													   EFFECT_ASSET_ID::TEXTURED,
-													   GEOMETRY_BUFFER_ID::SPRITE,
-													   RENDER_LAYER::TUTORIAL_BUTTON});
-	}
-}
-
-void WorldSystem::begin_tutorial_step()
-{
-	show_tutorial_ui();
-
-	tutorial_practice_start_position = registry.motions.get(player).position;
-	switch (tutorial.current_step_index())
-	{
-	case 1:
-	{
-		// rocks can't be picked up any more
-		tutorial.show_instruction();
-		return;
-	}
-	case 3:
-		tutorial.open_inventory = false;
-		break;
-	case 4:
-		// std::cout << "[Tutorial] STEP 5: Planting: tutorial.seed_plant=" << (tutorial.seed_plant ? "true" : "false")
-		// 	<< ", done=" << (tutorial.is_done() ? "true" : "false") << std::endl;
-		break;
-	case 5:
-	{
-		tutorial.show_instruction();
-		return;
-	}
-	case 9:
-		tutorial.crafted = false;
-		break;
-	case 11:
-	{
-		tutorial.show_instruction();
-		return;
-	}
-	default:
-		break;
-	}
-	tutorial.begin_practice();
-}
-
 void WorldSystem::initialize_inventory()
 {
 	ring = RingState();
@@ -4942,11 +4421,6 @@ void WorldSystem::initialize_inventory()
 bool WorldSystem::is_tutorial_active()
 {
 	return tutorial.is_active();
-}
-
-bool WorldSystem::is_tutorial_instruction_showing()
-{
-	return tutorial.is_showing_instruction();
 }
 
 bool WorldSystem::is_mouse_over(Entity e)
@@ -5387,7 +4861,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	// Load currently restores the main game
 	tutorial.skip();
 	world_mode = WorldMode::GAME;
-	cleanup_tutorial();
+	tutorial.cleanup();
 
 	// Reset transient gameplay state
 	is_holding_object = false;
@@ -5432,7 +4906,7 @@ GameSaveData WorldSystem::make_initial_game_state()
 	// data.time_left_ms = SESSION_LENGTH_MS;
 
 	// Player
-	data.player.position = {world_bounds.max.x / 2, world_bounds.max.y / 2};
+	data.player.position = (vec2(garden_columns / 2, garden_rows / 2 + 4) + 0.5f) * ground_tile_size;
 	data.player.facing = 4;
 
 	// Inventory
@@ -5618,6 +5092,9 @@ void WorldSystem::update_occlusion_fade(float elapsed_ms)
 void WorldSystem::cleanup_visit_crow()
 {
 	// crow_flight_id = 0;
+	for (Entity seed : stolen_seeds)
+		registry.remove_all_components_of(seed);
+	stolen_seeds.clear();
 
 	if (!active_visit_crow)
 		return;
@@ -5647,7 +5124,7 @@ void WorldSystem::stop_cutscene()
 	cleanup_visit_letter();
     cleanup_visit_crow();
 	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);
-	cleanup_tutorial();
+	tutorial.cleanup();
 	stop_intro_music();
 }
 
@@ -5719,74 +5196,33 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 	cutscene.play(s);
 }
 
+void WorldSystem::spawn_starting_enemies()
+{
+	createObstacleCreator(renderer, {1000.f, 900.f});
+	createObstacleCreator(renderer, {100.f, 500.f});
+}
+
 void WorldSystem::start_tutorial()
 {
 	stop_cutscene();
 
-	auto tile_pos = [](int column, int row)
-	{ return (vec2(column, row) + 0.5f) * ground_tile_size; };
-	const int ALTAR_COL = garden_columns / 2;
-	const int ALTAR_ROW = garden_rows / 2;
-
-	altar_pos = tile_pos(ALTAR_COL, ALTAR_ROW);
-	altar = createSprite(renderer, altar_pos, vec2(13.f) * ground_tile_size, TEXTURE_ASSET_ID::ALTAR, RENDER_LAYER::GROUND);
-
-	const vec2 player_spawn = tile_pos(ALTAR_COL, ALTAR_ROW + 2);
+	tutorial.start();
+	const vec2 player_spawn = tutorial.altar_pos + vec2(0.f, 4.f * ground_tile_size);
 	registry.motions.get(player).position = player_spawn;
 
-	renderer->fog_radius = 14.f * ground_tile_size;
-	renderer->fog_centre = altar_pos;
-	renderer->fog_wall_locked = true;
-
-	int d = 9;
-	tutorial_plots.clear();
-
-	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW - d), Element::ICE, true}); // NW
-	altar = createSprite(renderer, tile_pos(ALTAR_COL - d, ALTAR_ROW - d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND);
-	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW - d), Element::FIRE, true}); // NE
-	altar = createSprite(renderer, tile_pos(ALTAR_COL + d, ALTAR_ROW - d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND);
-	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW + d), Element::WATER, true}); // SW
-	altar = createSprite(renderer, tile_pos(ALTAR_COL - d, ALTAR_ROW + d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND);
-	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW + d), Element::LIGHTNING, true}); // SE
-	altar = createSprite(renderer, tile_pos(ALTAR_COL + d, ALTAR_ROW + d), vec2(3.f) * ground_tile_size, TEXTURE_ASSET_ID::SMOL_ALTAR, RENDER_LAYER::GROUND);
-
-	d -= 2;
-	// primed plots: ground starts charged once, so a seed planted here grows one stage for free
-	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW - d), Element::ICE, false});	   // NW
-	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW - d), Element::FIRE, false});	   // NE
-	tutorial_plots.push_back({tile_pos(ALTAR_COL - d, ALTAR_ROW + d), Element::WATER, false});	   // SW
-	tutorial_plots.push_back({tile_pos(ALTAR_COL + d, ALTAR_ROW + d), Element::LIGHTNING, false}); // SE
-
-	// restrict planting
-	for (GrassTile &tile : registry.grassTiles.components)
-		tile.plantable = false;
-	for (const TutorialPlot &plot : tutorial_plots)
-	{
-		if (!plot.drips)
-			continue;
-		if (GrassTile *tile = tile_at(plot.position))
-			tile->plantable = true;
-	}
-
-	renderer->dream_ground = true;
 
 	/* Tutorial UI Setup */
 	TutorialUI tuto_ui = createTutorialUI(renderer);
-	tutorial_panel = tuto_ui.panel;
-	tutorial_next_btn = tuto_ui.next_btn;
-	tutorial_back_btn = tuto_ui.back_btn;
 	tutorial_skip_btn = tuto_ui.skip_btn;
-	tutorial_goal = tuto_ui.goal;
-	tutorial_tick = tuto_ui.tick;
+	for (Entity unused : {tuto_ui.panel, tuto_ui.next_btn, tuto_ui.back_btn, tuto_ui.goal, tuto_ui.tick})
+		registry.remove_all_components_of(unused);
 
-	registry.renderRequests.remove(tutorial_panel);
-	registry.renderRequests.remove(tutorial_next_btn);
-	registry.renderRequests.remove(tutorial_back_btn);
-	registry.renderRequests.remove(tutorial_goal);
-
-	const vec2 perch = altar_pos;
-	const float perch_h = 40.f;
-	Entity crow = createCrowOffscreen(renderer, perch, {900.f, 0.f});
+	const vec2 perch = tutorial.altar_pos;
+	const float perch_h = 10.f;
+	Entity crow = createCrow(renderer, player_spawn);
+	registry.heights.get(crow).h = 100.f;//sitting on player
+	registry.renderRequests.get(crow).layer = RENDER_LAYER::WORLD;
+	registry.sortFollows.emplace(crow, SortFollow{player, 0.1f});
 	active_visit_crow = crow;
 
 	start_intro_music();
@@ -5794,44 +5230,77 @@ void WorldSystem::start_tutorial()
 	{ set_intro_layers(n); };
 
 	Cutscene s = tutorial_intro_script(crow, player_spawn, perch, perch_h, crow_caw_sound);
-	s.call([this]
-		   {
-		tutorial.start();
-		ring.slots[0].count = 1; });
-	tutorial_main_script(s, crow, tutorial, [this]
-						 {
+	s.call([this] { ring.slots[0].count = 1; });
+	tutorial_main_script(s, crow, tutorial, [this] {
 		for (int i = 1; i < 4; i++)
-			ring.slots[i].count = 1; }, set_layers);
-	tutorial_finale_script(s, crow, perch, [this]
-						   {
-							   empty_hands();
-							   ring.held = NO_ITEM_EQUIPPED;
-							   for (int i = 0; i < 4; i++)
-								   ring.slots[i].count = 0; // crow STEAL<S :0
-						   },
-						   set_layers, [this]
-						   { enter_game_from_tutorial(); });
+			ring.slots[i].count = 1;
+	}, set_layers);
+	s.call([this] { play_tutorial_finale(); });
 	cutscene.play(s);
 }
 
+void WorldSystem::play_tutorial_finale()
+{
+	if (!active_visit_crow)
+		return;
+	const float REVEAL_MS = 3500.f;
+	const float FOG_OPEN = 40.f * ground_tile_size;
+
+	Cutscene s = tutorial_finale_script(*active_visit_crow, registry.motions.get(player).position,
+		tutorial.altar_pos + vec2(900.f, -600.f),
+		[this] {
+			empty_hands();
+			ring.held = NO_ITEM_EQUIPPED;
+			for (int i = 0; i < 4; i++)
+				ring.slots[i].count = 0;//crow STEALS :0
+			const Entity crow = *active_visit_crow;
+			for (TEXTURE_ASSET_ID bag : {TEXTURE_ASSET_ID::SEED_BAG_BLUE, TEXTURE_ASSET_ID::SEED_BAG_RED,
+										 TEXTURE_ASSET_ID::SEED_BAG_YELLOW, TEXTURE_ASSET_ID::SEED_BAG_WHITE})
+			{
+				Entity seed = createSprite(renderer, vec2(0.f), {36.f, 42.f}, bag, registry.renderRequests.get(crow).layer);
+				registry.heights.emplace(seed);
+				registry.sortFollows.emplace(seed, SortFollow{crow, 0.1f});
+				stolen_seeds.push_back(seed);
+			}
+		},
+		crow_steal_sound);
+
+	//altar gone, fog opens, ground and element charges fade (still have to fade sprites tho)
+	s.call([this] { 	
+		set_intro_layers(0);
+		tutorial.begin_world_reveal();}).with()
+		.tween(&renderer->fog_radius, FOG_OPEN, REVEAL_MS).with()
+		.tween(&renderer->dream_ground, 0.f, REVEAL_MS).with()
+		.tween(&renderer->element_tint, 0.f, REVEAL_MS)
+		.call([this] { enter_game_from_tutorial(); })
+		.wait(400.f)
+		.say("The crow stole your seeds...")
+		.lock_input(false);
+	cutscene.play(s);
+}
+
+
+
 void WorldSystem::enter_game_from_tutorial()
 {
-	const vec2 player_pos = registry.motions.get(player).position;
-
-	tutorial_plots.clear();
-	altar.reset();
-	active_visit_crow.reset();
-	renderer->dream_ground = false;
+	for (GrassTile &tile : registry.grassTiles.components)
+	{
+		tile.plantable = true;
+		tile.element = Element::NEUTRAL;
+		tile.charge = 0.f;
+	}
+	renderer->element_tint = 1.f;
+	renderer->fog_radius = 100000.f;
+	renderer->dream_ground = 0.f;
+	cleanup_visit_crow();
+	tutorial.skip();
+	world_mode = WorldMode::GAME;
 	stop_intro_music();
-
-	GameSaveData data = make_initial_game_state();
-	data.player.position = player_pos;
-	std::string error;
-	if (!restore_game_state(WorldSetupMode::NEW_GAME, data, error))
-		std::cerr << "[ERROR] Tutorial -> game: " << error << std::endl;
-
 	set_flag(ProgressFlag::TUTORIAL_DONE);
+	spawn_starting_enemies();
+	renderer->fog_wall_locked = false;
 }
+
 
 void WorldSystem::show_panel(TEXTURE_ASSET_ID texture)
 {
@@ -6238,77 +5707,7 @@ GrassTile *WorldSystem::tile_at(vec2 pos)
 	return &registry.grassTiles.get(it->second);
 }
 
-static bool flower_on(vec2 pos)
-{
-	for (Entity flower : registry.flowers.entities)
-		if (glm::distance(registry.motions.get(flower).position, pos) < 0.5f * ground_tile_size)
-			return true;
-	return false;
-}
 
-void WorldSystem::update_drips(float elapsed_ms)
-{
-	const float DRIP_INTERVAL_MS = 2000.f;
-	const float DRIP_HEIGHT = 900.f;
-	const float DRIP_SPEED = 900.f;
-
-	for (TutorialPlot &primed : tutorial_plots)
-	{
-		if (primed.drips || primed.revealed)
-			continue;
-		for (const TutorialPlot &drip : tutorial_plots)
-		{
-			if (!drip.drips || drip.element != primed.element || !flower_on(drip.position))
-				continue;
-			if (GrassTile *tile = tile_at(primed.position))
-			{
-				tile->plantable = true;
-				tile->element = primed.element; // primed: as if a potion already landed here
-				tile->charge = TILE_CHARGE_MAX;
-			}
-			primed.revealed = true;
-		}
-	}
-
-	for (TutorialPlot &plot : tutorial_plots)
-	{
-		if (!plot.drips)
-			continue;
-		plot.drip_timer_ms -= elapsed_ms;
-		if (plot.drip_timer_ms > 0.f)
-			continue;
-		plot.drip_timer_ms = DRIP_INTERVAL_MS;
-
-		Entity drop = Entity();
-		Motion &m = registry.motions.emplace(drop);
-		m.position = plot.position;
-		m.scale = {3.f, 10.f};
-		registry.heights.emplace(drop).h = DRIP_HEIGHT;
-		registry.colors.insert(drop, element_colour(plot.element));
-		registry.renderRequests.insert(drop, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
-											  EFFECT_ASSET_ID::EGG,
-											  GEOMETRY_BUFFER_ID::RAIN_DROP,
-											  RENDER_LAYER::WORLD});
-		registry.dripDrops.emplace(drop, DripDrop{plot.element});
-	}
-
-	// does what a potion does to that tile when hits ground
-	for (int i = (int)registry.dripDrops.entities.size() - 1; i >= 0; --i)
-	{
-		Entity drop = registry.dripDrops.entities[i];
-		float &h = registry.heights.get(drop).h;
-		h -= DRIP_SPEED * elapsed_ms / 1000.f;
-		if (h > 0.f)
-			continue;
-
-		if (GrassTile *tile = tile_at(registry.motions.get(drop).position))
-		{
-			tile->element = registry.dripDrops.get(drop).element;
-			tile->charge = TILE_CHARGE_MAX; // same as a potion landing
-		}
-		registry.remove_all_components_of(drop);
-	}
-}
 
 void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 {
@@ -6437,25 +5836,19 @@ void WorldSystem::update_music_duck(float elapsed_ms)
 	const float UP_MS = 1000.f;
 
 	const bool talking = !renderer->dialogue_text.empty();
-	if (talking)
+	if (talking || crafting_open)
 		music_duck = std::max(music_duck - (1.f - DUCKED) * elapsed_ms / DOWN_MS, DUCKED);
 	else
 		music_duck = std::min(music_duck + (1.f - DUCKED) * elapsed_ms / UP_MS, 1.f);
 
 	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck * MUSIC_VOLUME)); // normal song
+
+	Mix_VolumeChunk(rain_sound, (int)(MIX_MAX_VOLUME * music_duck));
+	Mix_VolumeChunk(wind_sound, (int)(MIX_MAX_VOLUME * music_duck));
 }
 
-void WorldSystem::cleanup_tutorial()
-{
-	if (!altar)
-		return;
-	registry.remove_all_components_of(*altar);
-	altar.reset();
-	tutorial_plots.clear();
-	while (registry.dripDrops.entities.size() > 0)
-		registry.remove_all_components_of(registry.dripDrops.entities.back());
-	renderer->fog_wall_locked = false;
-}
+
+
 void WorldSystem::play_rain_sound()
 {
 	if (particle_system->is_raining() && !rain_sound_playing)

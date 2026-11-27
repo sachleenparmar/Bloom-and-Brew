@@ -12,6 +12,7 @@ uniform vec2 world_min;
 uniform vec2 world_max;
 
 uniform float shadow_alpha; // shadow intensity
+uniform float alpha_mul = 1.0;
 
 // Output color
 out vec4 color;
@@ -23,7 +24,7 @@ void main()
     } else {
         float alpha = texture(sampler0, texcoord).a;
         if (alpha < 0.01) discard;//for shadow no overlap
-        color = vec4(0.0, 0.0, 0.0, alpha * shadow_alpha);
+        color = vec4(0.0, 0.0, 0.0, alpha * shadow_alpha * alpha_mul);
     }
 
 }

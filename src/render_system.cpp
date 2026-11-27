@@ -53,10 +53,22 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	// menus and UI stay flat, everything else gets the perspective
 	float persp = (render_request.layer >= RENDER_LAYER::FLAT_START) ? 0.f : PERSPECTIVE;
 	glUniform1f(u_loc.persp, persp);
-	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
-		glUniform1f(u_loc.ground_warp, render_request.layer == RENDER_LAYER::GROUND ? 1.f : 0.f);
-	glUniform1f(u_loc.alpha_mul, registry.occlusionFades.has(entity) ? registry.occlusionFades.get(entity).alpha : 1.f);
 
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
+	{
+		glUniform1f(u_loc.ground_warp, render_request.layer == RENDER_LAYER::GROUND ? 1.f : 0.f);
+		const bool glows = registry.glows.has(entity);
+		const vec3 glow_col = glows ? registry.glows.get(entity).colour : vec3(1.f);
+		glUniform1f(u_loc.glow, glows ? registry.glows.get(entity).amount : 0.f);
+		glUniform3f(u_loc.glow_colour, glow_col.r, glow_col.g, glow_col.b);
+	}
+	float alpha = 1.f;
+	if (registry.occlusionFades.has(entity) && render_request.used_effect != EFFECT_ASSET_ID::SHADOW)
+		alpha = registry.occlusionFades.get(entity).alpha;
+	if (registry.fades.has(entity))
+		alpha *= registry.fades.get(entity).alpha;
+	glUniform1f(u_loc.alpha_mul, alpha);
+		
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
 	const GLuint ibo = index_buffers[(GLuint)render_request.used_geometry];
@@ -122,6 +134,18 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 				uv_offset = vec2(
 					column * uv_scale.x,
 					anim.row * uv_scale.y);
+			}
+			if (registry.uvScrolls.has(entity))
+			{
+				const UVScroll &scroll = registry.uvScrolls.get(entity);
+				uv_scale *= scroll.repeat;
+				uv_offset += scroll.offset;
+			}
+			if (registry.uvScrolls.has(entity))
+			{
+				const UVScroll &scroll = registry.uvScrolls.get(entity);
+				uv_scale *= scroll.repeat;
+				uv_offset += scroll.offset;
 			}
 			glUniform2f(u_loc.uv_scale, uv_scale.x, uv_scale.y);
 			glUniform2f(u_loc.uv_offset, uv_offset.x, uv_offset.y);
@@ -230,6 +254,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 		Element display_element = tile.element;
 		float tint_opacity = 0.7f;
 		tint_opacity *= 0.3f + 0.7f * clamp(tile.charge / TILE_CHARGE_MAX, 0.f, 1.f);
+		tint_opacity *= element_tint;
 		if (registry.previewThrowing.has(entity))
 		{
 			display_element = registry.previewThrowing.get(entity).element;
@@ -242,11 +267,11 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 			tint_opacity = 0.f;
 			break;
 		}
-
-		if (dream_ground && !tile.plantable && display_element == Element::NEUTRAL)
+		
+		if (dream_ground > 0.f && !tile.plantable && display_element == Element::NEUTRAL)
 		{
-			element_colour = fog_wall_colour;
-			tint_opacity = 0.65f;
+			element_colour = {0.85f, 0.85f, 0.9f};
+			tint_opacity = 0.75f * dream_ground;
 		}
 
 		GrassInstance g = {registry.motions.get(entity).position, element_colour, tint_opacity};

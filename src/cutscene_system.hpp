@@ -29,7 +29,8 @@ struct CutsceneStep
 		WAIT_UNTIL,//waits until condition()
 		ZOOM,
 		FADE,//fades screen alpha
-		CURVE//like MOVE but along a bezier curve
+		CURVE,//like MOVE but along a bezier curve
+		TWEEN//eases any float
 	};
 	Type type = Type::WAIT;
 
@@ -44,6 +45,7 @@ struct CutsceneStep
 	vec3 color = {0.f, 0.f, 0.f};//for FADE
 	vec3 handle_start = {0.f, 0.f, 0.f};//for CURVE
 	vec3 handle_end = {0.f, 0.f, 0.f};//for CURVE
+	float *target = nullptr;//for TWEEN
 
 	bool with_next = false;//for starting steps together
 
@@ -73,6 +75,8 @@ public:
 	Cutscene &anim(Entity e, int segment);
 	Cutscene &move_curve(Entity e, vec2 pos, float height, float ms, vec3 handle_start, vec3 handle_end);
 	Cutscene &sound(Mix_Chunk *chunk, int volume = MIX_MAX_VOLUME);
+	Cutscene &tween(float *value, float to, float ms);
+	Cutscene &player_face(Entity target);
 
 	std::vector<CutsceneStep> steps;
 };

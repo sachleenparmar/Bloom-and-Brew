@@ -16,6 +16,7 @@
 #include "day_night_system.hpp"
 #include "score_system.hpp"
 #include "particle_system.hpp"
+#include "vfx_system.hpp"
 
 // random seed
 #include <cstdlib>
@@ -40,6 +41,7 @@ int main()
 	DayNightSystem day_night;
 	ScoreSystem score;
 	ParticleSystem particle_system;
+	VfxSystem vfx;
 
 	// Initializing window
 	GLFWwindow *window = world.create_window();
@@ -94,7 +96,10 @@ int main()
 				if (!(world.is_tutorial_active() && world.is_cutscene_locked()))
 				{
 					flower_system.set_night(day_night.is_night);
-					flower_system.set_boost(particle_system.get_weather());
+					if (world.is_tutorial_active())
+						flower_system.clear_boost();//tutorial has no weather
+					else
+						flower_system.set_boost(particle_system.get_weather());
 					flower_system.step(elapsed_ms);
 					// double after_flowers = glfwGetTime();
 					ai.step(elapsed_ms);
@@ -102,7 +107,8 @@ int main()
 				}
 				animation_system.step(elapsed_ms);
 				// double after_animation = glfwGetTime();
-				physics.step(elapsed_ms);
+				vfx.step(elapsed_ms);
+			physics.step(elapsed_ms);
 				// double after_physics = glfwGetTime();
 				if (potion.step(elapsed_ms))
 					ai.mark_nav_dirty();

@@ -15,6 +15,8 @@ uniform float fog_amount;// 0 = clear, 1 = full fog
 uniform vec3 OVERHEAD_COLOUR = vec3(1.);
 uniform float OVERHEAD_STRENGTH = 0.;
 uniform float alpha_mul;
+uniform vec3 glow_colour;
+uniform float glow;
 
 // Output color
 layout(location = 0) out  vec4 color;
@@ -30,7 +32,8 @@ void main()
 	}
 	// Subtle blue tint while raining
     color.rgb = mix(color.rgb,OVERHEAD_COLOUR , 0.4 * OVERHEAD_STRENGTH);
-
+	//glow
+	color.rgb += glow_colour * glow;
     // Existing fog gradient (unchanged)
     color.rgb = mix(color.rgb, FOG_COLOUR, fog * FOG_STRENGTH * fog_amount);
 	color.a *= alpha_mul;

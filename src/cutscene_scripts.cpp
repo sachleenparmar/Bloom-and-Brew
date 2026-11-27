@@ -28,7 +28,7 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
     }
 
 	crow_arrive(s, crow, perch, perch_h);
-
+	s.player_face(crow);
 	if (is_letter_landed){
 		s.wait_until(is_letter_landed);
 
@@ -53,6 +53,7 @@ Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float p
 	const vec3 fog = FOG_WALL_COLOUR;
 	Cutscene s;
 	s.lock_input(true)
+		.anim(crow, CROW_ANIM_PERCH)
 		.fade(fog, 1.f, 0.f).with().zoom_to(6.f, 0.f)
 		.wait(800.f)
 		.sound(caw, 1).with().fade(fog, 0.6f, 3000.f).with().zoom_to(4.f, 3000.f)//caw 1, far away
@@ -61,9 +62,14 @@ Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float p
 		.wait(400.f)
 		.sound(caw, 20).with().fade(fog, 0.f, 0.f).with().zoom_to(1.f, 0.f)//CAW, sudden cut
 		.say("CAW! Wake up!")
+		.call([crow] {
+			registry.sortFollows.remove(crow);
+			registry.renderRequests.get(crow).layer = RENDER_LAYER::OVERLAY;
+		})
 		.camera_to((player_pos + perch) * 0.5f, 600.f).with();
 	crow_arrive(s, crow, perch, perch_h);
-	s.say("FINALLY.")
+	s.player_face(crow)
+		.say("FINALLY.")
 		.say("Listen, I'm gonna need some help over here, bud.")
 		.camera_to_player(600.f)
 		.lock_input(false);
@@ -79,7 +85,7 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 	case ProgressFlag::WIND_TUTORIAL:
 		return {"CAW! WIND!", "You wouldn't BELIEVE how hard it was to fly here","currently WHITE SEEDS give double on windy days","(if the developers forget to add more weather like snow)", "Good luck AIMING your potion thingies in THIS wretched gusts :P","later tater, CAW!"};
 	case ProgressFlag::WEATHER_3_TUTORIAL:
-		return {"CAW! oh god its so WAAARM", "Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ","Oh well, YELLOW SEEDS give double on sunny days.", "Don't get used to it, developers plan on changing this to be the norm","(hopefully)","CAW! ;)"};
+		return {"CAW! wait wasnt I just here, why did I come back?? (pls fix devs)", "oh god its so WAAARM", "Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ","Oh well, YELLOW SEEDS give double on sunny days.", "Don't get used to it, developers plan on changing this to be the norm","(hopefully)","CAW! ;)"};
 	case ProgressFlag::TUTORIAL_DONE:
 	case ProgressFlag::COUNT:
 		break;
@@ -158,21 +164,36 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.lock_input(false);
 }
 
-void tutorial_finale_script(Cutscene &s, Entity crow, vec2 perch, std::function<void()> steal_seeds,
-                            std::function<void(int)> set_layers, std::function<void()> enter_game)
+Cutscene tutorial_finale_script(Entity crow, vec2 player_pos, vec2 flee_to,
+                                std::function<void()> steal_seeds, Mix_Chunk *steal_sound)
 {
-	const vec3 fog = FOG_WALL_COLOUR;
+	const float HEAD_H = 100.f;
+	const vec2 crow_pos = registry.motions.get(crow).position;
+	const vec2 head = player_pos - vec2(0.f, HEAD_H);
+
+	Cutscene s;
+	//flies up off pot
 	s.lock_input(true)
-		.say("Oh, and these leftover seeds? Finders keepers.")
-		.call(steal_seeds)
+		.camera_to((player_pos + crow_pos) * 0.5f, 800.f).with()
+		.anim(crow, CROW_ANIM_FLY).with()
+		.move(crow, crow_pos, 250.f, 800.f)
 		.say("Pleasure doing business, bud. CAW!");
-	crow_leave(s, crow, perch + vec2(900.f, -300.f));
-	s.call([set_layers] { set_layers(0); }).with()
-		.fade(fog, 1.f, 2500.f)
-		.call(enter_game)
-		.wait(500.f)
-		.fade(fog, 0.f, 3000.f)
-		.lock_input(false);
+	//swoops onto player
+	crow_arrive(s, crow, player_pos, HEAD_H);
+	//STEAL
+	s.anim(crow, CROW_ANIM_FLY).with()
+		.call(steal_seeds).with()
+		.sound(steal_sound).with()
+		.call([crow] { registry.animations.get(crow).play = false; }).with()
+		.camera_to(head + vec2(0.f, 25.f), 0.f).with()
+		.zoom_to(3.f, 0.f)
+		.wait(1000.f)
+		.call([crow] { registry.animations.get(crow).play = true; }).with()
+		.zoom_to(1.f, 0.f);
+	//bye bye crow :(
+	crow_leave(s, crow, flee_to);
+	s.with().camera_to_player(800.f);
+	return s;
 }
 
 void crow_arrive(Cutscene &s, Entity crow, vec2 perch, float perch_h)

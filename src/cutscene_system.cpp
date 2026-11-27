@@ -127,6 +127,20 @@ Cutscene &Cutscene::anim(Entity e, int segment)
 	});
 }
 
+Cutscene &Cutscene::player_face(Entity target)
+{
+	return call([target] {
+		if (registry.players.entities.empty() || !registry.motions.has(target))
+			return;
+		Entity player = registry.players.entities[0];
+		vec2 to = registry.motions.get(target).position;
+		if (registry.heights.has(target))
+			to.y -= registry.heights.get(target).h;//look at where it's drawn (up in the tree)
+		registry.players.get(player).facing =
+			facing_toward(to - registry.motions.get(player).position);
+	});
+}
+
 Cutscene &Cutscene::move_curve(Entity e, vec2 pos, float height, float ms, vec3 handle_start, vec3 handle_end)
 {
 	CutsceneStep s;
@@ -149,6 +163,17 @@ Cutscene &Cutscene::sound(Mix_Chunk *chunk, int volume)
 		Mix_Volume(CUTSCENE_SFX_CHANNEL, volume);
 		Mix_PlayChannel(CUTSCENE_SFX_CHANNEL, chunk, 0);
 	});
+}
+
+Cutscene &Cutscene::tween(float *value, float to, float ms)
+{
+	CutsceneStep s;
+	s.type = CutsceneStep::Type::TWEEN;
+	s.target = value;
+	s.to_value = to;
+	s.duration_ms = ms;
+	steps.push_back(s);
+	return *this;
 }
 
 //actually running it
@@ -237,8 +262,7 @@ bool CutsceneSystem::run_step(CutsceneStep &s, float elapsed_ms)
 			std::function<void()> fn = s.fn;
 			if (fn)
 				fn();
-			done = true;
-			break;
+			return true;
 		}
         case CutsceneStep::Type::LOCK_INPUT:
         {
@@ -359,6 +383,19 @@ bool CutsceneSystem::run_step(CutsceneStep &s, float elapsed_ms)
 			if (!done){
 				bezier_preview_segments.push_back(seg);
 			}
+            break;
+        } 
+		case CutsceneStep::Type::TWEEN:
+        {
+            if (!s.target)
+            {
+                done = true;
+                break;
+            }
+            if (!s.step_started)
+                s.from_value = *s.target;
+            *s.target = mix(s.from_value, s.to_value, ease(t));
+            done = t >= 1.f;
             break;
         }
     }

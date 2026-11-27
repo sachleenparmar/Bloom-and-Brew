@@ -215,6 +215,7 @@ class RenderSystem
 		textures_path("manuals/ui-manual-6-creatures-panel.png"),
 
 		textures_path("home/ui-home-bglogo.png"),
+		textures_path("rune_strip.png"),
 
 		textures_path("letter.png"),
 		textures_path("rating/ui-evaluation-star-filled.png"),
@@ -237,29 +238,31 @@ class RenderSystem
 
 	struct UniformLocs
 	{
-		GLint transform,
-			projection,
-			persp,
-			fcolor,
-			uv_scale,
-			uv_offset,
-			element_colour,
-			tint_opacity,
-			shadow_alpha,
-			use_preview_tint,
-			light_up,
-			fog_amount,
-			OVERHEAD_COLOUR,
-			OVERHEAD_STRENGTH,
-			ground_warp,
-			alpha_mul,
-			time,
-			night_darkness,
-			fade,
-			inverse_projection,
-			fog_centre,
-			fog_radius,
-			fog_wall_colour;
+		GLint transform, 
+		projection, 
+		persp, 
+		fcolor, 
+		uv_scale, 
+		uv_offset, 
+		element_colour, 
+		tint_opacity, 
+		shadow_alpha, 
+		use_preview_tint, 
+		light_up, 
+		fog_amount, 
+		OVERHEAD_COLOUR, 
+		OVERHEAD_STRENGTH, 
+		ground_warp, 
+		alpha_mul, 
+		time, 
+		night_darkness, 
+		fade, 
+		inverse_projection, 
+		fog_centre, 
+		fog_radius, 
+		fog_wall_colour,
+		glow,
+		glow_colour;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 
@@ -381,7 +384,8 @@ public:
 	float fog_radius = 100000.f; // hyuuuuge = no fog wall
 	vec3 fog_wall_colour = FOG_WALL_COLOUR;
 	bool fog_wall_locked = false;
-	bool dream_ground = false;
+	float dream_ground = 0.f;
+	float element_tint = 1.f;
 
 private:
 	// Internal drawing functions for each entity type

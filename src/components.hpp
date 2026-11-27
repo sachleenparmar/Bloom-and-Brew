@@ -308,7 +308,7 @@ inline vec3 element_colour(Element e)
 	switch (e)
 	{
 	case Element::FIRE:      return {1.f, 0.f, 0.f};
-	case Element::ICE:       return {0.6f, 0.9f, 1.f};
+	case Element::ICE:       return {0.9f, 0.95f, 1.f};
 	case Element::WATER:     return {0.2f, 0.4f, 1.f};
 	case Element::LIGHTNING: return {1.f, 0.9f, 0.2f};
 	default:                 return {1.f, 1.f, 1.f};
@@ -549,8 +549,8 @@ enum class TEXTURE_ASSET_ID
 	MANUAL_CREATURES = MANUAL_CRAFTING + 1,
 
 	HOME_BACKGROUND = MANUAL_CREATURES + 1,
-
-	LETTER = HOME_BACKGROUND + 1,
+	RUNE_STRIP = HOME_BACKGROUND + 1,
+	LETTER = RUNE_STRIP + 1,
 
 	RATING_STAR_FILLED = LETTER + 1,
 	RATING_STAR_HALF = RATING_STAR_FILLED + 1,
@@ -728,4 +728,42 @@ struct OcclusionFade
 
 struct Crow
 {
+};
+
+struct Fade
+{
+	float alpha = 1.f;
+	float speed = 0.f;            // alpha change per ms (negative = fading out)
+	bool remove_when_gone = true;
+};
+
+inline float pulse_wave(float counter_ms, float duration_ms)
+{
+	float half = duration_ms / 2.f;
+	return (counter_ms < half) ? counter_ms / half : (duration_ms - counter_ms) / half;
+}
+
+struct Glow
+{
+	vec3 colour = {1.f, 1.f, 1.f};
+	bool pulsing = true;
+
+	// pulsing = true
+	float min_amount = 0.05f;
+	float max_amount = 0.45f;
+	float counter_ms = 0.f;
+	float duration_ms = 1600.f;
+
+	// pulsing = false
+	float target = 0.f;
+	float speed = 0.f;  // amount per ms
+
+	float amount = 0.f; // current value, the renderer reads this
+};
+
+struct UVScroll
+{
+	vec2 speed = {0.f, 0.f}; 
+	vec2 offset = {0.f, 0.f};
+	vec2 repeat = {1.f, 1.f}; 
 };

@@ -131,7 +131,9 @@ void RenderSystem::initializeGlEffects()
 			glGetUniformLocation(g, "inverse_projection"),
 			glGetUniformLocation(g, "fog_centre"),
 			glGetUniformLocation(g, "fog_radius"),
-			glGetUniformLocation(g, "fog_wall_colour")
+			glGetUniformLocation(g, "fog_wall_colour"),
+			glGetUniformLocation(g, "glow"),
+			glGetUniformLocation(g, "glow_colour")
 		};
 	}
 }
