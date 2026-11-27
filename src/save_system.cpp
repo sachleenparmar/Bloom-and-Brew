@@ -848,6 +848,23 @@ namespace SaveSystem {
                 {"collecting", material.collecting}
             });
         }
+
+        // Crow Save
+        const CrowSaveData& crow = data.crow;
+
+        result["crow"] = {
+            {"next_weekly_crow_day", crow.next_weekly_crow_day},
+            {"pending_weekly_crow_day",
+                crow.pending_weekly_crow_day.has_value()
+                    ? nlohmann::json(*crow.pending_weekly_crow_day)
+                    : nlohmann::json(nullptr)},
+            {"weekly_crow_retry_day", crow.weekly_crow_retry_day},
+            {"last_completed_weekly_crow_day",
+                crow.last_completed_weekly_crow_day.has_value()
+                    ? nlohmann::json(*crow.last_completed_weekly_crow_day)
+                    : nlohmann::json(nullptr)},
+            {"crow_intro_completed", crow.crow_intro_completed}
+        };
         
         return result;
     }
@@ -1683,6 +1700,20 @@ namespace SaveSystem {
         }
 
         out = std::move(values);
+        return true;
+    }
+
+    bool readJsonOptionalInt(const nlohmann::json &value, std::optional<int> &out, const char *field, std::string &error)
+    {
+        if (value.is_null()) {
+            out.reset();
+            return true;
+        }
+
+        int parsed = 0;
+        if (!readJsonInt(value, parsed, field, error)) return false;
+
+        out = parsed;
         return true;
     }
 
@@ -2540,7 +2571,64 @@ namespace SaveSystem {
 
                 loaded.materials.push_back(material);
             }
+            
+            // Crow Load
+            if (root.contains("crow")) {
+                const auto& crow = root.at("crow");
 
+                if (!crow.is_object()) {
+                    error = "Expected object: crow";
+                    return false;
+                }
+
+                if (!readJsonInt(
+                        crow.at("next_weekly_crow_day"), loaded.crow.next_weekly_crow_day,
+                        "crow.next_weekly_crow_day", error))
+                    return false;
+
+                if (!readJsonOptionalInt(
+                        crow.at("pending_weekly_crow_day"), loaded.crow.pending_weekly_crow_day,
+                        "crow.pending_weekly_crow_day", error))
+                    return false;
+
+                if (!readJsonInt(
+                        crow.at("weekly_crow_retry_day"), loaded.crow.weekly_crow_retry_day,
+                        "crow.weekly_crow_retry_day", error))
+                    return false;
+
+                if (!readJsonOptionalInt(
+                        crow.at("last_completed_weekly_crow_day"), loaded.crow.last_completed_weekly_crow_day,
+                        "crow.last_completed_weekly_crow_day", error))
+                    return false;
+
+                if (!readJsonBool(
+                        crow.at("crow_intro_completed"), loaded.crow.crow_intro_completed,
+                        "crow.crow_intro_completed", error))
+                    return false;
+            } else {
+                // Compatibility defaults for saves without Crow data
+                const int saved_day = loaded.day_night.days_passed;
+
+                if (saved_day < 0) {
+                    error = "Invalid day count";
+                    return false;
+                }
+
+                // First weekly evaluation strictly after the saved day
+                const long long next_day = ((static_cast<long long>(saved_day) + 1) / 7 + 1) * 7 - 1;
+
+                if (next_day > std::numeric_limits<int>::max()) {
+                    error = "Day count is too large for Crow scheduling";
+                    return false;
+                }
+
+                loaded.crow = CrowSaveData{};
+                loaded.crow.next_weekly_crow_day = static_cast<int>(next_day);
+                loaded.crow.pending_weekly_crow_day.reset();
+                loaded.crow.weekly_crow_retry_day = 0;
+                loaded.crow.last_completed_weekly_crow_day.reset();
+                loaded.crow.crow_intro_completed = true;
+            }
             // Normalize after parsing and applying compatibility defaults
             loaded.version = CURRENT_SAVE_VERSION;
 
