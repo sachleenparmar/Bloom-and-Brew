@@ -89,6 +89,25 @@ struct InventoryItemView
 	std::string name;
 };
 
+struct CraftingItemView
+{
+	TEXTURE_ASSET_ID texture;
+	vec3 tint;
+	int count;//in inventory
+	bool animated;
+	std::string description;
+	bool can_craft;
+
+	struct Ingredient
+	{
+		TEXTURE_ASSET_ID texture;
+		vec3 tint;
+		int need;
+		int have;
+	};
+	std::vector<Ingredient> ingredients;
+};
+
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem
@@ -351,6 +370,13 @@ public:
 	std::string inventory_message; // feedback after pressing a button
 	int inventory_hovered_item = -1;
 	int inventory_hovered_button = -1; // 0 = add, 1 = remove, 2 = close
+
+	bool crafting_open = false; // crafting popup
+	std::vector<CraftingItemView> crafting_items;
+	int crafting_selected = -1;	 // index into crafting_items, -1 = nothing selected
+	int crafting_hovered_item = -1;
+	int crafting_hovered_button = -1;
+
 	bool menu_open = false;
 	bool home_open = false;
 	bool score_history_open = false;
@@ -449,6 +475,7 @@ private:
 	void drawUI();
 	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
 	void drawInventoryPopup();
+	void drawCraftingPopup();
 	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint = glm::vec4(1.f));
 	void drawNineSliceUI(
 		glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture,

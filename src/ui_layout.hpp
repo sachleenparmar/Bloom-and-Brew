@@ -265,3 +265,13 @@ inline UIRect getEvaluationLetterCloseRect()
         size
     };
 }
+
+//small squares for ingredients too
+inline UIRect getCraftingIngredientRect(int index)
+{
+	const UIRect panel = getInventoryPanelRect();
+	const float cell = 42.f;
+	const float gap = 12.f;
+	const float left = getInventoryCellRect(0).position.x; // lines up with the grid
+	return {glm::vec2(left + index * (cell + gap), panel.position.y + 316.f), glm::vec2(cell)};
+}

@@ -763,15 +763,7 @@ void RenderSystem::draw()
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
 	//  flicker-free display with a double buffer
 
-	bool crafting_menu_visible = false;
-	for (Entity button : registry.craftingButtons.entities)
-	{
-		if (registry.craftingButtons.get(button).recipe >= 0)
-		{
-			crafting_menu_visible = true;
-			break;
-		}
-	}
+	const bool crafting_menu_visible = crafting_open;
 	vec3 w_color = vec3(1.);
 	std::string w_msg = " (white seed x2)";
 	if (current_weather == "RAIN")
@@ -807,7 +799,7 @@ void RenderSystem::draw()
 		}
 	}
 
-	if (crafting_menu_visible)
+	/*if (crafting_menu_visible)
 	{
 		for (int i = 0; i < 7; ++i)
 		{
@@ -833,7 +825,7 @@ void RenderSystem::draw()
 			window_height_px - (box_top + box_height / 2.f) - 5.f,
 			0.4f,
 			glm::vec3(0.25f, 0.2f, 0.15f));
-	}
+	}*/
 
 	// // result screen txt
 	// float line_y = 600.f;
@@ -1051,6 +1043,14 @@ void RenderSystem::drawUI()
 		return;
 	}
 
+	//same as inventory for now, will tweak soon
+	if (crafting_open)
+	{
+		drawUIRect(glm::vec2(0.f), glm::vec2(window_width_px, window_height_px),
+				   glm::vec4(0.f, 0.f, 0.f, 0.6f));
+		drawCraftingPopup();
+	}
+
 	// Hover
 	const glm::vec3 menu_text_color = menu_button_hovered ? glm::vec3(1.f, 0.9f, 0.5f) : // Hovered : Yellow
 										  glm::vec3(1.f, 0.9f, 0.9f);					 // Normal : White
@@ -1179,6 +1179,111 @@ void RenderSystem::drawInventoryPopup()
 		}
 		drawUIButton(r.position, r.size, labels[b], 0.3f, color, FontId::PressStart2PRegular, tex, btn_src, btn_dst);
 	}*/
+}
+
+// crafting popup: the inventory popup's layout, filled with recipes
+void RenderSystem::drawCraftingPopup()
+{
+	const UIRect panel = getInventoryPanelRect();
+	drawNineSliceUI(panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+					NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+					NineSliceBorder{28.f, 28.f, 28.f, 28.f});
+
+	const glm::vec3 brown(0.3f, 0.2f, 0.1f);
+	const glm::vec3 faded_brown(0.55f, 0.45f, 0.35f);
+	const glm::vec3 hover_yellow(0.9f, 0.9f, 0.1f);
+	const glm::vec3 button_white(1.f, 0.9f, 0.9f);
+	const glm::vec3 missing_red(0.478f, 0.129f, 0.129f);
+	const NineSliceBorder btn_src{24.f, 24.f, 24.f, 32.f};
+	const NineSliceBorder btn_dst{16.f, 16.f, 16.f, 20.f};
+
+	// renderText measures y from the bottom
+	auto text_at = [&](const std::string &s, float x, float top_y, float scale, glm::vec3 color)
+	{
+		renderText(FontId::PressStart2PRegular, s, x, window_height_px - top_y, scale, color);
+	};
+
+	const float left = getInventoryCellRect(0).position.x;
+	text_at("Crafting", left, panel.position.y + 68.f, 0.5f, brown);
+
+	const UIRect close = getInventoryCloseRect();
+	drawUIButton(close.position, close.size, "X", 0.35f,
+				 crafting_hovered_button == 1 ? hover_yellow : button_white,
+				 FontId::PressStart2PRegular, TEXTURE_ASSET_ID::UI_BTN_RED,
+				 btn_src, NineSliceBorder{12.f, 12.f, 12.f, 14.f});
+
+	// recipe grid
+	for (int i = 0; i < (int)crafting_items.size(); i++)
+	{
+		const CraftingItemView &item = crafting_items[i];
+		const UIRect cell = getInventoryCellRect(i);
+
+		const TEXTURE_ASSET_ID bg = (i == crafting_selected) ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
+		drawNineSliceUI(cell.position, cell.size, bg, btn_src, btn_dst);
+		if (i == crafting_hovered_item && i != crafting_selected)
+			drawUIRect(cell.position + vec2(4.f), cell.size - vec2(8.f), glm::vec4(1.f, 1.f, 1.f, 0.25f));
+
+		const vec2 icon_size = {48.f, 56.f};
+		const vec2 uv_max = item.animated ? vec2(1.f, 1.f / 8.f) : vec2(1.f);
+		const float shade = item.can_craft ? 1.f : 0.35f; // dim recipes you can't afford yet
+		drawUIImage(cell.position + (cell.size - icon_size) * 0.5f - vec2(0.f, 2.f), icon_size, item.texture,
+					vec2(0.f), uv_max, glm::vec4(item.tint * shade, 1.f));
+
+		// how many you already own, same badge as the inventory
+		drawBadgeNumber(cell.position + vec2(14.f, cell.size.y - 14.f), std::to_string(item.count), 0.8f,
+						vec3(0.f), true, item.can_craft ? 1.f : 0.6f);
+	}
+
+	// details: the hovered recipe previews, otherwise the selected one stays shown
+	const int n = (int)crafting_items.size();
+	const bool has_selection = crafting_selected >= 0 && crafting_selected < n;
+	const int info_index = crafting_hovered_item >= 0 ? crafting_hovered_item : crafting_selected;
+	const float info_y = getInventoryCellRect(n > 0 ? n - 1 : 0).position.y + getInventoryCellRect(0).size.y + 36.f;
+
+	if (info_index >= 0 && info_index < n)
+	{
+		const CraftingItemView &item = crafting_items[info_index];
+		const glm::vec3 text_color = info_index == crafting_selected ? brown : faded_brown;
+
+		// wrap the description to the grid's width
+		// PressStart2P is monospace: every letter is 48 * scale wide (same number drawBadgeNumber uses)
+		const float text_scale = 0.25f;
+		const UIRect last_column = getInventoryCellRect(INVENTORY_GRID_COLUMNS - 1);
+		const float text_width = last_column.position.x + last_column.size.x - left;
+		const size_t chars_per_line = (size_t)(text_width / (48.f * text_scale));
+
+		text_at(item.description, left, info_y, 0.25f, text_color);
+
+		// ingredients: icon with have/need, red when you don't have enough
+		for (int k = 0; k < (int)item.ingredients.size(); k++)
+		{
+			const CraftingItemView::Ingredient &ingredient = item.ingredients[k];
+			const UIRect r = getCraftingIngredientRect(k);
+			drawNineSliceUI(r.position, r.size, TEXTURE_ASSET_ID::UI_BTN_PAPER, btn_src, NineSliceBorder{8.f, 8.f, 8.f, 10.f});
+			drawUIImage(r.position + r.size * 0.15f, r.size * 0.7f, ingredient.texture,
+						vec2(0.f), vec2(1.f), glm::vec4(ingredient.tint, 1.f));
+
+			const bool enough = ingredient.have >= ingredient.need;
+			drawBadgeNumber(r.position + vec2(r.size.x * 0.5f, r.size.y - 6.f),
+							std::to_string(ingredient.have) + "/" + std::to_string(ingredient.need), 0.6f,
+							enough ? vec3(0.f) : missing_red, false);
+		}
+	}
+	else
+		text_at("Click a recipe to select it", left, info_y, 0.3f, faded_brown);
+
+	// craft button: acts on the selected recipe, greyed out like the inventory buttons
+	const bool can_craft = has_selection && crafting_items[crafting_selected].can_craft;
+	const UIRect craft_rect = getInventoryButtonRect(0);
+	glm::vec3 button_color = faded_brown;
+	TEXTURE_ASSET_ID tex = TEXTURE_ASSET_ID::UI_BTN_PAPER;
+	if (can_craft)
+	{
+		tex = TEXTURE_ASSET_ID::UI_BTN_GREEN;
+		button_color = crafting_hovered_button == 0 ? hover_yellow : button_white;
+	}
+	drawUIButton(craft_rect.position, craft_rect.size, "Craft", 0.3f, button_color,
+				 FontId::PressStart2PRegular, tex, btn_src, btn_dst);
 }
 
 void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint)

@@ -292,6 +292,8 @@ private:
 
 	void craft(int recipe);
 	void rebuild_crafting_menu();
+	bool can_craft_recipe(int recipe);
+	void refresh_crafting_view();
 
 	// one slot in the players inventory
 	struct InventorySlot

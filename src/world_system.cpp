@@ -2109,7 +2109,7 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 		return;
 	}
 
-	if (!renderer->home_open && crafting_open && crafting_scrollbar_dragging)
+	/*if (!renderer->home_open && crafting_open && crafting_scrollbar_dragging)
 	{
 		const vec2 center = renderer->getCameraPosition();
 		const vec2 mouse_world = renderer->screenToWorldFlat(mouse_position);
@@ -2128,7 +2128,7 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 			rebuild_crafting_menu();
 		}
 		return;
-	}
+	}*/
 
 	// vec2 mouse_world_pos = renderer->screenToWorld(mouse_pos);
 
@@ -2183,23 +2183,15 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 	if (crafting_open)
 	{
-		renderer->crafting_hover_description = "Hover over a recipe for more information.";
-		const vec2 hover = renderer->screenToWorldFlat(mouse_position);
-		const vec2 center = renderer->getCameraPosition();
-		const float first_row_y = center.y -
-								  (CRAFTING_VISIBLE_RECIPES - 1) * CRAFTING_ROW_SPACING / 2.f;
-		for (int row = 0; row < CRAFTING_VISIBLE_RECIPES; ++row)
-		{
-			const float row_y = first_row_y + row * CRAFTING_ROW_SPACING;
-			if (hover.x >= center.x - 340.f && hover.x <= center.x + 350.f &&
-				glm::abs(hover.y - row_y) <= CRAFTING_ROW_SPACING / 2.f)
-			{
-				const int recipe_index = first_visible_recipe + row;
-				renderer->crafting_hover_description =
-					crafting_item_description(RECIPES[recipe_index].potion_texture);
-				break;
-			}
-		}
+		renderer->crafting_hovered_item = -1;
+		renderer->crafting_hovered_button = -1;
+		for (int i = 0; i < (int)renderer->crafting_items.size(); i++)
+			if (getInventoryCellRect(i).contains(mouse_position))
+				renderer->crafting_hovered_item = i;
+		if (getInventoryButtonRect(0).contains(mouse_position))
+			renderer->crafting_hovered_button = 0;
+		if (getInventoryCloseRect().contains(mouse_position))
+			renderer->crafting_hovered_button = 1;
 		return;
 	}
 
@@ -2434,7 +2426,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	// Crafting Menu
-	if (!renderer->home_open && crafting_open && button == GLFW_MOUSE_BUTTON_LEFT)
+	/*if (!renderer->home_open && crafting_open && button == GLFW_MOUSE_BUTTON_LEFT)
 	{
 		if (action == GLFW_RELEASE && crafting_scrollbar_dragging)
 		{
@@ -2476,7 +2468,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				return;
 			}
 		}
-	}
+	}*/
 
 	/* UI */
 	// Handle the dialog before the menu underneath
@@ -2747,21 +2739,19 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 		{
-			vec2 click = renderer->screenToWorldFlat(mouse_pos);
-			int clicked = -1;
-			for (Entity b : registry.craftingButtons.entities)
+			for (int i = 0; i < (int)renderer->crafting_items.size(); i++)
 			{
-				const Motion &m = registry.motions.get(b);
-				vec2 half = m.scale / 2.f;
-				if (abs(click.x - m.position.x) <= half.x && abs(click.y - m.position.y) <= half.y)
+				if (getInventoryCellRect(i).contains(mouse_pos))
 				{
-					clicked = registry.craftingButtons.get(b).recipe;
-					break;
+					renderer->crafting_selected = i;
+					return;
 				}
 			}
-			// craft after the loop, since crafting rebuilds the buttons
-			if (clicked != -1)
-				craft(clicked);
+
+			if (getInventoryCloseRect().contains(mouse_pos))
+				close_crafting();
+			else if (getInventoryButtonRect(0).contains(mouse_pos) && renderer->crafting_selected >= 0)
+				craft(renderer->crafting_selected);
 		}
 		return;
 	}
@@ -3738,10 +3728,11 @@ void WorldSystem::open_crafting()
 	if (crafting_open)
 		return;
 	crafting_open = true;
-	first_visible_recipe = 0;
-	crafting_scrollbar_dragging = false;
-	renderer->crafting_hover_description = "Hover over a recipe for more information.";
-	rebuild_crafting_menu();
+	renderer->crafting_open = true;
+	renderer->crafting_selected = -1;
+	renderer->crafting_hovered_item = -1;
+	renderer->crafting_hovered_button = -1;
+	refresh_crafting_view();
 }
 
 // redraw the menu so the buttons match the current seed counts
@@ -3773,21 +3764,29 @@ void WorldSystem::rebuild_crafting_menu()
 	createCraftingMenu(renderer, renderer->getCameraPosition(), can_craft, first_visible_recipe);
 }
 
-// Consume recipe ingredients and add the resulting potion to inventory.
-void WorldSystem::craft(int recipe)
+// true if the player has every ingredient (the loop craft() and rebuild_crafting_menu() both had)
+bool WorldSystem::can_craft_recipe(int recipe)
 {
-	const Recipe &selected_recipe = RECIPES[recipe];
-	for (const Recipe::Ingredient &ingredient : selected_recipe.ingredients)
+	for (const Recipe::Ingredient &ingredient : RECIPES[recipe].ingredients)
 	{
 		const int available = ingredient.type == Recipe::Ingredient::Type::SEED
 								  ? ring.slots[ingredient.index].count
 								  : material_counts[ingredient.index];
 		if (available < ingredient.count)
-		{
-			printf("Not enough ingredients for recipe %d\n", recipe);
-			Mix_PlayChannel(-1, crafting_fail_sound, 0);
-			return;
-		}
+			return false;
+	}
+	return true;
+}
+
+// Consume recipe ingredients and add the resulting potion to inventory.
+void WorldSystem::craft(int recipe)
+{
+	const Recipe &selected_recipe = RECIPES[recipe];
+	if (!can_craft_recipe(recipe))
+	{
+		printf("Not enough ingredients for recipe %d\n", recipe);
+		Mix_PlayChannel(-1, crafting_fail_sound, 0);
+		return;
 	}
 
 	for (const Recipe::Ingredient &ingredient : selected_recipe.ingredients)
@@ -3809,8 +3808,9 @@ void WorldSystem::craft(int recipe)
 		tutorial.crafted = true;
 	}
 
-	rebuild_crafting_menu();
+	refresh_crafting_view(); // was rebuild_crafting_menu();
 }
+
 
 // void WorldSystem::open_results()
 // {
@@ -3869,11 +3869,11 @@ void WorldSystem::close_crafting()
 {
 	if (!crafting_open)
 		return;
-	while (registry.craftingMenus.entities.size() > 0)
-		registry.remove_all_components_of(registry.craftingMenus.entities.back());
 	crafting_open = false;
-	first_visible_recipe = 0;
-	crafting_scrollbar_dragging = false;
+	renderer->crafting_open = false;
+	renderer->crafting_selected = -1;
+	renderer->crafting_hovered_item = -1;
+	renderer->crafting_hovered_button = -1;
 	printf("Crafting menu closed\n");
 }
 // finding the sector of the hotbar ring being used
@@ -4302,6 +4302,35 @@ void WorldSystem::refresh_inventory_view()
 		renderer->inventory_items.push_back({def.texture, def.tint, slot.count, ring_position_of(i),
 											 is_torch_item(slot.type), def.name});
 	}
+}
+
+//same idea as refresh inventory view
+void WorldSystem::refresh_crafting_view()
+{
+	renderer->crafting_items.clear();
+	for (int i = 0; i < NUM_RECIPES; i++)
+	{
+		const Recipe &r = RECIPES[i];
+		const InventorySlot &result = ring.slots[i + 4];
+
+		CraftingItemView view;
+		view.texture = r.potion_texture;
+		view.tint = r.potion_tint;
+		view.count = result.count;
+		view.animated = is_torch_item(result.type);
+		view.description = crafting_item_description(r.potion_texture);
+		view.can_craft = can_craft_recipe(i);
+
+		for (const Recipe::Ingredient &ingredient : r.ingredients)
+		{
+			const int have = ingredient.type == Recipe::Ingredient::Type::SEED
+								 ? ring.slots[ingredient.index].count
+								 : material_counts[ingredient.index];
+			view.ingredients.push_back({ingredient.texture, ingredient.tint, ingredient.count, have});
+		}
+		renderer->crafting_items.push_back(view);
+	}
+	renderer->material_counts = material_counts;
 }
 
 void WorldSystem::add_selected_to_ring()
@@ -4881,6 +4910,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	bezier_system.cancel_bezier_animations();
 
 	crafting_open = false;
+	renderer->crafting_open = false;
 	// results_open = false;
 	// session_over = false;
 	score_system->reset();
