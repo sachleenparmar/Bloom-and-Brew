@@ -106,6 +106,12 @@ static ItemDef get_item_def(ItemType type)
 		return {"Picnic Basket", TEXTURE_ASSET_ID::PICNIC_BASKET, {1.f, 1.f, 1.f}};
 	case ItemType::PICNIC_BLANKET:
 		return {"Picnic Blanket", TEXTURE_ASSET_ID::PICNIC_BLANKET, {1.f, 1.f, 1.f}};
+	case ItemType::STONE_BENCH:
+		return {"Stone Bench", TEXTURE_ASSET_ID::STONE_BENCH, {1.f, 1.f, 1.f}};
+	case ItemType::PRAYER_STATUE:
+		return {"Prayer Statue", TEXTURE_ASSET_ID::PRAYER_STATUE, {1.f, 1.f, 1.f}};
+	case ItemType::POND:
+		return {"Pond", TEXTURE_ASSET_ID::POND, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -132,6 +138,12 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 		return ItemType::PICNIC_BASKET;
 	case DecorationType::PICNIC_BLANKET:
 		return ItemType::PICNIC_BLANKET;
+	case DecorationType::STONE_BENCH:
+		return ItemType::STONE_BENCH;
+	case DecorationType::PRAYER_STATUE:
+		return ItemType::PRAYER_STATUE;
+	case DecorationType::POND:
+		return ItemType::POND;
 	}
 	return std::nullopt;
 }
@@ -220,6 +232,12 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Picnic Basket: A thatch basket to carry your lunch.";
 	case TEXTURE_ASSET_ID::PICNIC_BLANKET:
 		return "Picnic Blanket: A soft blanket perfect for a picnic.";
+	case TEXTURE_ASSET_ID::STONE_BENCH:
+		return "Stone Bench: A perfect spot to soak up the sun.";
+	case TEXTURE_ASSET_ID::PRAYER_STATUE:
+		return "Prayer Statue: A statue depicting a devoted follower in prayer.";
+	case TEXTURE_ASSET_ID::POND:
+		return "Pond: A small pool of water to cool off in on warm days.";
 	default:
 		return {};
 	}
@@ -1492,6 +1510,18 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		for (const glm::vec2 &position : data.world_objects.picnic_blankets)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::PICNIC_BLANKET, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.stone_benches)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::STONE_BENCH, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.prayer_statues)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::PRAYER_STATUE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.ponds)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::POND, position);
 		}
 		decoration_system.refreshConnections();
 
@@ -3642,6 +3672,12 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::PICNIC_BASKET;
 	case ItemType::PICNIC_BLANKET:
 		return DecorationType::PICNIC_BLANKET;
+	case ItemType::STONE_BENCH:
+		return DecorationType::STONE_BENCH;
+	case ItemType::PRAYER_STATUE:
+		return DecorationType::PRAYER_STATUE;
+	case ItemType::POND:
+		return DecorationType::POND;
 	default:
 		return std::nullopt;
 	}
@@ -4726,6 +4762,12 @@ GameSaveData WorldSystem::capture_game_state()
 			data.world_objects.picnic_baskets.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::PICNIC_BLANKET)
 			data.world_objects.picnic_blankets.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::STONE_BENCH)
+			data.world_objects.stone_benches.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::PRAYER_STATUE)
+			data.world_objects.prayer_statues.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::POND)
+			data.world_objects.ponds.push_back(registry.motions.get(entity).position);
 	}
 
 	// Garden tile elements
