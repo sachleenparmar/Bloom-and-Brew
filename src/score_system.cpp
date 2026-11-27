@@ -7,6 +7,11 @@ namespace
     constexpr int FLOWER_RATING_THRESHOLDS[] = {
         1, 2, 4, 5, 8, 10, 13, 15, 18, 20
     };
+
+	// Index: number of represented elements, from 0 to 4
+	constexpr int ELEMENT_VARIETY_RATINGS[] = {
+        0, 3, 5, 8, 10
+    };
 }
 
 void ScoreSystem::reset()
@@ -37,14 +42,15 @@ void ScoreSystem::count_flowers(bool is_holding_object, Entity held_object)
 		}
 		else {
 			matures++;
-			switch (fl.required_element)
-			{
+		}
+
+		switch (fl.required_element)
+		{
 			case Element::WATER:blue++;break;
 			case Element::FIRE:red++;break;
 			case Element::LIGHTNING:yellow++;break;
 			case Element::ICE:white++;break;
 			default: break;
-			}
 		}
 	}
 }
@@ -66,7 +72,13 @@ int ScoreSystem::flower_rating() const
 
 int ScoreSystem::element_variety_rating() const
 {
-    return 8;
+    const int element_count =
+        (blue > 0) +
+        (red > 0) +
+        (yellow > 0) +
+        (white > 0);
+
+    return ELEMENT_VARIETY_RATINGS[element_count];
 }
 
 int ScoreSystem::decoration_rating() const
