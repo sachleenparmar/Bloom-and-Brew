@@ -86,6 +86,7 @@ int main()
 		// double after_potions = 0.f;
 		// double after_collisions = 0.f;
 
+		world.update_pause_music();
 		if (!renderer.menu_open && !renderer.evaluation_letter_open)
 		{
 			// double start = glfwGetTime();

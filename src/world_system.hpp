@@ -79,6 +79,8 @@ public:
 
 	// Should the game be over ?
 	bool is_over() const;
+	// pause the background music
+	void update_pause_music();
 
 	bool is_mouse_over(Entity e);
 
@@ -435,6 +437,10 @@ private:
 	// crafting sounds:
 	Mix_Chunk *crafting_success_sound = nullptr;
 	Mix_Chunk *crafting_fail_sound = nullptr;
+
+	// UI sounds:
+	Mix_Chunk *ui_click_sound = nullptr;
+	void play_ui_click();
 
 	// collect sounds:
 	std::vector<Mix_Chunk *> item_pickup_sounds;
