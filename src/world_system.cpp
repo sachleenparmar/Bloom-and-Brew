@@ -906,7 +906,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			range_tiles = MAX_THROW_RANGE_TILES;
 			range_origin = player_feet_pos;
 		}
-		else if (is_in_garden && getSelectedDecorationType().has_value())
+		else if (is_in_garden && getSelectedDecorationType().has_value() && ring.slots[ring.held].count > 0)
 		{
 			range_tiles = MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
 			range_origin = player_feet_pos;
