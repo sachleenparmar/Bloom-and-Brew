@@ -84,32 +84,35 @@ int main()
 		// double after_potions = 0.f;
 		// double after_collisions = 0.f;
 
-		if (!renderer.menu_open)
+		if (!renderer.menu_open && !renderer.evaluation_letter_open)
 		{
 			// double start = glfwGetTime();
 			world.step(elapsed_ms);
 			// double after_world = glfwGetTime();
-			if (!world.is_cutscene_locked())
-			{
-				flower_system.set_night(day_night.is_night);
-				flower_system.set_boost(particle_system.get_weather());
-				flower_system.step(elapsed_ms);
-				// double after_flowers = glfwGetTime();
-				ai.step(elapsed_ms);
-				// double after_ai = glfwGetTime();
-			}
-			animation_system.step(elapsed_ms);
-			// double after_animation = glfwGetTime();
-			physics.step(elapsed_ms);
-			// double after_physics = glfwGetTime();
-			if (potion.step(elapsed_ms))
-				ai.mark_nav_dirty();
-			// double after_potions = glfwGetTime();
-			world.post_physics_step(elapsed_ms);
-			particle_system.step(elapsed_ms);
 
-			world.handle_collisions();
-			// double after_collisions = glfwGetTime();
+			if (!renderer.menu_open && !renderer.evaluation_letter_open){
+				if (!(world.is_tutorial_active() && world.is_cutscene_locked()))
+				{
+					flower_system.set_night(day_night.is_night);
+					flower_system.set_boost(particle_system.get_weather());
+					flower_system.step(elapsed_ms);
+					// double after_flowers = glfwGetTime();
+					ai.step(elapsed_ms);
+					// double after_ai = glfwGetTime();
+				}
+				animation_system.step(elapsed_ms);
+				// double after_animation = glfwGetTime();
+				physics.step(elapsed_ms);
+				// double after_physics = glfwGetTime();
+				if (potion.step(elapsed_ms))
+					ai.mark_nav_dirty();
+				// double after_potions = glfwGetTime();
+				world.post_physics_step(elapsed_ms);
+				particle_system.step(elapsed_ms);
+
+				world.handle_collisions();
+				// double after_collisions = glfwGetTime();
+			}
 		}
 
 		renderer.draw();

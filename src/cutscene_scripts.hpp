@@ -6,7 +6,11 @@
 #include "tutorial_system.hpp"
 
 Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h,
-                           const std::vector<std::string> &lines);
+                            const std::vector<std::string> &lines,
+                            std::function<void()> release_letter = {},
+                            std::function<bool()> is_letter_landed = {},
+                            std::function<void()> open_letter = {},
+                            std::function<bool()> is_letter_closed = {});
 
 Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h, Mix_Chunk *caw);
 

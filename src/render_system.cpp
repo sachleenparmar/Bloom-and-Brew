@@ -763,11 +763,11 @@ void RenderSystem::draw()
 	}
 
 	// countdown top right like fps counter
-	if (!timer_text.empty())
+	if (show_game_hud)
 	{
-		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, ((is_night) ? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 365.f, window_height_px - 55.f, 0.4f, w_color);
+		// renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 365.f, window_height_px - 55.f, 0.4f,w_color);
 		if (!crafting_menu_visible && dialogue_text.empty())
 		{
 			renderText(FontId::PressStart2PRegular, "Materials", 24.f, 218.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
@@ -809,15 +809,15 @@ void RenderSystem::draw()
 			glm::vec3(0.25f, 0.2f, 0.15f));
 	}
 
-	// result screen txt
-	float line_y = 600.f;
-	for (const std::string &line : results_lines)
-	{
-		renderText(FontId::PixelifyRegular, line, 140.f, line_y, 0.6f, glm::vec3(0.1f, 0.1f, 0.1f));
-		line_y -= 60.f;
-	}
-	if (!results_lines.empty())
-		renderText(FontId::PixelifyRegular, "Continue :)", 595.f, 153.f, 0.6f, glm::vec3(0.f, 0.f, 0.f));
+	// // result screen txt
+	// float line_y = 600.f;
+	// for (const std::string &line : results_lines)
+	// {
+	// 	renderText(FontId::PixelifyRegular, line, 140.f, line_y, 0.6f, glm::vec3(0.1f, 0.1f, 0.1f));
+	// 	line_y -= 60.f;
+	// }
+	// if (!results_lines.empty())
+	// 	renderText(FontId::PixelifyRegular, "Continue :)", 595.f, 153.f, 0.6f, glm::vec3(0.f, 0.f, 0.f));
 
 	/* UI Screen */
 	drawUI();
@@ -961,6 +961,11 @@ void RenderSystem::drawUI()
 	glDisable(GL_DEPTH_TEST);
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	if (evaluation_letter_open){
+		drawEvaluationLetter();
+		return;
+	}
 
 	// Menu Panel
 	if (home_open)
@@ -1713,8 +1718,102 @@ void RenderSystem::drawSaveDialog()
 		drawUIButton(
 			button.position, button.size,
 			label, 0.35f, button_text_color,
-			FontId::PressStart2PRegular, texture,
-			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-			NineSliceBorder{16.f, 16.f, 16.f, 20.f});
+            FontId::PressStart2PRegular, texture,
+            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+            NineSliceBorder{16.f, 16.f, 16.f, 20.f}
+        );
+    }
+}
+
+void RenderSystem::drawEvaluationLetter()
+{
+	const UIRect panel = getEvaluationLetterPanelRect();
+    const UIRect close_button = getEvaluationLetterCloseRect();
+    const float scale = panel.size.x / 640.f;
+
+    const vec3 ink = {0.25f, 0.2f, 0.15f};
+
+    drawUIRect(
+        {0.f, 0.f},
+        vec2(window_width_px, window_height_px),
+        {0.f, 0.f, 0.f, 0.65f});
+
+    drawNineSliceUI(
+        panel.position, panel.size,
+        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+        NineSliceBorder{24.f * scale, 24.f * scale, 24.f * scale, 24.f * scale});
+
+	renderText(
+        FontId::PressStart2PRegular,
+        "Farm Evaluation",
+        panel.position.x + 40.f * scale,
+        window_height_px - (panel.position.y + 80.f * scale),
+        0.7f,
+        ink
+    );
+
+    const auto draw_line = [&](const std::string& text, float top) {
+        renderText(
+            FontId::PixelifyRegular, text,
+            panel.position.x + 40.f * scale,
+            window_height_px - (panel.position.y + top * scale),
+            0.6f * scale, ink);
+    };
+
+	const auto draw_star = [&](const int rate, float top) {
+		const int value = glm::clamp(rate, 0, 10);
+		const int filled = value / 2;
+		const int half = value % 2;
+
+		const float star_size = 32.f * scale * 0.8f;
+		const float gap = 6.f * scale;
+
+		const float start_x = panel.position.x + 360.f * scale;
+
+		// Match the text baseline, with a small visual adjustment
+		const float start_y = panel.position.y + top * scale - star_size + 4.f * scale;
+
+		for (int i = 0; i < 5; ++i) {
+			TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::RATING_STAR_EMPTY;
+
+			if (i < filled) {
+				texture = TEXTURE_ASSET_ID::RATING_STAR_FILLED;
+			}
+			else if (half != 0 && i == filled) {
+				texture = TEXTURE_ASSET_ID::RATING_STAR_HALF;
+			}
+
+			drawUIImage(
+				{start_x + static_cast<float>(i) * (star_size + gap),start_y},
+				{star_size, star_size}, texture, {0.f, 0.f}, {1.f, 1.f});
+		}
+	};
+
+    // draw_line("Farm Evaluation", 60.f);
+
+    for (size_t i = 0; i < evaluation_letter_lines.size(); ++i) {
+		const float top = 125.f + static_cast<float>(i) * 44.f;
+		
+        draw_line(evaluation_letter_lines[i], top);
+		draw_star(evaluation_letter_ratings[i], top);
+    }
+
+	if (!evaluation_letter_grade.empty()){
+		const vec3 grade_red = {0.8f, 0.12f, 0.12f};
+
+		renderText(
+			FontId::PressStart2PRegular,
+			evaluation_letter_grade,
+			panel.position.x + 540.f * scale,
+			window_height_px - (panel.position.y + 320.f * scale),
+			1.5f * scale, grade_red);
 	}
+
+    drawUIButton(
+        close_button.position, close_button.size,
+        "Close", 0.5f * scale, ink,
+        FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_PAPER,
+        NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+        NineSliceBorder{12.f * scale, 12.f * scale, 12.f * scale, 16.f * scale});
 }

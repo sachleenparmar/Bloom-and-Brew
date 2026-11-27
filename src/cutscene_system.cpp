@@ -158,6 +158,7 @@ void CutsceneSystem::init(RenderSystem *renderer_arg)
 }
 void CutsceneSystem::play(const Cutscene &scene)
 {
+	bezier_preview_segments.clear();
     steps = scene.steps;
 	index = 0;
 	play_count++;
@@ -165,7 +166,8 @@ void CutsceneSystem::play(const Cutscene &scene)
 
 void CutsceneSystem::stop()
 {
-    	steps.clear();
+	bezier_preview_segments.clear();
+    steps.clear();
 	index = 0;
 	locked = false;
 	play_count++;
@@ -180,6 +182,8 @@ void CutsceneSystem::stop()
 
 void CutsceneSystem::step(float elapsed_ms)
 {
+	bezier_preview_segments.clear();
+
     while (index < steps.size())
 	{
 		size_t end = index;//handles with()
@@ -351,6 +355,10 @@ bool CutsceneSystem::run_step(CutsceneStep &s, float elapsed_ms)
             if (registry.animations.has(s.entity) && std::abs(dir.x) > 0.001f)
                 registry.animations.get(s.entity).direction = dir.x > 0.f ? 1 : 3;
             done = (t >= 1.f);
+
+			if (!done){
+				bezier_preview_segments.push_back(seg);
+			}
             break;
         }
     }

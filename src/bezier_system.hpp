@@ -33,6 +33,7 @@ public:
 	std::optional<BezierAnimationStatus> get_bezier_animation_status(uint64_t id) const;
 	void update_bezier_animations(float elapsed_ms);//call every frame
 	void cancel_bezier_animations();
+	std::vector<bezier::CubicBezierSegment> get_bezier_preview_segments() const;
 
 private:
 	std::vector<BezierAnimationState> bezier_animations;
