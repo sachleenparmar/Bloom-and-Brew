@@ -200,6 +200,7 @@ namespace SaveSystem {
             case ItemType::FENCE:           return "FENCE";
             case ItemType::WOOD_PATH:       return "WOOD_PATH";
             case ItemType::BED:             return "BED";
+            case ItemType::STONE_POT:       return "STONE_POT";
         }
 
         return "UNKNOWN_TYPE";
@@ -598,7 +599,8 @@ namespace SaveSystem {
             {"branches", nlohmann::json::array()},
             {"fences", nlohmann::json::array()},
             {"paths", nlohmann::json::array()},
-            {"beds", nlohmann::json::array()}
+            {"beds", nlohmann::json::array()},
+            {"pots", nlohmann::json::array()}
         };
 
         auto& world = result["world_objects"];
@@ -658,6 +660,13 @@ namespace SaveSystem {
         // Beds
         for (const auto& position : data.world_objects.beds){
             world["beds"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // pots
+        for (const auto& position : data.world_objects.pots){
+            world["pots"].push_back({
                 {"position", {{"x", position.x},{"y", position.y}}}
             });
         }
@@ -1213,6 +1222,7 @@ namespace SaveSystem {
                 case ItemType::FENCE:
                 case ItemType::WOOD_PATH:
                 case ItemType::BED:
+                case ItemType::STONE_POT:
                 {
                     if (slot.count <= 0){
                         error = "Equipped decoration must have a positive inventory count";
@@ -1277,6 +1287,7 @@ namespace SaveSystem {
         if (!validatePositions(data.world_objects.paths, "paths", error)) return false;
         if (!validatePositions(data.world_objects.fences, "fences", error)) return false;
         if (!validatePositions(data.world_objects.beds, "beds", error)) return false;
+        if (!validatePositions(data.world_objects.pots, "pots", error)) return false;
 
         // Garden tiles
         if (!validateGrassTiles(data.grass_tiles, error)) return false;
@@ -1598,7 +1609,7 @@ namespace SaveSystem {
             const auto& slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 16> expected_types = {
+            constexpr std::array<ItemType, 17> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -1614,7 +1625,8 @@ namespace SaveSystem {
                 ItemType::TORCH_LIGHTNING,
                 ItemType::FENCE,
                 ItemType::WOOD_PATH,
-                ItemType::BED
+                ItemType::BED,
+                ItemType::STONE_POT
             };
 
             if (!slots.is_array() ||
@@ -1665,7 +1677,8 @@ namespace SaveSystem {
                 const ItemType missing_type = expected_types[expected_index++];
                 if (missing_type != ItemType::FENCE &&
                     missing_type != ItemType::WOOD_PATH &&
-                    missing_type != ItemType::BED)
+                    missing_type != ItemType::BED &&
+                    missing_type != ItemType::STONE_POT)
                 {
                     error = "Missing required inventory slot";
                     return false;
@@ -1816,6 +1829,9 @@ namespace SaveSystem {
             }
 
             if (!readJsonPositions(world.at("beds"), loaded.world_objects.beds, "world_objects.beds", error))
+                return false;
+
+            if (!readJsonPositions(world.at("pots"), loaded.world_objects.pots, "world_objects.pots", error))
                 return false;
 
             // Grass Tiles Load

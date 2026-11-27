@@ -331,7 +331,8 @@ enum class ItemType
 	TORCH_LIGHTNING,
 	FENCE,
 	WOOD_PATH,
-	BED
+	BED,
+	STONE_POT
 };
 
 enum class DecorationType
@@ -339,7 +340,8 @@ enum class DecorationType
 	FENCE,
 	WOOD_PATH,
 	TORCH,
-	BED
+	BED,
+	STONE_POT
 };
 
 struct PlacedDecoration
@@ -517,8 +519,9 @@ enum class TEXTURE_ASSET_ID
 	WOOD_FENCE = TORCH_WHITE + 1,
 	WOOD_PATH = WOOD_FENCE + 1,
 	BED = WOOD_PATH + 1,
+	STONE_POT = BED + 1,
 
-	TUTORIAL_BACK = BED + 1,
+	TUTORIAL_BACK = STONE_POT + 1,
 	TUTORIAL_GOAL_TICK = TUTORIAL_BACK + 1,
 	UI_BADGE = TUTORIAL_GOAL_TICK + 1,
 

@@ -306,7 +306,7 @@ private:
 		bool open = false;
 		int hovered = NO_ITEM_EQUIPPED;
 		int held = NO_ITEM_EQUIPPED;
-		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13-14 decorations
+		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13+ decorations
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 5},
 			{ItemType::SEED_2, 5},
@@ -323,7 +323,8 @@ private:
 			{ItemType::TORCH_LIGHTNING, 0},
 			{ItemType::FENCE, 0},
 			{ItemType::WOOD_PATH, 0},
-			{ItemType::BED, 0}};
+			{ItemType::BED, 0},
+			{ItemType::STONE_POT}};
 	} ring;
 	std::array<int, 3> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};

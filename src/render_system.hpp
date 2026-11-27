@@ -184,6 +184,7 @@ class RenderSystem
 		textures_path("decorations/Fences.png"),
 		textures_path("decorations/Paths.png"),
 		textures_path("decorations/bed.png"),
+		textures_path("decorations/pot_4.png"),
 
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),

@@ -87,6 +87,8 @@ static ItemDef get_item_def(ItemType type)
 		return {"Wood Path", TEXTURE_ASSET_ID::WOOD_PATH, {1.f, 1.f, 1.f}};
 	case ItemType::BED:
 		return {"Bed", TEXTURE_ASSET_ID::BED, {1.f, 1.f, 1.f}};
+	case ItemType::STONE_POT:
+		return {"Stone Pot", TEXTURE_ASSET_ID::STONE_POT, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -103,6 +105,8 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 		return std::nullopt;
 	case DecorationType::BED:
 		return ItemType::BED;
+	case DecorationType::STONE_POT:
+		return ItemType::STONE_POT;
 	}
 	return std::nullopt;
 }
@@ -176,6 +180,8 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Wood Path: A simple wood path to mark your routes.";
 	case TEXTURE_ASSET_ID::BED:
 		return "Bed: A comfey bed that strangely has no sheets under the blanket.";
+	case TEXTURE_ASSET_ID::STONE_POT:
+		return "Stone Pot: A simple decorative pot.";
 	default:
 		return {};
 	}
@@ -1637,6 +1643,10 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		for (const glm::vec2 &position : data.world_objects.beds)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::BED, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.pots)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::STONE_POT, position);
 		}
 		decoration_system.refreshConnections();
 
@@ -3763,6 +3773,8 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::WOOD_PATH;
 	case ItemType::BED:
 		return DecorationType::BED;
+	case ItemType::STONE_POT:
+		return DecorationType::STONE_POT;
 	default:
 		return std::nullopt;
 	}
@@ -4592,6 +4604,8 @@ GameSaveData WorldSystem::capture_game_state()
 			data.world_objects.paths.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::BED)
 			data.world_objects.beds.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::STONE_POT)
+			data.world_objects.pots.push_back(registry.motions.get(entity).position);
 	}
 
 	// Garden tile elements

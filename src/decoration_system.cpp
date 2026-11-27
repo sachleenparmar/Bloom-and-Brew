@@ -57,6 +57,11 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 				{48.f, 64.f},
 				{72.f, 108.f}, {0.f, 0.f}, {0.f, 0.f}, true,
 				PlacementMode::SINGLE, RENDER_LAYER::GROUND};
+	case DecorationType::STONE_POT:
+		return {TEXTURE_ASSET_ID::STONE_POT, {48.f, 48.f}, 
+				{36.f, 36.f},
+				{48.f, 48.f}, {0.f, 0.f}, {0.f, 0.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
 	}
 	return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 			{24.f, 24.f},
