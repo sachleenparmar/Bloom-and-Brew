@@ -279,12 +279,16 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	}
 	glUseProgram(effects[(int)EFFECT_ASSET_ID::GRASS]);
 	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GRASS]);
+	//glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GRASS]);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND]);
 
 	const UniformLocs &u = uniform_locs[(int)EFFECT_ASSET_ID::GRASS];
 	glUniformMatrix3fv(u.projection, 1, GL_FALSE, (float *)&projection);
 	glUniform1f(u.persp, PERSPECTIVE);
 	glUniform1f(m_grass_tile_size_loc, ground_tile_size);
+	glUniform1f(m_grass_grid_alpha_loc, grid_alpha);
+	glUniform2f(m_grass_grid_centre_loc, grid_centre.x, grid_centre.y);
+	glUniform1f(m_grass_grid_radius_loc, grid_radius);
 
 	glBindBuffer(GL_ARRAY_BUFFER, m_grass_instance_vbo);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, g_instances.size() * sizeof(GrassInstance), g_instances.data());

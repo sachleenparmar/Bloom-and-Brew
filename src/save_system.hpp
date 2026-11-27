@@ -10,13 +10,19 @@
 
 namespace SaveSystem
 {
-    const int CURRENT_SAVE_VERSION = 1;
-    const int CURRENT_SCORE_VERSION = 1;
+    const int CURRENT_SAVE_VERSION = 2;
+    const int CURRENT_SCORE_VERSION = 2;
+
+    std::string generateRunId();
 
     void printScoreData(const ScoreSaveData& data);
     bool validateScoreData(const ScoreSaveData& data, std::string& error);
     bool saveScore(ScoreSaveData& data, const std::string& path, std::string& error);
     bool loadScore(std::vector<ScoreSaveData>& out_data, const std::string& path, std::string& error);
+
+    nlohmann::json makeEvaluationJson(const CrowEvaluationResult& data);
+    bool readEvaluationJson(const nlohmann::json& value, CrowEvaluationResult& out, std::string& error);
+    bool validateEvaluation(const CrowEvaluationResult& data, std::string& error);
 
     const char* itemTypeName(ItemType type);
     const char* heldObjectKindName(HeldObjectKind kind);
@@ -42,6 +48,7 @@ namespace SaveSystem
     bool validateFlowers(const GameSaveData& data, std::string& error);
     bool validateTorches(const std::vector<TorchSaveData>& torches,std::string& error);
     bool validateMaterials(const GameSaveData& data, std::string& error);
+    bool validateCrow(const GameSaveData& data, std::string& error);
     
     bool validateSaveData(const GameSaveData& data, std::string& error);
 
@@ -55,6 +62,7 @@ namespace SaveSystem
     bool readJsonTile(const nlohmann::json& value, glm::ivec2& out, const char* field, std::string& error);
     bool readJsonPath(const nlohmann::json& value, PathSaveData& out, const char* field, std::string& error);
     bool readJsonFloatArray(const nlohmann::json& value, std::vector<float>& out, const char* field, std::string& error);
+    bool readJsonOptionalInt(const nlohmann::json& value, std::optional<int>& out, const char* field, std::string& error);
 
     bool loadGame(GameSaveData &out_data, const std::filesystem::path &path, std::string &error);
 }

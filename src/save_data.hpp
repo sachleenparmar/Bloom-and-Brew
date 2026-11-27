@@ -3,12 +3,46 @@
 #include "components.hpp"
 #include <array>
 #include <string>
+#include <optional>
+
+struct CrowEvaluationResult
+{
+    int grading_version = 1;
+
+    // Original scheduled day, using internal days_passed
+    int scheduled_day = 6;
+
+    // Metrics captured when the report was first issued
+    int flower_count = 0;
+    int element_variety_count = 0;
+    int decoration_count = 0;
+    int decoration_variety_count = 0;
+
+    // Four ratings: integers from 0 to 10
+    int flower_rating = 0;
+    int element_variety_rating = 0;
+    int decoration_rating = 0;
+    int decoration_variety_rating = 0;
+
+    // Sum of ratings * 2.5
+    float total_score = 0.f;
+
+    // Preserve the issued grade across future balance changes
+    std::string grade = "F";
+};
 
 struct ScoreSaveData
 {
-    int version = 1;
+    int version = 2;
     int id = 0;
-    int total_score = 0;
+    //int total_score = 0;
+
+    // Identifies the game that produced this evaluation.
+    std::string run_id;
+
+    // Exactly one of these must be present
+    std::optional<CrowEvaluationResult> evaluation;
+    std::optional<int> legacy_total_score;
 };
 
 // Player Data
@@ -213,10 +247,27 @@ struct MaterialSaveData
     bool collecting = false;
 };
 
+/* ===================== Crow Save Data ===================== */
+struct CrowSaveData
+{
+    // All dates use internal days_passed: DAY 7 == 6.
+    int next_weekly_crow_day = 6;
+
+    std::optional<int> pending_weekly_crow_day; // Original scheduled day of an unfinished evaluation
+    int weekly_crow_retry_day = 0; // 0 means no retry delay
+    std::optional<int> last_completed_weekly_crow_day;
+    bool crow_intro_completed = false;
+
+    std::optional<CrowEvaluationResult> issued_result;
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
-    int version = 1;
+    int version = 2;
+
+    // Stable identity of this game across saves and loads.
+    std::string run_id;
 
     // Game Timer
     float time_left_ms = 0.f;
@@ -240,4 +291,6 @@ struct GameSaveData
     // Order matches MaterialType: STONE, MUSHROOM, WOOD.
     std::array<int, 3> material_counts{};
     std::vector<MaterialSaveData> materials;
+
+    CrowSaveData crow;
 };

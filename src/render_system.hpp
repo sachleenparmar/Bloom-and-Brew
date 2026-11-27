@@ -244,6 +244,8 @@ class RenderSystem
 		textures_path("rating/ui-evaluation-star-half.png"),
 		textures_path("rating/ui-evaluation-star-empty.png"),
 
+		textures_path("ground.png"),
+
 		textures_path("clock/sky_24h.png"),
 		textures_path("clock/weather_sunny.png"),
 		textures_path("clock/weather_rain.png"),
@@ -425,6 +427,10 @@ public:
 	float dream_ground = 0.f;
 	float element_tint = 1.f;
 
+	float grid_alpha = 0.f; 
+	vec2 grid_centre = {0.f, 0.f};     
+	float grid_radius = 0.f;   
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
@@ -446,6 +452,9 @@ private:
 	GLuint m_grass_vao = 0;
 	GLuint m_grass_instance_vbo = 0;
 	GLuint m_grass_tile_size_loc = -1;
+	GLint m_grass_grid_alpha_loc = -1; 
+	GLint m_grass_grid_centre_loc = -1; 
+	GLint m_grass_grid_radius_loc = -1; 
 	void GrassInstancedInit();
 	void GrassInstancedDraw(const mat3 &projection);
 

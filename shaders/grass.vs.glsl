@@ -12,6 +12,7 @@ out vec2 texcoord;
 out vec3 element_colour;
 out float tint_opacity;
 out float fog;
+out vec2 world_pos; 
 
 // Application data
 uniform mat3 projection;
@@ -25,6 +26,7 @@ void main()
     tint_opacity = in_tint_opacity;
 
     vec2 world = in_position.xy * tile_size + in_offset;
+    world_pos = world;
     vec3 pos = projection * vec3(world, 1.0);
     float d = max(pos.y * 0.5 + 0.5, -0.5);
 
