@@ -32,7 +32,7 @@
 #include <optional>
 
 const int NO_ITEM_EQUIPPED = -1;
-const int RING_ITEM_SLOTS = 8;
+const int RING_ITEM_SLOTS = InventorySaveData::LOADOUT_SIZE;
 const int RING_INVENTORY_SLOT = 8;
 const int RING_HUD_SLOTS = 9;
 

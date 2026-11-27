@@ -25,7 +25,6 @@ namespace SaveSystem
     bool validateEvaluation(const CrowEvaluationResult& data, std::string& error);
 
     const char* itemTypeName(ItemType type);
-    const char* heldObjectKindName(HeldObjectKind kind);
     const char* elementName(Element element);
     const char* eaterStateName(EaterState state);
     const char* creatorStateName(CreatorState state);

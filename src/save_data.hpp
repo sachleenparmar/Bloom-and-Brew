@@ -61,26 +61,10 @@ struct InventorySlotSaveData
 
 struct InventorySaveData
 {
+    static constexpr int LOADOUT_SIZE = 8;
     std::vector<InventorySlotSaveData> slots;
-    int selected_slot = -1;
+    int selected_slot = -1; // Sole held/selected item identity; count remains in slots.
     std::vector<int> loadout; // empty in older saves
-};
-
-// Held Object Data
-enum class HeldObjectKind
-{
-    None,
-    Rock,
-    Seed,
-    Potion,
-    Mushroom,
-    Branch
-};
-
-struct HeldObjectSaveData
-{
-    HeldObjectKind kind = HeldObjectKind::None;
-    bool small = false; // Only for rock
 };
 
 /* ===================== World Object Data ===================== */
@@ -296,7 +280,6 @@ struct GameSaveData
 
     PlayerSaveData player;
     InventorySaveData inventory;
-    HeldObjectSaveData held_object;
 
     WorldObjectsSaveData world_objects;
     std::vector<GrassTileSaveData> grass_tiles;

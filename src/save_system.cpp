@@ -534,20 +534,6 @@ namespace SaveSystem {
         return "UNKNOWN_TYPE";
     }
 
-    const char* heldObjectKindName(HeldObjectKind kind)
-    {
-        switch (kind){
-            case HeldObjectKind::None:      return "None";
-            case HeldObjectKind::Rock:      return "Rock";
-            case HeldObjectKind::Seed:      return "Seed";
-            case HeldObjectKind::Potion:    return "Potion";
-            case HeldObjectKind::Mushroom:  return "Mushroom";
-            case HeldObjectKind::Branch:    return "Branch";
-        }
-
-        return "UNKNOWN_HELD_OBJECT_KIND";
-    }
-
     const char* elementName(Element element)
     {
         switch (element)
@@ -649,11 +635,14 @@ namespace SaveSystem {
                 << ", count: " << slot.count << '\n';
         }
 
-        // Held Item
-        std::cout
-            << "Held kind: "
-            << heldObjectKindName(data.held_object.kind)
-            << '\n';
+        // Held Object = Selected inventory slot
+        const int selected = data.inventory.selected_slot;
+        std::cout << "Selected slot: " << selected;
+        if (selected >= 0 && static_cast<std::size_t>(selected) < data.inventory.slots.size()) {
+            const auto& slot = data.inventory.slots[selected];
+            std::cout << ", item: " << itemTypeName(slot.type) << ", count: " << slot.count;
+        }
+        std::cout << '\n';
 
         std::cout << "======== World Objects ========\n";
 
@@ -960,12 +949,6 @@ namespace SaveSystem {
             {"selected_slot", data.inventory.selected_slot},
             {"slots", slots},
             {"loadout", data.inventory.loadout}
-        };
-
-        // Held Object Save
-        result["held_object"] = {
-            {"kind", heldObjectKindName(data.held_object.kind)},
-            {"small", data.held_object.small}
         };
 
         // World Objects Save
@@ -1768,6 +1751,11 @@ namespace SaveSystem {
             }
         }
 
+        if (!data.inventory.loadout.empty() && data.inventory.loadout.size() != InventorySaveData::LOADOUT_SIZE) {
+            error = "Invalid ring loadout length";
+            return false;
+        }
+
         // Ring Loadout Check
         std::unordered_set<int> loadout_items;
         for (int item : data.inventory.loadout){
@@ -1781,59 +1769,10 @@ namespace SaveSystem {
             }
         }
 
-        // Equipped torch
-        if (selected >= 0){
-            const InventorySlotSaveData& slot = data.inventory.slots[selected];
-
-            switch (slot.type)
-            {
-                case ItemType::TORCH_FIRE:
-                case ItemType::TORCH_ICE:
-                case ItemType::TORCH_WATER:
-                case ItemType::TORCH_LIGHTNING:
-                {
-                    if (slot.count <= 0){
-                        error = "Equipped torch must have a positive inventory count";
-                        return false;
-                    }
-
-                    if (data.held_object.kind != HeldObjectKind::None){
-                        error = "Cannot restore a torch and another held object together";
-                        return false;
-                    }
-
-                    break;
-                }
-                case ItemType::FENCE:
-                case ItemType::WOOD_PATH:
-                case ItemType::BED:
-                case ItemType::STONE_POT:
-                case ItemType::CHRISTMAS_TREE:
-                case ItemType::WOOD_BENCH:
-                case ItemType::PICNIC_BASKET:
-                case ItemType::PICNIC_BLANKET:
-                {
-                    if (slot.count <= 0){
-                        error = "Equipped decoration must have a positive inventory count";
-                        return false;
-                    }
-
-                    if (data.held_object.kind != HeldObjectKind::None){
-                        error = "Cannot restore a decoration and another held object together";
-                        return false;
-                    }
-
-                    break;
-                }
-
-                default:
-                    break;
-            }
-        }
-
-        // Held Object Kind Check
-        if (std::string(heldObjectKindName(data.held_object.kind)) == "UNKNOWN_HELD_OBJECT_KIND"){
-            error = "Invalid held object kind";
+        // Empty Hand
+        if (selected >= 0 &&
+            (data.inventory.loadout.empty() ? selected >= InventorySaveData::LOADOUT_SIZE : loadout_items.count(selected) == 0)) {
+            error = "Selected item is not in the ring loadout";
             return false;
         }
 
@@ -2362,35 +2301,11 @@ namespace SaveSystem {
                 }
             }
 
-            // Held object
-            const std::string held_name = root.at("held_object").at("kind").get<std::string>();
-
-            // Current heldable objects
-            constexpr std::array<HeldObjectKind, 6> held_kinds = {
-                HeldObjectKind::None,
-                HeldObjectKind::Rock,
-                HeldObjectKind::Seed,
-                HeldObjectKind::Potion,
-                HeldObjectKind::Mushroom,
-                HeldObjectKind::Branch
-            };
-
-            bool found_kind = false;
-
-            for (HeldObjectKind kind : held_kinds){
-                if (held_name == heldObjectKindName(kind)) {
-                    loaded.held_object.kind = kind;
-                    found_kind = true;
-                    break;
-                }
-            }
-
-            loaded.held_object.small = root.at("held_object").value("small", false);
-
-            if (!found_kind){
-                error = "Invalid held object kind";
-                return false;
-            }
+            // Selected Inventory Load
+            if (loaded.inventory.loadout.empty() && loaded.inventory.selected_slot >= InventorySaveData::LOADOUT_SIZE)
+                // Older files without a custom loadout use slots 0..7. An old
+                // out-of-ring selection has no restorable ring position.
+                loaded.inventory.selected_slot = -1;
 
             // World Objects Load
             const auto& world = root.at("world_objects");
@@ -3192,6 +3107,35 @@ namespace SaveSystem {
                 }
                 
                 loaded.potion_flight = potion;
+            }
+
+            // Version 1 : Held Object Legacy
+            if (root.contains("held_object")) {
+                const auto& held = root.at("held_object");
+
+                if (!held.is_object()) {
+                    error = "Expected object: held_object";
+                    return false;
+                }
+
+                const std::string kind = held.at("kind").get<std::string>();
+                bool small = false;
+
+                if (held.contains("small") && !readJsonBool(held.at("small"), small, "held_object.small", error))
+                    return false;
+                
+                if (kind == "Rock")
+                    loaded.world_objects.rocks.push_back({loaded.player.position, small});
+                else if (kind == "Mushroom")
+                    loaded.world_objects.mushrooms.push_back(loaded.player.position);
+                else if (kind == "Branch")
+                    loaded.world_objects.branches.push_back(loaded.player.position);
+                else if (kind != "None" && kind != "Seed" && kind != "Potion") {
+                    error = "Invalid legacy held object kind";
+                    return false;
+                }
+
+                // Legacy seed/potion representations were already backed by inventory
             }
 
             // Normalize after parsing and applying compatibility defaults
