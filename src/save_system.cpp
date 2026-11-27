@@ -192,6 +192,7 @@ namespace SaveSystem {
             case ItemType::POTION_3: 		return "POTION_3";
             case ItemType::POTION_4: 		return "POTION_4";
             case ItemType::POTION_5: 		return "POTION_5";
+            case ItemType::POTION_6:	return "POTION_6";
 
             case ItemType::TORCH_FIRE:      return "TORCH_FIRE";
             case ItemType::TORCH_ICE:       return "TORCH_ICE";
@@ -1787,7 +1788,7 @@ namespace SaveSystem {
             const auto& slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 21> expected_types = {
+            constexpr std::array<ItemType, 22> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -1797,6 +1798,7 @@ namespace SaveSystem {
                 ItemType::POTION_3,
                 ItemType::POTION_4,
                 ItemType::POTION_5,
+                ItemType::POTION_6,
                 ItemType::TORCH_FIRE,
                 ItemType::TORCH_ICE,
                 ItemType::TORCH_WATER,

@@ -15,6 +15,7 @@ public:
     bool step(float elapsed_ms_since_last_update); // Always false after removing repellant. 
 
     static std::vector<Entity> find_target_soils(const GrassTile &target);
+    static std::vector<Entity> find_flowers_on_tile(const GrassTile &target);
 
     // rain version of find_target_soils: the centre tile plus tiles scattered at random nearby
     std::vector<Entity> find_splatter_soils(const GrassTile &target);
