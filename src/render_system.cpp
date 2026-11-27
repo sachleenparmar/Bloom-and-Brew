@@ -1081,14 +1081,30 @@ void RenderSystem::drawClockHUD()
 	const float SCALE = 2.f;
 	const vec2 CLOCK_POS = {16.f, 16.f};
 	const vec2 CLOCK_FRAME = {80.f, 64.f}; // size of one sky frame
+	const vec2 WEATHER_FRAME = {28.f, 28.f}; // size of one weather frame
 	const int TOTAL_SKY_FRAMES = 48;			   
 
 	// game time -> clock hour
 	const float hour = is_night ? 18.f + day_time * 12.f : 6.f + day_time * 12.f;
 	const int current_sky_frame = (int)(hour * 2.f) % TOTAL_SKY_FRAMES;
 
+	//Sky clock
 	drawUIImage(CLOCK_POS, CLOCK_FRAME * SCALE, TEXTURE_ASSET_ID::CLOCK_SKY,
 				{(float)current_sky_frame / TOTAL_SKY_FRAMES, 0.f}, {(float)(current_sky_frame + 1) / TOTAL_SKY_FRAMES, 1.f});
+
+	//Day
+	const std::string day_text = "DAY " + std::to_string(current_day);
+	
+	const vec2 plaque_pos = CLOCK_POS + vec2(8.f, 42.f) * SCALE;
+	const vec2 plaque_size = vec2(64.f, 16.f) * SCALE;
+	const float text_scale = 0.3f;
+
+	const vec2 text_size = vec2(day_text.size() * 48.f, 42.f) * text_scale;
+	const vec2 text_pos = plaque_pos + (plaque_size - text_size) / 2.f;
+
+	renderText(FontId::PressStart2PRegular, day_text,
+			text_pos.x, window_height_px - (text_pos.y + text_size.y),
+			text_scale, vec3(0.32f, 0.2f, 0.12f));	
 }
 
 void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)
