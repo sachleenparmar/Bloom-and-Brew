@@ -268,6 +268,10 @@ WorldSystem::~WorldSystem()
 	for (Mix_Chunk *chunk : slime_chew_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
+	if (crafting_success_sound != nullptr)
+		Mix_FreeChunk(crafting_success_sound);
+	if (crafting_fail_sound != nullptr)
+		Mix_FreeChunk(crafting_fail_sound);
 	for (Mix_Chunk *chunk : drainer_slurp_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -429,6 +433,18 @@ GLFWwindow *WorldSystem::create_window()
 			fprintf(stderr, "Failed to load a slime chew sound: %s\n", Mix_GetError());
 		else
 			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.20);
+
+	crafting_success_sound = Mix_LoadWAV(audio_path("crafting_success.wav").c_str());
+	if (crafting_success_sound == nullptr)
+		fprintf(stderr, "Failed to load crafting success sound: %s\n", Mix_GetError());
+	else
+		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * 0.5);
+
+	crafting_fail_sound = Mix_LoadWAV(audio_path("crafting_fail.wav").c_str());
+	if (crafting_fail_sound == nullptr)
+		fprintf(stderr, "Failed to load crafting fail sound: %s\n", Mix_GetError());
+	else
+		Mix_VolumeChunk(crafting_fail_sound, MIX_MAX_VOLUME * 0.5);
 
 	for (int i = 1; i <= 4; i++)
 		drainer_slurp_sounds.push_back(Mix_LoadWAV(audio_path("drainer_slurp/slurp_" + std::to_string(i) + ".wav").c_str()));
@@ -3770,6 +3786,7 @@ void WorldSystem::craft(int recipe)
 		if (available < ingredient.count)
 		{
 			printf("Not enough ingredients for recipe %d\n", recipe);
+			Mix_PlayChannel(-1, crafting_fail_sound, 0);
 			return;
 		}
 	}
@@ -3786,6 +3803,7 @@ void WorldSystem::craft(int recipe)
 	crafted_item.count += 1;
 	renderer->material_counts = material_counts;
 	printf("Crafted %s. Inventory: %d\n", get_item_def(crafted_item.type).name, crafted_item.count);
+	Mix_PlayChannel(-1, crafting_success_sound, 0);
 
 	if (tutorial.is_active())
 	{
@@ -6059,12 +6077,15 @@ void WorldSystem::update_music_duck(float elapsed_ms)
 	const float UP_MS = 1000.f;
 
 	const bool talking = !renderer->dialogue_text.empty();
-	if (talking)
+	if (talking || crafting_open)
 		music_duck = std::max(music_duck - (1.f - DUCKED) * elapsed_ms / DOWN_MS, DUCKED);
 	else
 		music_duck = std::min(music_duck + (1.f - DUCKED) * elapsed_ms / UP_MS, 1.f);
 
 	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck * MUSIC_VOLUME)); // normal song
+
+	Mix_VolumeChunk(rain_sound, (int)(MIX_MAX_VOLUME * music_duck));
+	Mix_VolumeChunk(wind_sound, (int)(MIX_MAX_VOLUME * music_duck));
 }
 
 
