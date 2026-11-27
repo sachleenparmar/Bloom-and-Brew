@@ -534,6 +534,23 @@ namespace SaveSystem {
                 << '\n';
         }
 
+        // Crow
+        const CrowSaveData& crow = data.crow;
+
+        const auto optional_day_text = [](const std::optional<int>& day) {
+            return day.has_value() ? std::to_string(*day) : std::string("none");
+        };
+
+        std::cout << "======== Crow ========\n";
+        std::cout << "Dates use internal days_passed (DAY 7 = 6)\n";
+        std::cout
+            << "Next weekly day: " << crow.next_weekly_crow_day << '\n'
+            << "Pending weekly day: " << optional_day_text(crow.pending_weekly_crow_day) << '\n'
+            << "Retry day: " << crow.weekly_crow_retry_day << '\n'
+            << "Last completed weekly day: " << optional_day_text(crow.last_completed_weekly_crow_day) << '\n'
+            << "Intro completed: " << (crow.crow_intro_completed ? "true" : "false") << '\n';
+    
+
         const int seconds = static_cast<int>(std::ceil(static_cast<double>(data.time_left_ms) / 1000.0));
 
         const std::string timer_text =
@@ -831,6 +848,23 @@ namespace SaveSystem {
                 {"collecting", material.collecting}
             });
         }
+
+        // Crow Save
+        const CrowSaveData& crow = data.crow;
+
+        result["crow"] = {
+            {"next_weekly_crow_day", crow.next_weekly_crow_day},
+            {"pending_weekly_crow_day",
+                crow.pending_weekly_crow_day.has_value()
+                    ? nlohmann::json(*crow.pending_weekly_crow_day)
+                    : nlohmann::json(nullptr)},
+            {"weekly_crow_retry_day", crow.weekly_crow_retry_day},
+            {"last_completed_weekly_crow_day",
+                crow.last_completed_weekly_crow_day.has_value()
+                    ? nlohmann::json(*crow.last_completed_weekly_crow_day)
+                    : nlohmann::json(nullptr)},
+            {"crow_intro_completed", crow.crow_intro_completed}
+        };
         
         return result;
     }
@@ -1177,13 +1211,64 @@ namespace SaveSystem {
         return true;
     }
 
+    bool validateCrow(const GameSaveData &data, std::string &error)
+    {
+        const CrowSaveData& crow = data.crow;
+        const int current_day = data.day_night.days_passed;
+
+        const auto is_weekly_day = [](int day) {return day >= 6 && day % 7 == 6;};
+
+        if (!is_weekly_day(crow.next_weekly_crow_day)) {
+            error = "Invalid crow.next_weekly_crow_day";
+            return false;
+        }
+
+        if (crow.weekly_crow_retry_day < 0) {
+            error = "Invalid crow.weekly_crow_retry_day";
+            return false;
+        }
+
+        if (crow.pending_weekly_crow_day.has_value()) {
+            const int pending_day = *crow.pending_weekly_crow_day;
+
+            if (!is_weekly_day(pending_day) || pending_day != crow.next_weekly_crow_day || pending_day > current_day) {
+                error = "Invalid crow.pending_weekly_crow_day";
+                return false;
+            }
+
+            if (crow.weekly_crow_retry_day != 0) {
+                const long long latest_retry_day =static_cast<long long>(current_day) + 1;
+
+                if (crow.weekly_crow_retry_day <= pending_day ||
+                    static_cast<long long>(crow.weekly_crow_retry_day) > latest_retry_day) {
+                    error = "Invalid crow retry timing";
+                    return false;
+                }
+            }
+        } else if (crow.weekly_crow_retry_day != 0) {
+            error = "Crow retry day requires a pending evaluation";
+            return false;
+        }
+
+        if (crow.last_completed_weekly_crow_day.has_value()) {
+            const int completed_day =*crow.last_completed_weekly_crow_day;
+
+            if (!is_weekly_day(completed_day) || completed_day > current_day || completed_day >= crow.next_weekly_crow_day) {
+                error = "Invalid crow.last_completed_weekly_crow_day";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     bool validateSaveData(const GameSaveData &data, std::string &error)
     {
         error.clear();
 
         // Save Version Check
         if (data.version != CURRENT_SAVE_VERSION){
-            error = "Unsupported save version (Current Version = 1)";
+            error = "Unsupported save version (Current Version = 2)";
             return false;
         }
 
@@ -1368,6 +1453,9 @@ namespace SaveSystem {
             error = "Invalid weather";
             return false;
         }
+
+        // Crow
+        if (!validateCrow(data, error)) return false;
 
         // AI
         if (!validateAI(data.ai, error)) return false;
@@ -1615,6 +1703,20 @@ namespace SaveSystem {
         return true;
     }
 
+    bool readJsonOptionalInt(const nlohmann::json &value, std::optional<int> &out, const char *field, std::string &error)
+    {
+        if (value.is_null()) {
+            out.reset();
+            return true;
+        }
+
+        int parsed = 0;
+        if (!readJsonInt(value, parsed, field, error)) return false;
+
+        out = parsed;
+        return true;
+    }
+
     bool loadGame(GameSaveData &out_data, const std::filesystem::path &path, std::string &error)
     {
         error.clear();
@@ -1634,10 +1736,12 @@ namespace SaveSystem {
             GameSaveData loaded;
 
             // Version Load
-            if (!readJsonInt(root.at("version"), loaded.version, "version", error))
+            int file_version = 0;
+
+            if (!readJsonInt(root.at("version"), file_version, "version", error))
                 return false;
 
-            if (loaded.version != CURRENT_SAVE_VERSION) {
+            if (file_version != 1 && file_version != CURRENT_SAVE_VERSION) {
                 error = "Unsupported save version";
                 return false;
             }
@@ -2467,6 +2571,66 @@ namespace SaveSystem {
 
                 loaded.materials.push_back(material);
             }
+            
+            // Crow Load
+            if (root.contains("crow")) {
+                const auto& crow = root.at("crow");
+
+                if (!crow.is_object()) {
+                    error = "Expected object: crow";
+                    return false;
+                }
+
+                if (!readJsonInt(
+                        crow.at("next_weekly_crow_day"), loaded.crow.next_weekly_crow_day,
+                        "crow.next_weekly_crow_day", error))
+                    return false;
+
+                if (!readJsonOptionalInt(
+                        crow.at("pending_weekly_crow_day"), loaded.crow.pending_weekly_crow_day,
+                        "crow.pending_weekly_crow_day", error))
+                    return false;
+
+                if (!readJsonInt(
+                        crow.at("weekly_crow_retry_day"), loaded.crow.weekly_crow_retry_day,
+                        "crow.weekly_crow_retry_day", error))
+                    return false;
+
+                if (!readJsonOptionalInt(
+                        crow.at("last_completed_weekly_crow_day"), loaded.crow.last_completed_weekly_crow_day,
+                        "crow.last_completed_weekly_crow_day", error))
+                    return false;
+
+                if (!readJsonBool(
+                        crow.at("crow_intro_completed"), loaded.crow.crow_intro_completed,
+                        "crow.crow_intro_completed", error))
+                    return false;
+            } else {
+                // Compatibility defaults for saves without Crow data
+                const int saved_day = loaded.day_night.days_passed;
+
+                if (saved_day < 0) {
+                    error = "Invalid day count";
+                    return false;
+                }
+
+                // First weekly evaluation strictly after the saved day
+                const long long next_day = ((static_cast<long long>(saved_day) + 1) / 7 + 1) * 7 - 1;
+
+                if (next_day > std::numeric_limits<int>::max()) {
+                    error = "Day count is too large for Crow scheduling";
+                    return false;
+                }
+
+                loaded.crow = CrowSaveData{};
+                loaded.crow.next_weekly_crow_day = static_cast<int>(next_day);
+                loaded.crow.pending_weekly_crow_day.reset();
+                loaded.crow.weekly_crow_retry_day = 0;
+                loaded.crow.last_completed_weekly_crow_day.reset();
+                loaded.crow.crow_intro_completed = true;
+            }
+            // Normalize after parsing and applying compatibility defaults
+            loaded.version = CURRENT_SAVE_VERSION;
 
             // Loaded data Validity Check
             if (!validateSaveData(loaded, error))

@@ -393,7 +393,7 @@ private:
 	bool crow_intro_mail_pending = false;
 
 	int next_weekly_crow_day = -1;
-	void reset_weekly_crow_schedule();
+	// void reset_weekly_crow_schedule();
 
 	std::optional<int> pending_weekly_crow_day;
 	void queue_weekly_crow_visit_if_due();
@@ -404,6 +404,10 @@ private:
 	void complete_weekly_crow_visit();
 
 	int weekly_crow_retry_day = 0;
+	std::optional<int> last_completed_weekly_crow_day;
+
+	bool crow_intro_completed = false;
+	bool active_crow_intro = false;
 
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);

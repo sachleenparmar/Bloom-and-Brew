@@ -3,6 +3,7 @@
 #include "components.hpp"
 #include <array>
 #include <string>
+#include <optional>
 
 struct ScoreSaveData
 {
@@ -210,10 +211,22 @@ struct MaterialSaveData
     bool collecting = false;
 };
 
+/* ===================== Crow Save Data ===================== */
+struct CrowSaveData
+{
+    // All dates use internal days_passed: DAY 7 == 6.
+    int next_weekly_crow_day = 6;
+
+    std::optional<int> pending_weekly_crow_day; // Original scheduled day of an unfinished evaluation
+    int weekly_crow_retry_day = 0; // 0 means no retry delay
+    std::optional<int> last_completed_weekly_crow_day;
+    bool crow_intro_completed = false;
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
-    int version = 1;
+    int version = 2;
 
     // Game Timer
     float time_left_ms = 0.f;
@@ -237,4 +250,6 @@ struct GameSaveData
     // Order matches MaterialType: STONE, MUSHROOM, WOOD.
     std::array<int, 3> material_counts{};
     std::vector<MaterialSaveData> materials;
+
+    CrowSaveData crow;
 };

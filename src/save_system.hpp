@@ -10,7 +10,7 @@
 
 namespace SaveSystem
 {
-    const int CURRENT_SAVE_VERSION = 1;
+    const int CURRENT_SAVE_VERSION = 2;
     const int CURRENT_SCORE_VERSION = 1;
 
     void printScoreData(const ScoreSaveData& data);
@@ -42,6 +42,7 @@ namespace SaveSystem
     bool validateFlowers(const GameSaveData& data, std::string& error);
     bool validateTorches(const std::vector<TorchSaveData>& torches,std::string& error);
     bool validateMaterials(const GameSaveData& data, std::string& error);
+    bool validateCrow(const GameSaveData& data, std::string& error);
     
     bool validateSaveData(const GameSaveData& data, std::string& error);
 
@@ -55,6 +56,7 @@ namespace SaveSystem
     bool readJsonTile(const nlohmann::json& value, glm::ivec2& out, const char* field, std::string& error);
     bool readJsonPath(const nlohmann::json& value, PathSaveData& out, const char* field, std::string& error);
     bool readJsonFloatArray(const nlohmann::json& value, std::vector<float>& out, const char* field, std::string& error);
+    bool readJsonOptionalInt(const nlohmann::json& value, std::optional<int>& out, const char* field, std::string& error);
 
     bool loadGame(GameSaveData &out_data, const std::filesystem::path &path, std::string &error);
 }
