@@ -120,13 +120,13 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 {
 	//1st seed
 	s.lock_input(true)
-		.say("Here, take this BLUE seed.");
+		.say("Here, take this BLUE seed.")
+		.say("Press 1 to hold it. Then plant it on the blue spot, where the sky drips. Go on.");
 	crow_toss(s, seeds[0], drop);
 	const Entity blue = seeds[0];
 	s.lock_input(false)
 		.wait_until([blue] { return !registry.seeds.has(blue); })
 		.lock_input(true)
-		.say("Plant it on the blue spot, where the sky drips. Go on.")
 		.call([&tutorial] { tutorial.seed_plant = false; })
 		.lock_input(false)
 		.wait_until([&tutorial] { return tutorial.seed_plant; })
@@ -153,23 +153,22 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.wait_until([&tutorial] { return tutorial.seed_plant; })
 		//crafting
 		.lock_input(true)
-		.say("See? That ground was already charged. Free growth.")
+		.say("See? That ground was already charged. I'm a sucker for free stuff.")
 		.say("But the sky doesn't drip over there. You need a potion.")
-		.say("Three seeds make one. Click the middle of the altar to brew.")
-		.say("Not enough seeds? The first flower keeps dropping more. Patience.")
+		.say("C'mere. Click the purple stuff to brew.")
 		.call([&tutorial] { tutorial.crafted = false; })
 		.lock_input(false)
 		.wait_until([&tutorial] { return tutorial.crafted && registry.craftingMenus.entities.empty(); })
 		//throwing
 		.lock_input(true)
-		.say("Now throw it on that bud. Hold SHIFT to pick the potion.")
+		.say("Now throw it on that bud. Press 5 to grab the potion.")
 		.lock_input(false)
 		.wait_until([] { return mature_flowers() >= 2; })
 		.call([set_layers] { set_layers(2); })
 		//other 3
 		.lock_input(true)
 		.say("...Fine. You're not hopeless.")
-		.say("Here. One of each.");
+		.say("Here. One of each. Same thing, three more times.");
 	const float T = ground_tile_size;
 	crow_toss(s, seeds[1], drop + vec2(-T, 0.f));
 	crow_toss(s, seeds[2], drop);
@@ -183,7 +182,6 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 			return true;
 		})
 		.lock_input(true)
-		.say("Same thing, three more times.")
 		.say("...for reasons. Totally normal reasons. CAW.")
 		.lock_input(false)
 		.lock_input(false)

@@ -241,6 +241,10 @@ class RenderSystem
 		textures_path("rating/ui-evaluation-star-half.png"),
 		textures_path("rating/ui-evaluation-star-empty.png"),
 
+		textures_path("ui/key_q.png"),
+		textures_path("ui/key_e.png"),
+		textures_path("ui/mouse_left.png"),
+		
 		textures_path("ground.png"),
 
 		textures_path("clock/sky_24h.png"),
@@ -360,7 +364,8 @@ public:
 	float overhead_strength = 0.f;
 
 	// std::string timer_text;
-	std::string dialogue_text;//cutscene text, empty = hidden					
+	std::string dialogue_text;//cutscene text, empty = hidden	
+	float letterbox = 0.f;				
 	std::vector<std::string> results_lines; //empty = hidden
 	std::array<int, 3> material_counts = {};
 	std::array<int, 4> crafting_seed_counts = {};
@@ -381,6 +386,8 @@ public:
 	std::string inventory_message; // feedback after pressing a button
 	int inventory_hovered_item = -1;
 	int inventory_hovered_button = -1; // 0 = add, 1 = remove, 2 = close
+	bool prompt_holding_item = false;
+	bool prompts_visible = true;
 
 	bool crafting_open = false; // crafting popup
 	std::vector<CraftingItemView> crafting_items;
@@ -491,6 +498,7 @@ private:
 	GLuint m_ui_vao = 0;
 	GLuint m_ui_vbo = 0;
 	void drawUI();
+	void drawButtonPrompts();
 	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
 	void drawInventoryPopup();
 	void drawCraftingPopup();

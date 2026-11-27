@@ -556,7 +556,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	if (renderer->evaluation_letter_open) return true;
 
 	cutscene.step(elapsed_ms_since_last_update);
-
+	const float BAR_SLIDE_MS = 400.f;
+	const float bar_target = cutscene.input_locked() ? 1.f : 0.f;
+	const float max_move = elapsed_ms_since_last_update / BAR_SLIDE_MS;
+	renderer->letterbox += glm::clamp(bar_target - renderer->letterbox, -max_move, max_move);
+	
 	if (!renderer->evaluation_letter_open){
 		bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
 		update_letter_delivery_state();
@@ -3773,6 +3777,8 @@ void WorldSystem::printFlowersNumber(std::string action, int flowers_before)
 void WorldSystem::update_game_hud()
 {
 	renderer->show_game_hud = world_mode == WorldMode::GAME;
+	renderer->prompt_holding_item = ring.held != NO_ITEM_EQUIPPED;
+	renderer->prompts_visible = !cutscene.input_locked();
 }
 
 // show the crafting menu centred on the screen (the camera follows the player)

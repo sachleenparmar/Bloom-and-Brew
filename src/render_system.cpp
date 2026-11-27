@@ -791,6 +791,14 @@ void RenderSystem::draw()
 
 	const bool crafting_menu_visible = crafting_open;
 
+	if (letterbox > 0.f)
+	{
+		const float bar_h = 70.f * glm::smoothstep(0.f, 1.f, letterbox);
+		const glm::vec4 black(0.f, 0.f, 0.f, 1.f);
+		drawUIRect({0.f, 0.f}, {window_width_px, bar_h}, black);					// top
+		drawUIRect({0.f, window_height_px - bar_h}, {window_width_px, bar_h}, black); // bottom
+	}
+	
 	// PLACEHOLDER cutscene dialogue in bottom left rn
 	if (!dialogue_text.empty())
 	{
@@ -799,7 +807,7 @@ void RenderSystem::draw()
 	}
 
 	// countdown top right like fps counter
-	if (show_game_hud)
+	/*if (show_game_hud)
 	{
 		// renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 		if (!crafting_menu_visible && dialogue_text.empty())
@@ -809,6 +817,10 @@ void RenderSystem::draw()
 			renderText(FontId::PressStart2PRegular, "Mushroom: " + std::to_string(material_counts[1]), 24.f, 52.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 			renderText(FontId::PressStart2PRegular, "Wood: " + std::to_string(material_counts[2]), 24.f, 24.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 		}
+	}*/
+	if (debugging.in_debug_mode || (prompts_visible && !crafting_menu_visible && dialogue_text.empty()))
+	{
+		drawButtonPrompts();
 	}
 
 	/*if (crafting_menu_visible)
@@ -1819,6 +1831,52 @@ void RenderSystem::drawCountLabels()
 		vec2 c = m.position - camera_position + vec2(window_width_px, window_height_px) / 2.f;
 		vec2 p = c + vec2(0.5f, 0.5f) * glm::abs(m.scale);
 		drawBadgeNumber(p, "x" + std::to_string(count), 1.f, vec3(0.2f), false);
+	}
+}
+
+void RenderSystem::drawButtonPrompts()
+{
+	//row 0 is bottom row
+	auto draw_row = [&](int row, const std::string &label,TEXTURE_ASSET_ID icon)
+	{
+		const float top = window_height_px - 56.f - row * 40.f; 
+		drawUIImage({24.f, top}, vec2(32.f), icon, {0.f, 0.f}, {1.f, 1.f});
+		renderText(FontId::PressStart2PRegular, label, 68.f, window_height_px - top - 26.f, 0.3f, glm::vec3(1.f));
+	};
+
+	if (debugging.in_debug_mode)
+	{
+		const char *lines[] = {
+			"[T] Debug mode",
+			"[F] FPS counter",
+			"[R] Restart",
+			"[0] +10 of everything",
+			"[J] Skip cutscene",
+			"[K] Crow test cutscene",
+			"[L] Test letter / tutorial finale",
+			"[B] Bezier preview",
+			"[N] End night",
+			"[P] Switch day/night",
+			"[Y] Toggle rain",
+			"[U] Toggle wind",
+			"[Z] Zoom",
+			"[C] Lock camera",
+		};
+		const int count = sizeof(lines) / sizeof(lines[0]);
+		for (int i = 0; i < count; i++)
+		{
+			const float y = 24.f + (count - 1 - i) * 20.f;
+			renderText(FontId::PressStart2PRegular, lines[i], 24.f, y, 0.25f, glm::vec3(1.f, 1.f, 0.f));
+		}
+		return;
+	}else if (prompt_holding_item)
+	{
+		draw_row(1, "Unequip", TEXTURE_ASSET_ID::PROMPT_KEY_Q);
+		draw_row(0, "Place", TEXTURE_ASSET_ID::PROMPT_MOUSE_LEFT);
+	}
+	else{
+		draw_row(1, "Open Inventory", TEXTURE_ASSET_ID::PROMPT_KEY_E);
+		draw_row(0, "Shoo slimes", TEXTURE_ASSET_ID::PROMPT_MOUSE_LEFT);
 	}
 }
 
