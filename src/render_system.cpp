@@ -750,14 +750,31 @@ void RenderSystem::draw()
 		fps_frame_count = 0;												// reset
 		fps_last_time = now;												// moves frame
 	}
+
+	vec3 w_color = vec3(1.);
+	std::string w_msg = " (white seed x2)";
+	if (current_weather == "RAIN")
+	{
+		w_color = vec3(0.216, 0.424, 0.871);
+		w_msg = " (blue seed x2)";
+	}
+	else if (current_weather == "SUNNY")
+	{
+		w_color = vec3(0.890, 0.812, 0.373);
+		w_msg = " (yellow seed x2)";
+	}
+
 	if (show_fps)
 	{
-		renderText(FontId::PressStart2PRegular, "FPS: " + std::to_string(fps_display), 20.f, window_height_px - 110.f, 0.4f, glm::vec3(1.f, 1.f, 0.f)); // format is (string,x pos, y pos, size, color)
-		renderText(FontId::PressStart2PRegular, "[drawCalls] world: " + std::to_string((int)world_calls_display) + " | total(world+UI):" + std::to_string((int)total_calls_display), 20.f, window_height_px - 155.f, 0.4f, glm::vec3(1.f, 1.f, 0.f));
+		renderText(FontId::PressStart2PRegular, "FPS: " + std::to_string(fps_display), 30.f, window_height_px - 170.f, 0.4f, glm::vec3(1.f, 1.f, 0.f)); // format is (string,x pos, y pos, size, color)
+		renderText(FontId::PressStart2PRegular, "[drawCalls] world: " + std::to_string((int)world_calls_display) + " | total(world+UI):" + std::to_string((int)total_calls_display), 245.f, window_height_px - 35.f, 0.4f, glm::vec3(1.f, 1.f, 0.f));
 
 		/* debug: time of the day, for checking the day/night cycle */
-		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + " time: " + std::to_string(day_time).substr(0, 4) + " darkness: " + std::to_string(night_darkness).substr(0, 4), 20.f, window_height_px - 130.f, 0.25f,
+		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + " time: " + std::to_string(day_time).substr(0, 4) + " darkness: " + std::to_string(night_darkness).substr(0, 4), 245.f, window_height_px - 57.f, 0.25f,
 				   glm::vec3(1.f, 1.f, 0.f));
+
+		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 245.f, window_height_px - 85.f, 0.4f, vec3(1.f, 1.f, 1.f));
+				renderText(FontId::PressStart2PRegular, current_weather + w_msg, 345.f + 200.f, window_height_px - 85.f, 0.4f,w_color);
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
@@ -772,18 +789,6 @@ void RenderSystem::draw()
 			break;
 		}
 	}
-	vec3 w_color = vec3(1.);
-	std::string w_msg = " (white seed x2)";
-	if (current_weather == "RAIN")
-	{
-		w_color = vec3(0.216, 0.424, 0.871);
-		w_msg = " (blue seed x2)";
-	}
-	else if (current_weather == "SUNNY")
-	{
-		w_color = vec3(0.890, 0.812, 0.373);
-		w_msg = " (yellow seed x2)";
-	}
 
 	// PLACEHOLDER cutscene dialogue in bottom left rn
 	if (!dialogue_text.empty())
@@ -796,8 +801,6 @@ void RenderSystem::draw()
 	if (show_game_hud)
 	{
 		// renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 365.f, window_height_px - 55.f, 0.4f,w_color);
 		if (!crafting_menu_visible && dialogue_text.empty())
 		{
 			renderText(FontId::PressStart2PRegular, "Materials: ", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
@@ -1055,6 +1058,9 @@ void RenderSystem::drawUI()
 	const glm::vec3 menu_text_color = menu_button_hovered ? glm::vec3(1.f, 0.9f, 0.5f) : // Hovered : Yellow
 										  glm::vec3(1.f, 0.9f, 0.9f);					 // Normal : White
 
+	if (show_game_hud)
+		drawClockHUD();
+
 	// Menu Button
 	const UIRect menu_rect = getMenuButtonRect();
 
@@ -1068,6 +1074,63 @@ void RenderSystem::drawUI()
 		TEXTURE_ASSET_ID::UI_BTN_WOOD,
 		NineSliceBorder{24.f, 24.f, 24.f, 32.f},
 		NineSliceBorder{13.f, 13.f, 13.f, 13.f});
+}
+
+void RenderSystem::drawClockHUD()
+{
+	const float SCALE = 2.f;
+	const vec2 CLOCK_POS = {16.f, 16.f};
+	const vec2 CLOCK_FRAME = {80.f, 64.f}; // size of one sky frame
+	const vec2 WEATHER_FRAME = {28.f, 28.f}; // size of one weather frame
+	const int TOTAL_SKY_FRAMES = 48;			   
+
+	// game time -> clock hour
+	const float hour = is_night ? 18.f + day_time * 12.f : 6.f + day_time * 12.f;
+	const int current_sky_frame = (int)(hour * 2.f) % TOTAL_SKY_FRAMES;
+
+	//Sky clock
+	drawUIImage(CLOCK_POS, CLOCK_FRAME * SCALE, TEXTURE_ASSET_ID::CLOCK_SKY,
+				{(float)current_sky_frame / TOTAL_SKY_FRAMES, 0.f}, {(float)(current_sky_frame + 1) / TOTAL_SKY_FRAMES, 1.f});
+
+	//Day
+	const std::string day_text = "DAY " + std::to_string(current_day);
+	
+	const vec2 plaque_pos = CLOCK_POS + vec2(8.f, 42.f) * SCALE;
+	const vec2 plaque_size = vec2(64.f, 16.f) * SCALE;
+	const float text_scale = 0.3f;
+
+	const vec2 text_size = vec2(day_text.size() * 48.f, 42.f) * text_scale;
+	const vec2 text_pos = plaque_pos + (plaque_size - text_size) / 2.f;
+
+	renderText(FontId::PressStart2PRegular, day_text,
+			text_pos.x, window_height_px - (text_pos.y + text_size.y),
+			text_scale, vec3(0.32f, 0.2f, 0.12f));	
+
+	//Weather
+	TEXTURE_ASSET_ID weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_SUNNY;
+    int weather_frames = 4;
+    float frame_ms = 110.f;
+
+    if (current_weather == "RAIN")
+    {
+        weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_RAIN;
+        weather_frames = 7;
+    }
+    else if (current_weather == "WIND")
+    {
+        weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_WINDY;
+        weather_frames = 8;
+    }
+    else if (is_night)
+    {
+        weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_NIGHT;
+        frame_ms = 140.f;
+    }
+    const int current_weather_frame = (int)(glfwGetTime() * 1000.0 / frame_ms) % weather_frames; 
+    const vec2 weather_pos = CLOCK_POS + vec2(CLOCK_FRAME.x * SCALE + 6.f, 0.f);
+    drawUIImage(weather_pos, WEATHER_FRAME * SCALE, weather_texture,
+                {(float)current_weather_frame / weather_frames, 0.f}, {(float)(current_weather_frame + 1) / weather_frames, 1.f});
+
 }
 
 void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)

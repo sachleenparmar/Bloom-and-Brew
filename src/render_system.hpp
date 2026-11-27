@@ -221,6 +221,14 @@ class RenderSystem
 		textures_path("rating/ui-evaluation-star-filled.png"),
 		textures_path("rating/ui-evaluation-star-half.png"),
 		textures_path("rating/ui-evaluation-star-empty.png"),
+
+		textures_path("clock/sky_24h.png"),
+		textures_path("clock/weather_sunny.png"),
+		textures_path("clock/weather_rain.png"),
+		textures_path("clock/weather_windy.png"),
+		textures_path("clock/weather_snow.png"),
+		textures_path("clock/weather_storm.png"),
+		textures_path("clock/weather_night_clear.png"),
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -465,6 +473,7 @@ private:
 	void drawScoreHistoryPanel();
 	void drawSaveDialog();
 	void drawEvaluationLetter();
+	void drawClockHUD();
 
 	mat3 inverse_projection = mat3(1.f);
 };
