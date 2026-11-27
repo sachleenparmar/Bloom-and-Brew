@@ -127,6 +127,20 @@ Cutscene &Cutscene::anim(Entity e, int segment)
 	});
 }
 
+Cutscene &Cutscene::player_face(Entity target)
+{
+	return call([target] {
+		if (registry.players.entities.empty() || !registry.motions.has(target))
+			return;
+		Entity player = registry.players.entities[0];
+		vec2 to = registry.motions.get(target).position;
+		if (registry.heights.has(target))
+			to.y -= registry.heights.get(target).h;//look at where it's drawn (up in the tree)
+		registry.players.get(player).facing =
+			facing_toward(to - registry.motions.get(player).position);
+	});
+}
+
 Cutscene &Cutscene::move_curve(Entity e, vec2 pos, float height, float ms, vec3 handle_start, vec3 handle_end)
 {
 	CutsceneStep s;

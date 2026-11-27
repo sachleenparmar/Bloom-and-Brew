@@ -76,6 +76,7 @@ public:
 	Cutscene &move_curve(Entity e, vec2 pos, float height, float ms, vec3 handle_start, vec3 handle_end);
 	Cutscene &sound(Mix_Chunk *chunk, int volume = MIX_MAX_VOLUME);
 	Cutscene &tween(float *value, float to, float ms);
+	Cutscene &player_face(Entity target);
 
 	std::vector<CutsceneStep> steps;
 };

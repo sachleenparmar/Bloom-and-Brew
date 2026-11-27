@@ -643,7 +643,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			6, -1, 2, // W, (none), E
 			5, 4, 3	  // SW, S, SE
 		};
-		if (!is_aiming)
+		if (!is_aiming && !cutscene.input_locked())
 		{
 			int f = DIR_TO_FACING[((int)dir.y + 1) * 3 + ((int)dir.x + 1)];
 			if (f >= 0)
@@ -3893,12 +3893,7 @@ int WorldSystem::get_facing_direction(vec2 mouse) // adapted from get ring secto
 	vec2 d = renderer->screenToWorld(mouse) - registry.motions.get(player).position;
 	if (length(d) < FACING_DEADZONE)
 		return -1;
-
-	const float slice = 2.f * M_PI / 8.f;
-	float angle = atan2(d.y, d.x);	   // -pi..pi, y points down
-	angle += M_PI / 2.f + slice / 2.f; // direction 0 (north) centred at the top, going clockwise
-	angle = fmod(angle + 2.f * M_PI, 2.f * M_PI);
-	return (int)(angle / slice) % 8;
+	return facing_toward(d);
 }
 
 // what happens when the player opens the ring
@@ -4118,7 +4113,7 @@ void WorldSystem::build_ring_hud()
 // called every frame: makes sure the ring exists and matches the inventory
 void WorldSystem::sync_ring_hud()
 {
-	const bool show = !cutscene.is_playing();
+	const bool show = !cutscene.input_locked();
 	if (!show)
 	{
 		if (registry.radialSlots.entities.size() > 0)

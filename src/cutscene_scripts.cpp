@@ -28,7 +28,7 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
     }
 
 	crow_arrive(s, crow, perch, perch_h);
-
+	s.player_face(crow);
 	if (is_letter_landed){
 		s.wait_until(is_letter_landed);
 
@@ -68,7 +68,8 @@ Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float p
 		})
 		.camera_to((player_pos + perch) * 0.5f, 600.f).with();
 	crow_arrive(s, crow, perch, perch_h);
-	s.say("FINALLY.")
+	s.player_face(crow)
+		.say("FINALLY.")
 		.say("Listen, I'm gonna need some help over here, bud.")
 		.camera_to_player(600.f)
 		.lock_input(false);

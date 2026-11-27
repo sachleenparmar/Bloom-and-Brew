@@ -73,3 +73,12 @@ struct Transform {
 };
 
 bool gl_has_errors();
+
+inline int facing_toward(vec2 d, int directions = 8)
+{
+	const float slice = 2.f * M_PI / directions;
+	float angle = atan2(d.y, d.x);	   // -pi..pi, y points down
+	angle += M_PI / 2.f + slice / 2.f; // north centred at the top
+	angle = fmod(angle + 2.f * M_PI, 2.f * M_PI);
+	return (int)(angle / slice) % directions;
+}
