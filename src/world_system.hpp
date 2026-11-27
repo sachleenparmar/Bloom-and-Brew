@@ -79,6 +79,7 @@ public:
 
 	// Should the game be over ?
 	bool is_over() const;
+	
 	// pause the background music
 	void update_pause_music();
 
