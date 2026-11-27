@@ -2203,36 +2203,30 @@ namespace SaveSystem {
                 ItemType::PICNIC_BLANKET
             };
 
-            if (!slots.is_array() ||
-                (slots.size() != expected_types.size() &&
-                 slots.size() != expected_types.size() - 1)){
+            // Older inventories may omit Potion 6 and/or trailing decorations.
+            if (!slots.is_array() || slots.size() < expected_types.size() - 2 || slots.size() > expected_types.size()){
                 error = "Invalid inventory slot count";
                 return false;
             }
 
-            const bool has_legacy_potion_six =
-                slots.size() >= expected_types.size() - 1 &&
+            const bool missing_potion_six =
                 slots.at(9).is_object() &&
                 slots.at(9).contains("type") &&
                 slots.at(9).at("type").is_string() &&
-                slots.at(9).at("type").get<std::string>() == "POTION_6";
+                slots.at(9).at("type").get<std::string>() == "TORCH_FIRE";
+                
             std::size_t expected_index = 0;
             for (std::size_t i = 0; i < slots.size(); ++i){
                 const auto& entry = slots.at(i);
 
                 const std::string type_name = entry.at("type").get<std::string>();
-                if (has_legacy_potion_six && i == 9){
-                    int count = 0;
-                    if (!readJsonInt(entry.at("count"), count, "inventory.slots.count", error))
-                        return false;
-                    if (count != 0){
-                        error = "Cannot restore a non-empty legacy Potion 6 slot";
-                        return false;
-                    }
-                    continue;
+                if (missing_potion_six && i == 9){
+                    loaded.inventory.slots.push_back({ItemType::POTION_6, 0});
+                    ++expected_index;
                 }
 
-                if (type_name != itemTypeName(expected_types[expected_index])){
+                if (expected_index >= expected_types.size() ||
+                    type_name != itemTypeName(expected_types[expected_index])){
                     error = "Invalid inventory slot type or order";
                     return false;
                 }
@@ -2262,6 +2256,27 @@ namespace SaveSystem {
                     return false;
                 }
                 loaded.inventory.slots.push_back({missing_type, 0});
+            }
+
+            // References use the saved slot order. Check bounds before migration
+            // so inserting Potion 6 cannot make an invalid old index appear valid.
+            const auto restore_slot_index = [&](int& index) {
+                if (index < -1 || (index >= 0 &&
+                    static_cast<std::size_t>(index) >= slots.size()))
+                    return false;
+                if (missing_potion_six && index >= 9)
+                    ++index;
+                return true;
+            };
+            if (!restore_slot_index(loaded.inventory.selected_slot)) {
+                error = "Invalid saved selected slot";
+                return false;
+            }
+            for (int& item : loaded.inventory.loadout) {
+                if (!restore_slot_index(item)) {
+                    error = "Invalid saved ring loadout index";
+                    return false;
+                }
             }
 
             // Held object
