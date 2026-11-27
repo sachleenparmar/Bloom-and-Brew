@@ -1,5 +1,6 @@
 #include "score_system.hpp"
 #include "tiny_ecs_registry.hpp"
+#include <set>
 
 namespace
 {
@@ -16,6 +17,10 @@ namespace
 	constexpr int DECORATION_QUANTITY_THRESHOLDS[] = {
 		1, 2, 4, 5, 8, 10, 13, 15, 18, 20
 	};
+
+	constexpr int DECORATION_VARIETY_THRESHOLDS[] = {
+		1, 1, 2, 2, 3, 3, 4, 4, 5, 5
+	};
 }
 
 void ScoreSystem::reset()
@@ -27,6 +32,7 @@ void ScoreSystem::reset()
 	creators_slept = 0;
 	flowers_lost = 0;
 	decoration_count = 0;
+	decoration_variety_count = 0;
 }
 
 void ScoreSystem::count_flowers(bool is_holding_object, Entity held_object)
@@ -63,6 +69,9 @@ void ScoreSystem::count_flowers(bool is_holding_object, Entity held_object)
 void ScoreSystem::count_decorations(bool is_holding_object, Entity held_object)
 {
 	decoration_count = 0;
+	decoration_variety_count = 0;
+
+	std::set<ItemType> decoration_types;
 
 	// Fences and wood paths
 	for (Entity entity : registry.placedDecorations.entities){
@@ -76,9 +85,15 @@ void ScoreSystem::count_decorations(bool is_holding_object, Entity held_object)
 
 		switch (type){
 			case DecorationType::FENCE:
+				decoration_count++;
+				decoration_types.insert(ItemType::WOOD_PATH);
+				break;
+
 			case DecorationType::WOOD_PATH:
 				decoration_count++;
+				decoration_types.insert(ItemType::WOOD_PATH);
 				break;
+
 			default:
 				break;
         }
@@ -107,7 +122,30 @@ void ScoreSystem::count_decorations(bool is_holding_object, Entity held_object)
 			continue; // Ignore torches for light effect
 
 		decoration_count++;
+
+		switch (torch.element){
+		case Element::FIRE:
+			decoration_types.insert(ItemType::TORCH_FIRE);
+			break;
+
+		case Element::ICE:
+			decoration_types.insert(ItemType::TORCH_ICE);
+			break;
+
+		case Element::WATER:
+			decoration_types.insert(ItemType::TORCH_WATER);
+			break;
+
+		case Element::LIGHTNING:
+			decoration_types.insert(ItemType::TORCH_LIGHTNING);
+			break;
+
+		default:
+			break;
+		}
 	}
+
+	decoration_variety_count = static_cast<int>(decoration_types.size());
 }
 
 int ScoreSystem::flower_rating() const
@@ -153,7 +191,16 @@ int ScoreSystem::decoration_rating() const
 
 int ScoreSystem::decoration_variety_rating() const
 {
-    return 1;
+    int rating = 0;
+
+    for (const int threshold : DECORATION_VARIETY_THRESHOLDS){
+        if (decoration_variety_count < threshold)
+            break;
+
+        ++rating;
+    }
+
+    return rating;
 }
 
 // int ScoreSystem::flower_score() const

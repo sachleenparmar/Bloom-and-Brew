@@ -52,4 +52,5 @@ public:
 
 	// decoration
 	int decoration_count = 0;
+	int decoration_variety_count = 0;
 };
