@@ -358,6 +358,9 @@ WorldSystem::~WorldSystem()
 	for (Mix_Chunk *chunk : slime_chew_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
+	for (Mix_Chunk *chunk : drainer_slurp_sounds)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
 
 	Mix_CloseAudio();
 
@@ -517,6 +520,14 @@ GLFWwindow *WorldSystem::create_window()
 			fprintf(stderr, "Failed to load a slime chew sound: %s\n", Mix_GetError());
 		else
 			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.20);
+
+	for (int i = 1; i <= 4; i++)
+		drainer_slurp_sounds.push_back(Mix_LoadWAV(audio_path("drainer_slurp/slurp_" + std::to_string(i) + ".wav").c_str()));
+	for (Mix_Chunk *chunk : drainer_slurp_sounds)
+		if (chunk == nullptr)
+			fprintf(stderr, "Failed to load a drainer slurp sound: %s\n", Mix_GetError());
+		else
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.3);
 
 	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.6);
 
@@ -6366,20 +6377,29 @@ void WorldSystem::play_build_sound()
 void WorldSystem::play_slime_eating_sound(float elapsed_ms)
 {
 	const float CHEW_GAP_MS = 1000.f;
+	const float SLURP_GAP_MS = 1500.f;
 
 	for (PlantEater &eater : registry.plantEaters.components)
 	{
-		if (eater.state != EaterState::EATING || eater.drains)
+		if (eater.state != EaterState::EATING)
 		{
-			eater.chew_timer_ms = 0.f;
+			eater.eat_sound_timer_ms = 0.f;
 			continue;
 		}
 
-		eater.chew_timer_ms -= elapsed_ms;
-		if (eater.chew_timer_ms > 0.f)
+		eater.eat_sound_timer_ms -= elapsed_ms;
+		if (eater.eat_sound_timer_ms > 0.f)
 			continue;
 
-		Mix_PlayChannel(-1, slime_chew_sounds[rng() % slime_chew_sounds.size()], 0);
-		eater.chew_timer_ms = CHEW_GAP_MS;
+		if (eater.drains)
+		{
+			Mix_PlayChannel(-1, drainer_slurp_sounds[rng() % drainer_slurp_sounds.size()], 0);
+			eater.eat_sound_timer_ms = SLURP_GAP_MS;
+		}
+		else
+		{
+			Mix_PlayChannel(-1, slime_chew_sounds[rng() % slime_chew_sounds.size()], 0);
+			eater.eat_sound_timer_ms = CHEW_GAP_MS;
+		}
 	}
 }

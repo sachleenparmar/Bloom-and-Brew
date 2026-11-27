@@ -418,6 +418,7 @@ private:
 	// AI sounds:
 	Mix_Chunk *slime_scream_sound = nullptr;
 	std::vector<Mix_Chunk *> slime_chew_sounds;
+	std::vector<Mix_Chunk *> drainer_slurp_sounds;
 	void play_slime_eating_sound(float elapsed_ms);
 
 	// collect sounds:
