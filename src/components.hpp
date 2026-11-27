@@ -62,6 +62,8 @@ struct PlantEater
 	bool drains = false;
 	// shoo: hops
 	float hop_ms = 0.f;
+	// sound: time until its next chew sound play
+	float chew_timer_ms = 0.f;
 };
 
 struct ObstacleCreator
