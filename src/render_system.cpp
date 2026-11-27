@@ -1105,6 +1105,32 @@ void RenderSystem::drawClockHUD()
 	renderText(FontId::PressStart2PRegular, day_text,
 			text_pos.x, window_height_px - (text_pos.y + text_size.y),
 			text_scale, vec3(0.32f, 0.2f, 0.12f));	
+
+	//Weather
+	TEXTURE_ASSET_ID weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_SUNNY;
+    int weather_frames = 4;
+    float frame_ms = 110.f;
+
+    if (current_weather == "RAIN")
+    {
+        weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_RAIN;
+        weather_frames = 7;
+    }
+    else if (current_weather == "WIND")
+    {
+        weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_WINDY;
+        weather_frames = 8;
+    }
+    else if (is_night)
+    {
+        weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_NIGHT;
+        frame_ms = 140.f;
+    }
+    const int current_weather_frame = (int)(glfwGetTime() * 1000.0 / frame_ms) % weather_frames; 
+    const vec2 weather_pos = CLOCK_POS + vec2(CLOCK_FRAME.x * SCALE + 6.f, 0.f);
+    drawUIImage(weather_pos, WEATHER_FRAME * SCALE, weather_texture,
+                {(float)current_weather_frame / weather_frames, 0.f}, {(float)(current_weather_frame + 1) / weather_frames, 1.f});
+
 }
 
 void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)

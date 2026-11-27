@@ -226,9 +226,9 @@ class RenderSystem
 		textures_path("clock/weather_sunny.png"),
 		textures_path("clock/weather_rain.png"),
 		textures_path("clock/weather_windy.png"),
-		textures_path("clock/weather_night_clear.png"),
 		textures_path("clock/weather_snow.png"),
 		textures_path("clock/weather_storm.png"),
+		textures_path("clock/weather_night_clear.png"),
 	};
 
 	std::array<GLuint, effect_count> effects;
