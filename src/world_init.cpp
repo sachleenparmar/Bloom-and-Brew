@@ -118,18 +118,6 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 	case MaterialType::WOOD:
 		texture = TEXTURE_ASSET_ID::BRANCH;
 		break;
-	case MaterialType::WATER_FLOWER:
-		texture = TEXTURE_ASSET_ID::FLOWER_BLUE;
-		break;
-	case MaterialType::FIRE_FLOWER:
-		texture = TEXTURE_ASSET_ID::FLOWER_RED;
-		break;
-	case MaterialType::LIGHTNING_FLOWER:
-		texture = TEXTURE_ASSET_ID::FLOWER_YELLOW;
-		break;
-	case MaterialType::ICE_FLOWER:
-		texture = TEXTURE_ASSET_ID::FLOWER_WHITE;
-		break;
 	default:
 		break;
 	}
@@ -205,19 +193,6 @@ ObjectDef getObjectDef(ObjectType type)
 	}
 }
 
-DecorationDef getDecorationDef(DecorationType type)
-{
-	switch (type)
-	{
-	case DecorationType::FENCE:
-		return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
-				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true};
-	case DecorationType::WOOD_PATH:
-		return {TEXTURE_ASSET_ID::WOOD_PATH, {ground_tile_size, ground_tile_size},
-				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, false};
-	}
-}
-
 // creates an object from its type
 Entity createObject(RenderSystem *renderer, ObjectType type, vec2 pos)
 {
@@ -237,43 +212,6 @@ Entity createObject(RenderSystem *renderer, ObjectType type, vec2 pos)
 
 	if (def.can_pickup)
 		registry.heights.emplace(e); // pickupable
-
-	return e;
-}
-
-Entity createDecoration(RenderSystem *renderer, DecorationType type, vec2 pos)
-{
-	const DecorationDef def = getDecorationDef(type);
-
-	const RENDER_LAYER layer = type == DecorationType::WOOD_PATH
-								   ? RENDER_LAYER::GROUND
-								   : RENDER_LAYER::WORLD;
-	Entity e = createSprite(renderer, pos, def.size, def.texture, layer);
-	registry.colliders.insert(e, {def.collider_size, def.collider_offset});
-	if (def.solid)
-		registry.solids.emplace(e);
-	registry.objects.emplace(e, Object{true, def.solid});
-	registry.placedDecorations.emplace(e, PlacedDecoration{type});
-	registry.motions.get(e).sprite_offset = def.sprite_offset;
-
-	registry.heights.emplace(e);
-
-	if (type == DecorationType::FENCE)
-	{
-		registry.fences.emplace(e);
-		Animation &animation = registry.animations.emplace(e);
-		animation.columns = 4;
-		animation.rows = 4;
-		animation.row = 3;
-	}
-	else if (type == DecorationType::WOOD_PATH)
-	{
-		registry.decoPaths.emplace(e);
-		Animation &animation = registry.animations.emplace(e);
-		animation.columns = 4;
-		animation.rows = 4;
-		animation.row = 1;
-	}
 
 	return e;
 }

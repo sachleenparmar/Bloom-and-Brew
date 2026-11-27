@@ -195,6 +195,9 @@ class RenderSystem
 		textures_path("torch_white.png"),
 		textures_path("decorations/Fences.png"),
 		textures_path("decorations/Paths.png"),
+		textures_path("decorations/bed.png"),
+		textures_path("decorations/pot_4.png"),
+		textures_path("decorations/christmas tree still.png"),
 
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),
@@ -323,8 +326,8 @@ public:
 
 	// std::string timer_text;
 	std::string dialogue_text;//cutscene text, empty = hidden					
-	// std::vector<std::string> results_lines; //empty = hidden
-	std::array<int, 7> material_counts = {};
+	std::vector<std::string> results_lines; //empty = hidden
+	std::array<int, 3> material_counts = {};
 	std::array<int, 4> crafting_seed_counts = {};
 	std::string crafting_hover_description = "Hover over a recipe for more information.";
 

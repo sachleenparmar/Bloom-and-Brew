@@ -27,6 +27,7 @@
 #include "particle_system.hpp"
 #include "cutscene_system.hpp"
 #include "bezier_system.hpp"
+#include "decoration_system.hpp"
 
 #include <optional>
 
@@ -128,13 +129,6 @@ private:
 						  std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
 	std::optional<DecorationType> getSelectedDecorationType() const;
-	std::vector<vec2> getDecorationLinePositions(vec2 target_position);
-	void updateDecorationPlacementPreview();
-	void clearDecorationPlacementPreview();
-	void clearHeldDecorationPreview();
-	bool canPlaceDecorationLine(const std::vector<vec2> &positions);
-	void placeDecorationLine(const std::vector<vec2> &positions);
-	void refreshDecorationConnections();
 	void update_Holding_Object_Position();
 	void plantSeed(vec2 position);
 	void consumeHeldSeed(vec2 position);
@@ -201,10 +195,6 @@ private:
 
 	// Preview State
 	std::optional<Entity> placement_preview;
-	std::optional<Entity> held_decoration_preview;
-	std::vector<Entity> decoration_placement_previews;
-	ivec2 decoration_drag_start_tile = {0, 0};
-	bool decoration_placement_dragging = false;
 
 	// Tutorial
 	TutorialSystem tutorial;
@@ -240,6 +230,7 @@ private:
 	void initialize_inventory();
 
 	BezierSystem bezier_system;
+	DecorationSystem decoration_system;
 
 	CutsceneSystem cutscene;
 	std::array<bool, (int)ProgressFlag::COUNT> flags{};
@@ -340,7 +331,7 @@ private:
 		int held = NO_ITEM_EQUIPPED;
 		// which inventory slot sits in each ring item position (NO_ITEM_EQUIPPED = empty)
 		std::array<int, RING_ITEM_SLOTS> loadout = {0, 1, 2, 3, 4, 5, 6, 7};
-		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13-14 decorations
+		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13+ decorations
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 5},
 			{ItemType::SEED_2, 5},
@@ -356,9 +347,12 @@ private:
 			{ItemType::TORCH_WATER, 0},
 			{ItemType::TORCH_LIGHTNING, 0},
 			{ItemType::FENCE, 0},
-			{ItemType::WOOD_PATH, 0}};
+			{ItemType::WOOD_PATH, 0},
+			{ItemType::BED, 0},
+			{ItemType::STONE_POT, 0},
+			{ItemType::CHRISTMAS_TREE, 0}};
 	} ring;
-	std::array<int, 7> material_counts = {};
+	std::array<int, 3> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();
@@ -381,8 +375,6 @@ private:
 	bool holding_usable(bool want_seed);
 	void empty_hands();
 	void update_torches();
-	void place_held_torch(vec2 position);
-	bool canPlaceTorch(vec2 position);
 	void close_ring();
 	int get_ring_sector(vec2 mouse);
 	int get_facing_direction(vec2 mouse);

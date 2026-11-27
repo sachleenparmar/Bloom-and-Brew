@@ -770,14 +770,10 @@ void RenderSystem::draw()
 		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 365.f, window_height_px - 55.f, 0.4f,w_color);
 		if (!crafting_menu_visible && dialogue_text.empty())
 		{
-			renderText(FontId::PressStart2PRegular, "Materials", 24.f, 218.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-			renderText(FontId::PressStart2PRegular, "Stone: " + std::to_string(material_counts[0]), 24.f, 190.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-			renderText(FontId::PressStart2PRegular, "Mushroom: " + std::to_string(material_counts[1]), 24.f, 162.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-			renderText(FontId::PressStart2PRegular, "Wood: " + std::to_string(material_counts[2]), 24.f, 136.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-			renderText(FontId::PressStart2PRegular, "Water Flower: " + std::to_string(material_counts[3]), 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-			renderText(FontId::PressStart2PRegular, "Fire Flower: " + std::to_string(material_counts[4]), 24.f, 80.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-			renderText(FontId::PressStart2PRegular, "Lightning Flower: " + std::to_string(material_counts[5]), 24.f, 52.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-			renderText(FontId::PressStart2PRegular, "Ice Flower: " + std::to_string(material_counts[6]), 24.f, 24.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+			renderText(FontId::PressStart2PRegular, "Materials: ", 24.f, 108.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+			renderText(FontId::PressStart2PRegular, "Stone: " + std::to_string(material_counts[0]), 24.f, 80.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+			renderText(FontId::PressStart2PRegular, "Mushroom: " + std::to_string(material_counts[1]), 24.f, 52.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
+			renderText(FontId::PressStart2PRegular, "Wood: " + std::to_string(material_counts[2]), 24.f, 24.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
 		}
 	}
 
