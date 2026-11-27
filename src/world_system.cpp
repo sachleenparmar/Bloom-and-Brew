@@ -516,7 +516,7 @@ GLFWwindow *WorldSystem::create_window()
 		else
 			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.3);
 
-	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.6);
+	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.35);
 
 	crow_caw_sound = Mix_LoadWAV(audio_path("crow/caw.wav").c_str());
 	if (crow_caw_sound == nullptr)
