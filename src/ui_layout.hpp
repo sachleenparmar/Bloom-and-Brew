@@ -266,12 +266,67 @@ inline UIRect getEvaluationLetterCloseRect()
     };
 }
 
-//small squares for ingredients too
+//crafting layout (might make bigger tbh)
+inline constexpr int CRAFTING_GRID_ROWS = 3;//rows shown pre-scroll
+inline constexpr float CRAFTING_ICON_W = 48.f;
+inline constexpr float CRAFTING_ICON_H = 56.f;
+inline constexpr float CRAFTING_PLUS_GAP = 40.f;//"+" spacing for recipes
+
+// bottom edge of the recipe grid, everything under it is placed from here
+inline float getCraftingGridBottom()
+{
+    const UIRect last_row = getInventoryCellRect((CRAFTING_GRID_ROWS - 1) * INVENTORY_GRID_COLUMNS);
+    return last_row.position.y + last_row.size.y;
+}
+
+//visible grid part (gets cut to this with gl cut its rlly cool)
+inline UIRect getCraftingGridViewRect()
+{
+    const UIRect first = getInventoryCellRect(0);
+    const UIRect last_column = getInventoryCellRect(INVENTORY_GRID_COLUMNS - 1);
+    return {first.position,
+            {last_column.position.x + last_column.size.x - first.position.x, getCraftingGridBottom() - first.position.y}};
+}
+
+inline UIRect getCraftingCellRect(int index, float scroll)
+{
+    UIRect cell = getInventoryCellRect(index);
+    cell.position.y -= scroll;
+    return cell;
+}
+
+inline float getCraftingMaxScroll(int recipe_count)
+{
+    if (recipe_count <= 0)
+        return 0.f;
+    const UIRect last = getInventoryCellRect(recipe_count - 1);
+    return glm::max(0.f, last.position.y + last.size.y - getCraftingGridBottom());
+}
+
+inline constexpr float CRAFTING_SCROLL_SPEED = 40.f; //(can adjust scroll sensitivity)
+
+inline float getCraftingTitleY() { return getCraftingGridBottom() + 40.f; }
+inline float getCraftingBodyY() { return getCraftingTitleY() + 26.f; }
+
 inline UIRect getCraftingIngredientRect(int index)
 {
-	const UIRect panel = getInventoryPanelRect();
-	const float cell = 42.f;
-	const float gap = 12.f;
-	const float left = getInventoryCellRect(0).position.x; // lines up with the grid
-	return {glm::vec2(left + index * (cell + gap), panel.position.y + 316.f), glm::vec2(cell)};
+    const float left = getInventoryCellRect(0).position.x; // lines up with the grid
+    return {glm::vec2(left + index * (CRAFTING_ICON_W + CRAFTING_PLUS_GAP), getCraftingBodyY() + 24.f),
+            glm::vec2(CRAFTING_ICON_W, CRAFTING_ICON_H)};
+}
+
+inline UIRect getCraftingButtonRect()
+{
+    UIRect button = getInventoryButtonRect(0);
+    const UIRect ingredients = getCraftingIngredientRect(0);
+    button.position.y = ingredients.position.y + ingredients.size.y + 30.f;
+    return button;
+}
+
+inline UIRect getCraftingPanelRect()
+{
+    UIRect panel = getInventoryPanelRect();
+    const UIRect button = getCraftingButtonRect();
+    panel.size.y = button.position.y + button.size.y + 40.f - panel.position.y;
+    return panel;
 }

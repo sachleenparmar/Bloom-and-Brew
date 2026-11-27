@@ -183,17 +183,17 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 	switch (texture)
 	{
 	case TEXTURE_ASSET_ID::POTION_BLUE:
-		return "Water potion: Converts the ground to water, which water plants absorb to grow.";
+		return "Water potion: Turns ground to water, which water plants absorb to grow.";
 	case TEXTURE_ASSET_ID::POTION_RED:
-		return "Fire Potion: Turns the ground to fire, which fire plants absorb to grow.";
+		return "Fire Potion: Turns ground to fire, which fire plants absorb to grow.";
 	case TEXTURE_ASSET_ID::POTION_YELLOW:
-		return "Lightning Potion: Turns the ground to lightning, which lightning plants absorb to grow.";
+		return "Lightning Potion: Turns ground to lightning, which lightning plants absorb to grow.";
 	case TEXTURE_ASSET_ID::POTION_WHITE:
-		return "Ice Potion: Turns the ground to ice, which ice plants absorb to grow.";
+		return "Ice Potion: Turns ground to ice, which ice plants absorb to grow.";
 	case TEXTURE_ASSET_ID::POTION_GREEN:
 		return "Repellant Potion: Coats the ground so enemies can't walk on or through it.";
 	case TEXTURE_ASSET_ID::POTION_BLACK:
-		return "Clearing 'Potion': Destroys rocks, branches, and mushrooms in an area, leaving behind materials to collect.";
+		return "Clearing 'Potion': Destroys obstacles in an area, leaving behind materials to collect.";
 	case TEXTURE_ASSET_ID::TORCH_RED:
 		return "Fire torch: A decorative torch that burns a firey red.";
 	case TEXTURE_ASSET_ID::TORCH_WHITE:
@@ -2063,22 +2063,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 void WorldSystem::on_scroll(double xoffset, double yoffset)
 {
-	if (renderer->home_open) return;
-	if (!crafting_open || renderer->menu_open || crafting_scrollbar_dragging || yoffset == 0.0)
+	if (renderer->home_open || !crafting_open || renderer->menu_open)
 		return;
 
-	const int max_first_recipe = NUM_RECIPES - CRAFTING_VISIBLE_RECIPES;
-	const int wheel_steps = static_cast<int>(std::round(yoffset));
-	if (wheel_steps == 0)
-		return;
-
-	const int next_first_recipe = std::max(0, std::min(max_first_recipe, first_visible_recipe - wheel_steps));
-	if (next_first_recipe != first_visible_recipe)
-	{
-		first_visible_recipe = next_first_recipe;
-		rebuild_crafting_menu();
-		on_mouse_move(mouse_pos);
-	}
+	const float max_scroll = getCraftingMaxScroll((int)renderer->crafting_items.size());
+	renderer->crafting_scroll = glm::clamp(renderer->crafting_scroll - (float)yoffset * CRAFTING_SCROLL_SPEED, 0.f, max_scroll);
+	on_mouse_move(mouse_pos);
 }
 
 void WorldSystem::on_mouse_move(vec2 mouse_position)
@@ -2186,9 +2176,12 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 		renderer->crafting_hovered_item = -1;
 		renderer->crafting_hovered_button = -1;
 		for (int i = 0; i < (int)renderer->crafting_items.size(); i++)
-			if (getInventoryCellRect(i).contains(mouse_position))
+		{
+			const UIRect cell = getCraftingCellRect(i, renderer->crafting_scroll);
+			if (getCraftingGridViewRect().contains(mouse_pos) && cell.contains(mouse_pos))
 				renderer->crafting_hovered_item = i;
-		if (getInventoryButtonRect(0).contains(mouse_position))
+		}
+		if (getCraftingButtonRect().contains(mouse_position))
 			renderer->crafting_hovered_button = 0;
 		if (getInventoryCloseRect().contains(mouse_position))
 			renderer->crafting_hovered_button = 1;
@@ -2741,7 +2734,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		{
 			for (int i = 0; i < (int)renderer->crafting_items.size(); i++)
 			{
-				if (getInventoryCellRect(i).contains(mouse_pos))
+				const UIRect cell = getCraftingCellRect(i, renderer->crafting_scroll);
+			if (getCraftingGridViewRect().contains(mouse_pos) && cell.contains(mouse_pos))
 				{
 					renderer->crafting_selected = i;
 					return;
@@ -2750,7 +2744,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 			if (getInventoryCloseRect().contains(mouse_pos))
 				close_crafting();
-			else if (getInventoryButtonRect(0).contains(mouse_pos) && renderer->crafting_selected >= 0)
+			else if (getCraftingButtonRect().contains(mouse_pos) && renderer->crafting_selected >= 0)
 				craft(renderer->crafting_selected);
 		}
 		return;
@@ -3732,6 +3726,7 @@ void WorldSystem::open_crafting()
 	renderer->crafting_selected = -1;
 	renderer->crafting_hovered_item = -1;
 	renderer->crafting_hovered_button = -1;
+	renderer->crafting_scroll = 0.f;
 	refresh_crafting_view();
 }
 
@@ -4331,6 +4326,8 @@ void WorldSystem::refresh_crafting_view()
 		renderer->crafting_items.push_back(view);
 	}
 	renderer->material_counts = material_counts;
+	for (int i = 0; i < 4; ++i)
+		renderer->crafting_seed_counts[i] = ring.slots[i].count;
 }
 
 void WorldSystem::add_selected_to_ring()

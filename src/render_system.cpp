@@ -1181,10 +1181,9 @@ void RenderSystem::drawInventoryPopup()
 	}*/
 }
 
-// crafting popup: the inventory popup's layout, filled with recipes
 void RenderSystem::drawCraftingPopup()
 {
-	const UIRect panel = getInventoryPanelRect();
+	const UIRect panel = getCraftingPanelRect();
 	drawNineSliceUI(panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
 					NineSliceBorder{56.f, 56.f, 56.f, 56.f},
 					NineSliceBorder{28.f, 28.f, 28.f, 28.f});
@@ -1193,11 +1192,10 @@ void RenderSystem::drawCraftingPopup()
 	const glm::vec3 faded_brown(0.55f, 0.45f, 0.35f);
 	const glm::vec3 hover_yellow(0.9f, 0.9f, 0.1f);
 	const glm::vec3 button_white(1.f, 0.9f, 0.9f);
-	const glm::vec3 missing_red(0.478f, 0.129f, 0.129f);
+	const glm::vec3 missing_red(0.9, 0.129f, 0.129f);
 	const NineSliceBorder btn_src{24.f, 24.f, 24.f, 32.f};
 	const NineSliceBorder btn_dst{16.f, 16.f, 16.f, 20.f};
 
-	// renderText measures y from the bottom
 	auto text_at = [&](const std::string &s, float x, float top_y, float scale, glm::vec3 color)
 	{
 		renderText(FontId::PressStart2PRegular, s, x, window_height_px - top_y, scale, color);
@@ -1212,14 +1210,25 @@ void RenderSystem::drawCraftingPopup()
 				 FontId::PressStart2PRegular, TEXTURE_ASSET_ID::UI_BTN_RED,
 				 btn_src, NineSliceBorder{12.f, 12.f, 12.f, 14.f});
 
-	// recipe grid
+	const UIRect view = getCraftingGridViewRect();
+	int fb_w, fb_h;
+	glfwGetFramebufferSize(window, &fb_w, &fb_h);
+	const vec2 px = vec2(fb_w, fb_h) / vec2(window_width_px, window_height_px); // 2 on retina screens, else 1
+	glEnable(GL_SCISSOR_TEST);
+	glScissor((GLint)(view.position.x * px.x), (GLint)((window_height_px - view.position.y - view.size.y) * px.y),
+			  (GLsizei)(view.size.x * px.x), (GLsizei)(view.size.y * px.y));
+
 	for (int i = 0; i < (int)crafting_items.size(); i++)
 	{
 		const CraftingItemView &item = crafting_items[i];
-		const UIRect cell = getInventoryCellRect(i);
+		const UIRect cell = getCraftingCellRect(i, crafting_scroll);
 
 		const TEXTURE_ASSET_ID bg = (i == crafting_selected) ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
 		drawNineSliceUI(cell.position, cell.size, bg, btn_src, btn_dst);
+
+		if (!item.can_craft)
+			drawUIRect(cell.position + vec2(4.f), cell.size - vec2(8.f), glm::vec4(0.f, 0.f, 0.f, 0.25f));
+
 		if (i == crafting_hovered_item && i != crafting_selected)
 			drawUIRect(cell.position + vec2(4.f), cell.size - vec2(8.f), glm::vec4(1.f, 1.f, 1.f, 0.25f));
 
@@ -1229,52 +1238,57 @@ void RenderSystem::drawCraftingPopup()
 		drawUIImage(cell.position + (cell.size - icon_size) * 0.5f - vec2(0.f, 2.f), icon_size, item.texture,
 					vec2(0.f), uv_max, glm::vec4(item.tint * shade, 1.f));
 
-		// how many you already own, same badge as the inventory
+		//same as inventory
 		drawBadgeNumber(cell.position + vec2(14.f, cell.size.y - 14.f), std::to_string(item.count), 0.8f,
 						vec3(0.f), true, item.can_craft ? 1.f : 0.6f);
 	}
 
-	// details: the hovered recipe previews, otherwise the selected one stays shown
+	glDisable(GL_SCISSOR_TEST);
+
+	//hovered stays, otherwise selected stays
 	const int n = (int)crafting_items.size();
 	const bool has_selection = crafting_selected >= 0 && crafting_selected < n;
 	const int info_index = crafting_hovered_item >= 0 ? crafting_hovered_item : crafting_selected;
-	const float info_y = getInventoryCellRect(n > 0 ? n - 1 : 0).position.y + getInventoryCellRect(0).size.y + 36.f;
 
 	if (info_index >= 0 && info_index < n)
 	{
 		const CraftingItemView &item = crafting_items[info_index];
 		const glm::vec3 text_color = info_index == crafting_selected ? brown : faded_brown;
 
-		// wrap the description to the grid's width
-		// PressStart2P is monospace: every letter is 48 * scale wide (same number drawBadgeNumber uses)
 		const float text_scale = 0.25f;
 		const UIRect last_column = getInventoryCellRect(INVENTORY_GRID_COLUMNS - 1);
 		const float text_width = last_column.position.x + last_column.size.x - left;
 		const size_t chars_per_line = (size_t)(text_width / (48.f * text_scale));
 
-		text_at(item.description, left, info_y, 0.25f, text_color);
+		const size_t colon = item.description.find(':');
+		const std::string title = colon == std::string::npos ? item.description : item.description.substr(0, colon);
+		const std::string body = colon == std::string::npos ? "" : item.description.substr(colon + 2);
 
-		// ingredients: icon with have/need, red when you don't have enough
+		text_at(title + "  x" + std::to_string(item.count), left, getCraftingTitleY(), 0.3f, text_color);
+		text_at(body, left, getCraftingBodyY(), 0.22f, text_color);
+
+		//ingredients like old craft menu
 		for (int k = 0; k < (int)item.ingredients.size(); k++)
 		{
 			const CraftingItemView::Ingredient &ingredient = item.ingredients[k];
 			const UIRect r = getCraftingIngredientRect(k);
-			drawNineSliceUI(r.position, r.size, TEXTURE_ASSET_ID::UI_BTN_PAPER, btn_src, NineSliceBorder{8.f, 8.f, 8.f, 10.f});
-			drawUIImage(r.position + r.size * 0.15f, r.size * 0.7f, ingredient.texture,
-						vec2(0.f), vec2(1.f), glm::vec4(ingredient.tint, 1.f));
-
 			const bool enough = ingredient.have >= ingredient.need;
-			drawBadgeNumber(r.position + vec2(r.size.x * 0.5f, r.size.y - 6.f),
-							std::to_string(ingredient.have) + "/" + std::to_string(ingredient.need), 0.6f,
-							enough ? vec3(0.f) : missing_red, false);
+			drawUIImage(r.position, r.size, ingredient.texture, vec2(0.f), vec2(1.f),
+						glm::vec4(ingredient.tint * (enough ? 1.f : 0.35f), 1.f));
+
+			drawBadgeNumber(r.position + r.size, "x" + std::to_string(ingredient.need), 1.f,
+							enough ? vec3(0.2f) : missing_red, false);
+
+			if (k > 0)
+				drawBadgeNumber(r.position + vec2(-CRAFTING_PLUS_GAP * 0.5f, r.size.y * 0.5f), "+", 1.5f, brown, false);
 		}
 	}
 	else
-		text_at("Click a recipe to select it", left, info_y, 0.3f, faded_brown);
+		text_at("Click a recipe to select it", left, getCraftingTitleY(), 0.3f, faded_brown);
 
-	// craft button: acts on the selected recipe, greyed out like the inventory buttons
+	//craft button
 	const bool can_craft = has_selection && crafting_items[crafting_selected].can_craft;
-	const UIRect craft_rect = getInventoryButtonRect(0);
+	const UIRect craft_rect = getCraftingButtonRect();
 	glm::vec3 button_color = faded_brown;
 	TEXTURE_ASSET_ID tex = TEXTURE_ASSET_ID::UI_BTN_PAPER;
 	if (can_craft)
@@ -1284,6 +1298,44 @@ void RenderSystem::drawCraftingPopup()
 	}
 	drawUIButton(craft_rect.position, craft_rect.size, "Craft", 0.3f, button_color,
 				 FontId::PressStart2PRegular, tex, btn_src, btn_dst);
+
+	
+	//box behind the column
+	const vec2 totals_pos = vec2(window_width_px / 2.f - 540.f, window_height_px / 2.f - 220.f);
+	const vec2 totals_size = vec2(150.f, 420.f);
+	drawNineSliceUI(totals_pos, totals_size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+					NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+					NineSliceBorder{20.f, 20.f, 20.f, 20.f});
+
+	//"Have" label above column
+	const std::string have_label = "Have";
+	const float label_scale = 0.3f;
+	const float label_width = have_label.size() * 48.f * label_scale; // PressStart2P letters are 48 * scale wide
+	renderText(FontId::PressStart2PRegular, have_label,
+			   window_width_px / 2.f - 465.f - label_width / 2.f, window_height_px / 2.f + 175.f,
+			   label_scale, glm::vec3(0.25f, 0.2f, 0.15f));
+
+	//material totals
+	const TEXTURE_ASSET_ID resource_textures[] = {
+		TEXTURE_ASSET_ID::SEED_BAG_BLUE,
+		TEXTURE_ASSET_ID::SEED_BAG_RED,
+		TEXTURE_ASSET_ID::SEED_BAG_YELLOW,
+		TEXTURE_ASSET_ID::SEED_BAG_WHITE,
+		TEXTURE_ASSET_ID::ROCK,
+		TEXTURE_ASSET_ID::MUSHROOM,
+		TEXTURE_ASSET_ID::BRANCH};
+	for (int i = 0; i < 7; ++i)
+	{
+		const float row_offset = -3.f * 48.f + i * 48.f;
+		const vec2 centre = vec2(window_width_px / 2.f - 500.f, window_height_px / 2.f + row_offset);
+		const vec2 icon_size = {36.f, 42.f};
+		drawUIImage(centre - icon_size * 0.5f, icon_size, resource_textures[i], vec2(0.f), vec2(1.f));
+
+		const int count = i < 4 ? crafting_seed_counts[i] : material_counts[i - 4];
+		renderText(FontId::PressStart2PRegular, std::to_string(count),
+				   window_width_px / 2.f - 460.f, window_height_px / 2.f - row_offset - 5.f,
+				   0.4f, glm::vec3(0.25f, 0.2f, 0.15f));
+	}
 }
 
 void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint)
