@@ -2640,6 +2640,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						// Score History
 						std::vector<ScoreSaveData> scores;
 						std::string error;
+						renderer->score_history_ratings.fill(0);
+						renderer->score_history_grade.clear();
+						renderer->score_history_text.clear();
 
 						if (!SaveSystem::loadScore(scores, SCORE_PATH, error))
 						{
@@ -2652,31 +2655,32 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						}
 						else
 						{
-							std::optional<float> maximum;
+							const CrowEvaluationResult* best = nullptr;
 							int legacy_count = 0;
 
 							for (const ScoreSaveData& score : scores) {
 								if (score.evaluation) {
-									const float value = score.evaluation->total_score;
-
-									if (!maximum || value > *maximum)
-										maximum = value;
+									// Preserve the first record when total scores tie
+									if (!best || score.evaluation->total_score > best->total_score)
+										best = &*score.evaluation;
 								} else {
 									++legacy_count;
 								}
 							}
 
-							if (maximum) {
-								std::ostringstream text;
-								text << std::fixed << std::setprecision(1) << "Highest Crow Score: " << *maximum;
-
-								renderer->score_history_text = text.str();
+							if (best) {
+								renderer->score_history_ratings = {
+									best->flower_rating, best->element_variety_rating,
+									best->decoration_rating, best->decoration_variety_rating
+								};
+								renderer->score_history_grade = best->grade;
 							} else {
 								renderer->score_history_text = "No Crow evaluations yet.";
 							}
 
 							if (legacy_count > 0) {
-								renderer->score_history_text += " Legacy records: " + std::to_string(legacy_count);
+								if (!renderer->score_history_text.empty()) renderer->score_history_text += " ";
+								renderer->score_history_text += "Legacy records: " + std::to_string(legacy_count);
 							}
 						}
 

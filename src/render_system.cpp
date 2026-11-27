@@ -1618,21 +1618,75 @@ void RenderSystem::drawUIButton(
 
 void RenderSystem::drawScoreHistoryPanel()
 {
-	// Panel
 	const UIRect panel = getScoreHistoryPanelRect();
-	drawUIButton(
-		panel.position, panel.size, score_history_text, 0.4f,
-		glm::vec3(0.3f, 0.2f, 0.1f), FontId::PressStart2PRegular,
-		TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
-		NineSliceBorder{56.f, 56.f, 56.f, 56.f}, NineSliceBorder{28.f, 28.f, 28.f, 28.f});
+	const float scale = panel.size.x / 640.f;
+	const vec3 ink = {0.25f, 0.2f, 0.15f};
 
-	// Button
+	// Panel
+	drawNineSliceUI(
+		panel.position, panel.size,
+		TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+		NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+		NineSliceBorder{24.f * scale, 24.f * scale, 24.f * scale, 24.f * scale});
+
+	// Title
+	renderText(FontId::PressStart2PRegular, "Highest Evaluation",
+		panel.position.x + 40.f * scale,
+		window_height_px - (panel.position.y + 70.f * scale), 0.55f * scale, ink);
+
+	if (!score_history_grade.empty()) {
+		const char* labels[] = {"Flower Count:", "Element Diversity:", "Decoration:", "Decoration Diversity:"};
+		for (std::size_t i = 0; i < score_history_ratings.size(); ++i) {
+			const float top = 125.f + static_cast<float>(i) * 44.f;
+
+			// Rating Text
+			renderText(FontId::PixelifyRegular, labels[i], panel.position.x + 40.f * scale,
+				window_height_px - (panel.position.y + top * scale), 0.6f * scale, ink);
+
+			// Rating Star
+			drawRatingStars(score_history_ratings[i],
+				panel.position + vec2(360.f * scale, (top - 25.6f + 4.f) * scale), scale);
+		}
+
+		// Grade
+		renderText(FontId::PressStart2PRegular, score_history_grade,
+			panel.position.x + 540.f * scale,
+			window_height_px - (panel.position.y + 320.f * scale),
+			1.5f * scale, {0.8f, 0.12f, 0.12f});
+	}
+
+	// History Empty Text
+	if (!score_history_text.empty()) {
+		const float top = score_history_grade.empty() ? 200.f : 350.f;
+		renderText(FontId::PixelifyRegular, score_history_text,
+			panel.position.x + 40.f * scale,
+			window_height_px - (panel.position.y + top * scale), 0.4f * scale, ink);
+	}
+
+	// Back
 	const UIRect back = getScoreHistoryBackRect();
 	drawUIButton(
-		back.position, back.size, "Back", 0.35f,
+		back.position, back.size, "Back", 0.35f * scale,
 		glm::vec3(0.4f, 0.3f, 0.2f), FontId::PressStart2PRegular,
 		TEXTURE_ASSET_ID::UI_BTN_PAPER,
-		NineSliceBorder{24.f, 24.f, 24.f, 32.f}, NineSliceBorder{16.f, 16.f, 16.f, 20.f});
+		NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+		NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale});
+}
+
+void RenderSystem::drawRatingStars(int rating, glm::vec2 position, float scale)
+{
+	const int value = glm::clamp(rating, 0, 10);
+	const int filled = value / 2;
+	const int half = value % 2;
+	const float size = 25.6f * scale;
+	const float gap = 6.f * scale;
+	for (int i = 0; i < 5; ++i) {
+		TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::RATING_STAR_EMPTY;
+		if (i < filled) texture = TEXTURE_ASSET_ID::RATING_STAR_FILLED;
+		else if (half != 0 && i == filled) texture = TEXTURE_ASSET_ID::RATING_STAR_HALF;
+		drawUIImage(position + vec2(static_cast<float>(i) * (size + gap), 0.f),
+			{size, size}, texture, {0.f, 0.f}, {1.f, 1.f});
+	}
 }
 
 void RenderSystem::drawHomePage()
@@ -2085,32 +2139,8 @@ void RenderSystem::drawEvaluationLetter()
     };
 
 	const auto draw_star = [&](const int rate, float top) {
-		const int value = glm::clamp(rate, 0, 10);
-		const int filled = value / 2;
-		const int half = value % 2;
-
-		const float star_size = 32.f * scale * 0.8f;
-		const float gap = 6.f * scale;
-
-		const float start_x = panel.position.x + 360.f * scale;
-
-		// Match the text baseline, with a small visual adjustment
-		const float start_y = panel.position.y + top * scale - star_size + 4.f * scale;
-
-		for (int i = 0; i < 5; ++i) {
-			TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::RATING_STAR_EMPTY;
-
-			if (i < filled) {
-				texture = TEXTURE_ASSET_ID::RATING_STAR_FILLED;
-			}
-			else if (half != 0 && i == filled) {
-				texture = TEXTURE_ASSET_ID::RATING_STAR_HALF;
-			}
-
-			drawUIImage(
-				{start_x + static_cast<float>(i) * (star_size + gap),start_y},
-				{star_size, star_size}, texture, {0.f, 0.f}, {1.f, 1.f});
-		}
+		drawRatingStars(rate,
+			panel.position + vec2(360.f * scale, (top - 25.6f + 4.f) * scale), scale);
 	};
 
     // draw_line("Farm Evaluation", 60.f);
