@@ -71,6 +71,15 @@ struct ObstacleCreator
 	bool spawn_offscreen = false;
 };
 
+// One per biome: wanders inside its biome and drops that biome's material
+struct BiomeCreator
+{
+	int biome = 0; // Biome value from biome_system.hpp
+	vec2 target = {0.f, 0.f};
+	float timer_ms = 0.f;
+	bool moving = false;
+};
+
 // On plants, so eaters can reserve them
 struct PlantClaim
 {
@@ -125,8 +134,14 @@ enum class MaterialType
 	FIRE_FLOWER,
 	LIGHTNING_FLOWER,
 	ICE_FLOWER,
+	STAR_FRAGMENT,
+	CRYSTAL,
+	CORAL,
+	FAIRY_DUST,
 	NONE // drops nothing
 };
+
+const int MATERIAL_TYPE_COUNT = (int)MaterialType::NONE;
 
 struct Breakable
 {
@@ -533,7 +548,26 @@ enum class TEXTURE_ASSET_ID
 
 	HOME_BACKGROUND = MANUAL_CREATURES + 1,
 
-	TEXTURE_COUNT = HOME_BACKGROUND + 1,
+	SPACE_GEMINI = HOME_BACKGROUND + 1,
+	SPACE_LIBRA = SPACE_GEMINI + 1,
+	SPACE_PISCES = SPACE_LIBRA + 1,
+	SPACE_SPARK = SPACE_PISCES + 1,
+
+	CRYSTAL_PINK = SPACE_SPARK + 1,
+	CRYSTAL_VIOLET = CRYSTAL_PINK + 1,
+	CRYSTAL_YELLOW_GREEN = CRYSTAL_VIOLET + 1,
+
+	UNDERWATER_BLUE_CORAL = CRYSTAL_YELLOW_GREEN + 1,
+	UNDERWATER_PEARL_SHELL = UNDERWATER_BLUE_CORAL + 1,
+	UNDERWATER_REEF = UNDERWATER_PEARL_SHELL + 1,
+	UNDERWATER_STARFISH = UNDERWATER_REEF + 1,
+	UNDERWATER_SHELL = UNDERWATER_STARFISH + 1,
+
+	FAIRY_JAR_BLUE = UNDERWATER_SHELL + 1,
+	FAIRY_JAR_RED = FAIRY_JAR_BLUE + 1,
+	FAIRY_JAR_GREEN = FAIRY_JAR_RED + 1,
+
+	TEXTURE_COUNT = FAIRY_JAR_GREEN + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;

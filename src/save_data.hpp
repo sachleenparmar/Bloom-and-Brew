@@ -204,6 +204,16 @@ struct MaterialSaveData
     bool collecting = false;
 };
 
+/* ===================== Biome Creator Save Data ===================== */
+struct BiomeCreatorSaveData
+{
+    int biome = 1; // Biome value from biome_system.hpp (1-4, never GARDEN)
+    glm::vec2 position = {0.f, 0.f};
+    glm::vec2 target = {0.f, 0.f};
+    float timer_ms = 0.f;
+    bool moving = false;
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
@@ -228,7 +238,9 @@ struct GameSaveData
 
     std::vector<TorchSaveData> torches;
 
-    // Order matches MaterialType: STONE, MUSHROOM, WOOD. (Extended array for flowers)
-    std::array<int, 7> material_counts{};
+    // Order matches MaterialType
+    std::array<int, MATERIAL_TYPE_COUNT> material_counts{};
     std::vector<MaterialSaveData> materials;
+
+    std::vector<BiomeCreatorSaveData> biome_creators; // empty in older saves
 };

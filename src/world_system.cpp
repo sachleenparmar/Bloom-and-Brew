@@ -576,6 +576,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	update_music_duck(elapsed_ms_since_last_update);
 	update_intro_music(elapsed_ms_since_last_update);
 	update_drips(elapsed_ms_since_last_update);
+	update_biome_creators(elapsed_ms_since_last_update);
+	if (renderer->inventory_open)
+		refresh_inventory_view(); // materials still flying to the player land while it's open
 
 	renderer->dialogue_text = cutscene.current_text();
 
@@ -1533,6 +1536,13 @@ void WorldSystem::restart_game()
 	update_timer_text();
 }
 
+// colour the placeholder biome creature sprite to match its biome
+static vec3 biome_creator_tint(int biome)
+{
+	const vec3 tints[] = {{0.65f, 0.65f, 1.f}, {0.9f, 0.8f, 1.f}, {0.55f, 0.85f, 1.f}, {1.f, 0.65f, 0.9f}};
+	return (biome >= 1 && biome <= 4) ? tints[biome - 1] : vec3(1.f);
+}
+
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data)
 {
 	// Remaining session time
@@ -1650,6 +1660,12 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			for (const TileRect &z : clear_zones) // CHECKS TO PREVENT SPAWNING IN UNWANTED AREAS
 				if (col >= z.col_min && col <= z.col_max && row >= z.row_min && row <= z.row_max)
 					return false;
+
+			// nothing spawns in or right next to a biome (bigger objects would poke into it)
+			for (int dr = -1; dr <= 1; dr++)
+				for (int dc = -1; dc <= 1; dc++)
+					if (biome_at_tile(row + dr, col + dc) != Biome::GARDEN)
+						return false;
 
 			for (ivec2 t : spawned_tiles)
 				if (abs(t.x - col) <= spacing && abs(t.y - row) <= spacing)
@@ -1928,6 +1944,16 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			animation.play =
 				creator.state == CreatorState::WANDERING ||
 				creator.state == CreatorState::SLEEPING;
+		}
+
+		// Biome creators (older saves have none; update_biome_creators adds any missing)
+		for (const BiomeCreatorSaveData &saved : data.biome_creators)
+		{
+			const Entity entity = createBiomeCreator(renderer, saved.position, saved.biome, biome_creator_tint(saved.biome));
+			BiomeCreator &creator = registry.biomeCreators.get(entity);
+			creator.target = saved.target;
+			creator.timer_ms = saved.timer_ms;
+			creator.moving = saved.moving;
 		}
 
 		// Placed torches
@@ -2352,7 +2378,7 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 		renderer->menu_button_hovered = false;
 		renderer->inventory_hovered_item = -1;
 		renderer->inventory_hovered_button = -1;
-		for (int i = 0; i < (int)ring.slots.size(); i++)
+		for (int i = 0; i < (int)renderer->inventory_items.size(); i++)
 			if (getInventoryCellRect(i).contains(mouse_position))
 				renderer->inventory_hovered_item = i;
 		for (int b = 0; b < 3; b++)
@@ -2649,7 +2675,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 		{
-			for (int i = 0; i < (int)ring.slots.size(); i++)
+			for (int i = 0; i < (int)renderer->inventory_items.size(); i++)
 			{
 				if (getInventoryCellRect(i).contains(mouse_pos))
 				{
@@ -4897,11 +4923,35 @@ void WorldSystem::refresh_inventory_view()
 		renderer->inventory_items.push_back({def.texture, def.tint, slot.count, ring_position_of(i),
 											 is_torch_item(slot.type), def.name});
 	}
+
+	// biome materials show up once the player has picked some up
+	struct BiomeMaterialView
+	{
+		MaterialType type;
+		TEXTURE_ASSET_ID texture;
+		const char *name;
+	};
+	const BiomeMaterialView biome_materials[] = {
+		{MaterialType::STAR_FRAGMENT, TEXTURE_ASSET_ID::SPACE_SPARK, "Star Fragment"},
+		{MaterialType::CRYSTAL, TEXTURE_ASSET_ID::CRYSTAL_VIOLET, "Crystal"},
+		{MaterialType::CORAL, TEXTURE_ASSET_ID::UNDERWATER_BLUE_CORAL, "Coral"},
+		{MaterialType::FAIRY_DUST, TEXTURE_ASSET_ID::FAIRY_JAR_BLUE, "Fairy Dust"}};
+	for (const BiomeMaterialView &m : biome_materials)
+	{
+		const int count = material_counts[static_cast<size_t>(m.type)];
+		if (count > 0)
+			renderer->inventory_items.push_back({m.texture, vec3(1.f), count, NO_ITEM_EQUIPPED, false, m.name, false});
+	}
 }
 
 void WorldSystem::add_selected_to_ring()
 {
 	const int item = renderer->inventory_selected;
+	if (item >= (int)ring.slots.size() && item < (int)renderer->inventory_items.size())
+	{
+		renderer->inventory_message = "Materials can't go in the ring";
+		return;
+	}
 	if (item < 0 || item >= (int)ring.slots.size())
 		return;
 
@@ -5466,6 +5516,19 @@ GameSaveData WorldSystem::capture_game_state()
 		saved.fed = registry.feedables.has(entity) && registry.feedables.get(entity).fed;
 
 		data.ai.obstacle_creators.push_back(saved);
+	}
+
+	// Biome creators
+	for (Entity entity : registry.biomeCreators.entities)
+	{
+		const BiomeCreator &creator = registry.biomeCreators.get(entity);
+		BiomeCreatorSaveData saved;
+		saved.biome = creator.biome;
+		saved.position = registry.motions.get(entity).position;
+		saved.target = creator.target;
+		saved.timer_ms = creator.timer_ms;
+		saved.moving = creator.moving;
+		data.biome_creators.push_back(saved);
 	}
 
 	// Placed torches
@@ -6349,4 +6412,106 @@ void WorldSystem::play_build_sound()
 	if (build_sounds.empty())
 		return;
 	Mix_PlayChannel(-1, build_sounds[rng() % build_sounds.size()], 0);
+}
+
+// One creature per biome: wanders inside its biome and drops that biome's material
+void WorldSystem::update_biome_creators(float elapsed_ms)
+{
+	const bool active = world_mode == WorldMode::GAME && !results_open && !cutscene.input_locked();
+	if (!active)
+	{
+		for (Entity e : registry.biomeCreators.entities)
+			registry.motions.get(e).velocity = {0.f, 0.f};
+		return;
+	}
+
+	const MaterialType biome_materials[] = {MaterialType::STAR_FRAGMENT, MaterialType::CRYSTAL,
+											MaterialType::CORAL, MaterialType::FAIRY_DUST};
+	const int MAX_MATERIALS_PER_BIOME = 6;
+	const float CREATOR_WALK_SPEED = 60.f;
+	const int DROP_CHANCE_PERCENT = 40;
+
+	// make sure every biome has its creature (new game, load, restart)
+	for (int b = 1; b < (int)Biome::COUNT; b++)
+	{
+		bool exists = false;
+		for (const BiomeCreator &creator : registry.biomeCreators.components)
+			if (creator.biome == b)
+				exists = true;
+		if (!exists)
+			createBiomeCreator(renderer, biome_center((Biome)b), b, biome_creator_tint(b));
+	}
+
+	for (Entity e : registry.biomeCreators.entities)
+	{
+		BiomeCreator &creator = registry.biomeCreators.get(e);
+		Motion &motion = registry.motions.get(e);
+		registry.animations.get(e).play = creator.moving;
+
+		if (creator.moving)
+		{
+			const vec2 to_target = creator.target - motion.position;
+			const float distance = glm::length(to_target);
+			if (distance < 4.f)
+			{
+				creator.moving = false;
+				motion.velocity = {0.f, 0.f};
+				creator.timer_ms = 1500.f + rand() % 2500;
+			}
+			else
+				motion.velocity = to_target / distance * CREATOR_WALK_SPEED;
+			continue;
+		}
+
+		motion.velocity = {0.f, 0.f};
+		creator.timer_ms -= elapsed_ms;
+		if (creator.timer_ms > 0.f)
+			continue;
+
+		const MaterialType material = biome_materials[creator.biome - 1];
+		int lying = 0;
+		for (const Material &m : registry.materials.components)
+			if (m.type == material)
+				lying++;
+
+		// free tiles next to the creature, inside its biome, with nothing already on them
+		std::vector<ivec2> free_tiles;
+		if (rand() % 100 < DROP_CHANCE_PERCENT && lying < MAX_MATERIALS_PER_BIOME)
+		{
+			const ivec2 here = ivec2(glm::floor((motion.position - world_bounds.min) / ground_tile_size));
+			for (int dy = -2; dy <= 2; dy++)
+				for (int dx = -2; dx <= 2; dx++)
+				{
+					const ivec2 tile = here + ivec2(dx, dy);
+					if ((dx == 0 && dy == 0) || biome_at_tile(tile.y, tile.x) != (Biome)creator.biome)
+						continue;
+
+					bool occupied = false;
+					for (Entity m : registry.materials.entities)
+						if (ivec2(glm::floor((registry.motions.get(m).position - world_bounds.min) / ground_tile_size)) == tile)
+							occupied = true;
+					for (Entity o : registry.objects.entities)
+						if (ivec2(glm::floor((registry.motions.get(o).position - world_bounds.min) / ground_tile_size)) == tile)
+							occupied = true;
+					if (!occupied)
+						free_tiles.push_back(tile);
+				}
+		}
+
+		if (!free_tiles.empty())
+		{
+			creator.timer_ms = 1000.f;
+			const ivec2 tile = free_tiles[rand() % free_tiles.size()];
+			const vec2 drop_pos = world_bounds.min + (vec2(tile) + 0.5f) * ground_tile_size;
+			createMaterial(renderer, drop_pos, material); // may move Motion storage, so nothing uses `motion` after this
+		}
+		else
+		{
+			const BiomeDef &def = get_biome_def((Biome)creator.biome);
+			const int column = def.min_tile.x + 1 + rand() % (def.size_tiles.x - 2);
+			const int row = def.min_tile.y + 1 + rand() % (def.size_tiles.y - 2);
+			creator.target = world_bounds.min + vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+			creator.moving = true;
+		}
+	}
 }

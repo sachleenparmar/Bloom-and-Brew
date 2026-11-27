@@ -298,6 +298,10 @@ namespace SaveSystem {
             case MaterialType::FIRE_FLOWER:     return "FIRE_FLOWER";
             case MaterialType::LIGHTNING_FLOWER:     return "LIGHTNING_FLOWER";
             case MaterialType::ICE_FLOWER:     return "ICE_FLOWER";
+            case MaterialType::STAR_FRAGMENT: return "STAR_FRAGMENT";
+            case MaterialType::CRYSTAL:       return "CRYSTAL";
+            case MaterialType::CORAL:         return "CORAL";
+            case MaterialType::FAIRY_DUST:    return "FAIRY_DUST";
             case MaterialType::NONE:     return "NONE";
         }
 
@@ -785,7 +789,20 @@ namespace SaveSystem {
                 {"collecting", material.collecting}
             });
         }
-        
+
+        // Biome creators
+        result["biome_creators"] = nlohmann::json::array();
+
+        for (const BiomeCreatorSaveData& creator : data.biome_creators){
+            result["biome_creators"].push_back({
+                {"biome", creator.biome},
+                {"position", {{"x", creator.position.x}, {"y", creator.position.y}}},
+                {"target", {{"x", creator.target.x}, {"y", creator.target.y}}},
+                {"timer_ms", creator.timer_ms},
+                {"moving", creator.moving}
+            });
+        }
+
         return result;
     }
 
@@ -1124,6 +1141,24 @@ namespace SaveSystem {
 
             if (!std::isfinite(material.pickup_delay_ms)){
                 error = "Invalid material pickup delay";
+                return false;
+            }
+        }
+
+        // Biome creators: one per biome at most, biome 1-4
+        std::unordered_set<int> creator_biomes;
+        for (const BiomeCreatorSaveData& creator : data.biome_creators){
+            if (creator.biome < 1 || creator.biome > 4 || !creator_biomes.insert(creator.biome).second){
+                error = "Invalid biome creator biome";
+                return false;
+            }
+
+            if (!validatePosition(creator.position, "biome_creator.position", error) ||
+                !validatePosition(creator.target, "biome_creator.target", error))
+                return false;
+
+            if (!std::isfinite(creator.timer_ms)){
+                error = "Invalid biome creator timer";
                 return false;
             }
         }
@@ -2313,8 +2348,11 @@ namespace SaveSystem {
             // Owned Materials Load
             const auto& counts = root.at("material_counts");
 
-            if (!counts.is_array() || counts.size() != loaded.material_counts.size()){
-                error = "Expected material_counts array with 7 entries";
+            // older saves only have the first 7 materials, the rest stay 0
+            if (!counts.is_array() ||
+                (counts.size() != loaded.material_counts.size() && counts.size() != 7)){
+                error = "Expected material_counts array with 7 or " +
+                        std::to_string(loaded.material_counts.size()) + " entries";
                 return false;
             }
 
@@ -2339,7 +2377,11 @@ namespace SaveSystem {
                 MaterialType::WATER_FLOWER,
                 MaterialType::FIRE_FLOWER,
                 MaterialType::LIGHTNING_FLOWER,
-                MaterialType::ICE_FLOWER
+                MaterialType::ICE_FLOWER,
+                MaterialType::STAR_FRAGMENT,
+                MaterialType::CRYSTAL,
+                MaterialType::CORAL,
+                MaterialType::FAIRY_DUST
             };
 
             for (const auto& entry : materials){
@@ -2382,6 +2424,32 @@ namespace SaveSystem {
                     return false;
 
                 loaded.materials.push_back(material);
+            }
+
+            // Biome Creators Load (missing in older saves)
+            if (root.contains("biome_creators")){
+                const auto& biome_creators = root.at("biome_creators");
+
+                if (!biome_creators.is_array()){
+                    error = "Expected array: biome_creators";
+                    return false;
+                }
+
+                for (const auto& entry : biome_creators){
+                    if (!entry.is_object()){
+                        error = "Expected object: biome_creators entry";
+                        return false;
+                    }
+
+                    BiomeCreatorSaveData creator;
+                    if (!readJsonInt(entry.at("biome"), creator.biome, "biome_creators.biome", error)) return false;
+                    if (!readJsonPosition(entry.at("position"), creator.position, "biome_creators.position", error)) return false;
+                    if (!readJsonPosition(entry.at("target"), creator.target, "biome_creators.target", error)) return false;
+                    if (!readJsonFloat(entry.at("timer_ms"), creator.timer_ms, "biome_creators.timer_ms", error)) return false;
+                    if (!readJsonBool(entry.at("moving"), creator.moving, "biome_creators.moving", error)) return false;
+
+                    loaded.biome_creators.push_back(creator);
+                }
             }
 
             // Loaded data Validity Check

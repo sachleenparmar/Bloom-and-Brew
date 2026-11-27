@@ -1134,7 +1134,9 @@ void RenderSystem::drawInventoryPopup()
 	if (info_index >= 0 && info_index < n)
 	{
 		const InventoryItemView &item = inventory_items[info_index];
-		const std::string where = item.ring_position >= 0 ? "In ring on key " + std::to_string(item.ring_position + 1) : "Not in ring";
+		const std::string where = !item.can_equip			 ? "Material"
+								  : item.ring_position >= 0 ? "In ring on key " + std::to_string(item.ring_position + 1)
+															: "Not in ring";
 		text_at(item.name + "  x" + std::to_string(item.count) + "  -  " + where, left, info_y, 0.3f, has_selection ? brown : faded_brown);
 	}
 	else
@@ -1144,7 +1146,8 @@ void RenderSystem::drawInventoryPopup()
 		text_at(inventory_message, left, info_y + 34.f, 0.25f, glm::vec3(0.2f, 0.4f, 0.15f));
 
 	const char *labels[2] = {"Add to Ring", "Remove from Ring"};
-	const bool enabled[2] = {has_selection && !in_ring, in_ring};
+	const bool can_equip = has_selection && inventory_items[inventory_selected].can_equip;
+	const bool enabled[2] = {can_equip && !in_ring, in_ring};
 	const TEXTURE_ASSET_ID active_tex[2] = {TEXTURE_ASSET_ID::UI_BTN_GREEN, TEXTURE_ASSET_ID::UI_BTN_RED};
 	for (int b = 0; b < 2; b++)
 	{

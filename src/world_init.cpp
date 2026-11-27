@@ -130,15 +130,48 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 	case MaterialType::ICE_FLOWER:
 		texture = TEXTURE_ASSET_ID::FLOWER_WHITE;
 		break;
+	case MaterialType::STAR_FRAGMENT:
+	{
+		const TEXTURE_ASSET_ID options[] = {TEXTURE_ASSET_ID::SPACE_GEMINI, TEXTURE_ASSET_ID::SPACE_LIBRA,
+											TEXTURE_ASSET_ID::SPACE_PISCES, TEXTURE_ASSET_ID::SPACE_SPARK};
+		texture = options[rand() % 4];
+		break;
+	}
+	case MaterialType::CRYSTAL:
+	{
+		const TEXTURE_ASSET_ID options[] = {TEXTURE_ASSET_ID::CRYSTAL_PINK, TEXTURE_ASSET_ID::CRYSTAL_VIOLET,
+											TEXTURE_ASSET_ID::CRYSTAL_YELLOW_GREEN};
+		texture = options[rand() % 3];
+		break;
+	}
+	case MaterialType::CORAL:
+	{
+		const TEXTURE_ASSET_ID options[] = {TEXTURE_ASSET_ID::UNDERWATER_BLUE_CORAL, TEXTURE_ASSET_ID::UNDERWATER_PEARL_SHELL,
+											TEXTURE_ASSET_ID::UNDERWATER_REEF, TEXTURE_ASSET_ID::UNDERWATER_STARFISH,
+											TEXTURE_ASSET_ID::UNDERWATER_SHELL};
+		texture = options[rand() % 5];
+		break;
+	}
+	case MaterialType::FAIRY_DUST:
+	{
+		const TEXTURE_ASSET_ID options[] = {TEXTURE_ASSET_ID::FAIRY_JAR_BLUE, TEXTURE_ASSET_ID::FAIRY_JAR_RED,
+											TEXTURE_ASSET_ID::FAIRY_JAR_GREEN};
+		texture = options[rand() % 3];
+		break;
+	}
 	default:
 		break;
 	}
 
-	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::WORLD);
+	// biome items fill a whole grid tile, the original materials are slightly tall
+	const bool biome_material = type >= MaterialType::STAR_FRAGMENT && type <= MaterialType::FAIRY_DUST;
+	const vec2 size = biome_material ? vec2(ground_tile_size) : vec2(36.f, 42.f);
+
+	Entity entity = createSprite(renderer, pos, size, texture, RENDER_LAYER::WORLD);
 	registry.materials.emplace(entity, Material{type});
 	registry.heights.emplace(entity);
 	registry.pulses.emplace(entity);
-	registry.pulses.get(entity).default_scale = {36.f, 42.f};
+	registry.pulses.get(entity).default_scale = size;
 
 	return entity;
 }
@@ -610,6 +643,22 @@ Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
 							 400.f,
 							 true,
 							 4});
+
+	return e;
+}
+
+Entity createBiomeCreator(RenderSystem *renderer, vec2 pos, int biome, vec3 tint)
+{
+	// Placeholder art: the obstacle creator sprite, tinted to match its biome
+	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM_ENEMY, RENDER_LAYER::WORLD);
+	registry.biomeCreators.emplace(e, BiomeCreator{biome, pos});
+	registry.colors.insert(e, tint);
+
+	Animation &anim = registry.animations.emplace(e);
+	anim.columns = 8;
+	anim.rows = 3;
+	anim.segments.push_back({{0, 1, 2}, 200.f, true, 0});
+	anim.play = false;
 
 	return e;
 }

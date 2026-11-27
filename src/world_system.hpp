@@ -235,6 +235,7 @@ private:
 	};
 	std::vector<TutorialPlot> tutorial_plots;
 	void update_drips(float elapsed_ms);
+	void update_biome_creators(float elapsed_ms);
 	GrassTile *tile_at(vec2 pos);
 
 	void initialize_inventory();
@@ -341,7 +342,7 @@ private:
 			{ItemType::FENCE, 0},
 			{ItemType::WOOD_PATH, 0}};
 	} ring;
-	std::array<int, 7> material_counts = {};
+	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();

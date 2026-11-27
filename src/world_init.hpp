@@ -218,6 +218,7 @@ Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_cr
 Entity createPlantEater(RenderSystem *renderer, vec2 pos);
 Entity createPlantDrainer(RenderSystem *renderer, vec2 pos);
 Entity createObstacleCreator(RenderSystem *renderer, vec2 pos);
+Entity createBiomeCreator(RenderSystem *renderer, vec2 pos, int biome, vec3 tint);
 
 /* Tutorial */
 // Create Tutorial UI

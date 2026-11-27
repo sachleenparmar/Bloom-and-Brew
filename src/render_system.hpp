@@ -88,6 +88,7 @@ struct InventoryItemView
 	int ring_position;
 	bool animated;
 	std::string name;
+	bool can_equip = true; // false for materials, they can't go in the ring
 };
 
 // System responsible for setting up OpenGL and for rendering all the
@@ -211,6 +212,25 @@ class RenderSystem
 
 		textures_path("home/ui-home-bglogo.png"),
 
+		textures_path("biomes/space/gemini_32px.png"),
+		textures_path("biomes/space/libra_32px.png"),
+		textures_path("biomes/space/pisces_32px.png"),
+		textures_path("biomes/space/spark_32px.png"),
+
+		textures_path("biomes/crystal/Pink_crystal4.png"),
+		textures_path("biomes/crystal/Violet_crystal4.png"),
+		textures_path("biomes/crystal/Yellow-green_crystal4.png"),
+
+		textures_path("biomes/underwater/Blue_coral3_shadow2.png"),
+		textures_path("biomes/underwater/Pearl_sea_shell1_shadow2.png"),
+		textures_path("biomes/underwater/Riff4_shadow2.png"),
+		textures_path("biomes/underwater/Starfish2_shadow2.png"),
+		textures_path("biomes/underwater/Yellow-white-gray_shell1_shadow2.png"),
+
+		textures_path("biomes/fairy/fairy_jar_blue.png"),
+		textures_path("biomes/fairy/fairy_jar_red.png"),
+		textures_path("biomes/fairy/fairy_jar_green.png"),
+
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -321,7 +341,7 @@ public:
 	std::string timer_text;
 	std::string dialogue_text;				// cutscene text, empty = hidden
 	std::vector<std::string> results_lines; // empty = hidden
-	std::array<int, 7> material_counts = {};
+	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	std::array<int, 4> crafting_seed_counts = {};
 	std::string crafting_hover_description = "Hover over a recipe for more information.";
 
