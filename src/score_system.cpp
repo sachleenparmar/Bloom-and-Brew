@@ -21,6 +21,22 @@ namespace
 	constexpr int DECORATION_VARIETY_THRESHOLDS[] = {
 		1, 1, 2, 2, 3, 3, 4, 4, 5, 5
 	};
+
+	// Total Grade
+	struct GradeThreshold {
+		float minimum_score;
+		const char* grade;
+	};
+
+	constexpr GradeThreshold GRADE_THRESHOLDS[] = {
+		{100.f, "S"},
+		{ 90.f, "A"},
+		{ 75.f, "B"},
+		{ 55.f, "C"},
+		{ 30.f, "D"},
+		{ 10.f, "E"},
+		{  0.f, "F"}
+	};
 }
 
 void ScoreSystem::reset()
@@ -86,7 +102,7 @@ void ScoreSystem::count_decorations(bool is_holding_object, Entity held_object)
 		switch (type){
 			case DecorationType::FENCE:
 				decoration_count++;
-				decoration_types.insert(ItemType::WOOD_PATH);
+				decoration_types.insert(ItemType::FENCE);
 				break;
 
 			case DecorationType::WOOD_PATH:
@@ -235,7 +251,23 @@ int ScoreSystem::decoration_variety_rating() const
 // 	return flowers_lost * FLOWER_LOST_SCORE;
 // }
 
-// int ScoreSystem::total_score() const
-// {
-// 	return flower_score() + colour_bonus() + debris_score() + shoo_score() + sleep_score() + flower_lost_score();
-// }
+float ScoreSystem::total_score() const
+{
+	const int rating_sum = 
+		flower_rating() + element_variety_rating() +
+		decoration_rating() + decoration_variety_rating();
+
+    return static_cast<float>(rating_sum) * 2.5f;
+}
+
+std::string ScoreSystem::evaluation_grade() const
+{
+    const float score = total_score();
+
+    for (const GradeThreshold& threshold : GRADE_THRESHOLDS){
+        if (score >= threshold.minimum_score)
+            return threshold.grade;
+    }
+
+    return "F";
+}

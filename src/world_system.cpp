@@ -5748,6 +5748,7 @@ void WorldSystem::cleanup_visit_letter()
 
 	renderer->evaluation_letter_open = false;
 	renderer->evaluation_letter_lines.clear();
+	renderer->evaluation_letter_grade.clear();
 
 	letter_close_pressed = false;
 	letter_closed = false;
@@ -5781,6 +5782,8 @@ void WorldSystem::open_evaluation_letter()
 		score_system->decoration_variety_rating()
 	};
 
+	renderer->evaluation_letter_grade = score_system->evaluation_grade();
+
     renderer->evaluation_letter_open = true;
 }
 
@@ -5791,6 +5794,7 @@ void WorldSystem::close_evaluation_letter()
 
     renderer->evaluation_letter_open = false;
     renderer->evaluation_letter_lines.clear();
+	renderer->evaluation_letter_grade.clear();
     letter_close_pressed = false;
 
     // Remove the physical letter when the player closes the UI

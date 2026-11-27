@@ -330,9 +330,11 @@ public:
 	bool manual_open = false;
 	ManualPage manual_page = ManualPage::GettingStarted;
 
+	/* Rating Letter */
 	bool evaluation_letter_open = false;
 	std::vector<std::string> evaluation_letter_lines;
 	std::vector<int> evaluation_letter_ratings;
+	std::string evaluation_letter_grade;
 
 	/*  0 → Resume
         1 → Manual

@@ -1680,6 +1680,17 @@ void RenderSystem::drawEvaluationLetter()
 		draw_star(evaluation_letter_ratings[i], top);
     }
 
+	if (!evaluation_letter_grade.empty()){
+		const vec3 grade_red = {0.8f, 0.12f, 0.12f};
+
+		renderText(
+			FontId::PressStart2PRegular,
+			evaluation_letter_grade,
+			panel.position.x + 540.f * scale,
+			window_height_px - (panel.position.y + 320.f * scale),
+			1.5f * scale, grade_red);
+	}
+
     drawUIButton(
         close_button.position, close_button.size,
         "Close", 0.5f * scale, ink,
