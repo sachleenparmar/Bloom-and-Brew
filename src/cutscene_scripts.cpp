@@ -3,14 +3,42 @@
 #include "world_init.hpp"
 
 Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h,
-                           const std::vector<std::string> &lines)
+                           const std::vector<std::string> &lines,
+							std::function<void()> release_letter, std::function<bool()> is_letter_landed,
+							std::function<void()> open_letter, std::function<bool()> is_letter_closed)
 {
 	const vec2 away = registry.motions.get(crow).position;
 	const vec2 leave_to = vec2(perch.x + (perch.x - away.x), away.y);
 	Cutscene s;
+
 	s.lock_input(true)
 		.camera_to((player_pos + perch) * 0.5f, 800.f).with();//groups with the arrival
+
+	if (release_letter && is_letter_landed){
+        const float dir = perch.x > away.x ? 1.f : -1.f;
+
+        const vec2 landing_ground = perch + vec2(0.f, 80.f);
+        const vec2 release_ground = landing_ground - vec2(30.f * dir, 0.f);
+
+        // First fly to the release point
+        s.anim(crow, CROW_ANIM_FLY).with()
+            .move_curve(crow, release_ground, 220.f, 1000.f,
+				{150.f * dir, 0.f, 0.f}, {-100.f * dir, 0.f, 50.f})
+            .call(release_letter);
+    }
+
 	crow_arrive(s, crow, perch, perch_h);
+
+	if (is_letter_landed){
+		s.wait_until(is_letter_landed);
+
+		if (open_letter && is_letter_closed){
+			s.say("CAW! Your evaluation is in that letter. Take a look.")
+				.call(open_letter)
+				.wait_until(is_letter_closed);
+		}
+	}
+
 	for (const std::string &line : lines)
 		s.say(line);
 	crow_leave(s, crow, leave_to);

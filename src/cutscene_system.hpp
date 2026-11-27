@@ -102,6 +102,11 @@ public:
 		return text;
 	}
 
+	/* Preview */
+	const std::vector<bezier::CubicBezierSegment>&get_bezier_preview_segments() const {
+		return bezier_preview_segments;
+	}
+
 private:
 	std::vector<CutsceneStep> steps;
 	size_t index = 0;
@@ -112,4 +117,7 @@ private:
 
     RenderSystem *renderer = nullptr;
 	bool run_step(CutsceneStep &s, float elapsed_ms);//finished when true
+
+	/* Preview */
+	std::vector<bezier::CubicBezierSegment> bezier_preview_segments;
 };

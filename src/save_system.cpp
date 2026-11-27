@@ -587,7 +587,8 @@ namespace SaveSystem {
 
         result["inventory"] = {
             {"selected_slot", data.inventory.selected_slot},
-            {"slots", slots}
+            {"slots", slots},
+            {"loadout", data.inventory.loadout}
         };
 
         // Held Object Save
@@ -1186,6 +1187,19 @@ namespace SaveSystem {
             }
         }
 
+        // Ring Loadout Check
+        std::unordered_set<int> loadout_items;
+        for (int item : data.inventory.loadout){
+            if (item == -1)
+                continue;
+            if (item < 0 ||
+                static_cast<std::size_t>(item) >= data.inventory.slots.size() ||
+                !loadout_items.insert(item).second){
+                error = "Invalid ring loadout";
+                return false;
+            }
+        }
+
         // Equipped torch
         if (selected >= 0){
             const InventorySlotSaveData& slot = data.inventory.slots[selected];
@@ -1594,6 +1608,20 @@ namespace SaveSystem {
 
             if (!readJsonInt(inventory.at("selected_slot"), loaded.inventory.selected_slot, "inventory.selected_slot", error))
                 return false;
+
+            if (inventory.contains("loadout")){
+                const auto& loadout = inventory.at("loadout");
+                if (!loadout.is_array()){
+                    error = "Expected array: inventory.loadout";
+                    return false;
+                }
+                for (const auto& entry : loadout){
+                    int item = -1;
+                    if (!readJsonInt(entry, item, "inventory.loadout", error))
+                        return false;
+                    loaded.inventory.loadout.push_back(item);
+                }
+            }
 
             const auto& slots = inventory.at("slots");
 

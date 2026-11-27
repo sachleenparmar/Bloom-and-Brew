@@ -41,8 +41,15 @@ const float RAIN_SKID_DISTANCE_TILES = 1.f; // how far the player slides after s
 // hit the aimed tile: 1.6-2.9 lands 2 tiles away most of the time and 3 tiles sometimes.
 const float WIND_POTION_DRIFT_MIN_TILES = 1.6f;
 const float WIND_POTION_DRIFT_MAX_TILES = 2.9f;
-const float WIND_WALK_EFFECT = 0.35f;			// walking with the wind: +35% speed, against it: -35%
-const vec2 ALTAR_SIZE = vec2(13,13)*ground_tile_size;
+const float WIND_WALK_EFFECT = 0.35f; // walking with the wind: +35% speed, against it: -35%
+const vec2 ALTAR_SIZE = vec2(13, 13) * ground_tile_size;
+const float MUSIC_VOLUME = 0.13f; // background music volume
+
+// always-visible ring in the bottom right corner (screen pixels, y goes down)
+// raised a bit so it stays clear of the tutorial goal bar along the bottom
+const float RING_HUD_RADIUS = 100.f;
+const vec2 RING_HUD_CENTER = {window_width_px - RING_HUD_RADIUS - 50.f, window_height_px - RING_HUD_RADIUS - 160.f};
+const vec2 RING_HUD_ICON_SIZE = {30.f, 35.f};
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -127,13 +134,13 @@ static ivec2 pathFrameForConnections(std::uint8_t connections)
 	switch (connections)
 	{
 	case DecoPath::NORTH:
-		return {0, 0};
-	case DecoPath::EAST:
-		return {0, 1};
-	case DecoPath::SOUTH:
 		return {0, 2};
-	case DecoPath::WEST:
+	case DecoPath::EAST:
 		return {1, 3};
+	case DecoPath::SOUTH:
+		return {0, 0};
+	case DecoPath::WEST:
+		return {3, 3};
 	case DecoPath::NORTH | DecoPath::SOUTH:
 		return {0, 1};
 	case DecoPath::EAST | DecoPath::WEST:
@@ -195,11 +202,16 @@ static Element get_seed_element(ItemType type)
 {
 	switch (type)
 	{
-	case ItemType::SEED_1: return Element::WATER;    //blue
-	case ItemType::SEED_2: return Element::FIRE;     //red
-	case ItemType::SEED_3: return Element::LIGHTNING;//yellow
-	case ItemType::SEED_4: return Element::ICE;      //white
-	default:               return Element::NEUTRAL;
+	case ItemType::SEED_1:
+		return Element::WATER; // blue
+	case ItemType::SEED_2:
+		return Element::FIRE; // red
+	case ItemType::SEED_3:
+		return Element::LIGHTNING; // yellow
+	case ItemType::SEED_4:
+		return Element::ICE; // white
+	default:
+		return Element::NEUTRAL;
 	}
 }
 
@@ -282,8 +294,8 @@ static std::pair<Entity, Entity> create_torch(RenderSystem *renderer, vec2 posit
 
 	registry.renderRequests.get(glow).used_effect = EFFECT_ASSET_ID::TORCH;
 
-	registry.torches.emplace(torch, Torch{element, !follows_player});//can change 
-	registry.torches.emplace(glow,  Torch{element, !follows_player});
+	registry.torches.emplace(torch, Torch{element, !follows_player}); // can change
+	registry.torches.emplace(glow, Torch{element, !follows_player});
 	return {torch, glow};
 }
 
@@ -327,6 +339,9 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(crow_caw_sound);
 	if (crow_steal_sound != nullptr)
 		Mix_FreeChunk(crow_steal_sound);
+	for (Mix_Chunk *chunk : item_pickup_sounds)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
 	for (Mix_Chunk *chunk : intro_layers)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -336,6 +351,16 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(rain_sound);
 	if (wind_sound != nullptr)
 		Mix_FreeChunk(wind_sound);
+	if (slime_scream_sound != nullptr)
+		Mix_FreeChunk(slime_scream_sound);
+	for (Mix_Chunk *chunk : build_sounds)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
+	if (bomb_sound != nullptr)
+		Mix_FreeChunk(bomb_sound);
+	for (Mix_Chunk *chunk : slime_chew_sounds)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
 
 	Mix_CloseAudio();
 
@@ -422,35 +447,42 @@ GLFWwindow *WorldSystem::create_window()
 	background_music = Mix_LoadMUS(audio_path("music.wav").c_str());
 	salmon_dead_sound = Mix_LoadWAV(audio_path("death_sound.wav").c_str());
 	salmon_eat_sound = Mix_LoadWAV(audio_path("eat_sound.wav").c_str());
+	rain_sound = Mix_LoadWAV(audio_path("rain_sound.wav").c_str());
+	wind_sound = Mix_LoadWAV(audio_path("wind_sound.wav").c_str());
+	slime_scream_sound = Mix_LoadWAV(audio_path("slime_scream.wav").c_str());
 
-	if (background_music == nullptr || salmon_dead_sound == nullptr || salmon_eat_sound == nullptr)
+	if (background_music == nullptr || salmon_dead_sound == nullptr || salmon_eat_sound == nullptr ||
+		rain_sound == nullptr || wind_sound == nullptr || slime_scream_sound == nullptr)
 	{
-		fprintf(stderr, "Failed to load sounds\n %s\n %s\n %s\n make sure the data directory is present",
+		fprintf(stderr, "Failed to load sounds\n %s\n %s\n %s\n %s\n %s\n %s\n make sure the data directory is present",
 				audio_path("music.wav").c_str(),
 				audio_path("death_sound.wav").c_str(),
-				audio_path("eat_sound.wav").c_str());
+				audio_path("eat_sound.wav").c_str(),
+				audio_path("rain_sound.wav").c_str(),
+				audio_path("wind_sound.wav").c_str(),
+				audio_path("slime_scream.wav").c_str());
 		return nullptr;
 	}
 
 	const int INTRO_LAYER_COUNT = 3;
-	Mix_AllocateChannels(16);//default is only 8 lol
-	Mix_ReserveChannels(INTRO_FIRST_CHANNEL + INTRO_LAYER_COUNT);//crow, cutscene sfx, then the layers
+	Mix_AllocateChannels(16);									  // default is only 8 lol
+	Mix_ReserveChannels(INTRO_FIRST_CHANNEL + INTRO_LAYER_COUNT); // crow, cutscene sfx, then the layers
 	Mix_Volume(CROW_CHANNEL, CROW_VOICE_VOLUME);
 	rain_sound = Mix_LoadWAV(audio_path("rain_sound.wav").c_str());
 	if (rain_sound == nullptr)
 		fprintf(stderr, "Failed to load rain sound: %s\n", Mix_GetError());
-		
+
 	wind_sound = Mix_LoadWAV(audio_path("wind_sound.wav").c_str());
 	if (wind_sound == nullptr)
 		fprintf(stderr, "Failed to load wind sound: %s\n", Mix_GetError());
 
 	// const std::string CROW_VOICE = "Birdy";
 	const std::string CROW_VOICE = "Chicky";
-	for (int i = 1; i <= 20; i++)
+	for (int i = 1; i <= 40; i++)
 	{
 		std::string num = std::to_string(i);
-		crow_short_sounds.push_back(Mix_LoadWAV(audio_path("crow/Dialogue_" + CROW_VOICE + "_ShortA_" + num + ".wav").c_str()));
-		if (i <= 5)
+		crow_short_sounds.push_back(Mix_LoadWAV(audio_path("crow/Dialogue_" + CROW_VOICE + "_Short_" + num + ".wav").c_str()));
+		if (i <= 10)
 			crow_end_sounds.push_back(Mix_LoadWAV(audio_path("crow/Dialogue_" + CROW_VOICE + "_End_" + num + ".wav").c_str()));
 	}
 
@@ -460,6 +492,36 @@ GLFWwindow *WorldSystem::create_window()
 	for (Mix_Chunk *chunk : crow_end_sounds)
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a crow voice sound: %s\n", Mix_GetError());
+	for (int i = 1; i <= 10; i++)
+		item_pickup_sounds.push_back(Mix_LoadWAV(audio_path("pop/pop_" + std::to_string(i) + ".wav").c_str()));
+	for (Mix_Chunk *chunk : item_pickup_sounds)
+		if (chunk == nullptr)
+			fprintf(stderr, "Failed to load an item pickup sound: %s\n", Mix_GetError());
+		else
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.15);
+
+	for (int i = 1; i <= 5; i++)
+		build_sounds.push_back(Mix_LoadWAV(audio_path("building/build_" + std::to_string(i) + ".wav").c_str()));
+	for (Mix_Chunk *chunk : build_sounds)
+		if (chunk == nullptr)
+			fprintf(stderr, "Failed to load a build sound: %s\n", Mix_GetError());
+
+	bomb_sound = Mix_LoadWAV(audio_path("bomb_explosion.wav").c_str());
+	if (bomb_sound == nullptr)
+		fprintf(stderr, "Failed to load bomb sound: %s\n", Mix_GetError());
+	else
+		Mix_VolumeChunk(bomb_sound, MIX_MAX_VOLUME * 0.5);
+
+	for (int i = 1; i <= 6; i++)
+		slime_chew_sounds.push_back(Mix_LoadWAV(audio_path("slime_chew/chew_" + std::to_string(i) + ".wav").c_str()));
+	for (Mix_Chunk *chunk : slime_chew_sounds)
+		if (chunk == nullptr)
+			fprintf(stderr, "Failed to load a slime chew sound: %s\n", Mix_GetError());
+		else
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.20);
+
+	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.6);
+
 	crow_caw_sound = Mix_LoadWAV(audio_path("crow/caw.wav").c_str());
 	if (crow_caw_sound == nullptr)
 		fprintf(stderr, "Failed to load crow caw: %s\n", Mix_GetError());
@@ -471,7 +533,7 @@ GLFWwindow *WorldSystem::create_window()
 		Mix_Chunk *layer = Mix_LoadWAV(audio_path("music/intro_layer_" + std::to_string(i) + ".wav").c_str());
 		if (layer == nullptr)
 			fprintf(stderr, "Failed to load intro layer %d: %s\n", i, Mix_GetError());
-		intro_layers.push_back(layer);//keep nullptrs so layer numbers still match channels
+		intro_layers.push_back(layer); // keep nullptrs so layer numbers still match channels
 		intro_layer_volumes.push_back(0.f);
 	}
 
@@ -483,12 +545,13 @@ GLFWwindow *WorldSystem::create_window()
 }
 
 void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
-	DayNightSystem *day_night_arg, AISystem* ai_arg, ScoreSystem *score_arg, ParticleSystem *particle_arg)
+					   DayNightSystem *day_night_arg, AISystem *ai_arg, ScoreSystem *score_arg, ParticleSystem *particle_arg)
 {
 	this->renderer = renderer_arg;
 	cutscene.init(renderer_arg);
 	tutorial.init(renderer_arg, this);
 	this->potion_system = potion_arg;
+	potion_system->bomb_sound = bomb_sound;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
 	this->ai_system = ai_arg;
@@ -496,6 +559,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	this->particle_system = particle_arg;
 
 	// Playing background music indefinitely
+	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * MUSIC_VOLUME));
 	Mix_PlayMusic(background_music, -1);
 	fprintf(stderr, "Loaded music\n");
 
@@ -507,7 +571,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update)
 {
-	/* USE FOR ENTITY COUNTS. 
+	/* USE FOR ENTITY COUNTS.
 	static float log_timer_ms = 0.f;
 	log_timer_ms += elapsed_ms_since_last_update;
 	if (log_timer_ms > 5000.f) {
@@ -518,8 +582,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 			registry.rainDrops.size());
 	}
 	*/
+	if (renderer->evaluation_letter_open) return true;
+
 	cutscene.step(elapsed_ms_since_last_update);
-	bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
+
+	if (!renderer->evaluation_letter_open){
+		bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
+		update_letter_delivery_state();
+	}
 
 	const vec2 SEED_OFFSETS[4] = {{-20.f, 0.f}, {20.f, 0.f}, {-6.f, 10.f}, {6.f, 10.f}};
 	if (active_visit_crow && registry.motions.has(*active_visit_crow))
@@ -535,52 +605,57 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	play_crow_voice(elapsed_ms_since_last_update, active_visit_crow ? cutscene.current_text() : "");
 	play_rain_sound();
 	play_wind_sound();
+	play_slime_eating_sound(elapsed_ms_since_last_update);
 	renderer->dialogue_text = cutscene.current_text();
 	update_music_duck(elapsed_ms_since_last_update);
 	update_intro_music(elapsed_ms_since_last_update);
+
+	// Cutscene.step might open the letter
+	if (renderer->evaluation_letter_open) return true;
+
 	tutorial.update_drips(elapsed_ms_since_last_update);
 
 	renderer->dialogue_text = cutscene.current_text();
 
-	// first weathers: crow explains (waits until nothing else is open)
-	if (world_mode == WorldMode::GAME && !cutscene.is_playing() && !crafting_open && !results_open)
-	{
-		if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining())
-		{
-			set_flag(ProgressFlag::RAIN_TUTORIAL);
-			play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
+	// Queue mail
+	queue_weekly_crow_visit_if_due();
+	dispatch_crow_visits(); // Combine weather information queue to this function
 
-		}else if (!has_flag(ProgressFlag::WIND_TUTORIAL) && particle_system->is_windy())
-		{
-			set_flag(ProgressFlag::WIND_TUTORIAL);
-			play_crow_visit(crow_lines(ProgressFlag::WIND_TUTORIAL));
+	// // first weathers: crow explains (waits until nothing else is open)
+	// if (world_mode == WorldMode::GAME && !cutscene.is_playing() && !crafting_open)
+	// {
+	// 	if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining())
+	// 	{
+	// 		set_flag(ProgressFlag::RAIN_TUTORIAL);
+	// 		play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
 
-		}else if (!has_flag(ProgressFlag::WEATHER_3_TUTORIAL) && particle_system->is_sunny())
-		{
-			set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
-			play_crow_visit(crow_lines(ProgressFlag::WEATHER_3_TUTORIAL));
-		}
+	// 	}else if (!has_flag(ProgressFlag::WIND_TUTORIAL) && particle_system->is_windy())
+	// 	{
+	// 		set_flag(ProgressFlag::WIND_TUTORIAL);
+	// 		play_crow_visit(crow_lines(ProgressFlag::WIND_TUTORIAL));
+
+	// 	}else if (!has_flag(ProgressFlag::WEATHER_3_TUTORIAL) && particle_system->is_sunny())
+	// 	{
+	// 		set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+	// 		play_crow_visit(crow_lines(ProgressFlag::WEATHER_3_TUTORIAL));
+	// 	}
 		
-	}
+	// }
 
 	const glm::vec2 &world_mouse_pos = renderer->screenToWorld(mouse_pos);
 	snap_to_soil_tile(world_mouse_pos);
 
-	if (world_mode == WorldMode::GAME && !results_open && !session_over && !cutscene.input_locked())
-	{
-		time_left_ms -= elapsed_ms_since_last_update;
-		if (time_left_ms <= 0.f)
-		{
-			time_left_ms = 0.f;
-			open_results();
-		}
-	}
-	if (world_mode == WorldMode::GAME)
-	{
-		update_timer_text();
-	}
-	else
-		renderer->timer_text = "";
+	// if (world_mode == WorldMode::GAME && !results_open && !session_over && !cutscene.input_locked())
+	// {
+	// 	time_left_ms -= elapsed_ms_since_last_update;
+	// 	if (time_left_ms <= 0.f)
+	// 	{
+	// 		time_left_ms = 0.f;
+	// 		open_results();
+	// 	}
+	// }
+
+	update_game_hud();
 
 	// set velocity from keys currently held down
 	if (registry.motions.has(player))
@@ -601,7 +676,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		Motion &player_motion = registry.motions.get(player);
 		is_skidding = false;
 
-		if (crafting_open || results_open || cutscene.input_locked())
+		if (crafting_open || cutscene.input_locked())
 		{
 			// can't move if crafting table is open
 			player_motion.velocity = vec2(0.f);
@@ -776,7 +851,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 {
-	//keep the player inside the fog circle
+	// keep the player inside the fog circle
 	if (renderer->fog_wall_locked && registry.motions.has(player))
 	{
 		Motion &pm = registry.motions.get(player);
@@ -862,16 +937,21 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		int range_tiles = -1;
 
-		if (show_preview) {
+		if (show_preview)
+		{
 			range_tiles = registry.seeds.has(held_object) ? MAX_SEED_PLACEMENT_RANGE_TILES : MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
 			range_origin = player_feet_pos;
-		} else if (is_in_garden && is_holding_object && registry.potions.has(held_object)) {
-			range_tiles = MAX_THROW_RANGE_TILES; 
+		}
+		else if (is_in_garden && is_holding_object && registry.potions.has(held_object))
+		{
+			range_tiles = MAX_THROW_RANGE_TILES;
 			range_origin = player_feet_pos;
-		} else if (is_in_garden && getSelectedDecorationType().has_value()) {
-            range_tiles = MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
-            range_origin = player_feet_pos;
-        }
+		}
+		else if (is_in_garden && getSelectedDecorationType().has_value())
+		{
+			range_tiles = MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
+			range_origin = player_feet_pos;
+		}
 
 		draw_range_ring(range_tiles, range_origin);
 	}
@@ -896,6 +976,8 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			p.active = is_hovered;
 		}
 	}
+
+	sync_ring_hud();
 
 	if (show_preview)
 	{
@@ -1112,6 +1194,7 @@ void WorldSystem::skip_tutorial()
 // Reset the world state to its initial state
 void WorldSystem::restart_game()
 {
+	test_letter.reset();
 	stop_cutscene();
 	renderer->dream_ground = 0.f;
 	close_crafting();
@@ -1142,20 +1225,23 @@ void WorldSystem::restart_game()
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data)
 {
 	// Remaining session time
-	time_left_ms = data.time_left_ms;
-	update_timer_text();
+	// time_left_ms = data.time_left_ms;
+	// update_timer_text();
+	update_game_hud();
 
 	// Day and Night
 	days_passed = data.day_night.days_passed;
 	day_night_system->is_night = data.day_night.is_night;
 	day_night_system->timer_ms = data.day_night.timer_ms;
 
+	reset_weekly_crow_schedule();
+
 	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	renderer->is_night = day_night_system->is_night;
 
 	// Restore weather so future harvests use the same bonus as before saving.
-	particle_system->set_weather(data.weather == "RAIN" ? WeatherType::RAIN :
-		data.weather == "WIND" ? WeatherType::WIND : WeatherType::SUNNY);
+	particle_system->set_weather(data.weather == "RAIN" ? WeatherType::RAIN : data.weather == "WIND" ? WeatherType::WIND
+																									 : WeatherType::SUNNY);
 
 	// Grass Garden
 	createGarden();
@@ -1198,6 +1284,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	{
 		ring.slots.push_back({slot.type, slot.count});
 	}
+
+	if (data.inventory.loadout.size() == RING_ITEM_SLOTS)
+		std::copy(data.inventory.loadout.begin(), data.inventory.loadout.end(), ring.loadout.begin());
 
 	ring.held = NO_ITEM_EQUIPPED;
 
@@ -1355,7 +1444,6 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			}
 			placed++;
 		}
-
 	}
 	else
 	{
@@ -1591,10 +1679,12 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	if (restored_object.has_value())
 	{
-		if (!registry.objects.get(restored_object.value()).can_pickup) {
+		if (!registry.objects.get(restored_object.value()).can_pickup)
+		{
 			registry.remove_all_components_of(restored_object.value());
 		}
-		else {
+		else
+		{
 			holdObject(restored_object.value());
 			update_Holding_Object_Position();
 		}
@@ -1602,7 +1692,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	const int selected = data.inventory.selected_slot;
 
-	if (selected >= 0)
+	if (selected >= 0 && ring_position_of(selected) != NO_ITEM_EQUIPPED)
 	{
 		const InventorySlot &slot = ring.slots[selected];
 
@@ -1635,18 +1725,15 @@ void WorldSystem::update_day_night(float elapsed_ms)
 	}
 	else
 	{
-		if (!results_open)
+		const bool was_night = day_night_system->is_night;
+		day_night_system->step(elapsed_ms);
+		if (was_night && !day_night_system->is_night)
 		{
-			const bool was_night = day_night_system->is_night;
-			day_night_system->step(elapsed_ms);
-			if (was_night && !day_night_system->is_night)
-			{
-				++days_passed;
-				spawn_enemies_for_new_day();
+			++days_passed;
+			spawn_enemies_for_new_day();
 
-				// a full day/night cycle finished: pick the weather for the new day
-				particle_system->choose_random_weather();
-			}
+			// a full day/night cycle finished: pick the weather for the new day
+			particle_system->choose_random_weather();
 		}
 		renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	}
@@ -1694,7 +1781,7 @@ void WorldSystem::handle_collisions()
 	{
 		// The entity and its collider
 		// Entity entity = collisionsRegistry.entities[i];
-		// Entity entity_other = collisionsRegistry.components[i].other;	
+		// Entity entity_other = collisionsRegistry.components[i].other;
 	}
 
 	// Remove all collisions from this simulation step
@@ -1711,43 +1798,68 @@ bool WorldSystem::is_over() const
 void WorldSystem::on_key(int key, int, int action, int mod)
 {	
 	if (renderer->home_open && !renderer->manual_open && !renderer->score_history_open && renderer->save_dialog == SaveDialogState::None) return;
+
+	if (renderer->evaluation_letter_open){
+		if (action == GLFW_RELEASE){
+			if (key == GLFW_KEY_ESCAPE || key == GLFW_KEY_ENTER){
+				close_evaluation_letter();
+			} else if (key == GLFW_KEY_J){
+				stop_cutscene();
+			}
+		}
+
+		return;
+	}
+
+	if (action == GLFW_RELEASE && key == GLFW_KEY_J && cutscene.is_playing()){
+		stop_cutscene();
+		return;
+	}
+
 	// ESC key to pause the game
-	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
-		if (renderer->save_dialog != SaveDialogState::None) close_save_dialog();
-		else if (renderer->score_history_open) {
+	if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE)
+	{
+		if (renderer->save_dialog != SaveDialogState::None)
+			close_save_dialog();
+		else if (renderer->score_history_open)
+		{
 			setMenuOpen(true);
 			renderer->home_open = true;
 		}
-		else if (renderer->manual_open) {
+		else if (renderer->manual_open)
+		{
 			const bool return_home = renderer->home_open;
 			setMenuOpen(true);
 			renderer->home_open = return_home;
 		}
 		else if (renderer->menu_open) setMenuOpen(false);
 		else if (crafting_open) close_crafting();
-		else if (!results_open) setMenuOpen(true);
-
+		else setMenuOpen(true);
 		return;
 	}
 
 	if (renderer->menu_open)
 		return;
 
-	if (results_open)
-		return;
-
 	if (crafting_open)
 		return;
 
+	if (renderer->inventory_open)
+	{
+		if (action == GLFW_PRESS && key == GLFW_KEY_9)
+			close_inventory();
+		return;
+	}
+
 	// temp: cutscene test (works rn :3)
-	//if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
+	// if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
 	//	play_crow_visit({"CAW! this is a developer test message", "You weren't supposed to see this...","so...","ya like jazz? o-o","okok, in all seriousness I have been struggling these days", "no one to annoy...","no one to bitch about","until you came along, fuckface","you suck :) and that gives me purpose","thank you for existing", "later dumbass, CAW!"});
-	
+
 	if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
 	{
 		stop_cutscene();
 		const vec2 start = registry.motions.get(player).position;
-		const vec3 fog = FOG_WALL_COLOUR ;
+		const vec3 fog = FOG_WALL_COLOUR;
 		const float side = (start.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
 		const vec2 perch = start + vec2(100.f * side, 0.f);
 		Entity crow = createCrow(renderer, perch + vec2(500.f * side, 0.f));
@@ -1756,25 +1868,32 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 		Cutscene s;
 		s.lock_input(true)
-			.fade(fog, 1.f, 0.f).with().zoom_to(6.f, 0.f)
-			.fade(fog, 0.f, 2500.f).with().zoom_to(3.f, 2500.f)
-			.zoom_to(1.f, 0.f)//snap out
-			.camera_to((start + perch) * 0.5f, 1200.f).with();
-			crow_arrive(s, crow, perch, 0);
-			s.call([this] { show_panel(TEXTURE_ASSET_ID::TUTORIAL_POTION_THROWING); })//test
+			.fade(fog, 1.f, 0.f)
+			.with()
+			.zoom_to(6.f, 0.f)
+			.fade(fog, 0.f, 2500.f)
+			.with()
+			.zoom_to(3.f, 2500.f)
+			.zoom_to(1.f, 0.f) // snap out
+			.camera_to((start + perch) * 0.5f, 1200.f)
+			.with();
+		crow_arrive(s, crow, perch, 0);
+		s.call([this]
+			   { show_panel(TEXTURE_ASSET_ID::TUTORIAL_POTION_THROWING); }) // test
 			.say("Rain makes potions SPLATTER everywhere.")
 			.say("Good luck aiming, CAW!")
-			.call([this] { hide_panel(); })
+			.call([this]
+				  { hide_panel(); })
 			.say("walk away from me")
 			.camera_to_player(600.f)
 			.lock_input(false)
-			.wait_until([this, start] {
-				return glm::distance(registry.motions.get(player).position, start) > 150.f;
-			})
+			.wait_until([this, start]
+						{ return glm::distance(registry.motions.get(player).position, start) > 150.f; })
 			.lock_input(true)
 			.say("rude");
-			crow_leave(s, crow, perch + vec2(500.f * side, 0.f));
-			s.call([this] { cleanup_visit_crow(); })
+		crow_leave(s, crow, perch + vec2(500.f * side, 0.f));
+		s.call([this]
+			   { cleanup_visit_crow(); })
 			.lock_input(false);
 		cutscene.play(s);
 	}
@@ -1785,7 +1904,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	}
 	
 	// Temp : Bezier Preview Toggle
-	if (action == GLFW_RELEASE && key == GLFW_KEY_B) {
+	if (action == GLFW_RELEASE && key == GLFW_KEY_B)
+	{
 		show_bezier_preview = !show_bezier_preview;
 		printf("Bezier preview %s\n", show_bezier_preview ? "on" : "off");
 		return;
@@ -1795,11 +1915,28 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (action == GLFW_RELEASE && key == GLFW_KEY_L && world_mode == WorldMode::TUTORIAL) {
 		play_tutorial_finale();
 		return;
+		
+	// Temporary: Letter Animation Test
+	if (action == GLFW_RELEASE && key == GLFW_KEY_L) {
+		if (world_mode == WorldMode::GAME && !cutscene.is_playing()){
+			play_crow_visit(
+				{
+					"CAW! That was your first evaluation letter.",
+       				"Next time, I'll have real ratings for you."
+				},
+				true);
+		}
+
+		return;
 	}
 
-	if (cutscene.input_locked() && !(key == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE))
+	// Temp : Finish current night
+	if (action == GLFW_RELEASE && key == GLFW_KEY_N && world_mode == WorldMode::GAME){
+		day_night_system->is_night = true;
+		day_night_system->timer_ms = DAY_NIGHT_SWITCH_MS;
 		return;
-		
+	}
+
 	// crafting menu: Esc closes it
 	// if (crafting_open)
 	// {
@@ -1851,7 +1988,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	{
 		int w, h;
 		glfwGetWindowSize(window, &w, &h);
-		
+
 		stop_cutscene();
 
 		restart_game();
@@ -1868,7 +2005,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (action == GLFW_RELEASE && key == GLFW_KEY_T)
 	{
 		debugging.in_debug_mode = !debugging.in_debug_mode;
-		printf("Debug mode %s\n", debugging.in_debug_mode? "on" : "off");
+		printf("Debug mode %s\n", debugging.in_debug_mode ? "on" : "off");
 	}
 
 	if (action == GLFW_RELEASE && key == GLFW_KEY_Z)
@@ -1906,13 +2043,22 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			slot.count = 10;
 		}
 		material_counts.fill(10);
-		time_left_ms = 60.f * 60.f * 1000.f;
+		// time_left_ms = 60.f * 60.f * 1000.f;
 	}
 
-	// ring hotbar stuff
-	if (action == GLFW_PRESS && key == GLFW_KEY_LEFT_SHIFT)
+	// 1-8 equip ring items, 9 opens the inventory
+	if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_9)
 	{
-		open_ring();
+		const int position = key - GLFW_KEY_1;
+		if (position < RING_ITEM_SLOTS)
+		{
+			if (ring.loadout[position] != NO_ITEM_EQUIPPED)
+				equip_slot(ring.loadout[position]);
+		}
+		else if (position == RING_INVENTORY_SLOT)
+		{
+			open_inventory();
+		}
 	}
 
 	if (action == GLFW_RELEASE && key == GLFW_KEY_LEFT_SHIFT)
@@ -1920,7 +2066,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		close_ring();
 	}
 
-	if (action == GLFW_PRESS && key == GLFW_KEY_X && !ring.open)
+	if (action == GLFW_PRESS && key == GLFW_KEY_Q && !ring.open)
 	{
 		empty_hands();
 		ring.held = NO_ITEM_EQUIPPED;
@@ -1930,7 +2076,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 void WorldSystem::on_scroll(double, double yoffset)
 {
 	if (renderer->home_open) return;
-	if (!crafting_open || renderer->menu_open || results_open || crafting_scrollbar_dragging || yoffset == 0.0)
+	if (!crafting_open || renderer->menu_open || crafting_scrollbar_dragging || yoffset == 0.0)
 		return;
 
 	const int max_first_recipe = NUM_RECIPES - CRAFTING_VISIBLE_RECIPES;
@@ -1950,10 +2096,28 @@ void WorldSystem::on_scroll(double, double yoffset)
 void WorldSystem::on_mouse_move(vec2 mouse_position)
 {
 	mouse_pos = mouse_position;
-	if (renderer->home_open && renderer->save_dialog == SaveDialogState::None) return;
-	if (renderer->manual_open) {
+	if (renderer->home_open && renderer->save_dialog == SaveDialogState::None)
+		return;
+	if (renderer->manual_open)
+	{
 		renderer->menu_button_hovered = false;
 		renderer->menu_item_hovered = -1;
+		return;
+	}
+	if (renderer->inventory_open)
+	{
+		renderer->menu_button_hovered = false;
+		renderer->inventory_hovered_item = -1;
+		renderer->inventory_hovered_button = -1;
+		for (int i = 0; i < (int)ring.slots.size(); i++)
+			if (getInventoryCellRect(i).contains(mouse_position))
+				renderer->inventory_hovered_item = i;
+		for (int b = 0; b < 3; b++)
+		{
+			const UIRect r = (b == 2) ? getInventoryCloseRect() : getInventoryButtonRect(b);
+			if (r.contains(mouse_position))
+				renderer->inventory_hovered_button = b;
+		}
 		return;
 	}
 
@@ -2130,7 +2294,7 @@ bool WorldSystem::is_within_throw_range()
 {
 	if (!has_valid_throwing_target)
 		return false;
-	
+
 	const Motion &player_motion = registry.motions.get(player);
 	const vec2 player_feet_pos = player_motion.position + vec2(0.f, glm::abs(player_motion.scale.y) / 2.f);
 	const glm::vec2 &tile_pos = registry.motions.get(throwing_target_soil).position;
@@ -2175,15 +2339,36 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	if (renderer->evaluation_letter_open){
+		if (button == GLFW_MOUSE_BUTTON_LEFT){
+			const bool inside = getEvaluationLetterCloseRect().contains(mouse_pos);
+
+			if (action == GLFW_PRESS) {
+				letter_close_pressed = inside;
+			} else if (action == GLFW_RELEASE) {
+				const bool activate = letter_close_pressed && inside;
+				letter_close_pressed = false;
+
+				if (activate) close_evaluation_letter();
+			}
+		}
+
+		return;
+	}
+
 	if (renderer->score_history_open) {
 		if (button == GLFW_MOUSE_BUTTON_LEFT) {
 			const bool inside = getScoreHistoryBackRect().contains(mouse_pos);
-			if (action == GLFW_PRESS) {
+			if (action == GLFW_PRESS)
+			{
 				score_history_back_pressed = inside;
-			} else if (action == GLFW_RELEASE) {
+			}
+			else if (action == GLFW_RELEASE)
+			{
 				const bool activate = score_history_back_pressed && inside;
 				score_history_back_pressed = false;
-				if (activate) {
+				if (activate)
+				{
 					setMenuOpen(true);
 					renderer->home_open = true;
 				}
@@ -2193,30 +2378,65 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	// Manual
-	if (renderer->manual_open) {
-		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+	if (renderer->manual_open)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT)
+		{
 			int hit_item = -1;
-			for (int index = 0; index <= MANUAL_BACK_INDEX; ++index) {
-				if (getManualButtonRect(index).contains(mouse_pos)) {
+			for (int index = 0; index <= MANUAL_BACK_INDEX; ++index)
+			{
+				if (getManualButtonRect(index).contains(mouse_pos))
+				{
 					hit_item = index;
 					break;
 				}
 			}
 
-			if (action == GLFW_PRESS) {
+			if (action == GLFW_PRESS)
+			{
 				manual_item_pressed = hit_item;
-			} else if (action == GLFW_RELEASE) {
+			}
+			else if (action == GLFW_RELEASE)
+			{
 				const int pressed_item = manual_item_pressed;
 				manual_item_pressed = -1;
-				if (pressed_item >= 0 && pressed_item == hit_item) {
-					if (hit_item == MANUAL_BACK_INDEX) {
+				if (pressed_item >= 0 && pressed_item == hit_item)
+				{
+					if (hit_item == MANUAL_BACK_INDEX)
+					{
 						const bool return_home = renderer->home_open;
 						setMenuOpen(true);
 						renderer->home_open = return_home;
-					} else
+					}
+					else
 						renderer->manual_page = static_cast<ManualPage>(hit_item);
 				}
 			}
+		}
+		return;
+	}
+
+	// inventory popup: handle its own clicks, nothing reaches the world or the MENU button
+	if (renderer->inventory_open)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+		{
+			for (int i = 0; i < (int)ring.slots.size(); i++)
+			{
+				if (getInventoryCellRect(i).contains(mouse_pos))
+				{
+					renderer->inventory_selected = i;
+					renderer->inventory_message = "";
+					return;
+				}
+			}
+
+			if (getInventoryCloseRect().contains(mouse_pos))
+				close_inventory();
+			else if (getInventoryButtonRect(0).contains(mouse_pos))
+				add_selected_to_ring();
+			else if (getInventoryButtonRect(1).contains(mouse_pos))
+				remove_selected_from_ring();
 		}
 		return;
 	}
@@ -2268,8 +2488,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 	/* UI */
 	// Handle the dialog before the menu underneath
-	if (renderer->save_dialog != SaveDialogState::None) {
-		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+	if (renderer->save_dialog != SaveDialogState::None)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT)
+		{
 			const bool confirmation =
 				renderer->save_dialog == SaveDialogState::ConfirmLoad ||
 				renderer->save_dialog == SaveDialogState::ConfirmOverwrite ||
@@ -2310,18 +2532,25 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	// Home Buttons
-	if (renderer->home_open) {
-		if (button == GLFW_MOUSE_BUTTON_LEFT) {
+	if (renderer->home_open)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT)
+		{
 			int hit_item = -1;
-			for (int index = 0; index < 5; ++index) {
-				if (getHomeButtonRect(index).contains(mouse_pos)) {
+			for (int index = 0; index < 5; ++index)
+			{
+				if (getHomeButtonRect(index).contains(mouse_pos))
+				{
 					hit_item = index;
 					break;
 				}
 			}
-			if (action == GLFW_PRESS) {
+			if (action == GLFW_PRESS)
+			{
 				home_item_pressed = hit_item;
-			} else if (action == GLFW_RELEASE) {
+			}
+			else if (action == GLFW_RELEASE)
+			{
 				const int pressed_item = home_item_pressed;
 				home_item_pressed = -1;
 				
@@ -2333,23 +2562,30 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						else
 							restart_game();
 					}
-					else if (hit_item == 1){
+					else if (hit_item == 1)
+					{
 						// Load
 						open_save_dialog(SaveDialogState::ConfirmLoad);
 					}
-					else if (hit_item == 2){
+					else if (hit_item == 2)
+					{
 						// Score History
 						std::vector<ScoreSaveData> scores;
 						std::string error;
-						
-						if (!SaveSystem::loadScore(scores, SCORE_PATH, error)) {
+
+						if (!SaveSystem::loadScore(scores, SCORE_PATH, error))
+						{
 							renderer->score_history_text = "Could not load scores";
 							std::cerr << "[ERROR] Score load: " << error << '\n';
-						} else if (scores.empty()) {
+						}
+						else if (scores.empty())
+						{
 							renderer->score_history_text = "No scores yet";
-						} else {
+						}
+						else
+						{
 							int maximum = scores.front().total_score;
-							for (const ScoreSaveData& score : scores)
+							for (const ScoreSaveData &score : scores)
 								maximum = std::max(maximum, score.total_score);
 							renderer->score_history_text = "Highest Score: " + std::to_string(maximum);
 						}
@@ -2357,13 +2593,15 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						renderer->score_history_open = true;
 						score_history_back_pressed = false;
 					}
-					else if (hit_item == 3){
+					else if (hit_item == 3)
+					{
 						// Manual overlays Home and returns here when closed.
 						renderer->manual_page = ManualPage::GettingStarted;
 						renderer->manual_open = true;
 						manual_item_pressed = -1;
 					}
-					else if (hit_item == 4){
+					else if (hit_item == 4)
+					{
 						// Quit
 						glfwSetWindowShouldClose(window, GLFW_TRUE);
 					}
@@ -2408,15 +2646,18 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						setMenuOpen(false);
 					}
 
-					if (hit_item == 1) {
+					if (hit_item == 1)
+					{
 						renderer->manual_page = ManualPage::GettingStarted;
 						renderer->manual_open = true;
 						manual_item_pressed = -1;
 						renderer->menu_item_hovered = -1;
 					}
 
-					if (hit_item == 2) {
-						if (tutorial.is_active()) {
+					if (hit_item == 2)
+					{
+						if (tutorial.is_active())
+						{
 							open_save_dialog(SaveDialogState::LoadUnavailableInTutorial);
 							return;
 						}
@@ -2425,8 +2666,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						open_save_dialog(SaveDialogState::ConfirmLoad);
 					}
 
-					if (hit_item == 3) {
-						if (tutorial.is_active()) {
+					if (hit_item == 3)
+					{
+						if (tutorial.is_active())
+						{
 							open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
 							return;
 						}
@@ -2449,10 +2692,11 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						}
 					}
 
-					if (hit_item == 4){
+					if (hit_item == 4)
+					{
 						open_save_dialog(tutorial.is_active()
-							? SaveDialogState::ConfirmReturnHomeWithoutSave
-							: SaveDialogState::ConfirmSaveAndReturnHome);
+											 ? SaveDialogState::ConfirmReturnHomeWithoutSave
+											 : SaveDialogState::ConfirmSaveAndReturnHome);
 					}
 				}
 			}
@@ -2497,30 +2741,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	if (cutscene.input_locked())
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
-			cutscene.click();//advances say() text
-		return;
-	}
-
-	if (results_open)
-	{
-		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
-		{
-			vec2 click = renderer->screenToWorldFlat(mouse_pos);
-			for (Entity b : registry.craftingButtons.entities)
-			{
-				const Motion &m = registry.motions.get(b);
-				vec2 half = m.scale / 2.f;
-				if (abs(click.x - m.position.x) <= half.x && abs(click.y - m.position.y) <= half.y)
-				{
-					// continue playing
-					while (registry.craftingMenus.entities.size() > 0)
-						registry.remove_all_components_of(registry.craftingMenus.entities.back());
-					renderer->results_lines.clear();
-					results_open = false;
-					return;
-				}
-			}
-		}
+			cutscene.click(); // advances say() text
 		return;
 	}
 
@@ -2562,7 +2783,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		if (clicked_centre && player_close)
 		{
 			open_crafting();
-			return;//this click is used up
+			return; // this click is used up
 		}
 	}
 
@@ -2722,6 +2943,9 @@ bool WorldSystem::shooCreature()
 			{
 				registry.shooables.get(creature).shooed = true;
 				is_aiming = false;
+				EaterState state = registry.plantEaters.get(creature).state;
+				if (state == EaterState::EVALUATING || state == EaterState::MOVING || state == EaterState::EATING)
+					Mix_PlayChannel(-1, slime_scream_sound, 0);
 			}
 			return true;
 		}
@@ -2841,6 +3065,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 			if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
 			{
 				slot.count += cur_seed.amount;
+				play_item_pickup_sound();
 
 				// Check the player harvesting successfully in tutorial
 				if (tutorial.is_active() && cur_seed.source_flower == tutorial.planted_seed)
@@ -2894,6 +3119,7 @@ void WorldSystem::collectMaterial(float elapsed_ms)
 		}
 
 		material_counts[static_cast<size_t>(cur_material.type)] += cur_material.amount;
+		play_item_pickup_sound();
 		collected_materials.push_back(material);
 	}
 
@@ -2923,6 +3149,7 @@ bool WorldSystem::pickUpObject()
 				if (slot.type == item_type)
 				{
 					++slot.count;
+					play_item_pickup_sound();
 					registry.remove_all_components_of(decoration);
 					refreshDecorationConnections();
 					is_aiming = false;
@@ -2963,6 +3190,7 @@ bool WorldSystem::pickUpObject()
 					if (get_item_def(slot.type).texture == registry.renderRequests.get(seed).used_texture)
 					{
 						slot.count += registry.seeds.get(seed).amount;
+						play_item_pickup_sound();
 						registry.remove_all_components_of(seed);
 						is_aiming = false;
 						return true;
@@ -3003,6 +3231,7 @@ bool WorldSystem::pickUpObject()
 						}
 
 						slot.count++;
+						play_item_pickup_sound();
 						registry.remove_all_components_of(torch);
 						if (torch_glow.has_value())
 							registry.remove_all_components_of(torch_glow.value());
@@ -3274,8 +3503,9 @@ bool WorldSystem::canPlaceObstacle(
 	const int center_column = static_cast<int>(local.x / ground_tile_size);
 	const int center_row = static_cast<int>(local.y / ground_tile_size);
 
-	for (int i = -tile_margin; i <= tile_margin; i++){
-   		 for (int j = -tile_margin; j <= tile_margin; j++)
+	for (int i = -tile_margin; i <= tile_margin; i++)
+	{
+		for (int j = -tile_margin; j <= tile_margin; j++)
 		{
 			vec2 check_position = position + vec2(i, j) * ground_tile_size;
 
@@ -3491,7 +3721,7 @@ void WorldSystem::updateDecorationPlacementPreview()
 	const Motion &player_motion = registry.motions.get(player);
 	Motion &held_motion = registry.motions.get(held_decoration_preview.value());
 	held_motion.position = player_motion.position +
-		vec2(0.f, -glm::abs(player_motion.scale.y) / 2.f - 12.f);
+						   vec2(0.f, -glm::abs(player_motion.scale.y) / 2.f - 12.f);
 	registry.renderRequests.get(held_decoration_preview.value()).used_texture = texture;
 	Animation &held_animation = registry.animations.get(held_decoration_preview.value());
 	held_animation.direction = 0;
@@ -3563,6 +3793,8 @@ void WorldSystem::placeDecorationLine(const std::vector<vec2> &positions)
 		--slot.count;
 	}
 	refreshDecorationConnections();
+
+	play_build_sound();
 
 	if (slot.count == 0)
 		ring.held = NO_ITEM_EQUIPPED;
@@ -3757,6 +3989,11 @@ void WorldSystem::printFlowersNumber(std::string action, int flowers_before)
 			  << std::endl;
 }
 
+void WorldSystem::update_game_hud()
+{
+	renderer->show_game_hud = world_mode == WorldMode::GAME;
+}
+
 // show the crafting menu centred on the screen (the camera follows the player)
 void WorldSystem::open_crafting()
 {
@@ -3835,58 +4072,58 @@ void WorldSystem::craft(int recipe)
 	rebuild_crafting_menu();
 }
 
-void WorldSystem::open_results()
-{
-	if (results_open || session_over) return;
-	close_crafting(); 
-	if (ring.open)
-		close_ring();
+// void WorldSystem::open_results()
+// {
+// 	if (results_open || session_over) return;
+// 	close_crafting(); 
+// 	if (ring.open)
+// 		close_ring();
 
-	score_system->count_flowers(is_holding_object, held_object);
+// 	score_system->count_flowers(is_holding_object, held_object);
 
-	results_open = true;
-	session_over = true;
-	createResultsMenu(renderer->getCameraPosition());
-	renderer->results_lines = {
-		"Flowers: " + std::to_string(score_system->flower_score()) +
-			"  (Sprout " + std::to_string(score_system->sprouts) +
-			"  Bud " + std::to_string(score_system->buds) +
-			"  Mature " + std::to_string(score_system->matures) + ")",
-		"Debris Broken: " + std::to_string(score_system->debris_score()),
-		"Plant Eaters Shooed: " + std::to_string(score_system->shoo_score()),
-		"Obstacle Creators Slept: " + std::to_string(score_system->sleep_score()),
-		"Flowers Lost: " + std::to_string(score_system->flower_lost_score()),
-		"All Colours Bonus: " + std::to_string(score_system->colour_bonus()), 
-		"Total Score: " + std::to_string(score_system->total_score()),
-	};
+// 	results_open = true;
+// 	session_over = true;
+// 	createResultsMenu(renderer->getCameraPosition());
+// 	renderer->results_lines = {
+// 		"Flowers: " + std::to_string(score_system->flower_score()) +
+// 			"  (Sprout " + std::to_string(score_system->sprouts) +
+// 			"  Bud " + std::to_string(score_system->buds) +
+// 			"  Mature " + std::to_string(score_system->matures) + ")",
+// 		"Debris Broken: " + std::to_string(score_system->debris_score()),
+// 		"Plant Eaters Shooed: " + std::to_string(score_system->shoo_score()),
+// 		"Obstacle Creators Slept: " + std::to_string(score_system->sleep_score()),
+// 		"Flowers Lost: " + std::to_string(score_system->flower_lost_score()),
+// 		"All Colours Bonus: " + std::to_string(score_system->colour_bonus()), 
+// 		"Total Score: " + std::to_string(score_system->total_score()),
+// 	};
 
-	// Save Score
-	ScoreSaveData score;
-	score.total_score = score_system->total_score();
-	std::string error;
-	if (SaveSystem::saveScore(score, SCORE_PATH, error)) {
-		SaveSystem::printScoreData(score);
-	} else {
-		std::cerr << "[ERROR] Score save: " << error << '\n';
-		renderer->results_lines.back() += " (history not saved)";
-	}
-}
+// 	// Save Score
+// 	ScoreSaveData score;
+// 	score.total_score = score_system->total_score();
+// 	std::string error;
+// 	if (SaveSystem::saveScore(score, SCORE_PATH, error)) {
+// 		SaveSystem::printScoreData(score);
+// 	} else {
+// 		std::cerr << "[ERROR] Score save: " << error << '\n';
+// 		renderer->results_lines.back() += " (history not saved)";
+// 	}
+// }
 
-void WorldSystem::update_timer_text()
-{
-	if (world_mode != WorldMode::GAME)
-	{
-		renderer->timer_text.clear();
-		return;
-	}
+// void WorldSystem::update_timer_text()
+// {
+// 	if (world_mode != WorldMode::GAME)
+// 	{
+// 		renderer->timer_text.clear();
+// 		return;
+// 	}
 
-	const int seconds = static_cast<int>(std::ceil(static_cast<double>(time_left_ms) / 1000.0));
+// 	const int seconds = static_cast<int>(std::ceil(static_cast<double>(time_left_ms) / 1000.0));
 
-	renderer->timer_text =
-		std::to_string(seconds / 60) + ":" +
-		(seconds % 60 < 10 ? "0" : "") +
-		std::to_string(seconds % 60);
-}
+// 	renderer->timer_text =
+// 		std::to_string(seconds / 60) + ":" +
+// 		(seconds % 60 < 10 ? "0" : "") +
+// 		std::to_string(seconds % 60);
+// }
 
 void WorldSystem::close_crafting()
 {
@@ -4119,6 +4356,551 @@ void WorldSystem::close_ring()
 	ring.open = false;
 }
 
+void WorldSystem::build_ring_hud()
+{
+	// faint outline
+	const int RING_DOTS = 64;
+	for (int i = 0; i < RING_DOTS; i++)
+	{
+		float a = i * 2.f * M_PI / RING_DOTS;
+		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
+		Entity dot = Entity();
+		Motion &m = registry.motions.emplace(dot);
+		m.position = RING_HUD_CENTER + offset;
+		m.scale = {4.f, 4.f};
+		registry.colors.insert(dot, {1.f, 1.f, 1.f});
+		registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+											 EFFECT_ASSET_ID::EGG,
+											 GEOMETRY_BUFFER_ID::RAIN_DROP,
+											 RENDER_LAYER::HUD});
+		registry.ringDots.emplace(dot, RingDot{offset});
+	}
+
+	// 9 positions, slot 0 at the top, going clockwise
+	const float slice = 2.f * M_PI / RING_HUD_SLOTS;
+	for (int i = 0; i < RING_HUD_SLOTS; i++)
+	{
+		float a = -M_PI / 2.f + i * slice;
+		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
+		vec2 pos = RING_HUD_CENTER + offset;
+		RadialSlot rs{i, offset, -1};
+		Entity e;
+
+		if (i == RING_INVENTORY_SLOT)
+		{
+			// placeholder art: small wood button with INV
+			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
+			registry.colors.insert(e, {1.f, 1.f, 1.f});
+			rs.label = "INV";
+		}
+		else if (ring.loadout[i] == NO_ITEM_EQUIPPED)
+		{
+			// empty ring position: grey dot
+			e = createSprite(renderer, pos, vec2(20.f), TEXTURE_ASSET_ID::UI_BADGE, RENDER_LAYER::HUD);
+			registry.colors.insert(e, vec3(0.35f));
+		}
+		else
+		{
+			const InventorySlot &slot = ring.slots[ring.loadout[i]];
+			ItemDef def = get_item_def(slot.type);
+			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, def.texture, RENDER_LAYER::HUD);
+			if (is_torch_item(slot.type))
+			{
+				registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
+				Animation &anim = registry.animations.emplace(e);
+				anim.columns = 1;
+				anim.rows = 8;
+				anim.row = 0;
+			}
+			registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
+			rs.count = slot.count;
+		}
+
+		registry.radialSlots.emplace(e, rs);
+		registry.pulses.emplace(e);
+		registry.pulses.get(e).default_scale = registry.motions.get(e).scale;
+		registry.pulses.get(e).intensity = 0.12f;
+	}
+
+	built_loadout = ring.loadout;
+}
+
+// called every frame: makes sure the ring exists and matches the inventory
+void WorldSystem::sync_ring_hud()
+{
+	const bool show = !cutscene.is_playing();
+	if (!show)
+	{
+		if (registry.radialSlots.entities.size() > 0)
+			clear_ring_hud();
+		return;
+	}
+
+	// rebuild if missing (e.g. after a restart) or if what's in the ring changed
+	if (registry.radialSlots.entities.size() != RING_HUD_SLOTS || built_loadout != ring.loadout)
+	{
+		clear_ring_hud();
+		build_ring_hud();
+	}
+
+	for (Entity e : registry.radialSlots.entities)
+	{
+		RadialSlot &rs = registry.radialSlots.get(e);
+		vec2 size = RING_HUD_ICON_SIZE;
+
+		if (rs.index < RING_ITEM_SLOTS)
+		{
+			const int item = ring.loadout[rs.index];
+			if (item == NO_ITEM_EQUIPPED)
+				size = vec2(20.f);
+			else
+			{
+				const InventorySlot &slot = ring.slots[item];
+				ItemDef def = get_item_def(slot.type);
+				rs.count = slot.count;
+				registry.colors.get(e) = slot.count > 0 ? def.tint : def.tint * 0.35f;
+				if (item == ring.held)
+					size *= 1.3f; // equipped item is drawn bigger
+			}
+		}
+
+		// the pulse system sets the icon's size from default_scale every frame
+		Pulse &p = registry.pulses.get(e);
+		p.default_scale = size;
+		p.active = false;
+	}
+}
+
+void WorldSystem::clear_ring_hud()
+{
+	while (registry.ringDots.entities.size() > 0)
+		registry.remove_all_components_of(registry.ringDots.entities.back());
+	while (registry.radialSlots.entities.size() > 0)
+		registry.remove_all_components_of(registry.radialSlots.entities.back());
+}
+
+// which ring icon the mouse (screen pixels) is over, or NO_ITEM_EQUIPPED
+int WorldSystem::get_hud_slot(vec2 mouse)
+{
+	for (Entity e : registry.radialSlots.entities)
+	{
+		const RadialSlot &rs = registry.radialSlots.get(e);
+		vec2 c = RING_HUD_CENTER + rs.offset;
+		vec2 half = RING_HUD_ICON_SIZE * 0.65f;
+		if (abs(mouse.x - c.x) <= half.x && abs(mouse.y - c.y) <= half.y)
+			return rs.index;
+	}
+	return NO_ITEM_EQUIPPED;
+}
+
+// put the item in this slot into the player's hands (same logic close_ring used)
+void WorldSystem::equip_slot(int index)
+{
+	if (index < 0 || index >= (int)ring.slots.size())
+		return;
+
+	decoration_placement_dragging = false;
+	clearDecorationPlacementPreview();
+
+	ring.held = index;
+	InventorySlot &slot = ring.slots[ring.held];
+
+	empty_hands();
+
+	if (!is_holding_object && is_torch_item(slot.type) && slot.count > 0)
+	{
+		const std::pair<Entity, Entity> torch = create_torch(
+			renderer, registry.motions.get(player).position,
+			get_torch_element(slot.type), true);
+		held_torch = torch.first;
+		held_torch_light = torch.second;
+	}
+	else if (!is_holding_object && holding_usable(true))
+	{
+		ItemDef def = get_item_def(slot.type);
+		Entity seed_bag = createSeed(renderer, registry.motions.get(player).position);
+		registry.renderRequests.get(seed_bag).used_texture = def.texture;
+		registry.colors.insert(seed_bag, def.tint);
+		holdObject(seed_bag);
+	}
+	else if (!is_holding_object && is_potion_item(slot.type) &&
+			 holding_usable(false) && !registry.potions.get(throwing_potion).is_flying)
+	{
+		holdObject(throwing_potion);
+	}
+
+	printf("Holding %s (x%d)\n", get_item_def(slot.type).name, slot.count);
+
+	if (tutorial.is_active())
+		tutorial.open_inventory = true; // keeps the "select a seed" tutorial step working
+}
+
+void WorldSystem::open_inventory()
+{
+	if (renderer->inventory_open || crafting_open || renderer->menu_open)
+		return;
+	renderer->inventory_open = true;
+	renderer->menu_button_hovered = false;
+	renderer->inventory_selected = -1;
+	renderer->inventory_message = "";
+	renderer->inventory_hovered_item = -1;
+	renderer->inventory_hovered_button = -1;
+	refresh_inventory_view();
+}
+
+void WorldSystem::close_inventory()
+{
+	renderer->inventory_open = false;
+	renderer->inventory_selected = -1;
+	renderer->inventory_message = "";
+	renderer->inventory_hovered_item = -1;
+	renderer->inventory_hovered_button = -1;
+}
+
+int WorldSystem::ring_position_of(int item) const
+{
+	for (int p = 0; p < RING_ITEM_SLOTS; p++)
+		if (ring.loadout[p] == item)
+			return p;
+	return NO_ITEM_EQUIPPED;
+}
+
+void WorldSystem::refresh_inventory_view()
+{
+	renderer->inventory_items.clear();
+	for (int i = 0; i < (int)ring.slots.size(); i++)
+	{
+		const InventorySlot &slot = ring.slots[i];
+		ItemDef def = get_item_def(slot.type);
+		renderer->inventory_items.push_back({def.texture, def.tint, slot.count, ring_position_of(i),
+											 is_torch_item(slot.type), def.name});
+	}
+}
+
+void WorldSystem::add_selected_to_ring()
+{
+	const int item = renderer->inventory_selected;
+	if (item < 0 || item >= (int)ring.slots.size())
+		return;
+
+	if (ring_position_of(item) != NO_ITEM_EQUIPPED)
+	{
+		renderer->inventory_message = "Already in the ring";
+		return;
+	}
+	// first empty ring position
+	for (int p = 0; p < RING_ITEM_SLOTS; p++)
+	{
+		if (ring.loadout[p] == NO_ITEM_EQUIPPED)
+		{
+			ring.loadout[p] = item; // sync_ring_hud sees the change and rebuilds the ring
+			renderer->inventory_message = "Added to the ring on key " + std::to_string(p + 1);
+			refresh_inventory_view();
+			return;
+		}
+	}
+	renderer->inventory_message = "Ring is full - remove something first";
+}
+
+void WorldSystem::remove_selected_from_ring()
+{
+	const int item = renderer->inventory_selected;
+	if (item < 0 || item >= (int)ring.slots.size())
+		return;
+
+	const int p = ring_position_of(item);
+	if (p == NO_ITEM_EQUIPPED)
+	{
+		renderer->inventory_message = "Not in the ring";
+		return;
+	}
+
+	ring.loadout[p] = NO_ITEM_EQUIPPED;
+
+	// don't keep holding something that's no longer in the ring
+	if (ring.held == item)
+	{
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
+	}
+
+	renderer->inventory_message = "Removed from key " + std::to_string(p + 1);
+	refresh_inventory_view();
+}
+
+void WorldSystem::build_ring_hud()
+{
+	// faint outline
+	const int RING_DOTS = 64;
+	for (int i = 0; i < RING_DOTS; i++)
+	{
+		float a = i * 2.f * M_PI / RING_DOTS;
+		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
+		Entity dot = Entity();
+		Motion &m = registry.motions.emplace(dot);
+		m.position = RING_HUD_CENTER + offset;
+		m.scale = {4.f, 4.f};
+		registry.colors.insert(dot, {1.f, 1.f, 1.f});
+		registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+											 EFFECT_ASSET_ID::EGG,
+											 GEOMETRY_BUFFER_ID::RAIN_DROP,
+											 RENDER_LAYER::HUD});
+		registry.ringDots.emplace(dot, RingDot{offset});
+	}
+
+	// 9 positions, slot 0 at the top, going clockwise
+	const float slice = 2.f * M_PI / RING_HUD_SLOTS;
+	for (int i = 0; i < RING_HUD_SLOTS; i++)
+	{
+		float a = -M_PI / 2.f + i * slice;
+		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
+		vec2 pos = RING_HUD_CENTER + offset;
+		RadialSlot rs{i, offset, -1};
+		Entity e;
+
+		if (i == RING_INVENTORY_SLOT)
+		{
+			// placeholder art: small wood button with INV
+			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
+			registry.colors.insert(e, {1.f, 1.f, 1.f});
+			rs.label = "INV";
+		}
+		else if (ring.loadout[i] == NO_ITEM_EQUIPPED)
+		{
+			// empty ring position: grey dot
+			e = createSprite(renderer, pos, vec2(20.f), TEXTURE_ASSET_ID::UI_BADGE, RENDER_LAYER::HUD);
+			registry.colors.insert(e, vec3(0.35f));
+		}
+		else
+		{
+			const InventorySlot &slot = ring.slots[ring.loadout[i]];
+			ItemDef def = get_item_def(slot.type);
+			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, def.texture, RENDER_LAYER::HUD);
+			if (is_torch_item(slot.type))
+			{
+				registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
+				Animation &anim = registry.animations.emplace(e);
+				anim.columns = 1;
+				anim.rows = 8;
+				anim.row = 0;
+			}
+			registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
+			rs.count = slot.count;
+		}
+
+		registry.radialSlots.emplace(e, rs);
+		registry.pulses.emplace(e);
+		registry.pulses.get(e).default_scale = registry.motions.get(e).scale;
+		registry.pulses.get(e).intensity = 0.12f;
+	}
+
+	built_loadout = ring.loadout;
+}
+
+// called every frame: makes sure the ring exists and matches the inventory
+void WorldSystem::sync_ring_hud()
+{
+	const bool show = !cutscene.is_playing();
+	if (!show)
+	{
+		if (registry.radialSlots.entities.size() > 0)
+			clear_ring_hud();
+		return;
+	}
+
+	// rebuild if missing (e.g. after a restart) or if what's in the ring changed
+	if (registry.radialSlots.entities.size() != RING_HUD_SLOTS || built_loadout != ring.loadout)
+	{
+		clear_ring_hud();
+		build_ring_hud();
+	}
+
+	for (Entity e : registry.radialSlots.entities)
+	{
+		RadialSlot &rs = registry.radialSlots.get(e);
+		vec2 size = RING_HUD_ICON_SIZE;
+
+		if (rs.index < RING_ITEM_SLOTS)
+		{
+			const int item = ring.loadout[rs.index];
+			if (item == NO_ITEM_EQUIPPED)
+				size = vec2(20.f);
+			else
+			{
+				const InventorySlot &slot = ring.slots[item];
+				ItemDef def = get_item_def(slot.type);
+				rs.count = slot.count;
+				registry.colors.get(e) = slot.count > 0 ? def.tint : def.tint * 0.35f;
+				if (item == ring.held)
+					size *= 1.3f; // equipped item is drawn bigger
+			}
+		}
+
+		// the pulse system sets the icon's size from default_scale every frame
+		Pulse &p = registry.pulses.get(e);
+		p.default_scale = size;
+		p.active = false;
+	}
+}
+
+void WorldSystem::clear_ring_hud()
+{
+	while (registry.ringDots.entities.size() > 0)
+		registry.remove_all_components_of(registry.ringDots.entities.back());
+	while (registry.radialSlots.entities.size() > 0)
+		registry.remove_all_components_of(registry.radialSlots.entities.back());
+}
+
+// which ring icon the mouse (screen pixels) is over, or NO_ITEM_EQUIPPED
+int WorldSystem::get_hud_slot(vec2 mouse)
+{
+	for (Entity e : registry.radialSlots.entities)
+	{
+		const RadialSlot &rs = registry.radialSlots.get(e);
+		vec2 c = RING_HUD_CENTER + rs.offset;
+		vec2 half = RING_HUD_ICON_SIZE * 0.65f;
+		if (abs(mouse.x - c.x) <= half.x && abs(mouse.y - c.y) <= half.y)
+			return rs.index;
+	}
+	return NO_ITEM_EQUIPPED;
+}
+
+// put the item in this slot into the player's hands (same logic close_ring used)
+void WorldSystem::equip_slot(int index)
+{
+	if (index < 0 || index >= (int)ring.slots.size())
+		return;
+
+	decoration_placement_dragging = false;
+	clearDecorationPlacementPreview();
+
+	ring.held = index;
+	InventorySlot &slot = ring.slots[ring.held];
+
+	empty_hands();
+
+	if (!is_holding_object && is_torch_item(slot.type) && slot.count > 0)
+	{
+		const std::pair<Entity, Entity> torch = create_torch(
+			renderer, registry.motions.get(player).position,
+			get_torch_element(slot.type), true);
+		held_torch = torch.first;
+		held_torch_light = torch.second;
+	}
+	else if (!is_holding_object && holding_usable(true))
+	{
+		ItemDef def = get_item_def(slot.type);
+		Entity seed_bag = createSeed(renderer, registry.motions.get(player).position);
+		registry.renderRequests.get(seed_bag).used_texture = def.texture;
+		registry.colors.insert(seed_bag, def.tint);
+		holdObject(seed_bag);
+	}
+	else if (!is_holding_object && is_potion_item(slot.type) &&
+			 holding_usable(false) && !registry.potions.get(throwing_potion).is_flying)
+	{
+		holdObject(throwing_potion);
+	}
+
+	printf("Holding %s (x%d)\n", get_item_def(slot.type).name, slot.count);
+
+	if (tutorial.is_active())
+		tutorial.open_inventory = true; // keeps the "select a seed" tutorial step working
+}
+
+void WorldSystem::open_inventory()
+{
+	if (renderer->inventory_open || crafting_open || renderer->menu_open)
+		return;
+	renderer->inventory_open = true;
+	renderer->menu_button_hovered = false;
+	renderer->inventory_selected = -1;
+	renderer->inventory_message = "";
+	renderer->inventory_hovered_item = -1;
+	renderer->inventory_hovered_button = -1;
+	refresh_inventory_view();
+}
+
+void WorldSystem::close_inventory()
+{
+	renderer->inventory_open = false;
+	renderer->inventory_selected = -1;
+	renderer->inventory_message = "";
+	renderer->inventory_hovered_item = -1;
+	renderer->inventory_hovered_button = -1;
+}
+
+int WorldSystem::ring_position_of(int item) const
+{
+	for (int p = 0; p < RING_ITEM_SLOTS; p++)
+		if (ring.loadout[p] == item)
+			return p;
+	return NO_ITEM_EQUIPPED;
+}
+
+void WorldSystem::refresh_inventory_view()
+{
+	renderer->inventory_items.clear();
+	for (int i = 0; i < (int)ring.slots.size(); i++)
+	{
+		const InventorySlot &slot = ring.slots[i];
+		ItemDef def = get_item_def(slot.type);
+		renderer->inventory_items.push_back({def.texture, def.tint, slot.count, ring_position_of(i),
+											 is_torch_item(slot.type), def.name});
+	}
+}
+
+void WorldSystem::add_selected_to_ring()
+{
+	const int item = renderer->inventory_selected;
+	if (item < 0 || item >= (int)ring.slots.size())
+		return;
+
+	if (ring_position_of(item) != NO_ITEM_EQUIPPED)
+	{
+		renderer->inventory_message = "Already in the ring";
+		return;
+	}
+
+	// first empty ring position
+	for (int p = 0; p < RING_ITEM_SLOTS; p++)
+	{
+		if (ring.loadout[p] == NO_ITEM_EQUIPPED)
+		{
+			ring.loadout[p] = item; // sync_ring_hud sees the change and rebuilds the ring
+			renderer->inventory_message = "Added to the ring on key " + std::to_string(p + 1);
+			refresh_inventory_view();
+			return;
+		}
+	}
+	renderer->inventory_message = "Ring is full - remove something first";
+}
+
+void WorldSystem::remove_selected_from_ring()
+{
+	const int item = renderer->inventory_selected;
+	if (item < 0 || item >= (int)ring.slots.size())
+		return;
+
+	const int p = ring_position_of(item);
+	if (p == NO_ITEM_EQUIPPED)
+	{
+		renderer->inventory_message = "Not in the ring";
+		return;
+	}
+
+	ring.loadout[p] = NO_ITEM_EQUIPPED;
+
+	// don't keep holding something that's no longer in the ring
+	if (ring.held == item)
+	{
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
+	}
+
+	renderer->inventory_message = "Removed from key " + std::to_string(p + 1);
+	refresh_inventory_view();
+}
+
 // use one of the held item; seed planting / potion throwing will hook in here later
 void WorldSystem::use_held_item()
 {
@@ -4138,7 +4920,6 @@ void WorldSystem::use_held_item()
 	slot.count--;
 
 	// tutorial: avoid soft lock, always have at least 1
-	//if (tutorial.is_active() && slot.type <= ItemType::SEED_4 && slot.count == 0)
 	//	slot.count = 1;
 
 	printf("Used %s, %d left\n", name, slot.count);
@@ -4246,21 +5027,22 @@ bool WorldSystem::find_click_target(Entity &out)
 /* Menu UI Function */
 void WorldSystem::setMenuOpen(bool open)
 {
+	close_inventory();
 	if (open && ring.open)
 		close_ring();
 
-    renderer->menu_open = open;
-    renderer->home_open = false;
-    renderer->score_history_open = false;
-    renderer->manual_open = false;
-    renderer->manual_page = ManualPage::GettingStarted;
+	renderer->menu_open = open;
+	renderer->home_open = false;
+	renderer->score_history_open = false;
+	renderer->manual_open = false;
+	renderer->manual_page = ManualPage::GettingStarted;
 
-    menu_button_pressed = false;
-    menu_item_pressed = -1;
-    manual_item_pressed = -1;
-    home_item_pressed = -1;
-    score_history_back_pressed = false;
-    renderer->menu_item_hovered = -1;
+	menu_button_pressed = false;
+	menu_item_pressed = -1;
+	manual_item_pressed = -1;
+	home_item_pressed = -1;
+	score_history_back_pressed = false;
+	renderer->menu_item_hovered = -1;
 
 	renderer->menu_button_hovered = !open && getMenuButtonRect().contains(mouse_pos);
 }
@@ -4270,7 +5052,7 @@ GameSaveData WorldSystem::capture_game_state()
 {
 	GameSaveData data;
 
-	data.time_left_ms = time_left_ms;
+	// data.time_left_ms = time_left_ms;
 
 	// Player
 	data.player.position = registry.motions.get(player).position;
@@ -4288,6 +5070,7 @@ GameSaveData WorldSystem::capture_game_state()
 	{
 		data.inventory.slots.push_back(InventorySlotSaveData{slot.type, slot.count});
 	}
+	data.inventory.loadout.assign(ring.loadout.begin(), ring.loadout.end());
 
 	// Held Object
 	if (is_holding_object)
@@ -4457,8 +5240,8 @@ GameSaveData WorldSystem::capture_game_state()
 		day_night_system->timer_ms};
 	const WeatherType weather = particle_system->get_weather();
 	data.weather =
-		(weather == WeatherType::RAIN ? "RAIN" :
-		weather == WeatherType::WIND ? "WIND" : "SUNNY");
+		(weather == WeatherType::RAIN ? "RAIN" : weather == WeatherType::WIND ? "WIND"
+																			  : "SUNNY");
 
 	// AI
 	// Plant eaters and drainers
@@ -4570,7 +5353,7 @@ GameSaveData WorldSystem::capture_game_state()
 
 		data.materials.push_back(saved);
 	}
-    return data;
+	return data;
 }
 
 bool WorldSystem::load_game(const std::filesystem::path &path, std::string &error)
@@ -4629,12 +5412,12 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	renderer->fog_radius = 100000.f;
 	renderer->fog_wall_locked = false;
 	bezier_system.cancel_bezier_animations();
-	
+
 	crafting_open = false;
-	results_open = false;
-	session_over = false;
+	// results_open = false;
+	// session_over = false;
 	score_system->reset();
-	renderer->results_lines.clear();
+	// renderer->results_lines.clear();
 
 	is_aiming = false;
 	is_in_garden = false;
@@ -4665,7 +5448,7 @@ GameSaveData WorldSystem::make_initial_game_state()
 	GameSaveData data;
 
 	data.version = SaveSystem::CURRENT_SAVE_VERSION;
-	data.time_left_ms = SESSION_LENGTH_MS;
+	// data.time_left_ms = SESSION_LENGTH_MS;
 
 	// Player
 	data.player.position = (vec2(garden_columns / 2, garden_rows / 2 + 4) + 0.5f) * ground_tile_size;
@@ -4679,6 +5462,7 @@ GameSaveData WorldSystem::make_initial_game_state()
 	{
 		data.inventory.slots.push_back({slot.type, slot.count});
 	}
+	data.inventory.loadout.assign(defaults.loadout.begin(), defaults.loadout.end());
 
 	// Held Object
 	data.held_object.kind = HeldObjectKind::None;
@@ -4691,12 +5475,12 @@ GameSaveData WorldSystem::make_initial_game_state()
 
 void WorldSystem::open_save_dialog(SaveDialogState state)
 {
-    const bool from_home = renderer->home_open ||
-        (renderer->save_dialog != SaveDialogState::None && save_dialog_from_home);
-    // Keep the game paused behind the dialog
-    setMenuOpen(true);
-    renderer->home_open = from_home;
-    save_dialog_from_home = from_home;
+	const bool from_home = renderer->home_open ||
+						   (renderer->save_dialog != SaveDialogState::None && save_dialog_from_home);
+	// Keep the game paused behind the dialog
+	setMenuOpen(true);
+	renderer->home_open = from_home;
+	save_dialog_from_home = from_home;
 
 	renderer->save_dialog = state;
 	renderer->save_dialog_hovered = -1;
@@ -4705,41 +5489,47 @@ void WorldSystem::open_save_dialog(SaveDialogState state)
 
 void WorldSystem::close_save_dialog()
 {
-    const bool return_home = save_dialog_from_home;
-    save_dialog_from_home = false;
-    renderer->save_dialog = SaveDialogState::None;
-    renderer->save_dialog_hovered = -1;
-    save_dialog_pressed = -1;
+	const bool return_home = save_dialog_from_home;
+	save_dialog_from_home = false;
+	renderer->save_dialog = SaveDialogState::None;
+	renderer->save_dialog_hovered = -1;
+	save_dialog_pressed = -1;
 
-    // Return to the screen that opened the dialog.
-    setMenuOpen(true);
-    renderer->home_open = return_home;
+	// Return to the screen that opened the dialog.
+	setMenuOpen(true);
+	renderer->home_open = return_home;
 }
 
 void WorldSystem::save_game_from_menu(bool return_home_on_success)
 {
-    if (tutorial.is_active()) {
-        open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
-        return;
-    }
+	if (tutorial.is_active())
+	{
+		open_save_dialog(SaveDialogState::SaveUnavailableInTutorial);
+		return;
+	}
 
-    const GameSaveData data = capture_game_state();
-    std::string error;
+	const GameSaveData data = capture_game_state();
+	std::string error;
 
 	if (SaveSystem::saveGame(data, SAVE_PATH, error))
 	{
 		SaveSystem::printSaveData(data);
 		std::cout << "[INFO] Data save successful\n";
 
-        if (return_home_on_success) {
-            close_save_dialog();
-            renderer->home_open = true;
-        } else {
-            open_save_dialog(SaveDialogState::SaveSucceeded);
-        }
-    } else {
-        std::cerr << "[ERROR] Data save error: "
-                  << error << '\n';
+		if (return_home_on_success)
+		{
+			close_save_dialog();
+			renderer->home_open = true;
+		}
+		else
+		{
+			open_save_dialog(SaveDialogState::SaveSucceeded);
+		}
+	}
+	else
+	{
+		std::cerr << "[ERROR] Data save error: "
+				  << error << '\n';
 
 		open_save_dialog(SaveDialogState::SaveFailed);
 	}
@@ -4762,36 +5552,43 @@ void WorldSystem::handle_save_dialog_button(int index)
 	if (index != 1)
 		return;
 
-    switch (state) {
-        case SaveDialogState::ConfirmSaveAndReturnHome:
-            save_game_from_menu(true);
-            break;
+	switch (state)
+	{
+	case SaveDialogState::ConfirmSaveAndReturnHome:
+		save_game_from_menu(true);
+		break;
 
-        case SaveDialogState::ConfirmReturnHomeWithoutSave:
-            close_save_dialog();
-            renderer->home_open = true;
-            break;
+	case SaveDialogState::ConfirmReturnHomeWithoutSave:
+		close_save_dialog();
+		renderer->home_open = true;
+		break;
 
-        case SaveDialogState::ConfirmOverwrite:
-            save_game_from_menu();
-            break;
+	case SaveDialogState::ConfirmOverwrite:
+		save_game_from_menu();
+		break;
 
-        case SaveDialogState::ConfirmLoad: {
-            const bool from_home = save_dialog_from_home;
-            if (tutorial.is_active() && !from_home) {
-                open_save_dialog(SaveDialogState::LoadUnavailableInTutorial);
-                return;
-            }
+	case SaveDialogState::ConfirmLoad:
+	{
+		const bool from_home = save_dialog_from_home;
+		if (tutorial.is_active() && !from_home)
+		{
+			open_save_dialog(SaveDialogState::LoadUnavailableInTutorial);
+			return;
+		}
 
-            std::string error;
+		std::string error;
 
-            if (load_game(SAVE_PATH, error)) {
-                std::cout << "[INFO] Data load successful\n";
-                close_save_dialog();
-                if (from_home) setMenuOpen(false);
-            } else {
-                std::cerr << "[ERROR] Data load error: "
-                          << error << '\n';
+		if (load_game(SAVE_PATH, error))
+		{
+			std::cout << "[INFO] Data load successful\n";
+			close_save_dialog();
+			if (from_home)
+				setMenuOpen(false);
+		}
+		else
+		{
+			std::cerr << "[ERROR] Data load error: "
+					  << error << '\n';
 
 			open_save_dialog(SaveDialogState::LoadFailed);
 		}
@@ -4841,45 +5638,103 @@ void WorldSystem::cleanup_visit_crow()
 {
 	// crow_flight_id = 0;
 
-	if (!active_visit_crow) return;
+	if (!active_visit_crow)
+		return;
 
-    registry.remove_all_components_of(*active_visit_crow);
-    active_visit_crow.reset();
+	registry.remove_all_components_of(*active_visit_crow);
+	active_visit_crow.reset();
 }
 
 void WorldSystem::stop_cutscene()
 {
+	if (active_weekly_crow_day){
+        const int interrupted_day = *active_weekly_crow_day;
+
+        pending_weekly_crow_day = interrupted_day;
+        active_weekly_crow_day.reset();
+
+        // Retry from the next game day
+        weekly_crow_retry_day = days_passed + 1;
+
+        printf(
+            "Weekly Crow interrupted: scheduled DAY %d, retry from DAY %d\n",
+            interrupted_day + 1,
+            weekly_crow_retry_day + 1);
+    }
 	cutscene.stop();
 	hide_panel();
+	cleanup_visit_letter();
     cleanup_visit_crow();
-    bezier_preview_path.segments.clear();
 	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);
 	tutorial.cleanup();
 	stop_intro_music();
 }
 
-void WorldSystem::play_crow_visit(const std::vector<std::string> &lines)
+void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter)
 {
 	stop_cutscene();
+
+	// Count flower when crow visits with letter
+	if (deliver_letter){
+        score_system->count_flowers(is_holding_object, held_object);
+		score_system->count_decorations(is_holding_object, held_object);
+    }
 
 	const vec2 player_pos = registry.motions.get(player).position;
 	vec2 perch;
 	float perch_h;
-	if (!findCrowTreeSpot(player_pos, CROW_TREE_SEARCH_DIST, perch, perch_h))
+	if (!findCrowTreeSpot(player_pos, CROW_TREE_SEARCH_DIST, perch, perch_h) || deliver_letter)
 	{
-		perch = player_pos + vec2(0.f, 0.f);;
-		if(is_holding_object){
-			perch += vec2(80.f, 0.f);//no tree nearby, land next to the player
+		perch = player_pos + vec2(0.f, 0.f);
+		;
+		if (is_holding_object)
+		{
+			perch += vec2(80.f, 0.f); // no tree nearby, land next to the player
 			perch_h = 0.f;
-		}else{
+		}
+		else
+		{
 			perch_h = 100.f;
 		}
 	}
 	Entity crow = createCrowOffscreen(renderer, perch, {600.f, -300.f});
 	active_visit_crow = crow;
 
-	Cutscene s = crow_visit_script(crow, player_pos, perch, perch_h, lines);
-	s.call([this] { active_visit_crow.reset(); });
+	std::function<void()> release_letter;
+	std::function<bool()> is_letter_landed;
+	std::function<void()> open_letter;
+	std::function<bool()> is_letter_closed;
+
+	if (deliver_letter){
+		const vec2 landing_ground = perch + vec2(0.f, 80.f);
+
+		release_letter = [this, crow, landing_ground] {
+			if (!start_letter_delivery(crow, landing_ground)){
+				stop_cutscene();
+			}
+		};
+
+		is_letter_landed = [this] {
+			return letter_landed;
+		};
+
+		open_letter = [this] {
+			open_evaluation_letter();
+		};
+
+		is_letter_closed = [this] {
+			return letter_closed;
+		};
+	}
+
+
+	Cutscene s = crow_visit_script(crow, player_pos, perch, perch_h, lines,
+		release_letter, is_letter_landed, open_letter, is_letter_closed);
+	s.call([this] {
+		cleanup_visit_letter(); 
+		active_visit_crow.reset();
+		complete_weekly_crow_visit();
+	});
 	cutscene.play(s);
 }
 
@@ -4897,6 +5752,7 @@ void WorldSystem::start_tutorial()
 	const vec2 player_spawn = tutorial.altar_pos + vec2(0.f, 4.f * ground_tile_size);
 	registry.motions.get(player).position = player_spawn;
 
+
 	/* Tutorial UI Setup */
 	TutorialUI tuto_ui = createTutorialUI(renderer);
 	tutorial_skip_btn = tuto_ui.skip_btn;
@@ -4912,7 +5768,8 @@ void WorldSystem::start_tutorial()
 	active_visit_crow = crow;
 
 	start_intro_music();
-	auto set_layers = [this](int n) { set_intro_layers(n); };
+	auto set_layers = [this](int n)
+	{ set_intro_layers(n); };
 
 	Cutscene s = tutorial_intro_script(crow, player_spawn, perch, perch_h, crow_caw_sound);
 	s.call([this] { ring.slots[0].count = 1; });
@@ -5003,53 +5860,328 @@ void WorldSystem::hide_panel()
 	}
 }
 
-void WorldSystem::draw_bezier_preview()
+bool WorldSystem::start_letter_delivery(Entity crow, vec2 landing_ground)
 {
-	if (!show_bezier_preview || bezier_preview_path.segments.empty()) {
+    cleanup_visit_letter();
+
+    if (!registry.motions.has(crow) || !registry.heights.has(crow)) {
+        return false;
+    }
+
+    // Read the actual release position when this function runs
+    const vec3 start = vec3(registry.motions.get(crow).position, registry.heights.get(crow).h);
+
+    const float dir = landing_ground.x >= start.x ? 1.f : -1.f;
+
+    const float height_scale = start.z / 220.f;
+    const vec3 origin = vec3(landing_ground - vec2(10.f * dir, 0.f), 0.f);
+
+    const vec3 right_turn = origin + vec3(100.f * dir, 0.f, 125.f * height_scale);
+    const vec3 left_turn = origin + vec3(-50.f * dir, 0.f, 50.f * height_scale);
+    const vec3 landing = vec3(landing_ground, 0.f);
+
+    bezier::CubicBezierSegment first;
+    first.p0 = start;
+    first.p1 = start + vec3(20.f * dir, 0.f, -75.f * height_scale);
+    first.p2 = right_turn - vec3(75.f * dir, 0.f, 20.f * height_scale);
+    first.p3 = right_turn;
+
+    bezier::CubicBezierSegment second;
+    second.p0 = right_turn;
+    second.p1 = right_turn + vec3(-20.f * dir, 0.f, -75.f * height_scale);
+    second.p2 = left_turn - vec3(-75.f * dir, 0.f, 20.f * height_scale);
+    second.p3 = left_turn;
+
+    bezier::CubicBezierSegment third;
+    third.p0 = left_turn;
+    third.p1 = left_turn + vec3(20.f * dir, 0.f, -50.f * height_scale);
+    third.p2 = landing;
+    third.p3 = landing;
+
+    Entity letter = createEvaluationLetter(renderer, vec2(start.x, start.y), start.z);
+
+    active_visit_letter = letter;
+
+    BezierAnimationSettings settings;
+    settings.ease_in_out = true;
+    settings.path.segments = {first, second, third};
+    settings.segment_durations_ms = {700.f, 500.f, 400.f};
+
+    letter_fall_id = bezier_system.add_bezier_animation(letter, settings);
+
+    if (letter_fall_id == 0) {
+        cleanup_visit_letter();
+        return false;
+    }
+
+    return true;
+}
+
+void WorldSystem::update_letter_delivery_state()
+{
+	if (letter_fall_id == 0) return;
+
+    const auto status = bezier_system.get_bezier_animation_status(letter_fall_id);
+
+    if (!status || *status == BezierAnimationStatus::CANCELLED){
+        // Missing/cancelled animation is not a successful landing
+        stop_cutscene();
         return;
     }
+
+    if (*status == BezierAnimationStatus::COMPLETED){
+        // Preserve the result independently of runner record lifetime
+        letter_landed = true;
+        letter_fall_id = 0;
+    }
+}
+
+void WorldSystem::cleanup_visit_letter()
+{
+	if (active_visit_letter) {
+        registry.remove_all_components_of(*active_visit_letter);
+        active_visit_letter.reset();
+    }
+
+	renderer->evaluation_letter_open = false;
+	renderer->evaluation_letter_lines.clear();
+	renderer->evaluation_letter_grade.clear();
+
+	letter_close_pressed = false;
+	letter_closed = false;
+
+    letter_fall_id = 0;
+    letter_landed = false;
+}
+
+void WorldSystem::open_evaluation_letter()
+{
+	if (!letter_landed || !active_visit_letter || !registry.motions.has(*active_visit_letter)){
+        stop_cutscene();
+        return;
+    }
+
+    letter_closed = false;
+    letter_close_pressed = false;
+
+    // Temporary contents. Real evaluation data will be connected later.
+    renderer->evaluation_letter_lines = {
+        "Flower Count:",
+        "Element Diversity:",
+        "Decoration:",
+		"Decoration Diversity:"
+    };
+
+	renderer->evaluation_letter_ratings = {
+		score_system->flower_rating(),
+		score_system->element_variety_rating(),
+		score_system->decoration_rating(),
+		score_system->decoration_variety_rating()
+	};
+
+	renderer->evaluation_letter_grade = score_system->evaluation_grade();
+
+    renderer->evaluation_letter_open = true;
+}
+
+void WorldSystem::close_evaluation_letter()
+{
+	if (!renderer->evaluation_letter_open)
+        return;
+
+    renderer->evaluation_letter_open = false;
+    renderer->evaluation_letter_lines.clear();
+	renderer->evaluation_letter_grade.clear();
+    letter_close_pressed = false;
+
+    // Remove the physical letter when the player closes the UI
+    if (active_visit_letter){
+        registry.remove_all_components_of(*active_visit_letter);
+        active_visit_letter.reset();
+    }
+
+    // Resume the waiting scene exactly once
+    letter_closed = true;
+}
+
+void WorldSystem::draw_bezier_preview()
+{
+	if (!show_bezier_preview)
+        return;
+
+    // Current cutscene curve path
+    auto segments = cutscene.get_bezier_preview_segments();
+
+    // Independent animation curve
+    const auto animation_segments = bezier_system.get_bezier_preview_segments();
+    segments.insert(segments.end(), animation_segments.begin(), animation_segments.end());
+
+    if (segments.empty()) return;
 
     // Apply height to the screen
     const auto to_draw_position = [](const glm::vec3& p) -> vec2 {
         return {p.x, p.y - p.z};
     };
 
-    // Draw line between two point
-    const auto draw_line = [](vec2 a, vec2 b) {
-        const vec2 delta = b - a;
-        const float length = glm::length(delta);
+	// Draw line between two point
+	const auto draw_line = [](vec2 a, vec2 b)
+	{
+		const vec2 delta = b - a;
+		const float length = glm::length(delta);
 
-        if (length <= 0.f) return;
+		if (length <= 0.f)
+			return;
 
-        Entity line = createLine((a + b) * 0.5f, {length, 3.f});
-        registry.motions.get(line).angle = std::atan2(delta.y, delta.x);
-    };
+		Entity line = createLine((a + b) * 0.5f, {length, 3.f});
+		registry.motions.get(line).angle = std::atan2(delta.y, delta.x);
+	};
 
-    for (const auto& segment : bezier_preview_path.segments) {
+    for (const auto& segment : segments) {
 		// Approximate curve with 48 lines
-        const auto samples = bezier::sample_segment_positions(segment, 48);
+		const auto samples = bezier::sample_segment_positions(segment, 48);
 
-        for (size_t i = 1; i < samples.size(); ++i) {
-            draw_line(
-                to_draw_position(samples[i - 1]),
-                to_draw_position(samples[i])
-            );
-        }
+		for (size_t i = 1; i < samples.size(); ++i)
+		{
+			draw_line(
+				to_draw_position(samples[i - 1]),
+				to_draw_position(samples[i]));
+		}
 
-        // p0, p3: start point and end point with square
-        createLine(to_draw_position(segment.p0), {12.f, 12.f});
-        createLine(to_draw_position(segment.p3), {12.f, 12.f});
+		// p0, p3: start point and end point with square
+		createLine(to_draw_position(segment.p0), {12.f, 12.f});
+		createLine(to_draw_position(segment.p3), {12.f, 12.f});
 
-        // p1, p2: control point as cross
-        const vec2 p1 = to_draw_position(segment.p1);
-        const vec2 p2 = to_draw_position(segment.p2);
+		// p1, p2: control point as cross
+		const vec2 p1 = to_draw_position(segment.p1);
+		const vec2 p2 = to_draw_position(segment.p2);
 
-        createLine(p1, {18.f, 3.f});
-        createLine(p1, {3.f, 18.f});
+		createLine(p1, {18.f, 3.f});
+		createLine(p1, {3.f, 18.f});
 
-        createLine(p2, {18.f, 3.f});
-        createLine(p2, {3.f, 18.f});
+		createLine(p2, {18.f, 3.f});
+		createLine(p2, {3.f, 18.f});
+	}
+}
+
+void WorldSystem::reset_weekly_crow_schedule()
+{
+	pending_weekly_crow_day.reset();
+	active_weekly_crow_day.reset();
+
+	crow_intro_mail_pending = (days_passed == 0);
+	weekly_crow_retry_day = 0;
+
+	const int week_index = days_passed / WEEKLY_CROW_INTERVAL_DAYS;
+
+    next_weekly_crow_day = (week_index + 1) * WEEKLY_CROW_INTERVAL_DAYS - 1;
+
+    printf(
+		"Weekly Crow schedule: current DAY %d, next visit DAY %d\n",
+		days_passed + 1, next_weekly_crow_day + 1);
+}
+
+void WorldSystem::queue_weekly_crow_visit_if_due()
+{
+	if (world_mode != WorldMode::GAME || next_weekly_crow_day < 0 ||
+		pending_weekly_crow_day.has_value() || active_weekly_crow_day.has_value()){
+        return;
     }
+
+    if (days_passed >= next_weekly_crow_day){
+        pending_weekly_crow_day = next_weekly_crow_day;
+
+        printf(
+            "Weekly Crow queued: scheduled DAY %d, current DAY %d\n",
+            *pending_weekly_crow_day + 1,
+            days_passed + 1);
+    }
+}
+
+void WorldSystem::dispatch_crow_visits()
+{
+	// Wait until a visit can start safely
+    if (world_mode != WorldMode::GAME ||
+        renderer->menu_open || renderer->evaluation_letter_open || crafting_open ||
+        cutscene.is_playing() || active_visit_crow.has_value() ||
+		!registry.motions.has(player)){
+        return;
+    }
+
+	if (crow_intro_mail_pending){
+		play_crow_visit(
+			{
+				"CAW! That was your first evaluation letter.",
+				"Next time, I'll have real ratings for you."
+			},
+			true);
+
+		crow_intro_mail_pending = false;
+		return;
+	}
+
+    // Weekly delivery has priority
+    if (pending_weekly_crow_day && !active_weekly_crow_day && days_passed >= weekly_crow_retry_day){
+        const int due_day = *pending_weekly_crow_day;
+
+        play_crow_visit(
+            {
+                "CAW! That's this week's report.",
+                "Let's see how much this place changes by next week!"
+            },
+            true);
+
+        active_weekly_crow_day = due_day;
+        pending_weekly_crow_day.reset();
+
+		weekly_crow_retry_day = 0;
+
+        printf(
+            "Weekly Crow started: scheduled DAY %d, current DAY %d\n",
+            due_day + 1, days_passed + 1);
+
+        return;
+    }
+
+    // Informational weather visits
+    if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining()){
+        set_flag(ProgressFlag::RAIN_TUTORIAL);
+        play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
+        return;
+    }
+
+    if (!has_flag(ProgressFlag::WIND_TUTORIAL) && particle_system->is_windy()) {
+        set_flag(ProgressFlag::WIND_TUTORIAL);
+        play_crow_visit(crow_lines(ProgressFlag::WIND_TUTORIAL));
+        return;
+    }
+
+    if (!has_flag(ProgressFlag::WEATHER_3_TUTORIAL) && particle_system->is_sunny()) {
+        set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+        play_crow_visit(crow_lines(ProgressFlag::WEATHER_3_TUTORIAL));
+    }
+}
+
+void WorldSystem::complete_weekly_crow_visit()
+{
+	// Introductory/manual/weather visits do not advance the schedule
+    if (!active_weekly_crow_day) return;
+
+    const int completed_day = *active_weekly_crow_day;
+
+    active_weekly_crow_day.reset();
+	weekly_crow_retry_day = 0;
+
+    // Advance from the scheduled day, not the actual completion day
+    next_weekly_crow_day = completed_day + WEEKLY_CROW_INTERVAL_DAYS;
+
+    // Skip missed dates instead of immediately replaying old visits
+    while (next_weekly_crow_day <= days_passed) {
+        next_weekly_crow_day += WEEKLY_CROW_INTERVAL_DAYS;
+    }
+
+    printf(
+        "Weekly Crow completed: scheduled DAY %d, next visit DAY %d\n",
+        completed_day + 1, next_weekly_crow_day + 1);
 }
 
 // range ring
@@ -5067,7 +6199,8 @@ void WorldSystem::draw_range_ring(int range_tiles, vec2 origin)
 		drawn_ring_range = -1;
 	}
 
-	if (range_tiles < 0) {
+	if (range_tiles < 0)
+	{
 		return;
 	}
 
@@ -5133,7 +6266,7 @@ void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 			std::string word;
 			while (words >> word)
 				number_sounds_to_play++;
-			number_sounds_to_play = std::max(1, number_sounds_to_play * 1/2);
+			number_sounds_to_play = std::max(1, number_sounds_to_play * 1 / 2);
 			crow_sound_timer_ms = 0.f; // first sound right away
 		}
 	}
@@ -5145,7 +6278,7 @@ void WorldSystem::play_crow_voice(float elapsed_ms, const std::string &line)
 	if (crow_sound_timer_ms > 0.f)
 		return;
 
-	// play end sound for last word 
+	// play end sound for last word
 	if (number_sounds_to_play == 1)
 		Mix_PlayChannel(CROW_CHANNEL, crow_end_sounds[rng() % crow_end_sounds.size()], 0);
 	else
@@ -5170,9 +6303,9 @@ void WorldSystem::start_intro_music()
 
 	Mix_Volume(INTRO_LEAD_IN_CHANNEL, MIX_MAX_VOLUME);
 	if (intro_lead_in)
-		Mix_PlayChannel(INTRO_LEAD_IN_CHANNEL, intro_lead_in, 0);//play once
+		Mix_PlayChannel(INTRO_LEAD_IN_CHANNEL, intro_lead_in, 0); // play once
 	else
-		start_intro_layers();//no lead means skip to layers
+		start_intro_layers(); // no lead means skip to layers
 }
 
 void WorldSystem::start_intro_layers()
@@ -5185,7 +6318,7 @@ void WorldSystem::start_intro_layers()
 	{
 		Mix_Volume(INTRO_FIRST_CHANNEL + i, (int)intro_layer_volumes[i]);
 		if (intro_layers[i])
-			Mix_PlayChannel(INTRO_FIRST_CHANNEL + i, intro_layers[i], -1);//loop forever
+			Mix_PlayChannel(INTRO_FIRST_CHANNEL + i, intro_layers[i], -1); // loop forever
 	}
 	intro_layers_started = true;
 }
@@ -5225,7 +6358,7 @@ void WorldSystem::update_intro_music(float elapsed_ms)
 
 void WorldSystem::stop_intro_music()
 {
-	
+
 	if (!intro_music_playing)
 		return;
 	Mix_HaltChannel(INTRO_LEAD_IN_CHANNEL);
@@ -5235,7 +6368,7 @@ void WorldSystem::stop_intro_music()
 	intro_layers_started = false;
 
 	Mix_HaltMusic();
-	Mix_FadeInMusic(background_music, -1, 2000);//switches to normal one again (will likely change too)
+	Mix_FadeInMusic(background_music, -1, 2000); // switches to normal one again (will likely change too)
 }
 
 void WorldSystem::update_music_duck(float elapsed_ms)
@@ -5250,17 +6383,20 @@ void WorldSystem::update_music_duck(float elapsed_ms)
 	else
 		music_duck = std::min(music_duck + (1.f - DUCKED) * elapsed_ms / UP_MS, 1.f);
 
-	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck));//normal song
+	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck * MUSIC_VOLUME)); // normal song
 }
 
 
 
 void WorldSystem::play_rain_sound()
 {
-	if (particle_system->is_raining() && !rain_sound_playing) {
+	if (particle_system->is_raining() && !rain_sound_playing)
+	{
 		Mix_FadeInChannel(WEATHER_CHANNEL, rain_sound, -1, WEATHER_SOUND_FADE_MS);
 		rain_sound_playing = true;
-	} else if (!particle_system->is_raining() && rain_sound_playing) {
+	}
+	else if (!particle_system->is_raining() && rain_sound_playing)
+	{
 		Mix_FadeOutChannel(WEATHER_CHANNEL, WEATHER_SOUND_FADE_MS);
 		rain_sound_playing = false;
 	}
@@ -5268,13 +6404,49 @@ void WorldSystem::play_rain_sound()
 
 void WorldSystem::play_wind_sound()
 {
-	if (particle_system->is_windy() && !wind_sound_playing) {
+	if (particle_system->is_windy() && !wind_sound_playing)
+	{
 		Mix_FadeInChannel(WEATHER_CHANNEL, wind_sound, -1, WEATHER_SOUND_FADE_MS);
 		wind_sound_playing = true;
-	} else if (!particle_system->is_windy() && wind_sound_playing) {
+	}
+	else if (!particle_system->is_windy() && wind_sound_playing)
+	{
 		Mix_FadeOutChannel(WEATHER_CHANNEL, WEATHER_SOUND_FADE_MS);
 		wind_sound_playing = false;
 	}
 }
 
+void WorldSystem::play_item_pickup_sound()
+{
+	if (item_pickup_sounds.empty())
+		return;
+	Mix_PlayChannel(-1, item_pickup_sounds[rng() % item_pickup_sounds.size()], 0);
+}
 
+void WorldSystem::play_build_sound()
+{
+	if (build_sounds.empty())
+		return;
+	Mix_PlayChannel(-1, build_sounds[rng() % build_sounds.size()], 0);
+}
+
+void WorldSystem::play_slime_eating_sound(float elapsed_ms)
+{
+	const float CHEW_GAP_MS = 1000.f;
+
+	for (PlantEater &eater : registry.plantEaters.components)
+	{
+		if (eater.state != EaterState::EATING || eater.drains)
+		{
+			eater.chew_timer_ms = 0.f;
+			continue;
+		}
+
+		eater.chew_timer_ms -= elapsed_ms;
+		if (eater.chew_timer_ms > 0.f)
+			continue;
+
+		Mix_PlayChannel(-1, slime_chew_sounds[rng() % slime_chew_sounds.size()], 0);
+		eater.chew_timer_ms = CHEW_GAP_MS;
+	}
+}

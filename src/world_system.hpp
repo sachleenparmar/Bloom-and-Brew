@@ -31,6 +31,9 @@
 #include <optional>
 
 const int NO_ITEM_EQUIPPED = -1;
+const int RING_ITEM_SLOTS = 8;
+const int RING_INVENTORY_SLOT = 8;
+const int RING_HUD_SLOTS = 9;
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
@@ -55,7 +58,7 @@ public:
 
 	// starts the game
 	void init(RenderSystem *renderer_arg, PotionSystem *potion_arg, PhysicsSystem *physics_arg,
-		DayNightSystem *day_night_arg, AISystem* ai_arg, ScoreSystem *score_arg, ParticleSystem *particle_arg);
+			  DayNightSystem *day_night_arg, AISystem *ai_arg, ScoreSystem *score_arg, ParticleSystem *particle_arg);
 
 	// Releases all associated resources
 	~WorldSystem();
@@ -83,8 +86,12 @@ public:
 	// Check the tutorial's active state
 	bool is_tutorial_active();
 
-	bool is_cutscene_locked() const { 
-		return cutscene.input_locked(); 
+	// Check tutorial's phase
+	bool is_tutorial_instruction_showing();
+
+	bool is_cutscene_locked() const
+	{
+		return cutscene.input_locked();
 	}
 
 	void start_tutorial();
@@ -118,7 +125,7 @@ private:
 	bool canPlantAt(glm::vec2 &position);
 	bool canPlaceSeed(vec2 position);
 	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
-                          std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
+						  std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
 	std::optional<DecorationType> getSelectedDecorationType() const;
 	std::vector<vec2> getDecorationLinePositions(vec2 target_position);
@@ -210,24 +217,41 @@ private:
 
 	CutsceneSystem cutscene;
 	std::array<bool, (int)ProgressFlag::COUNT> flags{};
-	bool has_flag(ProgressFlag f) const { 
-		return flags[(int)f]; 
+	bool has_flag(ProgressFlag f) const
+	{
+		return flags[(int)f];
 	}
-	void set_flag(ProgressFlag f) { 
-		flags[(int)f] = true; 
+	void set_flag(ProgressFlag f)
+	{
+		flags[(int)f] = true;
 	}
 
 	std::optional<Entity> active_visit_crow;
+	std::optional<Entity> test_letter;
 	// uint64_t crow_flight_id = 0;
 	// bool is_crow_flight_complete();
 	void cleanup_visit_crow();
 	void stop_cutscene();
 	bool seen_rain_tip = false;
-	void play_crow_visit(const std::vector<std::string> &lines);
+	void play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter = false);
+
+	/* Letter */
+	std::optional<Entity> active_visit_letter;
+	uint64_t letter_fall_id = 0;
+	bool letter_landed = false;
+
+	bool start_letter_delivery(Entity crow, vec2 landing_ground);
+	void update_letter_delivery_state();
+	void cleanup_visit_letter();
+
+	bool letter_closed = false;
+	bool letter_close_pressed = false;
+
+	void open_evaluation_letter();
+	void close_evaluation_letter();
 
 	/* Bezier */
 	bool show_bezier_preview = false;
-	bezier::CubicBezierPath bezier_preview_path;
 	void draw_bezier_preview();
 
 	/* UI */
@@ -260,12 +284,14 @@ private:
 	bool crafting_scrollbar_dragging = false;
 	float crafting_scrollbar_drag_offset = 0.f;
 
-	float time_left_ms = SESSION_LENGTH_MS;
-	bool results_open = false;
-	bool session_over = false;
+	// float time_left_ms = SESSION_LENGTH_MS;
+	// bool results_open = false;
+	// bool session_over = false;
 
-	void open_results();
-	void update_timer_text();
+	// void open_results();
+	// void update_timer_text();
+
+	void update_game_hud();
 
 	void open_crafting();
 	void close_crafting();
@@ -286,6 +312,8 @@ private:
 		bool open = false;
 		int hovered = NO_ITEM_EQUIPPED;
 		int held = NO_ITEM_EQUIPPED;
+		// which inventory slot sits in each ring item position (NO_ITEM_EQUIPPED = empty)
+		std::array<int, RING_ITEM_SLOTS> loadout = {0, 1, 2, 3, 4, 5, 6, 7};
 		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13-14 decorations
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 5},
@@ -308,6 +336,21 @@ private:
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();
+	// more ring stuff
+	void sync_ring_hud();
+	void open_inventory();
+	void close_inventory();
+	int ring_position_of(int item) const;
+	void refresh_inventory_view();
+	void add_selected_to_ring();
+	void remove_selected_from_ring();
+	void build_ring_hud();
+	void clear_ring_hud();
+	int get_hud_slot(vec2 mouse_screen);
+	void equip_slot(int index);
+	// what loadout the ring HUD was last built with, so it rebuilds when it changes
+	std::array<int, RING_ITEM_SLOTS> built_loadout = {};
+
 	void use_held_item();
 	bool holding_usable(bool want_seed);
 	void empty_hands();
@@ -338,6 +381,23 @@ private:
 	void save_game_from_menu(bool return_home_on_success = false);
 	void handle_save_dialog_button(int index);
 
+	// Weekly Crow schedule
+	static constexpr int WEEKLY_CROW_INTERVAL_DAYS = 7;
+	bool crow_intro_mail_pending = false;
+
+	int next_weekly_crow_day = -1;
+	void reset_weekly_crow_schedule();
+
+	std::optional<int> pending_weekly_crow_day;
+	void queue_weekly_crow_visit_if_due();
+
+	std::optional<int> active_weekly_crow_day;
+	void dispatch_crow_visits();
+
+	void complete_weekly_crow_visit();
+
+	int weekly_crow_retry_day = 0;
+
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);
 	int drawn_ring_range = -1; // current range. -1 = no dots
@@ -361,18 +421,34 @@ private:
 	bool wind_sound_playing = false;
 	void play_wind_sound();
 
+	// Potion sounds:
+	Mix_Chunk *bomb_sound = nullptr;
+
+	// AI sounds:
+	Mix_Chunk *slime_scream_sound = nullptr;
+	std::vector<Mix_Chunk *> slime_chew_sounds;
+	void play_slime_eating_sound(float elapsed_ms);
+
+	// collect sounds:
+	std::vector<Mix_Chunk *> item_pickup_sounds;
+	void play_item_pickup_sound();
+
+	// Building sounds:
+	std::vector<Mix_Chunk *> build_sounds;
+	void play_build_sound();
+
 	// Sound channels:
 	const int CROW_CHANNEL = 0;
 	const int CROW_VOICE_VOLUME = 50;
-	//channel 1 is CUTSCENE_SFX_CHANNEL
+	// channel 1 is CUTSCENE_SFX_CHANNEL
 	const int INTRO_LEAD_IN_CHANNEL = 2;
 	const int INTRO_FIRST_CHANNEL = 3;
 
 	Mix_Chunk *crow_caw_sound = nullptr;
 
 	std::vector<Mix_Chunk *> intro_layers;
-	std::vector<float> intro_layer_volumes;//volume per layer
-	int intro_layers_on = 0;//layers we can hear
+	std::vector<float> intro_layer_volumes; // volume per layer
+	int intro_layers_on = 0;				// layers we can hear
 	bool intro_music_playing = false;
 	void start_intro_music();
 	void set_intro_layers(int count);
@@ -380,7 +456,7 @@ private:
 	void stop_intro_music();
 
 	Mix_Chunk *intro_lead_in = nullptr;
-	bool intro_layers_started = false;//true when intro stops
+	bool intro_layers_started = false; // true when intro stops
 	void start_intro_layers();
 
 	float music_duck = 1.f;

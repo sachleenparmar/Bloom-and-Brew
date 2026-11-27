@@ -73,6 +73,9 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                     // Destroy obstacles if the potion has the destroys_obstacles property set to true
                     if (potion.destroys_obstacles)
                     {
+                        if (bomb_sound != nullptr)
+                            Mix_PlayChannel(-1, bomb_sound, 0);
+
                         std::vector<Entity> obstacles_to_destroy = find_breakable_targets(targets);
                         for (Entity obstacle : obstacles_to_destroy)
                         {
