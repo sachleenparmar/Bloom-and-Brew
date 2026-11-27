@@ -467,7 +467,7 @@ private:
 	void play_tutorial_finale();
 	void begin_world_reveal();
 	
-	void WorldSystem::cleanup_tutorial();
+	void cleanup_tutorial();
 	const int WEATHER_CHANNEL = 5;
 
 	const int WEATHER_SOUND_FADE_MS = 2000;
