@@ -9,6 +9,7 @@
 #include <random>
 #include <sstream>
 #include <iomanip>
+#include <set>
 
 namespace SaveSystem {
     std::string generateRunId()
@@ -113,6 +114,7 @@ namespace SaveSystem {
 
 
         std::unordered_set<int> ids;
+        std::set<std::pair<std::string, int>> evaluation_keys;
         for (const auto& json_score : json.at("scores")) {
             // Score Validity Check
             if (!json_score.is_object()) {
@@ -168,6 +170,16 @@ namespace SaveSystem {
                 return false;
             }
 
+            // Duplicate evaluation period check
+            if (score.evaluation) {
+                const auto key = std::make_pair(score.run_id, score.evaluation->scheduled_day);
+
+                if (!evaluation_keys.insert(key).second) {
+                    error = "Duplicate Crow evaluation for the same game and period";
+                    return false;
+                }
+            }
+
             loaded.push_back(score);
         }
         out_data = std::move(loaded);
@@ -189,6 +201,45 @@ namespace SaveSystem {
             if (!readScoreHistory(scores, path, error)) return false;
 
             ScoreSaveData saved = data;
+
+            // Validate the request before checking for an existing evaluation
+            // ID 0 means "allocate an ID", so use a temporary ID for validation only
+            ScoreSaveData validation_data = saved;
+
+            if (validation_data.id == 0)
+                validation_data.id = 1;
+
+            if (!validateScoreData(validation_data, error))
+                return false;
+
+            if (saved.evaluation) {
+                for (const ScoreSaveData& existing : scores) {
+                    if (!existing.evaluation)
+                        continue;
+
+                    const bool same_period =
+                        existing.run_id == saved.run_id &&
+                        existing.evaluation->scheduled_day == saved.evaluation->scheduled_day;
+
+                    if (!same_period)
+                        continue;
+
+                    if (saved.id != 0 && saved.id != existing.id) {
+                        error = "Score ID does not match the existing Crow evaluation";
+                        return false;
+                    }
+
+                    if (makeEvaluationJson(*existing.evaluation) != makeEvaluationJson(*saved.evaluation)) {
+                        error = "Conflicting Crow evaluation for the same game and period";
+                        return false;
+                    }
+
+                    // Already persisted: return the existing record without writing.
+                    data = existing;
+                    return true;
+                }
+            }
+
             int maximum_id = 0;
             for (const ScoreSaveData& score : scores) {
                 maximum_id = std::max(maximum_id, score.id);
