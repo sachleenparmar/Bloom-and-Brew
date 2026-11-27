@@ -5762,10 +5762,18 @@ void WorldSystem::open_evaluation_letter()
 
     // Temporary contents. Real evaluation data will be connected later.
     renderer->evaluation_letter_lines = {
-        "Flower Count: --",
-        "Element Diversity: --",
-        "Decoration: --"
+        "Flower Count:",
+        "Element Diversity:",
+        "Decoration:",
+		"Decoration Diversity:"
     };
+
+	renderer->evaluation_letter_ratings = {
+		score_system->flower_rating(),
+		score_system->element_variety_rating(),
+		score_system->decoration_rating(),
+		score_system->decoration_variety_rating()
+	};
 
     renderer->evaluation_letter_open = true;
 }

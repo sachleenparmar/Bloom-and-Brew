@@ -41,39 +41,59 @@ void ScoreSystem::count_flowers(bool is_holding_object, Entity held_object)
 	}
 }
 
-int ScoreSystem::flower_score() const
+int ScoreSystem::flower_rating() const
 {
-	return sprouts * SPROUT_SCORE + buds * BUD_SCORE + matures * MATURE_SCORE;
+    return 5;
 }
 
-int ScoreSystem::colour_bonus() const
+int ScoreSystem::element_variety_rating() const
 {
-	if (blue > 0 && red > 0 && yellow > 0 && white > 0)
-		return ALL_COLOURS_BONUS;
-	return 0;
+    return 8;
 }
 
-int ScoreSystem::debris_score() const
+int ScoreSystem::decoration_rating() const
 {
-	return debris_broken * DEBRIS_SCORE;
+    return 2;
 }
 
-int ScoreSystem::shoo_score() const
+int ScoreSystem::decoration_variety_rating() const
 {
-	return eaters_shooed * SHOO_SCORE;
+    return 1;
 }
 
-int ScoreSystem::sleep_score() const
-{
-	return creators_slept * SLEEP_SCORE;
-}
+// int ScoreSystem::flower_score() const
+// {
+// 	return sprouts * SPROUT_SCORE + buds * BUD_SCORE + matures * MATURE_SCORE;
+// }
 
-int ScoreSystem::flower_lost_score() const
-{
-	return flowers_lost * FLOWER_LOST_SCORE;
-}
+// int ScoreSystem::colour_bonus() const
+// {
+// 	if (blue > 0 && red > 0 && yellow > 0 && white > 0)
+// 		return ALL_COLOURS_BONUS;
+// 	return 0;
+// }
 
-int ScoreSystem::total_score() const
-{
-	return flower_score() + colour_bonus() + debris_score() + shoo_score() + sleep_score() + flower_lost_score();
-}
+// int ScoreSystem::debris_score() const
+// {
+// 	return debris_broken * DEBRIS_SCORE;
+// }
+
+// int ScoreSystem::shoo_score() const
+// {
+// 	return eaters_shooed * SHOO_SCORE;
+// }
+
+// int ScoreSystem::sleep_score() const
+// {
+// 	return creators_slept * SLEEP_SCORE;
+// }
+
+// int ScoreSystem::flower_lost_score() const
+// {
+// 	return flowers_lost * FLOWER_LOST_SCORE;
+// }
+
+// int ScoreSystem::total_score() const
+// {
+// 	return flower_score() + colour_bonus() + debris_score() + shoo_score() + sleep_score() + flower_lost_score();
+// }

@@ -199,6 +199,9 @@ class RenderSystem
 		textures_path("home/ui-home-bglogo.png"),
 
 		textures_path("letter.png"),
+		textures_path("rating/ui-evaluation-star-filled.png"),
+		textures_path("rating/ui-evaluation-star-half.png"),
+		textures_path("rating/ui-evaluation-star-empty.png"),
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -329,6 +332,7 @@ public:
 
 	bool evaluation_letter_open = false;
 	std::vector<std::string> evaluation_letter_lines;
+	std::vector<int> evaluation_letter_ratings;
 
 	/*  0 → Resume
         1 → Manual
