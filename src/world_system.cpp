@@ -1831,7 +1831,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 	if (renderer->inventory_open)
 	{
-		if (action == GLFW_PRESS && key == GLFW_KEY_E)
+		if (action == GLFW_PRESS && key == inventory_key())
 			close_inventory();
 		return;
 	}
@@ -2033,10 +2033,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			equip_slot(ring.loadout[position]);
 	}
 
-	if (action == GLFW_PRESS && key == GLFW_KEY_E)
-	{
+	if (action == GLFW_PRESS && key == inventory_key())
 		open_inventory();
-	}
 
 	if (action == GLFW_RELEASE && key == GLFW_KEY_LEFT_SHIFT)
 	{
@@ -4152,12 +4150,22 @@ void WorldSystem::build_ring_hud()
 			e = createSprite(renderer, pos, hud_icon_size(), TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
 			registry.colors.insert(e, {1.f, 1.f, 1.f});
 			rs.label = "INV";
+			rs.key = hud_hotbar ? "E" : "9";
 		}
 		else if (ring.loadout[i] == NO_ITEM_EQUIPPED)
 		{
-			// empty ring position: grey dot
-			e = createSprite(renderer, pos, vec2(20.f), TEXTURE_ASSET_ID::UI_BADGE, RENDER_LAYER::HUD);
-			registry.colors.insert(e, vec3(0.35f));
+			if (hud_hotbar)
+			{
+				e = Entity();
+				Motion &m = registry.motions.emplace(e);
+				m.position = pos;
+				m.scale = hud_icon_size();
+			}
+			else
+			{
+				e = createSprite(renderer, pos, vec2(20.f), TEXTURE_ASSET_ID::UI_BADGE, RENDER_LAYER::HUD);
+				registry.colors.insert(e, vec3(0.35f));
+			}
 		}
 		else
 		{
@@ -4212,7 +4220,10 @@ void WorldSystem::sync_ring_hud()
 		{
 			const int item = ring.loadout[rs.index];
 			if (item == NO_ITEM_EQUIPPED)
-				size = vec2(20.f);
+			{
+				if (!hud_hotbar)
+					size = vec2(20.f); 
+			}
 			else
 			{
 				const InventorySlot &slot = ring.slots[item];

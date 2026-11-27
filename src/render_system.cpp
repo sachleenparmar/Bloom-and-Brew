@@ -1567,7 +1567,8 @@ void RenderSystem::drawCountLabels()
 
 		// key hint (1-9), top right
 		vec2 key_pos = m.position + vec2(0.5f, -0.5f) * glm::abs(m.scale);
-		drawBadgeNumber(key_pos, std::to_string(slot.index + 1), 0.7f, vec3(1.f), false);
+		const std::string key = slot.key ? slot.key : std::to_string(slot.index + 1);
+		drawBadgeNumber(key_pos, key, 0.7f, vec3(1.f), false);
 	}
 
 	// btm right for manu
