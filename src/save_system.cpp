@@ -1,4 +1,5 @@
 #include "save_system.hpp"
+#include "potion_system.hpp"
 #include <iostream>
 #include <fstream>
 #include <utility>
@@ -887,6 +888,22 @@ namespace SaveSystem {
             << "Wind tutorial: " << (data.tutorial_progress.wind_tutorial ? "true" : "false") << '\n'
             << "Weather 3 tutorial: " << (data.tutorial_progress.weather_3_tutorial ? "true" : "false") << '\n';
 
+        std::cout << "======== In-flight Potion ========\n";
+        if (data.potion_flight) {
+            const auto& potion = *data.potion_flight;
+            std::cout << "Target tile: (" << potion.target_tile.x << ", " << potion.target_tile.y << ")\n"
+                << "Start: (" << potion.start_pos.x << ", " << potion.start_pos.y << ")\n"
+                << "Velocity: (" << potion.velocity.x << ", " << potion.velocity.y << ")\n"
+                << "Elapsed seconds: " << potion.elapsed_seconds << '\n'
+                << "Wind offset: (" << potion.wind_offset.x << ", " << potion.wind_offset.y << ")\n"
+                << "Element: " << elementName(potion.target_element) << '\n'
+                << "Destroys obstacles: " << potion.destroys_obstacles << '\n'
+                << "Destroys flowers: " << potion.destroys_flowers << '\n'
+                << "Splatters: " << potion.splatters << '\n';
+        } else {
+            std::cout << "None\n";
+        }
+
         // const int seconds = static_cast<int>(std::ceil(static_cast<double>(data.time_left_ms) / 1000.0));
 
         // const std::string timer_text =
@@ -1209,6 +1226,24 @@ namespace SaveSystem {
                     : nlohmann::json(nullptr)}
         };
         
+        // Potion In-Flight
+        result["potion_flight"] = nullptr;
+        if (data.potion_flight) {
+            const auto& potion = *data.potion_flight;
+            result["potion_flight"] = {
+                {"target_tile", {{"x", potion.target_tile.x}, {"y", potion.target_tile.y}}},
+                {"start_pos", {{"x", potion.start_pos.x}, {"y", potion.start_pos.y}}},
+                {"velocity", {{"x", potion.velocity.x}, {"y", potion.velocity.y}}},
+                {"elapsed_seconds", potion.elapsed_seconds},
+                {"wind_offset", {{"x", potion.wind_offset.x}, {"y", potion.wind_offset.y}}},
+                {"target_element", elementName(potion.target_element)},
+                {"destroys_obstacles", potion.destroys_obstacles},
+                {"destroys_flowers", potion.destroys_flowers},
+                {"splatters", potion.splatters}
+            };
+        }
+
+        // Tutorial Progress
         result["tutorial_progress"] = {
             {"rain_tutorial", data.tutorial_progress.rain_tutorial},
             {"wind_tutorial", data.tutorial_progress.wind_tutorial},
@@ -1626,6 +1661,51 @@ namespace SaveSystem {
         return true;
     }
 
+    bool validatePotionFlight(const GameSaveData& data, std::string& error)
+    {
+        if (!data.potion_flight) return true;
+        const auto& potion = *data.potion_flight;
+
+        if (!validatePosition(potion.start_pos, "potion_flight.start_pos", error) ||
+            !validatePosition(potion.velocity, "potion_flight.velocity", error) ||
+            !validatePosition(potion.wind_offset, "potion_flight.wind_offset", error))
+            return false;
+
+        if (!std::isfinite(potion.elapsed_seconds) || potion.elapsed_seconds < 0.f ||
+            potion.elapsed_seconds >= PotionSystem::FLIGHT_DURATION_SECONDS) {
+            error = "Invalid potion flight elapsed time";
+            return false;
+        }
+
+        // A finite input can still overflow while evaluating the trajectory
+        for (int axis = 0; axis < 2; ++axis) {
+            const double bound = std::abs(static_cast<double>(potion.start_pos[axis])) +
+                std::abs(static_cast<double>(potion.velocity[axis])) * PotionSystem::FLIGHT_DURATION_SECONDS +
+                std::abs(static_cast<double>(potion.wind_offset[axis]));
+            if (bound > std::numeric_limits<float>::max()) {
+                error = "Potion flight trajectory exceeds finite position range";
+                return false;
+            }
+        }
+
+        // setup_game_world creates the whole garden before resolving this tile
+        if (potion.target_tile.x < 0 || potion.target_tile.x >= garden_columns ||
+            potion.target_tile.y < 0 || potion.target_tile.y >= garden_rows) {
+            error = "Potion flight target tile is out of range";
+            return false;
+        }
+        
+        if (std::string(elementName(potion.target_element)) == "UNKNOWN_ELEMENT" ||
+            (potion.destroys_obstacles && potion.destroys_flowers) ||
+            ((potion.destroys_obstacles || potion.destroys_flowers)
+                ? potion.target_element != Element::NEUTRAL
+                : potion.target_element == Element::NEUTRAL)) {
+            error = "Invalid potion flight effect combination";
+            return false;
+        }
+        return true;
+    }
+
     bool validateSaveData(const GameSaveData &data, std::string &error)
     {
         error.clear();
@@ -1826,6 +1906,9 @@ namespace SaveSystem {
 
         // Crow
         if (!validateCrow(data, error)) return false;
+
+        // Potion In-Flight
+        if (!validatePotionFlight(data, error)) return false;
 
         // AI
         if (!validateAI(data.ai, error)) return false;
@@ -3052,7 +3135,7 @@ namespace SaveSystem {
                 loaded.crow.crow_intro_completed = true;
             }
 
-            // Older saves without tutorial_progress keep all tutorial hints unseen.
+            // Tutorial Progress Load
             if (root.contains("tutorial_progress")) {
                 const auto& tutorial_progress = root.at("tutorial_progress");
                 if (!tutorial_progress.is_object()) {
@@ -3069,6 +3152,46 @@ namespace SaveSystem {
                 if (!readJsonBool(tutorial_progress.at("weather_3_tutorial"), loaded.tutorial_progress.weather_3_tutorial,
                         "tutorial_progress.weather_3_tutorial", error))
                     return false;
+            }
+
+            // Potion In-Flight Load
+            if (root.contains("potion_flight") && !root.at("potion_flight").is_null()) {
+                const auto& value = root.at("potion_flight");
+
+                if (!value.is_object()) {
+                    error = "Expected object: potion_flight";
+                    return false;
+                }
+
+                PotionFlightSaveData potion;
+
+                if (!readJsonTile(value.at("target_tile"), potion.target_tile, "potion_flight.target_tile", error) ||
+                    !readJsonPosition(value.at("start_pos"), potion.start_pos, "potion_flight.start_pos", error) ||
+                    !readJsonPosition(value.at("velocity"), potion.velocity, "potion_flight.velocity", error) ||
+                    !readJsonFloat(value.at("elapsed_seconds"), potion.elapsed_seconds, "potion_flight.elapsed_seconds", error) ||
+                    !readJsonPosition(value.at("wind_offset"), potion.wind_offset, "potion_flight.wind_offset", error) ||
+                    !readJsonBool(value.at("destroys_obstacles"), potion.destroys_obstacles, "potion_flight.destroys_obstacles", error) ||
+                    !readJsonBool(value.at("destroys_flowers"), potion.destroys_flowers, "potion_flight.destroys_flowers", error) ||
+                    !readJsonBool(value.at("splatters"), potion.splatters, "potion_flight.splatters", error))
+                    return false;
+
+                const std::string element_name = value.at("target_element").get<std::string>();
+                bool found_element = false;
+
+                for (Element element : {Element::NEUTRAL, Element::FIRE, Element::ICE, Element::WATER, Element::LIGHTNING}) {
+                    if (element_name == elementName(element)) {
+                        potion.target_element = element;
+                        found_element = true;
+                        break;
+                    }
+                }
+
+                if (!found_element) {
+                    error = "Unknown potion flight element: " + element_name;
+                    return false;
+                }
+                
+                loaded.potion_flight = potion;
             }
 
             // Normalize after parsing and applying compatibility defaults

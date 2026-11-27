@@ -1670,6 +1670,44 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	// Recreate the runtime potion entity
 	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 
+	if (data.potion_flight)
+	{
+		const PotionFlightSaveData &saved = *data.potion_flight;
+
+		Potion &potion = registry.potions.get(throwing_potion);
+		Motion &motion = registry.motions.get(throwing_potion);
+
+		potion.start_pos = saved.start_pos;
+		potion.elapsed_seconds = saved.elapsed_seconds;
+		potion.wind_offset = saved.wind_offset;
+		potion.target_soil = grass_tile_lookup.at(saved.target_tile.y * garden_columns + saved.target_tile.x);
+		potion.target_element = saved.target_element;
+
+		potion.destroys_obstacles = saved.destroys_obstacles;
+		potion.destroys_flowers = saved.destroys_flowers;
+		potion.splatters = saved.splatters;
+
+		potion.is_flying = true;
+		potion.is_visible = true;
+		motion.velocity = saved.velocity;
+
+		const auto point = potion_system->calculate_trajectory_point(saved.start_pos, saved.velocity, saved.elapsed_seconds);
+		const float progress = saved.elapsed_seconds / PotionSystem::FLIGHT_DURATION_SECONDS;
+
+		motion.position = point.position + saved.wind_offset * progress * progress;
+		registry.heights.get(throwing_potion).h = point.height;
+
+		const ItemType type = saved.destroys_flowers ? ItemType::POTION_6
+			: saved.destroys_obstacles ? ItemType::POTION_5
+			: saved.target_element == Element::FIRE ? ItemType::POTION_2
+			: saved.target_element == Element::LIGHTNING ? ItemType::POTION_3
+			: saved.target_element == Element::ICE ? ItemType::POTION_4 : ItemType::POTION_1;
+		const ItemDef def = get_item_def(type);
+
+		registry.renderRequests.get(throwing_potion).used_texture = def.texture;
+		registry.colors.insert(throwing_potion, def.tint);
+	}
+
 	// Recreate trajectory preview dots
 	for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++)
 	{
@@ -4919,6 +4957,34 @@ GameSaveData WorldSystem::capture_game_state()
 	data.tutorial_progress.rain_tutorial = has_flag(ProgressFlag::RAIN_TUTORIAL);
 	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::WIND_TUTORIAL);
 	data.tutorial_progress.weather_3_tutorial = has_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+
+	// Potion In-Flight
+	if (registry.potions.has(throwing_potion) && registry.potions.get(throwing_potion).is_flying)
+	{
+		const Potion &potion = registry.potions.get(throwing_potion);
+
+		PotionFlightSaveData saved;
+
+		if (registry.grassTiles.has(potion.target_soil)) {
+			const GrassTile &target = registry.grassTiles.get(potion.target_soil);
+			saved.target_tile = {target.column, target.row};
+		}
+
+		// An invalid target retains {-1, -1} so validation rejects the save
+	
+		saved.start_pos = potion.start_pos;
+		saved.velocity = registry.motions.get(throwing_potion).velocity;
+		saved.elapsed_seconds = potion.elapsed_seconds;
+
+		saved.wind_offset = potion.wind_offset;
+		saved.target_element = potion.target_element;
+
+		saved.destroys_obstacles = potion.destroys_obstacles;
+		saved.destroys_flowers = potion.destroys_flowers;
+		saved.splatters = potion.splatters;
+
+		data.potion_flight = saved;
+	}
 
 	return data;
 }

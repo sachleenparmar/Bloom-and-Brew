@@ -266,6 +266,23 @@ struct TutorialProgressSaveData
     bool weather_3_tutorial = false;
 };
 
+/* ===================== In-flight Potion Save Data ===================== */
+struct PotionFlightSaveData
+{
+    glm::ivec2 target_tile = {-1, -1}; // x = column, y = row
+    glm::vec2 start_pos = {0.f, 0.f};
+    glm::vec2 velocity = {0.f, 0.f};
+    float elapsed_seconds = 0.f;
+
+    glm::vec2 wind_offset = {0.f, 0.f};
+
+    Element target_element = Element::NEUTRAL;
+
+    bool destroys_obstacles = false;
+    bool destroys_flowers = false;
+    bool splatters = false;
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
@@ -299,4 +316,5 @@ struct GameSaveData
 
     CrowSaveData crow;
     TutorialProgressSaveData tutorial_progress;
+    std::optional<PotionFlightSaveData> potion_flight; // absent once landed or before a throw
 };
