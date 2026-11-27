@@ -20,14 +20,22 @@ public:
 
 	// count the flowers in the garden, skip the flower the player is holding
 	void count_flowers(bool is_holding_object, Entity held_object);
+	void count_decorations(bool is_holding_object, Entity held_object);
 
-	int flower_score() const;
-	int colour_bonus() const;
-	int debris_score() const;
-	int shoo_score() const;
-	int sleep_score() const;
-	int flower_lost_score() const;
-	int total_score() const;
+	// int flower_score() const;
+	// int colour_bonus() const;
+	// int debris_score() const;
+	// int shoo_score() const;
+	// int sleep_score() const;
+	// int flower_lost_score() const;
+
+	int flower_rating() const;
+	int element_variety_rating() const;
+	int decoration_rating() const;
+	int decoration_variety_rating() const;
+
+	float total_score() const;
+	std::string evaluation_grade() const;
 
 	// counted at the end of the game
 	int sprouts = 0;
@@ -43,4 +51,8 @@ public:
 	int eaters_shooed = 0;
 	int creators_slept = 0;
 	int flowers_lost = 0;
+
+	// decoration
+	int decoration_count = 0;
+	int decoration_variety_count = 0;
 };

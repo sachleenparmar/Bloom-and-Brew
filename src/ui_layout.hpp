@@ -240,3 +240,28 @@ inline UIRect getInventoryCloseRect()
     const glm::vec2 size(44.f, 44.f);
     return {panel.position + glm::vec2(panel.size.x - size.x - 24.f, 24.f), size};
 }
+
+/* Rating */
+inline UIRect getEvaluationLetterPanelRect()
+{
+    const vec2 screen(window_width_px, window_height_px);
+    const vec2 available = glm::max(screen - vec2(40.f), vec2(1.f));
+
+    const float scale = glm::min(1.f, glm::min(available.x / 640.f, available.y / 420.f));
+
+    const vec2 size = vec2(640.f, 420.f) * scale;
+
+    return {(screen - size) * 0.5f, size};
+}
+
+inline UIRect getEvaluationLetterCloseRect()
+{
+    const UIRect panel = getEvaluationLetterPanelRect();
+    const float scale = panel.size.x / 640.f;
+    const vec2 size = vec2(200.f, 52.f) * scale;
+
+    return {
+        panel.position + vec2((panel.size.x - size.x) * 0.5f,panel.size.y - 80.f * scale),
+        size
+    };
+}

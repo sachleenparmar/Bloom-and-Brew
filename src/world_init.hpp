@@ -62,7 +62,7 @@ const float CRAFTING_SCROLLBAR_X_OFFSET = 500.f;
 const float CRAFTING_SCROLLBAR_WIDTH = 36.f;
 const float CRAFTING_SCROLLBAR_HEIGHT = 430.f;
 
-const float SESSION_LENGTH_MS = 5.f * 60.f * 1000.f; // five minutes
+// const float SESSION_LENGTH_MS = 5.f * 60.f * 1000.f; // five minutes
 
 
 inline vec2 rockSize(bool small)
@@ -135,7 +135,7 @@ Entity createCraftingTable(RenderSystem *renderer, vec2 pos);
 
 Entity createCraftingMenu(vec2 center);
 
-Entity createResultsMenu(vec2 center);
+// Entity createResultsMenu(vec2 center);
 
 // the seed bag
 Entity createSeed(RenderSystem *renderer, vec2 pos);
@@ -239,3 +239,5 @@ TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture);
 Entity createCrow(RenderSystem *renderer, vec2 pos);
 Entity createCrowOffscreen(RenderSystem *renderer, vec2 perch, vec2 offset);
 bool findCrowTreeSpot(vec2 near_pos, float max_dist, vec2 &out_pos, float &out_height);
+
+Entity createEvaluationLetter(RenderSystem* renderer, vec2 ground_pos, float height);

@@ -210,6 +210,10 @@ class RenderSystem
 
 		textures_path("home/ui-home-bglogo.png"),
 
+		textures_path("letter.png"),
+		textures_path("rating/ui-evaluation-star-filled.png"),
+		textures_path("rating/ui-evaluation-star-half.png"),
+		textures_path("rating/ui-evaluation-star-empty.png"),
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -317,9 +321,9 @@ public:
 	vec3 overhead_colour = vec3(1.);
 	float overhead_strength = 0.f;
 
-	std::string timer_text;
-	std::string dialogue_text;				// cutscene text, empty = hidden
-	std::vector<std::string> results_lines; // empty = hidden
+	// std::string timer_text;
+	std::string dialogue_text;//cutscene text, empty = hidden					
+	// std::vector<std::string> results_lines; //empty = hidden
 	std::array<int, 7> material_counts = {};
 	std::array<int, 4> crafting_seed_counts = {};
 	std::string crafting_hover_description = "Hover over a recipe for more information.";
@@ -330,6 +334,7 @@ public:
 	float night_darkness = 0.f; // 0 = full day, 1 = full night, kept for the debug overlay
 
 	/* UI */
+	bool show_game_hud = false;
 	bool menu_button_hovered = false;
 	bool inventory_open = false; // inventory popup (ring slot 9)
 	std::vector<InventoryItemView> inventory_items;
@@ -343,6 +348,12 @@ public:
 	std::string score_history_text = "No scores yet";
 	bool manual_open = false;
 	ManualPage manual_page = ManualPage::GettingStarted;
+
+	/* Rating Letter */
+	bool evaluation_letter_open = false;
+	std::vector<std::string> evaluation_letter_lines;
+	std::vector<int> evaluation_letter_ratings;
+	std::string evaluation_letter_grade;
 
 	/*  0 → Resume
 		1 → Manual
@@ -443,6 +454,7 @@ private:
 	void drawHomePage();
 	void drawScoreHistoryPanel();
 	void drawSaveDialog();
+	void drawEvaluationLetter();
 
 	mat3 inverse_projection = mat3(1.f);
 };

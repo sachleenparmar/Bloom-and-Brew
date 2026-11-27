@@ -253,16 +253,31 @@ private:
 	}
 
 	std::optional<Entity> active_visit_crow;
+	std::optional<Entity> test_letter;
 	// uint64_t crow_flight_id = 0;
 	// bool is_crow_flight_complete();
 	void cleanup_visit_crow();
 	void stop_cutscene();
 	bool seen_rain_tip = false;
-	void play_crow_visit(const std::vector<std::string> &lines);
+	void play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter = false);
+
+	/* Letter */
+	std::optional<Entity> active_visit_letter;
+	uint64_t letter_fall_id = 0;
+	bool letter_landed = false;
+
+	bool start_letter_delivery(Entity crow, vec2 landing_ground);
+	void update_letter_delivery_state();
+	void cleanup_visit_letter();
+
+	bool letter_closed = false;
+	bool letter_close_pressed = false;
+
+	void open_evaluation_letter();
+	void close_evaluation_letter();
 
 	/* Bezier */
 	bool show_bezier_preview = false;
-	bezier::CubicBezierPath bezier_preview_path;
 	void draw_bezier_preview();
 
 	/* UI */
@@ -295,12 +310,14 @@ private:
 	bool crafting_scrollbar_dragging = false;
 	float crafting_scrollbar_drag_offset = 0.f;
 
-	float time_left_ms = SESSION_LENGTH_MS;
-	bool results_open = false;
-	bool session_over = false;
+	// float time_left_ms = SESSION_LENGTH_MS;
+	// bool results_open = false;
+	// bool session_over = false;
 
-	void open_results();
-	void update_timer_text();
+	// void open_results();
+	// void update_timer_text();
+
+	void update_game_hud();
 
 	void open_crafting();
 	void close_crafting();
@@ -389,6 +406,23 @@ private:
 	void close_save_dialog();
 	void save_game_from_menu(bool return_home_on_success = false);
 	void handle_save_dialog_button(int index);
+
+	// Weekly Crow schedule
+	static constexpr int WEEKLY_CROW_INTERVAL_DAYS = 7;
+	bool crow_intro_mail_pending = false;
+
+	int next_weekly_crow_day = -1;
+	void reset_weekly_crow_schedule();
+
+	std::optional<int> pending_weekly_crow_day;
+	void queue_weekly_crow_visit_if_due();
+
+	std::optional<int> active_weekly_crow_day;
+	void dispatch_crow_visits();
+
+	void complete_weekly_crow_visit();
+
+	int weekly_crow_retry_day = 0;
 
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);

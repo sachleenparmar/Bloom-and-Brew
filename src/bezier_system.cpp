@@ -68,6 +68,20 @@ void BezierSystem::cancel_bezier_animations()
     }
 }
 
+std::vector<bezier::CubicBezierSegment> BezierSystem::get_bezier_preview_segments() const
+{
+    std::vector<bezier::CubicBezierSegment> segments;
+
+    for (const BezierAnimationState& animation : bezier_animations){
+        if (animation.status != BezierAnimationStatus::PLAYING) continue;
+
+        const auto& path_segments = animation.settings.path.segments;
+        segments.insert(segments.end(), path_segments.begin(), path_segments.end());
+    }
+
+    return segments;
+}
+
 void BezierSystem::update_bezier_animations(float elapsed_ms)
 {
     if (elapsed_ms < 0 || !std::isfinite(elapsed_ms)) return;
@@ -108,7 +122,22 @@ void BezierSystem::update_bezier_animations(float elapsed_ms)
             remaining_ms -= duration_ms;
         }
 
-        const glm::vec3 position = bezier::calculate_position(animation.settings.path.segments[segment_index], t);
+        // const glm::vec3 position = bezier::calculate_position(animation.settings.path.segments[segment_index], t);
+        float path_t = t;
+
+        if (animation.settings.ease_in_out){
+            const float power = 2.f;
+
+            if (t < 0.5f){
+                path_t = 0.5f * std::pow(2.f * t, power);
+            }
+            else {
+                path_t = 1.f - 0.5f * std::pow(2.f * (1.f - t), power);
+            }
+        }
+
+        const glm::vec3 position = bezier::calculate_position(
+            animation.settings.path.segments[segment_index], path_t);
 
         registry.motions.get(animation.entity).position = {position.x, position.y};
         registry.heights.get(animation.entity).h = position.z;
