@@ -6,6 +6,7 @@
 
 #include "common.hpp"
 #include "components.hpp"
+#include "biome_system.hpp"
 #include "tiny_ecs.hpp"
 #include <ft2build.h>
 #include FT_FREETYPE_H

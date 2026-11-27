@@ -243,6 +243,16 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 			break;
 		}
 
+		if (display_element == Element::NEUTRAL)
+		{
+			const Biome biome = biome_at_tile(tile.row, tile.column);
+			if (biome != Biome::GARDEN)
+			{
+				element_colour = get_biome_def(biome).ground_colour;
+				tint_opacity = -1.f;
+			}
+		}
+
 		if (dream_ground && !tile.plantable && display_element == Element::NEUTRAL)
 		{
 			element_colour = fog_wall_colour;
