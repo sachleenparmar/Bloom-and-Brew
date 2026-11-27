@@ -74,7 +74,10 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> trees;
     std::vector<glm::vec2> branches;
     std::vector<glm::vec2> fences;
-    std::vector<glm::vec2> paths;
+    std::vector<glm::vec2> wood_paths;
+    std::vector<glm::vec2> beds;
+    std::vector<glm::vec2> stone_pots;
+    std::vector<glm::vec2> christmas_trees;
 };
 
 // Grass Element 
@@ -193,7 +196,7 @@ struct TorchSaveData
     Element element = Element::FIRE;
 };
 
-/* ===================== Torches Save Data ===================== */
+/* ===================== Materials Save Data ===================== */
 struct MaterialSaveData
 {
     glm::vec2 position = {0.f, 0.f};
@@ -228,7 +231,7 @@ struct GameSaveData
 
     std::vector<TorchSaveData> torches;
 
-    // Order matches MaterialType: STONE, MUSHROOM, WOOD. (Extended array for flowers)
-    std::array<int, 7> material_counts{};
+    // Order matches MaterialType: STONE, MUSHROOM, WOOD.
+    std::array<int, 3> material_counts{};
     std::vector<MaterialSaveData> materials;
 };

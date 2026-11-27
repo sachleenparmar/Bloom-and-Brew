@@ -62,8 +62,8 @@ struct PlantEater
 	bool drains = false;
 	// shoo: hops
 	float hop_ms = 0.f;
-	// sound: time until its next chew sound play
-	float chew_timer_ms = 0.f;
+	// sound: time until its next eating sound
+	float eat_sound_timer_ms = 0.f;
 };
 
 struct ObstacleCreator
@@ -123,10 +123,6 @@ enum class MaterialType
 	STONE,
 	MUSHROOM,
 	WOOD,
-	WATER_FLOWER,
-	FIRE_FLOWER,
-	LIGHTNING_FLOWER,
-	ICE_FLOWER,
 	NONE // drops nothing
 };
 
@@ -336,13 +332,20 @@ enum class ItemType
 	TORCH_WATER,
 	TORCH_LIGHTNING,
 	FENCE,
-	WOOD_PATH
+	WOOD_PATH,
+	BED,
+	STONE_POT,
+	CHRISTMAS_TREE
 };
 
 enum class DecorationType
 {
 	FENCE,
-	WOOD_PATH
+	WOOD_PATH,
+	TORCH,
+	BED,
+	STONE_POT,
+	CHRISTMAS_TREE
 };
 
 struct PlacedDecoration
@@ -521,8 +524,11 @@ enum class TEXTURE_ASSET_ID
 	TORCH_WHITE = TORCH_YELLOW + 1,
 	WOOD_FENCE = TORCH_WHITE + 1,
 	WOOD_PATH = WOOD_FENCE + 1,
+	BED = WOOD_PATH + 1,
+	STONE_POT = BED + 1,
+	CHRISTMAS_TREE = STONE_POT + 1,
 
-	TUTORIAL_BACK = WOOD_PATH + 1,
+	TUTORIAL_BACK = CHRISTMAS_TREE + 1,
 	TUTORIAL_GOAL_TICK = TUTORIAL_BACK + 1,
 	UI_BADGE = TUTORIAL_GOAL_TICK + 1,
 
