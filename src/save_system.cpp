@@ -296,12 +296,158 @@ namespace SaveSystem {
 
     bool readEvaluationJson(const nlohmann::json &value, CrowEvaluationResult &out, std::string &error)
     {
-        return false;
+        error.clear();
+
+        if (!value.is_object()) {
+            error = "Expected object: evaluation";
+            return false;
+        }
+
+        try {
+            CrowEvaluationResult loaded;
+
+            // Grading rule and scheduled period
+            if (!readJsonInt(value.at("grading_version"), loaded.grading_version, "evaluation.grading_version", error))
+                return false;
+
+            if (!readJsonInt(value.at("scheduled_day"), loaded.scheduled_day, "evaluation.scheduled_day", error))
+                return false;
+
+            // Captured metrics
+            if (!readJsonInt(value.at("flower_count"), loaded.flower_count, "evaluation.flower_count", error))
+                return false;
+
+            if (!readJsonInt(value.at("element_variety_count"), loaded.element_variety_count, "evaluation.element_variety_count", error))
+                return false;
+
+            if (!readJsonInt(value.at("decoration_count"), loaded.decoration_count, "evaluation.decoration_count", error))
+                return false;
+
+            if (!readJsonInt(value.at("decoration_variety_count"), loaded.decoration_variety_count, "evaluation.decoration_variety_count", error))
+                return false;
+
+            // Issued ratings
+            if (!readJsonInt(value.at("flower_rating"), loaded.flower_rating, "evaluation.flower_rating", error))
+                return false;
+
+            if (!readJsonInt(value.at("element_variety_rating"), loaded.element_variety_rating, "evaluation.element_variety_rating", error))
+                return false;
+
+            if (!readJsonInt(value.at("decoration_rating"), loaded.decoration_rating, "evaluation.decoration_rating", error))
+                return false;
+
+            if (!readJsonInt(value.at("decoration_variety_rating"), loaded.decoration_variety_rating, "evaluation.decoration_variety_rating", error))
+                return false;
+
+            // Issued total and grade
+            if (!readJsonFloat(value.at("total_score"), loaded.total_score, "evaluation.total_score", error))
+                return false;
+
+            const auto& grade = value.at("grade");
+
+            if (!grade.is_string()) {
+                error = "Expected string: evaluation.grade";
+                return false;
+            }
+
+            loaded.grade = grade.get<std::string>();
+
+            if (!validateEvaluation(loaded, error))
+                return false;
+
+            out = std::move(loaded);
+            return true;
+        }
+        catch (const std::exception& exception) {
+            error = std::string("Invalid evaluation JSON: ") + exception.what();
+            return false;
+        }
     }
 
     bool validateEvaluation(const CrowEvaluationResult &data, std::string &error)
     {
-        return false;
+        error.clear();
+
+        if (data.grading_version <= 0) {
+            error = "Invalid evaluation.grading_version";
+            return false;
+        }
+
+        // Internal scheduled days: 6, 13, 20, ...
+        if (data.scheduled_day < 6 || data.scheduled_day % 7 != 6) {
+            error = "Invalid evaluation.scheduled_day";
+            return false;
+        }
+
+        // Captured metrics
+        if (data.flower_count < 0) {
+            error = "Invalid evaluation.flower_count";
+            return false;
+        }
+
+        if (data.element_variety_count < 0 || data.element_variety_count > 4 ||
+            data.element_variety_count > data.flower_count) {
+            error = "Invalid evaluation.element_variety_count";
+            return false;
+        }
+
+        if (data.decoration_count < 0) {
+            error = "Invalid evaluation.decoration_count";
+            return false;
+        }
+
+        if (data.decoration_variety_count < 0 ||
+            data.decoration_variety_count > data.decoration_count) {
+            error = "Invalid evaluation.decoration_variety_count";
+            return false;
+        }
+
+        // Ratings
+        const int ratings[] = {
+            data.flower_rating,
+            data.element_variety_rating,
+            data.decoration_rating,
+            data.decoration_variety_rating
+        };
+
+        for (int rating : ratings) {
+            if (rating < 0 || rating > 10) {
+                error = "Evaluation ratings must be between 0 and 10";
+                return false;
+            }
+        }
+
+        if (!std::isfinite(data.total_score) || data.total_score < 0.f || data.total_score > 100.f) {
+            error = "Invalid evaluation.total_score";
+            return false;
+        }
+
+        const int rating_sum =
+            data.flower_rating +
+            data.element_variety_rating +
+            data.decoration_rating +
+            data.decoration_variety_rating;
+
+        const float expected_score =
+            static_cast<float>(rating_sum) * 2.5f;
+
+        if (data.total_score != expected_score) {
+            error = "Evaluation total_score does not match ratings";
+            return false;
+        }
+
+        if (data.grade != "S" &&
+            data.grade != "A" &&
+            data.grade != "B" &&
+            data.grade != "C" &&
+            data.grade != "D" &&
+            data.grade != "E" &&
+            data.grade != "F") {
+            error = "Invalid evaluation.grade";
+            return false;
+        }
+
+        return true;
     }
 
     const char* itemTypeName(ItemType type)
@@ -676,16 +822,21 @@ namespace SaveSystem {
             << "Retry day: " << crow.weekly_crow_retry_day << '\n'
             << "Last completed weekly day: " << optional_day_text(crow.last_completed_weekly_crow_day) << '\n'
             << "Intro completed: " << (crow.crow_intro_completed ? "true" : "false") << '\n';
-    
+        
+        if (crow.issued_result) {
+            std::cout << "Issued evaluation:\n" << makeEvaluationJson(*crow.issued_result).dump(2) << '\n';
+        } else {
+            std::cout << "Issued evaluation: none\n";
+        }
 
-        const int seconds = static_cast<int>(std::ceil(static_cast<double>(data.time_left_ms) / 1000.0));
+        // const int seconds = static_cast<int>(std::ceil(static_cast<double>(data.time_left_ms) / 1000.0));
 
-        const std::string timer_text =
-            std::to_string(seconds / 60) + ":" +
-            (seconds % 60 < 10 ? "0" : "") +
-            std::to_string(seconds % 60);
+        // const std::string timer_text =
+        //     std::to_string(seconds / 60) + ":" +
+        //     (seconds % 60 < 10 ? "0" : "") +
+        //     std::to_string(seconds % 60);
 
-        std::cout << "Remaining session time: " << timer_text << '\n';
+        // std::cout << "Remaining session time: " << timer_text << '\n';
     }
 
     nlohmann::json makePathJson(const PathSaveData& path)
@@ -993,7 +1144,11 @@ namespace SaveSystem {
                 crow.last_completed_weekly_crow_day.has_value()
                     ? nlohmann::json(*crow.last_completed_weekly_crow_day)
                     : nlohmann::json(nullptr)},
-            {"crow_intro_completed", crow.crow_intro_completed}
+            {"crow_intro_completed", crow.crow_intro_completed},
+            {"issued_result",
+                crow.issued_result
+                    ? makeEvaluationJson(*crow.issued_result)
+                    : nlohmann::json(nullptr)}
         };
         
         return result;
@@ -1385,6 +1540,21 @@ namespace SaveSystem {
 
             if (!is_weekly_day(completed_day) || completed_day > current_day || completed_day >= crow.next_weekly_crow_day) {
                 error = "Invalid crow.last_completed_weekly_crow_day";
+                return false;
+            }
+        }
+
+        if (crow.issued_result) {
+            if (!validateEvaluation(*crow.issued_result, error))
+                return false;
+
+            if (!crow.pending_weekly_crow_day) {
+                error = "Issued evaluation requires a pending weekly visit";
+                return false;
+            }
+
+            if (crow.issued_result->scheduled_day != *crow.pending_weekly_crow_day) {
+                error = "Issued evaluation does not match pending weekly day";
                 return false;
             }
         }
@@ -2762,6 +2932,21 @@ namespace SaveSystem {
                         crow.at("crow_intro_completed"), loaded.crow.crow_intro_completed,
                         "crow.crow_intro_completed", error))
                     return false;
+
+                loaded.crow.issued_result.reset();
+
+                if (crow.contains("issued_result")) {
+                    const auto& issued = crow.at("issued_result");
+
+                    if (!issued.is_null()) {
+                        CrowEvaluationResult result;
+
+                        if (!readEvaluationJson(issued, result, error))
+                            return false;
+
+                        loaded.crow.issued_result = std::move(result);
+                    }
+                }
             } else {
                 // Compatibility defaults for saves without Crow data
                 const int saved_day = loaded.day_night.days_passed;

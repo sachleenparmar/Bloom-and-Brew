@@ -374,7 +374,7 @@ private:
 
 	/* Save and Load */
 	std::string run_id;
-	
+
 	GameSaveData capture_game_state();
 	std::string SAVE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_game.json";
 	std::string SCORE_PATH = std::string(PROJECT_SOURCE_DIR) + "saves/save_score.json";
@@ -411,6 +411,8 @@ private:
 
 	bool crow_intro_completed = false;
 	bool active_crow_intro = false;
+
+	bool prepare_weekly_crow_evaluation(int scheduled_day);
 
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);

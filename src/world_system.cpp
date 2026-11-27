@@ -1210,6 +1210,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	last_completed_weekly_crow_day = crow.last_completed_weekly_crow_day;
 	crow_intro_completed = crow.crow_intro_completed;
 
+	crow_evaluation_result = data.crow.issued_result;
+
 	// Active visits are restored as pending work.
 	active_weekly_crow_day.reset();
 	active_crow_intro = false;
@@ -4893,6 +4895,8 @@ GameSaveData WorldSystem::capture_game_state()
 	data.crow.weekly_crow_retry_day = weekly_crow_retry_day;
 	data.crow.last_completed_weekly_crow_day = last_completed_weekly_crow_day;
 	data.crow.crow_intro_completed = crow_intro_completed;
+	data.crow.issued_result = crow_evaluation_result;
+
 	return data;
 }
 
@@ -5529,22 +5533,42 @@ void WorldSystem::open_evaluation_letter()
     letter_closed = false;
     letter_close_pressed = false;
 
-    // Temporary contents. Real evaluation data will be connected later.
-    renderer->evaluation_letter_lines = {
-        "Flower Count:",
-        "Element Diversity:",
-        "Decoration:",
+	renderer->evaluation_letter_lines = {
+		"Flower Count:",
+		"Element Diversity:",
+		"Decoration:",
 		"Decoration Diversity:"
-    };
-
-	renderer->evaluation_letter_ratings = {
-		score_system->flower_rating(),
-		score_system->element_variety_rating(),
-		score_system->decoration_rating(),
-		score_system->decoration_variety_rating()
 	};
 
-	renderer->evaluation_letter_grade = score_system->evaluation_grade();
+
+    if (active_weekly_crow_day) {
+		if (!crow_evaluation_result || crow_evaluation_result->scheduled_day != *active_weekly_crow_day) {
+			std::cerr << "Missing or mismatched weekly evaluation\n";
+			stop_cutscene();
+			return;
+		}
+
+		const CrowEvaluationResult& result = *crow_evaluation_result;
+
+		renderer->evaluation_letter_ratings = {
+			result.flower_rating,
+			result.element_variety_rating,
+			result.decoration_rating,
+			result.decoration_variety_rating
+		};
+
+		renderer->evaluation_letter_grade = result.grade;
+	} else {
+		// Keep the existing behavior for introduction/manual letters
+		renderer->evaluation_letter_ratings = {
+			score_system->flower_rating(),
+			score_system->element_variety_rating(),
+			score_system->decoration_rating(),
+			score_system->decoration_variety_rating()
+		};
+
+		renderer->evaluation_letter_grade = score_system->evaluation_grade();
+	}
 
     renderer->evaluation_letter_open = true;
 }
@@ -5694,6 +5718,8 @@ void WorldSystem::dispatch_crow_visits()
     if (pending_weekly_crow_day && !active_weekly_crow_day && days_passed >= weekly_crow_retry_day){
         const int due_day = *pending_weekly_crow_day;
 
+		if (!prepare_weekly_crow_evaluation(due_day)) return;
+
         play_crow_visit(
             {
                 "CAW! That's this week's report.",
@@ -5758,6 +5784,8 @@ void WorldSystem::complete_weekly_crow_visit()
 		return;
 	}
 
+	SaveSystem::printScoreData(record);
+
 	last_completed_weekly_crow_day = completed_day;
 
     active_weekly_crow_day.reset();
@@ -5776,6 +5804,61 @@ void WorldSystem::complete_weekly_crow_visit()
     printf(
         "Weekly Crow completed: scheduled DAY %d, next visit DAY %d\n",
         completed_day + 1, next_weekly_crow_day + 1);
+}
+
+bool WorldSystem::prepare_weekly_crow_evaluation(int scheduled_day)
+{
+    // A previously issued report must be reused unchanged
+    if (crow_evaluation_result) {
+        if (crow_evaluation_result->scheduled_day != scheduled_day) {
+            std::cerr << "Crow evaluation period does not match pending visit\n";
+            return false;
+        }
+
+        std::string error;
+        if (!SaveSystem::validateEvaluation(*crow_evaluation_result, error)) {
+            std::cerr << "Invalid existing Crow evaluation: " << error << '\n';
+            return false;
+        }
+
+        return true;
+    }
+
+    // Capture the farm only when issuing a report for the first time
+    score_system->count_flowers(is_holding_object, held_object);
+    score_system->count_decorations(is_holding_object, held_object);
+
+    CrowEvaluationResult result;
+    result.grading_version = 1;
+    result.scheduled_day = scheduled_day;
+
+    result.flower_count = score_system->sprouts + score_system->buds + score_system->matures;
+
+    result.element_variety_count =
+        (score_system->blue > 0) +
+        (score_system->red > 0) +
+        (score_system->yellow > 0) +
+        (score_system->white > 0);
+
+    result.decoration_count = score_system->decoration_count;
+    result.decoration_variety_count = score_system->decoration_variety_count;
+
+    result.flower_rating = score_system->flower_rating();
+    result.element_variety_rating = score_system->element_variety_rating();
+    result.decoration_rating = score_system->decoration_rating();
+    result.decoration_variety_rating = score_system->decoration_variety_rating();
+
+    result.total_score = score_system->total_score();
+    result.grade = score_system->evaluation_grade();
+
+    std::string error;
+    if (!SaveSystem::validateEvaluation(result, error)) {
+        std::cerr << "Could not create Crow evaluation: " << error << '\n';
+        return false;
+    }
+
+    crow_evaluation_result = result;
+    return true;
 }
 
 // range ring
