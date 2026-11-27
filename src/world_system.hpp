@@ -402,6 +402,10 @@ private:
 	void complete_weekly_crow_visit();
 
 	int weekly_crow_retry_day = 0;
+	std::optional<int> last_completed_weekly_crow_day;
+
+	bool crow_intro_completed = false;
+	bool active_crow_intro = false;
 
 	// range ring
 	void draw_range_ring(int range_tiles, vec2 origin);

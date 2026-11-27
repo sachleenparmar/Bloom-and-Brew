@@ -4834,6 +4834,15 @@ GameSaveData WorldSystem::capture_game_state()
 
 		data.materials.push_back(saved);
 	}
+
+	// Crows
+	data.crow.next_weekly_crow_day = next_weekly_crow_day;
+
+	// Save an active visit as unfinished pending work
+	data.crow.pending_weekly_crow_day = active_weekly_crow_day.has_value() ? active_weekly_crow_day : pending_weekly_crow_day;
+	data.crow.weekly_crow_retry_day = weekly_crow_retry_day;
+	data.crow.last_completed_weekly_crow_day = last_completed_weekly_crow_day;
+	data.crow.crow_intro_completed = crow_intro_completed;
 	return data;
 }
 
@@ -5129,6 +5138,11 @@ void WorldSystem::cleanup_visit_crow()
 
 void WorldSystem::stop_cutscene()
 {
+	if (active_crow_intro) {
+		active_crow_intro = false;
+		crow_intro_mail_pending = !crow_intro_completed;
+	}
+
 	if (active_weekly_crow_day){
         const int interrupted_day = *active_weekly_crow_day;
 
@@ -5215,6 +5229,13 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 	s.call([this] {
 		cleanup_visit_letter(); 
 		active_visit_crow.reset();
+
+		if (active_crow_intro) {
+			crow_intro_completed = true;
+			crow_intro_mail_pending = false;
+			active_crow_intro = false;
+		}
+
 		complete_weekly_crow_visit();
 	});
 	cutscene.play(s);
@@ -5550,7 +5571,12 @@ void WorldSystem::reset_weekly_crow_schedule()
 	pending_weekly_crow_day.reset();
 	active_weekly_crow_day.reset();
 
-	crow_intro_mail_pending = (days_passed == 0);
+	last_completed_weekly_crow_day.reset();
+	active_crow_intro = false;
+
+	crow_intro_completed = (days_passed != 0);
+	crow_intro_mail_pending = !crow_intro_completed;
+
 	weekly_crow_retry_day = 0;
 
 	const int week_index = days_passed / WEEKLY_CROW_INTERVAL_DAYS;
@@ -5597,6 +5623,7 @@ void WorldSystem::dispatch_crow_visits()
 			},
 			true);
 
+		active_crow_intro = true;
 		crow_intro_mail_pending = false;
 		return;
 	}
@@ -5649,6 +5676,8 @@ void WorldSystem::complete_weekly_crow_visit()
     if (!active_weekly_crow_day) return;
 
     const int completed_day = *active_weekly_crow_day;
+
+	last_completed_weekly_crow_day = completed_day;
 
     active_weekly_crow_day.reset();
 	weekly_crow_retry_day = 0;

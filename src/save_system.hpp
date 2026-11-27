@@ -42,6 +42,7 @@ namespace SaveSystem
     bool validateFlowers(const GameSaveData& data, std::string& error);
     bool validateTorches(const std::vector<TorchSaveData>& torches,std::string& error);
     bool validateMaterials(const GameSaveData& data, std::string& error);
+    bool validateCrow(const GameSaveData& data, std::string& error);
     
     bool validateSaveData(const GameSaveData& data, std::string& error);
 
