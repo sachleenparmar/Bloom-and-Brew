@@ -12,6 +12,10 @@ namespace
 	constexpr int ELEMENT_VARIETY_RATINGS[] = {
         0, 3, 5, 8, 10
     };
+
+	constexpr int DECORATION_QUANTITY_THRESHOLDS[] = {
+		1, 2, 4, 5, 8, 10, 13, 15, 18, 20
+	};
 }
 
 void ScoreSystem::reset()
@@ -22,6 +26,7 @@ void ScoreSystem::reset()
 	eaters_shooed = 0;
 	creators_slept = 0;
 	flowers_lost = 0;
+	decoration_count = 0;
 }
 
 void ScoreSystem::count_flowers(bool is_holding_object, Entity held_object)
@@ -55,6 +60,56 @@ void ScoreSystem::count_flowers(bool is_holding_object, Entity held_object)
 	}
 }
 
+void ScoreSystem::count_decorations(bool is_holding_object, Entity held_object)
+{
+	decoration_count = 0;
+
+	// Fences and wood paths
+	for (Entity entity : registry.placedDecorations.entities){
+		if (is_holding_object && entity == held_object)
+			continue; // held 
+		
+		if (registry.previewPlacement.has(entity))
+            continue;
+
+		const DecorationType type = registry.placedDecorations.get(entity).type;
+
+		switch (type){
+			case DecorationType::FENCE:
+			case DecorationType::WOOD_PATH:
+				decoration_count++;
+				break;
+			default:
+				break;
+        }
+	}
+
+	// Torches
+	for (Entity entity : registry.torches.entities){
+		if (is_holding_object && entity == held_object)
+			continue; // held 
+		
+		if (registry.previewPlacement.has(entity))
+            continue;
+
+		const Torch& torch = registry.torches.get(entity);
+
+		if (!torch.placed)
+            continue;	// Only count placed torches
+
+		
+		if (!registry.renderRequests.has(entity))
+            continue;
+
+        const RenderRequest& request = registry.renderRequests.get(entity);
+
+        if (request.used_effect == EFFECT_ASSET_ID::TORCH || request.layer != RENDER_LAYER::WORLD)
+			continue; // Ignore torches for light effect
+
+		decoration_count++;
+	}
+}
+
 int ScoreSystem::flower_rating() const
 {
     const int flower_count = sprouts + buds + matures;
@@ -62,7 +117,8 @@ int ScoreSystem::flower_rating() const
     int rating = 0;
 
     for (const int threshold : FLOWER_RATING_THRESHOLDS){
-        if (flower_count < threshold) break;
+        if (flower_count < threshold)
+			break;
 
         rating++;
     }
@@ -83,7 +139,16 @@ int ScoreSystem::element_variety_rating() const
 
 int ScoreSystem::decoration_rating() const
 {
-    return 2;
+    int rating = 0;
+
+    for (const int threshold : DECORATION_QUANTITY_THRESHOLDS){
+        if (decoration_count < threshold)
+			break;
+
+        rating++;
+    }
+
+    return rating;
 }
 
 int ScoreSystem::decoration_variety_rating() const

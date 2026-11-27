@@ -5480,6 +5480,7 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 	// Count flower when crow visits with letter
 	if (deliver_letter){
         score_system->count_flowers(is_holding_object, held_object);
+		score_system->count_decorations(is_holding_object, held_object);
     }
 
 	const vec2 player_pos = registry.motions.get(player).position;
