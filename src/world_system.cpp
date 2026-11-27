@@ -840,6 +840,8 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 	collectSeed(elapsed_ms_since_last_update);
 	collectMaterial(elapsed_ms_since_last_update);
 	renderer->material_counts = material_counts;
+	for (int i = 0; i < 4; ++i)
+		renderer->crafting_seed_counts[i] = ring.slots[i].count;
 
 	update_day_night(elapsed_ms_since_last_update);
 

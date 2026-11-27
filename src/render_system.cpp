@@ -1242,6 +1242,8 @@ void RenderSystem::drawInventoryPopup()
 		}
 		drawUIButton(r.position, r.size, labels[b], 0.3f, color, FontId::PressStart2PRegular, tex, btn_src, btn_dst);
 	}*/
+
+	drawMaterialTotals(false);
 }
 
 void RenderSystem::drawCraftingPopup()
@@ -1327,7 +1329,7 @@ void RenderSystem::drawCraftingPopup()
 		const std::string title = colon == std::string::npos ? item.description : item.description.substr(0, colon);
 		const std::string body = colon == std::string::npos ? "" : item.description.substr(colon + 2);
 
-		text_at(title + "  x" + std::to_string(item.count), left, getCraftingTitleY(), 0.3f, text_color);
+		text_at(title + "  (inventory: " + std::to_string(item.count) +")", left, getCraftingTitleY(), 0.3f, text_color);
 		text_at(body, left, getCraftingBodyY(), 0.22f, text_color);
 
 		//ingredients like old craft menu
@@ -1361,11 +1363,18 @@ void RenderSystem::drawCraftingPopup()
 	}
 	drawUIButton(craft_rect.position, craft_rect.size, "Craft", 0.3f, button_color,
 				 FontId::PressStart2PRegular, tex, btn_src, btn_dst);
+	drawMaterialTotals(true);
+}
 
-	
+void RenderSystem::drawMaterialTotals(bool show_seeds)
+{
+	const int first = show_seeds ? 0 : 4; //rows 0-3 are seeds, 4-6 materials
+	const int rows = 7 - first;
+	const float first_row_y = -3.f * 48.f;
+
 	//box behind the column
-	const vec2 totals_pos = vec2(window_width_px / 2.f - 540.f, window_height_px / 2.f - 220.f);
-	const vec2 totals_size = vec2(150.f, 420.f);
+	const vec2 totals_pos = vec2(window_width_px / 2.f - 540.f, window_height_px / 2.f + first_row_y - 76.f);
+	const vec2 totals_size = vec2(150.f, (rows - 1) * 48.f + 122.f);
 	drawNineSliceUI(totals_pos, totals_size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
 					NineSliceBorder{56.f, 56.f, 56.f, 56.f},
 					NineSliceBorder{20.f, 20.f, 20.f, 20.f});
@@ -1375,7 +1384,7 @@ void RenderSystem::drawCraftingPopup()
 	const float label_scale = 0.3f;
 	const float label_width = have_label.size() * 48.f * label_scale; // PressStart2P letters are 48 * scale wide
 	renderText(FontId::PressStart2PRegular, have_label,
-			   window_width_px / 2.f - 465.f - label_width / 2.f, window_height_px / 2.f + 175.f,
+			   window_width_px / 2.f - 465.f - label_width / 2.f, window_height_px / 2.f - first_row_y + 31.f,
 			   label_scale, glm::vec3(0.25f, 0.2f, 0.15f));
 
 	//material totals
@@ -1387,9 +1396,9 @@ void RenderSystem::drawCraftingPopup()
 		TEXTURE_ASSET_ID::ROCK,
 		TEXTURE_ASSET_ID::MUSHROOM,
 		TEXTURE_ASSET_ID::BRANCH};
-	for (int i = 0; i < 7; ++i)
+	for (int i = first; i < 7; ++i)
 	{
-		const float row_offset = -3.f * 48.f + i * 48.f;
+		const float row_offset = first_row_y + (i - first) * 48.f; // shown rows stack from the top
 		const vec2 centre = vec2(window_width_px / 2.f - 500.f, window_height_px / 2.f + row_offset);
 		const vec2 icon_size = {36.f, 42.f};
 		drawUIImage(centre - icon_size * 0.5f, icon_size, resource_textures[i], vec2(0.f), vec2(1.f));
