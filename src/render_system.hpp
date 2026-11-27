@@ -485,6 +485,7 @@ private:
 	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
 	void drawInventoryPopup();
 	void drawCraftingPopup();
+	void drawMaterialTotals(bool show_seeds);
 	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint = glm::vec4(1.f));
 	void drawNineSliceUI(
 		glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture,
