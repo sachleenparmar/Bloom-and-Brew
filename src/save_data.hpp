@@ -61,26 +61,10 @@ struct InventorySlotSaveData
 
 struct InventorySaveData
 {
+    static constexpr int LOADOUT_SIZE = 8;
     std::vector<InventorySlotSaveData> slots;
-    int selected_slot = -1;
+    int selected_slot = -1; // Sole held/selected item identity; count remains in slots.
     std::vector<int> loadout; // empty in older saves
-};
-
-// Held Object Data
-enum class HeldObjectKind
-{
-    None,
-    Rock,
-    Seed,
-    Potion,
-    Mushroom,
-    Branch
-};
-
-struct HeldObjectSaveData
-{
-    HeldObjectKind kind = HeldObjectKind::None;
-    bool small = false; // Only for rock
 };
 
 /* ===================== World Object Data ===================== */
@@ -261,6 +245,31 @@ struct CrowSaveData
     std::optional<CrowEvaluationResult> issued_result;
 };
 
+/* ===================== Tutorial Progress Save Data ===================== */
+struct TutorialProgressSaveData
+{
+    bool rain_tutorial = false;
+    bool wind_tutorial = false;
+    bool weather_3_tutorial = false;
+};
+
+/* ===================== In-flight Potion Save Data ===================== */
+struct PotionFlightSaveData
+{
+    glm::ivec2 target_tile = {-1, -1}; // x = column, y = row
+    glm::vec2 start_pos = {0.f, 0.f};
+    glm::vec2 velocity = {0.f, 0.f};
+    float elapsed_seconds = 0.f;
+
+    glm::vec2 wind_offset = {0.f, 0.f};
+
+    Element target_element = Element::NEUTRAL;
+
+    bool destroys_obstacles = false;
+    bool destroys_flowers = false;
+    bool splatters = false;
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
@@ -274,7 +283,6 @@ struct GameSaveData
 
     PlayerSaveData player;
     InventorySaveData inventory;
-    HeldObjectSaveData held_object;
 
     WorldObjectsSaveData world_objects;
     std::vector<GrassTileSaveData> grass_tiles;
@@ -293,4 +301,6 @@ struct GameSaveData
     std::vector<MaterialSaveData> materials;
 
     CrowSaveData crow;
+    TutorialProgressSaveData tutorial_progress;
+    std::optional<PotionFlightSaveData> potion_flight; // absent once landed or before a throw
 };

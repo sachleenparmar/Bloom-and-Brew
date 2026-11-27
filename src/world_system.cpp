@@ -1228,6 +1228,13 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 {
 	run_id = data.run_id;
 
+	// Replace all tutorial progress so loading or restarting cannot inherit the old game's hints
+	flags.fill(false);
+	set_flag(ProgressFlag::TUTORIAL_DONE); // Saves restore the main game only
+	if (data.tutorial_progress.rain_tutorial) set_flag(ProgressFlag::RAIN_TUTORIAL);
+	if (data.tutorial_progress.wind_tutorial) set_flag(ProgressFlag::WIND_TUTORIAL);
+	if (data.tutorial_progress.weather_3_tutorial) set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+
 	// Remaining session time
 	// time_left_ms = data.time_left_ms;
 	// update_timer_text();
@@ -1580,7 +1587,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			Seed &seed = registry.seeds.get(entity);
 			seed.is_harvested = true;
 			seed.amount = saved.amount;
-			seed.pickup_delay_ms = saved.pickup_delay_ms;
+			seed.pickup_delay_ms = std::max(0.f, saved.pickup_delay_ms);
 			seed.collecting = saved.collecting;
 
 			seed.source_flower = Entity{0};
@@ -1701,6 +1708,44 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	// Recreate the runtime potion entity
 	throwing_potion = createPotion(renderer, registry.motions.get(player).position, TEXTURE_ASSET_ID::POTION_BLUE);
 
+	if (data.potion_flight)
+	{
+		const PotionFlightSaveData &saved = *data.potion_flight;
+
+		Potion &potion = registry.potions.get(throwing_potion);
+		Motion &motion = registry.motions.get(throwing_potion);
+
+		potion.start_pos = saved.start_pos;
+		potion.elapsed_seconds = saved.elapsed_seconds;
+		potion.wind_offset = saved.wind_offset;
+		potion.target_soil = grass_tile_lookup.at(saved.target_tile.y * garden_columns + saved.target_tile.x);
+		potion.target_element = saved.target_element;
+
+		potion.destroys_obstacles = saved.destroys_obstacles;
+		potion.destroys_flowers = saved.destroys_flowers;
+		potion.splatters = saved.splatters;
+
+		potion.is_flying = true;
+		potion.is_visible = true;
+		motion.velocity = saved.velocity;
+
+		const auto point = potion_system->calculate_trajectory_point(saved.start_pos, saved.velocity, saved.elapsed_seconds);
+		const float progress = saved.elapsed_seconds / PotionSystem::FLIGHT_DURATION_SECONDS;
+
+		motion.position = point.position + saved.wind_offset * progress * progress;
+		registry.heights.get(throwing_potion).h = point.height;
+
+		const ItemType type = saved.destroys_flowers ? ItemType::POTION_6
+			: saved.destroys_obstacles ? ItemType::POTION_5
+			: saved.target_element == Element::FIRE ? ItemType::POTION_2
+			: saved.target_element == Element::LIGHTNING ? ItemType::POTION_3
+			: saved.target_element == Element::ICE ? ItemType::POTION_4 : ItemType::POTION_1;
+		const ItemDef def = get_item_def(type);
+
+		registry.renderRequests.get(throwing_potion).used_texture = def.texture;
+		registry.colors.insert(throwing_potion, def.tint);
+	}
+
 	// Recreate trajectory preview dots
 	for (int i = 0; i < POTION_PREVIEW_DOT_COUNT; i++)
 	{
@@ -1709,68 +1754,13 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		createPreviewDot(vec2(5, 5), time_fraction);
 	}
 
-	// Recreate held object
-	std::optional<Entity> restored_object;
-	const vec2 player_position = registry.motions.get(player).position;
-
-	switch (data.held_object.kind)
-	{
-	case HeldObjectKind::Rock:
-		restored_object = createRock(renderer, player_position, data.held_object.small);
-		break;
-	case HeldObjectKind::Mushroom:
-		restored_object = createMushroom(renderer, player_position);
-		break;
-	case HeldObjectKind::Branch:
-		restored_object = createBranch(renderer, player_position);
-		break;
-
-	case HeldObjectKind::None:
-	case HeldObjectKind::Seed:
-	case HeldObjectKind::Potion:
-		// Empty hand or restored in inventory
-		break;
-	}
-
-	if (restored_object.has_value())
-	{
-		if (!registry.objects.get(restored_object.value()).can_pickup)
-		{
-			registry.remove_all_components_of(restored_object.value());
-		}
-		else
-		{
-			holdObject(restored_object.value());
-			update_Holding_Object_Position();
-		}
-	}
-
+	// Held Object -> Inventory Selected Slot
 	const int selected = data.inventory.selected_slot;
-
 	if (selected >= 0 && ring_position_of(selected) != NO_ITEM_EQUIPPED)
 	{
-		const InventorySlot &slot = ring.slots[selected];
-
-		if (slot.count > 0 && !is_holding_object)
-		{
-			ring.held = selected;
-			if (!getSelectedDecorationType())
-				ring.held = NO_ITEM_EQUIPPED;
-		}
-
-		if (is_torch_item(slot.type) && slot.count > 0 && !is_holding_object)
-		{
-			ring.held = selected;
-
-			const std::pair<Entity, Entity> torch =
-				decoration_system.createTorch(renderer, registry.motions.get(player).position,
-											  get_torch_element(slot.type), true);
-
-			held_torch = torch.first;
-			held_torch_light = torch.second;
-
-			update_torches();
-		}
+		equip_slot(selected);
+		update_Holding_Object_Position();
+		update_torches();
 	}
 }
 
@@ -3128,7 +3118,7 @@ void WorldSystem::collectSeed(float elapsed_ms)
 
 		if (cur_seed.pickup_delay_ms > 0.f)
 		{
-			cur_seed.pickup_delay_ms -= elapsed_ms;
+			cur_seed.pickup_delay_ms = std::max(0.f, cur_seed.pickup_delay_ms - elapsed_ms);
 			continue;
 		}
 
@@ -4346,6 +4336,21 @@ void WorldSystem::equip_slot(int index)
 	else if (!is_holding_object && is_potion_item(slot.type) &&
 			 holding_usable(false) && !registry.potions.get(throwing_potion).is_flying)
 	{
+		const ItemDef def = get_item_def(slot.type);
+		Potion &potion = registry.potions.get(throwing_potion);
+
+		potion.target_element = get_potion_element(slot.type);
+		potion.destroys_obstacles = slot.type == ItemType::POTION_5;
+		potion.destroys_flowers = slot.type == ItemType::POTION_6;
+		potion.is_visible = true;
+		
+		registry.renderRequests.get(throwing_potion).used_texture = def.texture;
+
+		if (registry.colors.has(throwing_potion))
+			registry.colors.get(throwing_potion) = def.tint;
+		else
+			registry.colors.insert(throwing_potion, def.tint);
+
 		holdObject(throwing_potion);
 	}
 
@@ -4636,12 +4641,9 @@ GameSaveData WorldSystem::capture_game_state()
 	data.player.facing = registry.players.get(player).facing;
 
 	// Inventory
-	data.inventory.selected_slot =
-		(held_torch.has_value() ||
-		 (getSelectedDecorationType().has_value() &&
-		  ring.slots[ring.held].count > 0))
-			? ring.held
-			: NO_ITEM_EQUIPPED;
+	// Selection remains meaningful even when its count reaches zero or a potion
+	// is still flying. No extra inventory-backed held entity is saved.
+	data.inventory.selected_slot = ring.held;
 
 	for (const InventorySlot &slot : ring.slots)
 	{
@@ -4649,34 +4651,9 @@ GameSaveData WorldSystem::capture_game_state()
 	}
 	data.inventory.loadout.assign(ring.loadout.begin(), ring.loadout.end());
 
-	// Held Object
-	if (is_holding_object)
-	{
-		if (registry.rocks.has(held_object))
-		{
-			// Rock
-			data.held_object.kind = HeldObjectKind::Rock;
-			data.held_object.small = (registry.renderRequests.get(held_object).used_texture == TEXTURE_ASSET_ID::ROCK_SMALL);
-		}
-		else if (registry.mushrooms.has(held_object))
-		{
-			// Mushroom
-			data.held_object.kind = HeldObjectKind::Mushroom;
-		}
-		else if (registry.branches.has(held_object))
-		{
-			// Branch
-			data.held_object.kind = HeldObjectKind::Branch;
-		}
-	}
-
 	// World rocks
 	for (Entity entity : registry.rocks.entities)
 	{
-		// Held objects are saved separately
-		if (is_holding_object && entity == held_object)
-			continue;
-
 		RockSaveData rock;
 		rock.position = registry.motions.get(entity).position;
 		rock.small = registry.rocks.get(entity).small;
@@ -4745,7 +4722,7 @@ GameSaveData WorldSystem::capture_game_state()
 			saved.position = position;
 			saved.seed_type = seed_type;
 			saved.amount = seed.amount;
-			saved.pickup_delay_ms = seed.pickup_delay_ms;
+			saved.pickup_delay_ms = std::max(0.f, seed.pickup_delay_ms);
 			saved.collecting = seed.collecting;
 
 			const auto source = flower_save_ids.find(static_cast<unsigned int>(seed.source_flower));
@@ -4771,9 +4748,6 @@ GameSaveData WorldSystem::capture_game_state()
 	// World mushrooms
 	for (Entity entity : registry.mushrooms.entities)
 	{
-		if (is_holding_object && entity == held_object)
-			continue;
-
 		data.world_objects.mushrooms.push_back(registry.motions.get(entity).position);
 	}
 
@@ -4786,9 +4760,6 @@ GameSaveData WorldSystem::capture_game_state()
 	// World branches
 	for (Entity entity : registry.branches.entities)
 	{
-		if (is_holding_object && entity == held_object)
-			continue;
-
 		data.world_objects.branches.push_back(registry.motions.get(entity).position);
 	}
 
@@ -4959,6 +4930,38 @@ GameSaveData WorldSystem::capture_game_state()
 	data.crow.crow_intro_completed = crow_intro_completed;
 	data.crow.issued_result = crow_evaluation_result;
 
+	data.tutorial_progress.rain_tutorial = has_flag(ProgressFlag::RAIN_TUTORIAL);
+	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::WIND_TUTORIAL);
+	data.tutorial_progress.weather_3_tutorial = has_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+
+	// Potion In-Flight
+	if (registry.potions.has(throwing_potion) && registry.potions.get(throwing_potion).is_flying)
+	{
+		const Potion &potion = registry.potions.get(throwing_potion);
+
+		PotionFlightSaveData saved;
+
+		if (registry.grassTiles.has(potion.target_soil)) {
+			const GrassTile &target = registry.grassTiles.get(potion.target_soil);
+			saved.target_tile = {target.column, target.row};
+		}
+
+		// An invalid target retains {-1, -1} so validation rejects the save
+	
+		saved.start_pos = potion.start_pos;
+		saved.velocity = registry.motions.get(throwing_potion).velocity;
+		saved.elapsed_seconds = potion.elapsed_seconds;
+
+		saved.wind_offset = potion.wind_offset;
+		saved.target_element = potion.target_element;
+
+		saved.destroys_obstacles = potion.destroys_obstacles;
+		saved.destroys_flowers = potion.destroys_flowers;
+		saved.splatters = potion.splatters;
+
+		data.potion_flight = saved;
+	}
+
 	return data;
 }
 
@@ -5069,9 +5072,6 @@ GameSaveData WorldSystem::make_initial_game_state()
 		data.inventory.slots.push_back({slot.type, slot.count});
 	}
 	data.inventory.loadout.assign(defaults.loadout.begin(), defaults.loadout.end());
-
-	// Held Object
-	data.held_object.kind = HeldObjectKind::None;
 
 	// Day and Night
 	data.day_night.timer_ms = DAY_START_TIME * DAY_NIGHT_SWITCH_MS;
