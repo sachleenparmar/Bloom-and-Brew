@@ -80,6 +80,8 @@ static ItemDef get_item_def(ItemType type)
 		return {"Potion 4", TEXTURE_ASSET_ID::POTION_WHITE, {1.f, 1.f, 1.f}};
 	case ItemType::POTION_5:
 		return {"Potion 5", TEXTURE_ASSET_ID::POTION_BLACK, {1.f, 1.f, 1.f}};
+	case ItemType::POTION_6:
+		return {"Flower-clearing Potion", TEXTURE_ASSET_ID::POTION_GREEN, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_FIRE:
 		return {"Fire Torch", TEXTURE_ASSET_ID::TORCH_RED, {1.f, 1.f, 1.f}};
 	case ItemType::TORCH_ICE:
@@ -175,7 +177,7 @@ static Element get_seed_element(ItemType type)
 
 static bool is_potion_item(ItemType type)
 {
-	return type >= ItemType::POTION_1 && type <= ItemType::POTION_5;
+	return type >= ItemType::POTION_1 && type <= ItemType::POTION_6;
 }
 
 static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
@@ -191,7 +193,7 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 	case TEXTURE_ASSET_ID::POTION_WHITE:
 		return "Ice Potion: Turns ground to ice, which ice plants absorb to grow.";
 	case TEXTURE_ASSET_ID::POTION_GREEN:
-		return "Repellant Potion: Coats the ground so enemies can't walk on or through it.";
+		return "Flower-clearing Potion: Destroys the flower on the targeted tile.";
 	case TEXTURE_ASSET_ID::POTION_BLACK:
 		return "Clearing 'Potion': Destroys obstacles in an area, leaving behind materials to collect.";
 	case TEXTURE_ASSET_ID::TORCH_RED:
@@ -1068,6 +1070,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		registry.potions.get(throwing_potion).target_element = get_potion_element(slot.type);
 		registry.potions.get(throwing_potion).destroys_obstacles = slot.type == ItemType::POTION_5;
+		registry.potions.get(throwing_potion).destroys_flowers = slot.type == ItemType::POTION_6;
 	}
 
 	// Remove Previous Preview Entities when player is not aiming
@@ -1107,15 +1110,21 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 				preview_dot.ground_y = point.position.y + push.y;
 			}
 
-			std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(landing_soil));
 			Potion &potion = registry.potions.get(held_object);
-			if (potion.destroys_obstacles)
+			if (potion.destroys_flowers)
 			{
+				for (Entity flower : PotionSystem::find_flowers_on_tile(registry.grassTiles.get(landing_soil)))
+					registry.breakablePreviews.emplace(flower);
+			}
+			else if (potion.destroys_obstacles)
+			{
+				std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(landing_soil));
 				for (Entity obstacle : PotionSystem::find_breakable_targets(targets))
 					registry.breakablePreviews.emplace(obstacle);
 			}
 			else
 			{
+				std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(landing_soil));
 				for (Entity e : targets)
 				{
 					ThrowingElementPreview &preview = registry.previewThrowing.emplace(e);
@@ -2938,6 +2947,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 		potion.target_element = get_potion_element(slot.type);
 		potion.destroys_obstacles = slot.type == ItemType::POTION_5;
+		potion.destroys_flowers = slot.type == ItemType::POTION_6;
 
 		// wind blows the potion downwind of where it was aimed: it lands (and splashes) on another tile
 		vec2 wind_offset;

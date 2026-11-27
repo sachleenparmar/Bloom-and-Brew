@@ -66,33 +66,41 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                 {
                     const GrassTile& target = registry.grassTiles.get(potion.target_soil);
 
-                    // in the rain the potion splatters: same centre tile, random tiles around it
-                    std::vector<Entity> targets = potion.splatters ? find_splatter_soils(target)
-                                                                   : find_target_soils(target);
-
-                    // Destroy obstacles if the potion has the destroys_obstacles property set to true
-                    if (potion.destroys_obstacles)
+                    if (potion.destroys_flowers)
                     {
-                        if (bomb_sound != nullptr)
-                            Mix_PlayChannel(-1, bomb_sound, 0);
-
-                        std::vector<Entity> obstacles_to_destroy = find_breakable_targets(targets);
-                        for (Entity obstacle : obstacles_to_destroy)
-                        {
-                            const vec2 position = registry.motions.get(obstacle).position;
-                            createMaterial(renderer, position, registry.breakables.get(obstacle).drop);
-                            registry.remove_all_components_of(obstacle);
-                        }
-                        score_system->debris_broken += (int)obstacles_to_destroy.size();
-                        nav_changed |= !obstacles_to_destroy.empty();
+                        for (Entity flower : find_flowers_on_tile(target))
+                            registry.remove_all_components_of(flower);
                     }
                     else
                     {
-                        for (Entity e : targets)
+                        // in the rain the potion splatters: same centre tile, random tiles around it
+                        std::vector<Entity> targets = potion.splatters ? find_splatter_soils(target)
+                                                                       : find_target_soils(target);
+
+                        // Destroy obstacles if the potion has the destroys_obstacles property set to true
+                        if (potion.destroys_obstacles)
                         {
-                            GrassTile& tile = registry.grassTiles.get(e);
-                            tile.element = potion.target_element;
-                            tile.charge = TILE_CHARGE_MAX;
+                            if (bomb_sound != nullptr)
+                                Mix_PlayChannel(-1, bomb_sound, 0);
+
+                            std::vector<Entity> obstacles_to_destroy = find_breakable_targets(targets);
+                            for (Entity obstacle : obstacles_to_destroy)
+                            {
+                                const vec2 position = registry.motions.get(obstacle).position;
+                                createMaterial(renderer, position, registry.breakables.get(obstacle).drop);
+                                registry.remove_all_components_of(obstacle);
+                            }
+                            score_system->debris_broken += (int)obstacles_to_destroy.size();
+                            nav_changed |= !obstacles_to_destroy.empty();
+                        }
+                        else
+                        {
+                            for (Entity e : targets)
+                            {
+                                GrassTile& tile = registry.grassTiles.get(e);
+                                tile.element = potion.target_element;
+                                tile.charge = TILE_CHARGE_MAX;
+                            }
                         }
                     }
                 } //FOR SPLASH
@@ -125,6 +133,28 @@ std::vector<Entity> PotionSystem::find_target_soils(const GrassTile &target)
     }
 
     return targets;
+}
+
+std::vector<Entity> PotionSystem::find_flowers_on_tile(const GrassTile &target)
+{
+    std::vector<Entity> flowers;
+    for (Entity flower : registry.flowers.entities)
+    {
+        if (!registry.motions.has(flower))
+            continue;
+
+        const vec2 local = registry.motions.get(flower).position - world_bounds.min;
+        if (local.x < 0.f || local.y < 0.f ||
+            local.x >= garden_columns * ground_tile_size ||
+            local.y >= garden_rows * ground_tile_size)
+            continue;
+
+        const int column = static_cast<int>(local.x / ground_tile_size);
+        const int row = static_cast<int>(local.y / ground_tile_size);
+        if (row == target.row && column == target.column)
+            flowers.push_back(flower);
+    }
+    return flowers;
 }
 
 // The normal plus (centre + the 4 tiles next to it), except each arm has SPLATTER_SLIP_CHANCE

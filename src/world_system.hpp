@@ -310,7 +310,7 @@ private:
 		int held = NO_ITEM_EQUIPPED;
 		// which inventory slot sits in each ring item position (NO_ITEM_EQUIPPED = empty)
 		std::array<int, RING_ITEM_SLOTS> loadout = {0, 1, 2, 3, 4, 5, 6, 7};
-		// slots 0-3 seeds, 4-8 potions, 9-12 torches, 13+ decorations
+		// slots 0-3 seeds, 4-9 potions, 10-13 torches, 14+ decorations
 		std::vector<InventorySlot> slots = {
 			{ItemType::SEED_1, 5},
 			{ItemType::SEED_2, 5},
@@ -321,6 +321,7 @@ private:
 			{ItemType::POTION_3, 2},
 			{ItemType::POTION_4, 2},
 			{ItemType::POTION_5, 0},
+			{ItemType::POTION_6, 0},
 			{ItemType::TORCH_FIRE, 0},
 			{ItemType::TORCH_ICE, 0},
 			{ItemType::TORCH_WATER, 0},
