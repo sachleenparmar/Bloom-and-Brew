@@ -1831,7 +1831,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 	if (renderer->inventory_open)
 	{
-		if (action == GLFW_PRESS && key == GLFW_KEY_9)
+		if (action == GLFW_PRESS && key == GLFW_KEY_E)
 			close_inventory();
 		return;
 	}
@@ -2026,18 +2026,16 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	}
 
 	// 1-8 equip ring items, 9 opens the inventory
-	if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_9)
+	if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_8)
 	{
 		const int position = key - GLFW_KEY_1;
-		if (position < RING_ITEM_SLOTS)
-		{
-			if (ring.loadout[position] != NO_ITEM_EQUIPPED)
-				equip_slot(ring.loadout[position]);
-		}
-		else if (position == RING_INVENTORY_SLOT)
-		{
-			open_inventory();
-		}
+		if (ring.loadout[position] != NO_ITEM_EQUIPPED)
+			equip_slot(ring.loadout[position]);
+	}
+
+	if (action == GLFW_PRESS && key == GLFW_KEY_E)
+	{
+		open_inventory();
 	}
 
 	if (action == GLFW_RELEASE && key == GLFW_KEY_LEFT_SHIFT)
