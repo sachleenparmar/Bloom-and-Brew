@@ -632,6 +632,11 @@ void RenderSystem::draw()
 		float y = y_sorted_layer(layer) ? compare_y(entity) : 0.f;
 		entities_by_layer[layer].push_back({y, (unsigned int)entity, i});
 	}
+
+	auto &hud_entities = entities_by_layer[(int)RENDER_LAYER::HUD];
+	std::stable_partition(hud_entities.begin(), hud_entities.end(), [&requests](const DrawData &d)
+						  { return registry.ringDots.has(requests.entities[d.index]); });
+						  
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::OVERLAY); ++layer)
 	{
 		if (layer == static_cast<int>(RENDER_LAYER::LIGHT))
@@ -1124,9 +1129,9 @@ void RenderSystem::drawInventoryPopup()
 		const InventoryItemView &item = inventory_items[i];
 		const UIRect cell = getInventoryCellRect(i);
 
-		const TEXTURE_ASSET_ID bg = (i == inventory_selected) ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
+		const TEXTURE_ASSET_ID bg = (item.ring_position >= 0) ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
 		drawNineSliceUI(cell.position, cell.size, bg, btn_src, btn_dst);
-		if (i == inventory_hovered_item && i != inventory_selected)
+		if (i == inventory_hovered_item)
 			drawUIRect(cell.position + vec2(4.f), cell.size - vec2(8.f), glm::vec4(1.f, 1.f, 1.f, 0.25f));
 
 		const vec2 icon_size = {48.f, 56.f};
@@ -1143,7 +1148,7 @@ void RenderSystem::drawInventoryPopup()
 
 	const int n = (int)inventory_items.size();
 	const bool has_selection = inventory_selected >= 0 && inventory_selected < n;
-	const bool in_ring = has_selection && inventory_items[inventory_selected].ring_position >= 0;
+	//const bool in_ring = has_selection && inventory_items[inventory_selected].ring_position >= 0;
 	const int info_index = has_selection ? inventory_selected : inventory_hovered_item;
 	const float info_y = getInventoryCellRect(n > 0 ? n - 1 : 0).position.y + getInventoryCellRect(0).size.y + 36.f;
 
@@ -1154,12 +1159,12 @@ void RenderSystem::drawInventoryPopup()
 		text_at(item.name + "  x" + std::to_string(item.count) + "  -  " + where, left, info_y, 0.3f, has_selection ? brown : faded_brown);
 	}
 	else
-		text_at("Click an item to select it", left, info_y, 0.3f, faded_brown);
+		text_at("Click an item to add or remove it", left, info_y, 0.3f, faded_brown);
 
 	if (!inventory_message.empty())
 		text_at(inventory_message, left, info_y + 34.f, 0.25f, glm::vec3(0.2f, 0.4f, 0.15f));
 
-	const char *labels[2] = {"Add to Ring", "Remove from Ring"};
+	/*const char *labels[2] = {"Add to Ring", "Remove from Ring"};
 	const bool enabled[2] = {has_selection && !in_ring, in_ring};
 	const TEXTURE_ASSET_ID active_tex[2] = {TEXTURE_ASSET_ID::UI_BTN_GREEN, TEXTURE_ASSET_ID::UI_BTN_RED};
 	for (int b = 0; b < 2; b++)
@@ -1173,7 +1178,7 @@ void RenderSystem::drawInventoryPopup()
 			color = (inventory_hovered_button == b) ? hover_yellow : button_white;
 		}
 		drawUIButton(r.position, r.size, labels[b], 0.3f, color, FontId::PressStart2PRegular, tex, btn_src, btn_dst);
-	}
+	}*/
 }
 
 void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint)

@@ -50,6 +50,9 @@ const float MUSIC_VOLUME = 0.13f; // background music volume
 const float RING_HUD_RADIUS = 100.f;
 const vec2 RING_HUD_CENTER = {window_width_px - RING_HUD_RADIUS - 50.f, window_height_px - RING_HUD_RADIUS - 160.f};
 const vec2 RING_HUD_ICON_SIZE = {30.f, 35.f};
+const float HOTBAR_SPACING = 64.f;
+const vec2 HOTBAR_CENTER = {window_width_px / 2.f, window_height_px - 50.f};
+const vec2 HOTBAR_ICON_SIZE = {44.f, 52.f};
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -2017,6 +2020,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		empty_hands();
 		ring.held = NO_ITEM_EQUIPPED;
 	}
+
+	if (action == GLFW_PRESS && key == GLFW_KEY_TAB)
+	{
+		hud_hotbar = !hud_hotbar;
+		clear_ring_hud(); // sync_ring_hud rebuilds it next frame in the new layout
+	}
 }
 
 void WorldSystem::on_scroll(double xoffset, double yoffset)
@@ -2371,18 +2380,22 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			{
 				if (getInventoryCellRect(i).contains(mouse_pos))
 				{
+					// clicking toggles the item on/off the hotbar
 					renderer->inventory_selected = i;
-					renderer->inventory_message = "";
+					if (ring_position_of(i) == NO_ITEM_EQUIPPED)
+						add_selected_to_ring();
+					else
+						remove_selected_from_ring();
 					return;
 				}
 			}
 
 			if (getInventoryCloseRect().contains(mouse_pos))
 				close_inventory();
-			else if (getInventoryButtonRect(0).contains(mouse_pos))
-				add_selected_to_ring();
-			else if (getInventoryButtonRect(1).contains(mouse_pos))
-				remove_selected_from_ring();
+			//else if (getInventoryButtonRect(0).contains(mouse_pos))
+			//	add_selected_to_ring();
+			//else if (getInventoryButtonRect(1).contains(mouse_pos))
+			//	remove_selected_from_ring();
 		}
 		return;
 	}
@@ -4041,40 +4054,68 @@ void WorldSystem::close_ring()
 	ring.open = false;
 }
 
+vec2 WorldSystem::hud_icon_size() const
+{
+	return hud_hotbar ? HOTBAR_ICON_SIZE : RING_HUD_ICON_SIZE;
+}
+
+vec2 WorldSystem::hud_center() const
+{
+	return hud_hotbar ? HOTBAR_CENTER : RING_HUD_CENTER;
+}
+
+// offset of HUD position i from hud_center()
+vec2 WorldSystem::hud_slot_offset(int i) const
+{
+	if (hud_hotbar)
+		return vec2((i - (RING_HUD_SLOTS - 1) / 2.f) * HOTBAR_SPACING, 0.f);
+
+	// ring: slot 0 at the top, going clockwise
+	const float slice = 2.f * M_PI / RING_HUD_SLOTS;
+	const float a = -M_PI / 2.f + i * slice;
+	return RING_HUD_RADIUS * vec2(cos(a), sin(a));
+}
+
 void WorldSystem::build_ring_hud()
 {
-	// faint outline
-	const int RING_DOTS = 64;
-	for (int i = 0; i < RING_DOTS; i++)
+	if (!hud_hotbar)
 	{
-		float a = i * 2.f * M_PI / RING_DOTS;
-		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
-		Entity dot = Entity();
-		Motion &m = registry.motions.emplace(dot);
-		m.position = RING_HUD_CENTER + offset;
-		m.scale = {4.f, 4.f};
-		registry.colors.insert(dot, {1.f, 1.f, 1.f});
-		registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
-											 EFFECT_ASSET_ID::EGG,
-											 GEOMETRY_BUFFER_ID::RAIN_DROP,
-											 RENDER_LAYER::HUD});
-		registry.ringDots.emplace(dot, RingDot{offset});
+		// faint outline
+		const int RING_DOTS = 64;
+		for (int i = 0; i < RING_DOTS; i++)
+		{
+			float a = i * 2.f * M_PI / RING_DOTS;
+			vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
+			Entity dot = Entity();
+			Motion &m = registry.motions.emplace(dot);
+			m.position = RING_HUD_CENTER + offset;
+			m.scale = {4.f, 4.f};
+			registry.colors.insert(dot, {1.f, 1.f, 1.f});
+			registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+												EFFECT_ASSET_ID::EGG,
+												GEOMETRY_BUFFER_ID::RAIN_DROP,
+												RENDER_LAYER::HUD});
+			registry.ringDots.emplace(dot, RingDot{offset});
+		}
 	}
-
 	// 9 positions, slot 0 at the top, going clockwise
-	const float slice = 2.f * M_PI / RING_HUD_SLOTS;
 	for (int i = 0; i < RING_HUD_SLOTS; i++)
 	{
-		float a = -M_PI / 2.f + i * slice;
-		vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
-		vec2 pos = RING_HUD_CENTER + offset;
+		vec2 offset = hud_slot_offset(i);
+		vec2 pos = hud_center() + offset;
+		if (hud_hotbar)
+		{
+			Entity bg = createSprite(renderer, pos, vec2(HOTBAR_SPACING - 6.f), TEXTURE_ASSET_ID::UI_BTN_PAPER, RENDER_LAYER::HUD);
+			registry.colors.insert(bg, {1.f, 1.f, 1.f});
+			registry.ringDots.emplace(bg, RingDot{offset});
+		}
 		RadialSlot rs{i, offset, -1};
 		Entity e;
 
 		if (i == RING_INVENTORY_SLOT)
 		{
 			// placeholder art: small wood button with INV
-			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
+			e = createSprite(renderer, pos, hud_icon_size(), TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
 			registry.colors.insert(e, {1.f, 1.f, 1.f});
 			rs.label = "INV";
 		}
@@ -4088,7 +4129,7 @@ void WorldSystem::build_ring_hud()
 		{
 			const InventorySlot &slot = ring.slots[ring.loadout[i]];
 			ItemDef def = get_item_def(slot.type);
-			e = createSprite(renderer, pos, RING_HUD_ICON_SIZE, def.texture, RENDER_LAYER::HUD);
+			e = createSprite(renderer, pos, hud_icon_size(), def.texture, RENDER_LAYER::HUD);
 			if (is_torch_item(slot.type))
 			{
 				registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
@@ -4131,7 +4172,7 @@ void WorldSystem::sync_ring_hud()
 	for (Entity e : registry.radialSlots.entities)
 	{
 		RadialSlot &rs = registry.radialSlots.get(e);
-		vec2 size = RING_HUD_ICON_SIZE;
+		vec2 size = hud_icon_size();
 
 		if (rs.index < RING_ITEM_SLOTS)
 		{
@@ -4171,7 +4212,7 @@ int WorldSystem::get_hud_slot(vec2 mouse)
 	{
 		const RadialSlot &rs = registry.radialSlots.get(e);
 		vec2 c = RING_HUD_CENTER + rs.offset;
-		vec2 half = RING_HUD_ICON_SIZE * 0.65f;
+		vec2 half = hud_icon_size() * 0.65f;
 		if (abs(mouse.x - c.x) <= half.x && abs(mouse.y - c.y) <= half.y)
 			return rs.index;
 	}
@@ -5878,3 +5919,4 @@ void WorldSystem::play_slime_eating_sound(float elapsed_ms)
 		}
 	}
 }
+

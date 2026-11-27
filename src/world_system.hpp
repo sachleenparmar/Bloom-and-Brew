@@ -345,6 +345,11 @@ private:
 	// what loadout the ring HUD was last built with, so it rebuilds when it changes
 	std::array<int, RING_ITEM_SLOTS> built_loadout = {};
 
+	bool hud_hotbar = true;
+	vec2 hud_center() const;
+	vec2 hud_icon_size() const;
+	vec2 hud_slot_offset(int i) const;
+
 	void use_held_item();
 	bool holding_usable(bool want_seed);
 	void empty_hands();
