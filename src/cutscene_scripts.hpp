@@ -15,7 +15,7 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
 Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h, Mix_Chunk *caw);
 
 void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
-                          std::function<void()> give_seeds, std::function<void(int)> set_layers);
+                          const std::vector<Entity> &seeds, vec2 drop, std::function<void(int)> set_layers);
 
 Cutscene tutorial_finale_script(Entity crow, vec2 player_pos, vec2 flee_to,
                                 std::function<void()> steal_seeds, Mix_Chunk *steal_sound);

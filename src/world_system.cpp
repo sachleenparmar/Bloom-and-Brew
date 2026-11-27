@@ -36,11 +36,7 @@ const int MAX_PLANT_DRAINERS = 6;
 const int MAX_OBSTACLE_CREATORS = 5;
 const int FLOWERS_PER_DIFFICULTY_STEP = 5;
 const float RAIN_SKID_DISTANCE_TILES = 1.f; // how far the player slides after stopping while it rains
-// Thrown potions land this many tiles downwind of the aim, picked at random per throw.
-// The splash also covers the 4 tiles around where it lands, so a 1-tile push would still
-// hit the aimed tile: 1.6-2.9 lands 2 tiles away most of the time and 3 tiles sometimes.
-const float WIND_POTION_DRIFT_MIN_TILES = 1.6f;
-const float WIND_POTION_DRIFT_MAX_TILES = 2.9f;
+const float WIND_POTION_DRIFT_TILES = 2.f;
 const float WIND_WALK_EFFECT = 0.35f; // walking with the wind: +35% speed, against it: -35%
 const vec2 ALTAR_SIZE = vec2(13, 13) * ground_tile_size;
 const float MUSIC_VOLUME = 0.13f; // background music volume
@@ -1097,7 +1093,8 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			vec2 &target_pos = registry.motions.get(throwing_target_soil).position;
 			vec2 &start_pos = registry.motions.get(player).position;
 			vec2 initial_velocity = (target_pos - start_pos) / PotionSystem::FLIGHT_DURATION_SECONDS;
-
+			vec2 wind_offset;
+			const Entity landing_soil = wind_landing(wind_offset);
 			for (Entity e : registry.previewDots.entities)
 			{
 				ThrowingDotPreview &preview_dot = registry.previewDots.get(e);
@@ -1105,12 +1102,12 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 				motion.scale = vec2(5.f, 5.f);
 				float sample_time = preview_dot.time_fraction * PotionSystem::FLIGHT_DURATION_SECONDS;
 				PotionSystem::TrajectoryPoint point = potion_system->calculate_trajectory_point(start_pos, initial_velocity, sample_time);
-				motion.position = point.position - vec2(0.f, point.height);
-				preview_dot.ground_y = point.position.y;
+				const vec2 push = wind_offset * preview_dot.time_fraction * preview_dot.time_fraction;
+				motion.position = point.position + push - vec2(0.f, point.height);
+				preview_dot.ground_y = point.position.y + push.y;
 			}
 
-			std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(throwing_target_soil));
-
+			std::vector<Entity> targets = PotionSystem::find_target_soils(registry.grassTiles.get(landing_soil));
 			Potion &potion = registry.potions.get(held_object);
 			if (potion.destroys_obstacles)
 			{
@@ -2960,19 +2957,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		potion.destroys_obstacles = slot.type == ItemType::POTION_5;
 
 		// wind blows the potion downwind of where it was aimed: it lands (and splashes) on another tile
-		Entity landing_soil = throwing_target_soil;
-		vec2 wind_offset = {0.f, 0.f};
-		if (particle_system->is_windy())
-		{
-			const float drift_tiles = WIND_POTION_DRIFT_MIN_TILES + uniform_dist(rng) * (WIND_POTION_DRIFT_MAX_TILES - WIND_POTION_DRIFT_MIN_TILES);
-			const vec2 blown_pos = mouse_aiming_pos + particle_system->get_wind_direction() * drift_tiles * ground_tile_size;
-			if (find_garden_tile_near(blown_pos, landing_soil))
-			{
-				wind_offset = registry.motions.get(landing_soil).position - mouse_aiming_pos;
-			}
-			printf("[Wind] potion blown %.0f tile(s) %s\n", std::abs(wind_offset.x) / ground_tile_size,
-				   particle_system->get_wind_direction().x > 0.f ? "right" : "left");
-		}
+		vec2 wind_offset;
+		const Entity landing_soil = wind_landing(wind_offset);
 
 		// rain makes the potion splatter: the tiles around the centre are random (see PotionSystem::find_splatter_soils)
 		potion.splatters = particle_system->is_raining();
@@ -5253,12 +5239,21 @@ void WorldSystem::start_tutorial()
 	auto set_layers = [this](int n)
 	{ set_intro_layers(n); };
 
+	std::vector<Entity> toss_seeds;
+	for (int i = 0; i < 4; i++)
+	{
+		Entity seed = createSeed(renderer, perch);
+		registry.renderRequests.get(seed).used_texture = get_item_def(ring.slots[i].type).texture;
+		registry.renderRequests.get(seed).layer = RENDER_LAYER::WORLD;
+		registry.heights.get(seed).h = perch_h + 20.f;//at the crow's beak
+		registry.fades.emplace(seed, Fade{0.f, 0.f, false});//invisible, stays invisible
+		registry.seeds.get(seed).pickup_delay_ms = 1e9f;//can't be collected until it lands
+		toss_seeds.push_back(seed);
+	}
+	const vec2 drop = tutorial.altar_pos + vec2(0.f, tutorial.ALTAR_RADIUS + ground_tile_size);
+
 	Cutscene s = tutorial_intro_script(crow, player_spawn, perch, perch_h, crow_caw_sound);
-	s.call([this] { ring.slots[0].count = 1; });
-	tutorial_main_script(s, crow, tutorial, [this] {
-		for (int i = 1; i < 4; i++)
-			ring.slots[i].count = 1;
-	}, set_layers);
+	tutorial_main_script(s, crow, tutorial, toss_seeds, drop, set_layers);
 	s.call([this] { play_tutorial_finale(); });
 	cutscene.play(s);
 }
@@ -5317,6 +5312,7 @@ void WorldSystem::enter_game_from_tutorial()
 	renderer->fog_radius = 100000.f;
 	renderer->dream_ground = 0.f;
 	cleanup_visit_crow();
+	registry.remove_all_components_of(tutorial_skip_btn);
 	tutorial.skip();
 	world_mode = WorldMode::GAME;
 	stop_intro_music();
@@ -5959,4 +5955,18 @@ void WorldSystem::update_pause_music()
 void WorldSystem::play_ui_click()
 {
 	Mix_PlayChannel(-1, ui_click_sound, 0);
+}
+
+// the tile a throw aimed at mouse_aiming_pos really lands on, and how far the wind moved it
+Entity WorldSystem::wind_landing(vec2 &wind_offset)
+{
+	Entity landing_soil = throwing_target_soil;
+	wind_offset = {0.f, 0.f};
+	if (!particle_system->is_windy())
+		return landing_soil;
+
+	const vec2 blown_pos = mouse_aiming_pos + particle_system->get_wind_direction() * WIND_POTION_DRIFT_TILES * ground_tile_size;
+	if (find_garden_tile_near(blown_pos, landing_soil))
+		wind_offset = registry.motions.get(landing_soil).position - mouse_aiming_pos;
+	return landing_soil;
 }

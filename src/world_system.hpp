@@ -504,4 +504,6 @@ private:
 	std::vector<Entity> rune_strips;
 	Entity spawn_rune_strip(vec2 from, vec2 to, Element element);
 	std::vector<Entity> stolen_seeds;
+
+	Entity wind_landing(vec2 &wind_offset);
 };

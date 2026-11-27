@@ -102,12 +102,30 @@ static int mature_flowers()
 	return count;
 }
 
+static void crow_toss(Cutscene &s, Entity seed, vec2 land)
+{
+	s.call([seed] {//appear
+		if (registry.fades.has(seed))
+			registry.fades.get(seed).alpha = 1.f;
+	})
+	.move_curve(seed, land, 0.f, 600.f, {0.f, 0.f, 120.f}, {0.f, 0.f, 80.f})
+	.call([seed] {//landed, can be picked up now
+		if (registry.seeds.has(seed))
+			registry.seeds.get(seed).pickup_delay_ms = 300.f;
+	});
+}
+
 void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
-                           std::function<void()> give_seeds, std::function<void(int)> set_layers)
+                           const std::vector<Entity> &seeds, vec2 drop, std::function<void(int)> set_layers)
 {
 	//1st seed
 	s.lock_input(true)
-		.say("Here, take this BLUE seed.")
+		.say("Here, take this BLUE seed.");
+	crow_toss(s, seeds[0], drop);
+	const Entity blue = seeds[0];
+	s.lock_input(false)
+		.wait_until([blue] { return !registry.seeds.has(blue); })
+		.lock_input(true)
 		.say("Plant it on the blue spot, where the sky drips. Go on.")
 		.call([&tutorial] { tutorial.seed_plant = false; })
 		.lock_input(false)
@@ -151,11 +169,25 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		//other 3
 		.lock_input(true)
 		.say("...Fine. You're not hopeless.")
-		.call(give_seeds)
-		.say("Here. One of each. Same thing, three more times.")
+		.say("Here. One of each.");
+	const float T = ground_tile_size;
+	crow_toss(s, seeds[1], drop + vec2(-T, 0.f));
+	crow_toss(s, seeds[2], drop);
+	crow_toss(s, seeds[3], drop + vec2(T, 0.f));
+	const std::vector<Entity> rest = {seeds[1], seeds[2], seeds[3]};
+	s.lock_input(false)
+		.wait_until([rest] {
+			for (Entity e : rest)
+				if (registry.seeds.has(e))
+					return false;
+			return true;
+		})
+		.lock_input(true)
+		.say("Same thing, three more times.")
 		.say("...for reasons. Totally normal reasons. CAW.")
 		.lock_input(false)
-		.wait_until([] { return mature_flowers() >= 4; })
+		.lock_input(false)
+		.wait_until([] { return mature_flowers() >= 5; })
 		.call([set_layers] { set_layers(3); })
 		.wait_until([] { return mature_flowers() >= 8; })
 		.lock_input(true)
