@@ -781,18 +781,6 @@ void RenderSystem::draw()
 	//  flicker-free display with a double buffer
 
 	const bool crafting_menu_visible = crafting_open;
-	vec3 w_color = vec3(1.);
-	std::string w_msg = " (white seed x2)";
-	if (current_weather == "RAIN")
-	{
-		w_color = vec3(0.216, 0.424, 0.871);
-		w_msg = " (blue seed x2)";
-	}
-	else if (current_weather == "SUNNY")
-	{
-		w_color = vec3(0.890, 0.812, 0.373);
-		w_msg = " (yellow seed x2)";
-	}
 
 	// PLACEHOLDER cutscene dialogue in bottom left rn
 	if (!dialogue_text.empty())
