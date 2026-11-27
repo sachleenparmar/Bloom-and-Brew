@@ -67,6 +67,21 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 				{64.f, 64.f},
 				{108.f, 48.f}, {0.f, 0.f}, {0.f, -72.f}, true,
 				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::WOOD_BENCH:
+		return {TEXTURE_ASSET_ID::WOOD_BENCH, {84.f, 60.f},
+				{48.f, 32.f},
+				{84.f, 60.f}, {0.f, 0.f}, {0.f, 0.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::PICNIC_BASKET:
+		return {TEXTURE_ASSET_ID::PICNIC_BASKET, {36.f, 36.f},
+				{36.f, 36.f},
+				{36.f, 36.f}, {0.f, 0.f}, {0.f, 0.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::PICNIC_BLANKET:
+		return {TEXTURE_ASSET_ID::PICNIC_BLANKET, {144.f, 144.f},
+				{60.f, 60.f},
+				{144.f, 144.f}, {0.f, 0.f}, {0.f, 0.f}, false,
+				PlacementMode::SINGLE, RENDER_LAYER::GROUND};
 	}
 	return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 			{24.f, 24.f},
@@ -526,7 +541,7 @@ int DecorationSystem::placeLine(RenderSystem *renderer, DecorationType type,
 bool DecorationSystem::isSinglePlaceable(DecorationType type) const
 {
 	const DecorationDefinition definition = getDecorationDefinition(type);
-	return definition.placement_mode == PlacementMode::SINGLE && definition.solid;
+	return definition.placement_mode == PlacementMode::SINGLE;
 }
 
 bool DecorationSystem::isLinePlaceable(DecorationType type) const

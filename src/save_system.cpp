@@ -202,6 +202,9 @@ namespace SaveSystem {
             case ItemType::BED:             return "BED";
             case ItemType::STONE_POT:       return "STONE_POT";
             case ItemType::CHRISTMAS_TREE:  return "CHRISTMAS_TREE";
+            case ItemType::WOOD_BENCH:      return "WOOD_BENCH";
+            case ItemType::PICNIC_BASKET:   return "PICNIC_BASKET";
+            case ItemType::PICNIC_BLANKET:  return "PICNIC_BLANKET";
         }
 
         return "UNKNOWN_TYPE";
@@ -603,7 +606,10 @@ namespace SaveSystem {
             {"wood_paths", nlohmann::json::array()},
             {"beds", nlohmann::json::array()},
             {"stone_pots", nlohmann::json::array()},
-            {"christmas_trees", nlohmann::json::array()}
+            {"christmas_trees", nlohmann::json::array()},
+            {"wood_benches", nlohmann::json::array()},
+            {"picnic_baskets", nlohmann::json::array()},
+            {"picnic_blankets", nlohmann::json::array()}
         };
 
         auto& world = result["world_objects"];
@@ -677,6 +683,27 @@ namespace SaveSystem {
         // christmas trees
         for (const auto& position : data.world_objects.christmas_trees){
             world["christmas_tree"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // wood benches
+        for (const auto& position : data.world_objects.wood_benches){
+            world["wood_bench"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // picnic baskets
+        for (const auto& position : data.world_objects.picnic_baskets){
+            world["picnic_basket"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
+        }
+
+        // picnic blankets
+        for (const auto& position : data.world_objects.picnic_blankets){
+            world["picnic_blanket"].push_back({
                 {"position", {{"x", position.x},{"y", position.y}}}
             });
         }
@@ -1247,6 +1274,9 @@ namespace SaveSystem {
                 case ItemType::BED:
                 case ItemType::STONE_POT:
                 case ItemType::CHRISTMAS_TREE:
+                case ItemType::WOOD_BENCH:
+                case ItemType::PICNIC_BASKET:
+                case ItemType::PICNIC_BLANKET:
                 {
                     if (slot.count <= 0){
                         error = "Equipped decoration must have a positive inventory count";
@@ -1314,6 +1344,10 @@ namespace SaveSystem {
         if (!validatePositions(data.world_objects.fences, "fences", error)) return false;
         if (!validatePositions(data.world_objects.beds, "beds", error)) return false;
         if (!validatePositions(data.world_objects.stone_pots, "stone_pots", error)) return false;
+        if (!validatePositions(data.world_objects.christmas_trees, "christmas_trees", error)) return false;
+        if (!validatePositions(data.world_objects.wood_benches, "wood_benches", error)) return false;
+        if (!validatePositions(data.world_objects.picnic_baskets, "picnic_baskets", error)) return false;
+        if (!validatePositions(data.world_objects.picnic_blankets, "picnic_blankets", error)) return false;
 
         // Garden tiles
         if (!validateGrassTiles(data.grass_tiles, error)) return false;
@@ -1649,7 +1683,7 @@ namespace SaveSystem {
             const auto& slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 18> expected_types = {
+            constexpr std::array<ItemType, 21> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -1667,7 +1701,10 @@ namespace SaveSystem {
                 ItemType::WOOD_PATH,
                 ItemType::BED,
                 ItemType::STONE_POT,
-                ItemType::CHRISTMAS_TREE
+                ItemType::CHRISTMAS_TREE,
+                ItemType::WOOD_BENCH,
+                ItemType::PICNIC_BASKET,
+                ItemType::PICNIC_BLANKET
             };
 
             if (!slots.is_array() ||
@@ -1720,7 +1757,10 @@ namespace SaveSystem {
                     missing_type != ItemType::WOOD_PATH &&
                     missing_type != ItemType::BED &&
                     missing_type != ItemType::STONE_POT &&
-                    missing_type != ItemType::CHRISTMAS_TREE)
+                    missing_type != ItemType::CHRISTMAS_TREE &&
+                    missing_type != ItemType::WOOD_BENCH &&
+                    missing_type != ItemType::PICNIC_BASKET &&
+                    missing_type != ItemType::PICNIC_BLANKET)
                 {
                     error = "Missing required inventory slot";
                     return false;
@@ -1874,6 +1914,18 @@ namespace SaveSystem {
                 return false;
 
             if (!readJsonPositions(world.at("stone_pots"), loaded.world_objects.stone_pots, "world_objects.stone_pots", error))
+                return false;
+
+            if (!readJsonPositions(world.at("christmas_trees"), loaded.world_objects.christmas_trees, "world_objects.christmas_trees", error))
+                return false;
+
+            if (!readJsonPositions(world.at("wood_benches"), loaded.world_objects.wood_benches, "world_objects.wood_benches", error))
+                return false;
+
+            if (!readJsonPositions(world.at("picnic_baskets"), loaded.world_objects.picnic_baskets, "world_objects.picnic_baskets", error))
+                return false;
+
+            if (!readJsonPositions(world.at("picnic_blankets"), loaded.world_objects.picnic_blankets, "world_objects.picnic_blankets", error))
                 return false;
 
             // Grass Tiles Load

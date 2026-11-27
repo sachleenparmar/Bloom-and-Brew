@@ -98,6 +98,12 @@ static ItemDef get_item_def(ItemType type)
 		return {"Stone Pot", TEXTURE_ASSET_ID::STONE_POT, {1.f, 1.f, 1.f}};
 	case ItemType::CHRISTMAS_TREE:
 		return {"Christmas Tree", TEXTURE_ASSET_ID::CHRISTMAS_TREE, {1.f, 1.f, 1.f}};
+	case ItemType::WOOD_BENCH:
+		return {"Wood Bench", TEXTURE_ASSET_ID::WOOD_BENCH, {1.f, 1.f, 1.f}};
+	case ItemType::PICNIC_BASKET:
+		return {"Picnic Basket", TEXTURE_ASSET_ID::PICNIC_BASKET, {1.f, 1.f, 1.f}};
+	case ItemType::PICNIC_BLANKET:
+		return {"Picnic Blanket", TEXTURE_ASSET_ID::PICNIC_BLANKET, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -118,6 +124,12 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 		return ItemType::STONE_POT;
 	case DecorationType::CHRISTMAS_TREE:
 		return ItemType::CHRISTMAS_TREE;
+	case DecorationType::WOOD_BENCH:
+		return ItemType::WOOD_BENCH;
+	case DecorationType::PICNIC_BASKET:
+		return ItemType::PICNIC_BASKET;
+	case DecorationType::PICNIC_BLANKET:
+		return ItemType::PICNIC_BLANKET;
 	}
 	return std::nullopt;
 }
@@ -195,11 +207,17 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 	case TEXTURE_ASSET_ID::WOOD_PATH:
 		return "Wood Path: A simple wood path to mark your routes.";
 	case TEXTURE_ASSET_ID::BED:
-		return "Bed: A comfey bed that strangely has no sheets under the blanket.";
+		return "Bed: A comfy bed that strangely has no sheets under the blanket.";
 	case TEXTURE_ASSET_ID::STONE_POT:
 		return "Stone Pot: A simple decorative pot.";
 	case TEXTURE_ASSET_ID::CHRISTMAS_TREE:
 		return "Christmas Tree: A decorated tree to celebrate the holidays.";
+	case TEXTURE_ASSET_ID::WOOD_BENCH:
+		return "Wood Bench: A sturdy bench to take a break after a long day.";
+	case TEXTURE_ASSET_ID::PICNIC_BASKET:
+		return "Picnic Basket: A thatch basket to carry your lunch.";
+	case TEXTURE_ASSET_ID::PICNIC_BLANKET:
+		return "Picnic Blanket: A soft blanket perfect for a picnic.";
 	default:
 		return {};
 	}
@@ -1756,6 +1774,18 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		for (const glm::vec2 &position : data.world_objects.christmas_trees)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::CHRISTMAS_TREE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.wood_benches)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::WOOD_BENCH, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.picnic_baskets)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::PICNIC_BASKET, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.picnic_blankets)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::PICNIC_BLANKET, position);
 		}
 		decoration_system.refreshConnections();
 
@@ -4051,6 +4081,12 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::STONE_POT;
 	case ItemType::CHRISTMAS_TREE:
 		return DecorationType::CHRISTMAS_TREE;
+	case ItemType::WOOD_BENCH:
+		return DecorationType::WOOD_BENCH;
+	case ItemType::PICNIC_BASKET:
+		return DecorationType::PICNIC_BASKET;
+	case ItemType::PICNIC_BLANKET:
+		return DecorationType::PICNIC_BLANKET;
 	default:
 		return std::nullopt;
 	}
@@ -5163,6 +5199,12 @@ GameSaveData WorldSystem::capture_game_state()
 			data.world_objects.stone_pots.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::CHRISTMAS_TREE)
 			data.world_objects.christmas_trees.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::WOOD_BENCH)
+			data.world_objects.wood_benches.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::PICNIC_BASKET)
+			data.world_objects.picnic_baskets.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::PICNIC_BLANKET)
+			data.world_objects.picnic_blankets.push_back(registry.motions.get(entity).position);
 	}
 
 	// Garden tile elements

@@ -78,6 +78,9 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> beds;
     std::vector<glm::vec2> stone_pots;
     std::vector<glm::vec2> christmas_trees;
+    std::vector<glm::vec2> wood_benches;
+    std::vector<glm::vec2> picnic_baskets;
+    std::vector<glm::vec2> picnic_blankets;
 };
 
 // Grass Element 

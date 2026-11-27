@@ -54,7 +54,7 @@ const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 const int OBSTACLE_CREATOR_ANIM_WALK = 0;
 const int OBSTACLE_CREATOR_ANIM_SLEEP = 1;
 
-const int NUM_RECIPES = 14;
+const int NUM_RECIPES = 17;
 
 const int CRAFTING_VISIBLE_RECIPES = 5;
 const float CRAFTING_ROW_SPACING = 88.f;
@@ -208,7 +208,14 @@ const Recipe RECIPES[NUM_RECIPES] = {
       {Recipe::Ingredient::Type::SEED, 2, 1, TEXTURE_ASSET_ID::SEED_BAG_YELLOW},
       {Recipe::Ingredient::Type::SEED, 3, 1, TEXTURE_ASSET_ID::SEED_BAG_WHITE},
       {Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 3, TEXTURE_ASSET_ID::BRANCH}},
-     TEXTURE_ASSET_ID::CHRISTMAS_TREE}};
+     TEXTURE_ASSET_ID::CHRISTMAS_TREE},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 3, TEXTURE_ASSET_ID::BRANCH}},
+     TEXTURE_ASSET_ID::WOOD_BENCH},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::BRANCH}},
+     TEXTURE_ASSET_ID::PICNIC_BASKET},
+    {{{Recipe::Ingredient::Type::SEED, 1, 1, TEXTURE_ASSET_ID::SEED_BAG_RED},
+      {Recipe::Ingredient::Type::SEED, 3, 1, TEXTURE_ASSET_ID::SEED_BAG_WHITE}},
+     TEXTURE_ASSET_ID::PICNIC_BLANKET}};
 Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES], int first_recipe_index);
 
 /* AI System */
