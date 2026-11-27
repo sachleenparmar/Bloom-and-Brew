@@ -2173,6 +2173,55 @@ namespace SaveSystem {
         return true;
     }
 
+    bool readSavedRunId(const std::filesystem::path& path, std::string& out_run_id, std::string& error)
+    {
+        error.clear();
+        out_run_id.clear();
+        try {
+            std::ifstream file(path, std::ios::binary);
+
+            if (!file.is_open()) {
+                error = "Could not open saved game";
+                return false;
+            }
+
+            file.exceptions(std::ios::badbit);
+
+            const nlohmann::json root = nlohmann::json::parse(file);
+
+            if (!root.is_object()) {
+                error = "Expected saved game object";
+                return false;
+            }
+
+            int version = 0;
+
+            if (!readJsonInt(root.at("version"), version, "version", error))
+                return false;
+
+            if (version != 1 && version != CURRENT_SAVE_VERSION) {
+                error = "Unsupported save version";
+                return false;
+            }
+
+            if (!root.contains("run_id")) return true;
+
+            const auto& value = root.at("run_id");
+
+            if (!value.is_string() || value.get_ref<const std::string&>().empty()) {
+                error = "Saved run_id must be a non-empty string";
+                return false;
+            }
+
+            out_run_id = value.get<std::string>();
+            
+            return true;
+        } catch (const std::exception& exception) {
+            error = exception.what();
+            return false;
+        }
+    }
+
     bool loadGame(GameSaveData &out_data, const std::filesystem::path &path, std::string &error)
     {
         error.clear();

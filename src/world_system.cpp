@@ -2640,47 +2640,51 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						// Score History
 						std::vector<ScoreSaveData> scores;
 						std::string error;
+						std::string saved_run_id;
+						std::error_code save_error;
+						const bool save_exists = std::filesystem::exists(SAVE_PATH, save_error);
 						renderer->score_history_ratings.fill(0);
 						renderer->score_history_grade.clear();
 						renderer->score_history_text.clear();
 
-						if (!SaveSystem::loadScore(scores, SCORE_PATH, error))
+						if (save_error) {
+							renderer->score_history_text = "Could not read saved game";
+							std::cerr << "[ERROR] Save lookup: " << save_error.message() << '\n';
+						}
+						else if (!save_exists) {
+							renderer->score_history_text = "No saved game yet";
+						}
+						else if (!SaveSystem::readSavedRunId(SAVE_PATH, saved_run_id, error)) {
+							renderer->score_history_text = "Could not read saved game";
+							std::cerr << "[ERROR] Saved game identity: " << error << '\n';
+						}
+						else if (saved_run_id.empty()) {
+							renderer->score_history_text = "No linked evaluation for this saved game";
+						}
+						else if (!SaveSystem::loadScore(scores, SCORE_PATH, error))
 						{
 							renderer->score_history_text = "Could not load scores";
 							std::cerr << "[ERROR] Score load: " << error << '\n';
 						}
-						else if (scores.empty())
-						{
-							renderer->score_history_text = "No scores yet";
-						}
 						else
 						{
-							const CrowEvaluationResult* best = nullptr;
-							int legacy_count = 0;
+							const CrowEvaluationResult* latest = nullptr;
 
 							for (const ScoreSaveData& score : scores) {
-								if (score.evaluation) {
-									// Preserve the first record when total scores tie
-									if (!best || score.evaluation->total_score > best->total_score)
-										best = &*score.evaluation;
-								} else {
-									++legacy_count;
-								}
+								if (score.run_id == saved_run_id && score.evaluation &&
+									(!latest || score.evaluation->scheduled_day > latest->scheduled_day))
+									latest = &*score.evaluation;
 							}
 
-							if (best) {
+							if (latest) {
 								renderer->score_history_ratings = {
-									best->flower_rating, best->element_variety_rating,
-									best->decoration_rating, best->decoration_variety_rating
+									latest->flower_rating, latest->element_variety_rating,
+									latest->decoration_rating, latest->decoration_variety_rating
 								};
-								renderer->score_history_grade = best->grade;
+								renderer->score_history_grade = latest->grade;
+								renderer->score_history_text = "DAY " + std::to_string(static_cast<long long>(latest->scheduled_day) + 1);
 							} else {
-								renderer->score_history_text = "No Crow evaluations yet.";
-							}
-
-							if (legacy_count > 0) {
-								if (!renderer->score_history_text.empty()) renderer->score_history_text += " ";
-								renderer->score_history_text += "Legacy records: " + std::to_string(legacy_count);
+								renderer->score_history_text = "No evaluations for this saved game yet";
 							}
 						}
 

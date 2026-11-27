@@ -1630,7 +1630,7 @@ void RenderSystem::drawScoreHistoryPanel()
 		NineSliceBorder{24.f * scale, 24.f * scale, 24.f * scale, 24.f * scale});
 
 	// Title
-	renderText(FontId::PressStart2PRegular, "Highest Evaluation",
+	renderText(FontId::PressStart2PRegular, "Latest Evaluation",
 		panel.position.x + 40.f * scale,
 		window_height_px - (panel.position.y + 70.f * scale), 0.55f * scale, ink);
 
