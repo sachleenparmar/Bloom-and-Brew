@@ -5,10 +5,11 @@
 struct UIRect
 {
     glm::vec2 position;
-    glm::vec2 size;  
-    
+    glm::vec2 size;
+
     // Check hover or click
-    bool contains(glm::vec2 point) const {
+    bool contains(glm::vec2 point) const
+    {
         return point.x >= position.x &&
                point.x < position.x + size.x &&
                point.y >= position.y &&
@@ -24,8 +25,7 @@ inline UIRect getMenuButtonRect()
 
     return UIRect{
         glm::vec2(window_width_px - width - margin, margin),
-        glm::vec2(width, height)
-    };
+        glm::vec2(width, height)};
 }
 
 inline constexpr float MENU_SCALE = 2.f / 3.f;
@@ -36,8 +36,7 @@ inline UIRect getMenuPanelRect()
 
     const glm::vec2 screen_size(
         static_cast<float>(window_width_px),
-        static_cast<float>(window_height_px)
-    );
+        static_cast<float>(window_height_px));
 
     return UIRect{(screen_size - panel_size) * 0.5f, panel_size};
 }
@@ -49,7 +48,8 @@ inline UIRect getMenuItemRect(int index)
         2 → Load Game
         3 → Save
         4 → Save & Return to Home    */
-    if (index < 0 || index >= 5){
+    if (index < 0 || index >= 5)
+    {
         return UIRect{glm::vec2(0.f), glm::vec2(0.f)};
     };
 
@@ -61,9 +61,8 @@ inline UIRect getMenuItemRect(int index)
 
     return UIRect{
         glm::vec2(panel.position.x + padding,
-            panel.position.y + padding + index * (button_height + button_gap)),
-        glm::vec2(panel.size.x - padding * 2.f, button_height)
-    };
+                  panel.position.y + padding + index * (button_height + button_gap)),
+        glm::vec2(panel.size.x - padding * 2.f, button_height)};
 }
 
 inline UIRect getTutorialInstructionRect()
@@ -101,7 +100,7 @@ inline UIRect getTutorialTickRect()
 inline UIRect getSaveDialogPanelRect()
 {
     const glm::vec2 size(640.f, 300.f);
-    const glm::vec2 screen(static_cast<float>(window_width_px),static_cast<float>(window_height_px));
+    const glm::vec2 screen(static_cast<float>(window_width_px), static_cast<float>(window_height_px));
 
     return {(screen - size) * 0.5f, size};
 }
@@ -110,7 +109,8 @@ inline UIRect getSaveDialogButtonRect(int index, bool confirmation)
 {
     const int button_count = confirmation ? 2 : 1;
 
-    if (index < 0 || index >= button_count) return {glm::vec2(0.f), glm::vec2(0.f)};
+    if (index < 0 || index >= button_count)
+        return {glm::vec2(0.f), glm::vec2(0.f)};
 
     const UIRect panel = getSaveDialogPanelRect();
     const glm::vec2 button_size(240.f, 56.f);
@@ -120,12 +120,9 @@ inline UIRect getSaveDialogButtonRect(int index, bool confirmation)
 
     return {
         glm::vec2(
-            panel.position.x + (panel.size.x - total_width) * 0.5f
-                + index * (button_size.x + gap),
-            panel.position.y + panel.size.y - 48.f - button_size.y
-        ),
-        button_size
-    };
+            panel.position.x + (panel.size.x - total_width) * 0.5f + index * (button_size.x + gap),
+            panel.position.y + panel.size.y - 48.f - button_size.y),
+        button_size};
 }
 
 /* Manual Panels*/
@@ -167,8 +164,7 @@ inline UIRect getHomePanelRect()
 
     return {
         screen * panel_position_ratio,
-        screen * panel_size_ratio
-    };
+        screen * panel_size_ratio};
 }
 
 inline UIRect getHomeButtonRect(int index)
@@ -198,4 +194,49 @@ inline UIRect getScoreHistoryBackRect()
     const UIRect panel = getScoreHistoryPanelRect();
     const glm::vec2 size(240.f, 56.f);
     return {panel.position + glm::vec2((panel.size.x - size.x) * 0.5f, panel.size.y - 84.f), size};
+}
+
+// Inventory popup
+inline UIRect getInventoryPanelRect()
+{
+    const glm::vec2 size(760.f, 500.f);
+    const glm::vec2 screen(window_width_px, window_height_px);
+    return {(screen - size) * 0.5f, size};
+}
+
+inline constexpr int INVENTORY_GRID_COLUMNS = 8;
+
+// item squares: 7 per row, under the title
+inline UIRect getInventoryCellRect(int index)
+{
+    const UIRect panel = getInventoryPanelRect();
+    const float cell = 72.f;
+    const float gap = 12.f;
+    const float grid_width = INVENTORY_GRID_COLUMNS * cell + (INVENTORY_GRID_COLUMNS - 1) * gap;
+
+    const int col = index % INVENTORY_GRID_COLUMNS;
+    const int row = index / INVENTORY_GRID_COLUMNS;
+    return {panel.position + glm::vec2((panel.size.x - grid_width) * 0.5f + col * (cell + gap),
+                                       96.f + row * (cell + gap)),
+            glm::vec2(cell)};
+}
+
+// 0 = add to ring, 1 = remove from ring
+inline UIRect getInventoryButtonRect(int index)
+{
+    if (index < 0 || index > 1)
+        return {glm::vec2(0.f), glm::vec2(0.f)};
+
+    const UIRect panel = getInventoryPanelRect();
+    const glm::vec2 size(260.f, 50.f);
+    const float gap = 30.f;
+    const float total_width = size.x * 2.f + gap;
+    return {panel.position + glm::vec2((panel.size.x - total_width) * 0.5f + index * (size.x + gap), 370.f), size};
+}
+
+inline UIRect getInventoryCloseRect()
+{
+    const UIRect panel = getInventoryPanelRect();
+    const glm::vec2 size(44.f, 44.f);
+    return {panel.position + glm::vec2(panel.size.x - size.x - 24.f, 24.f), size};
 }

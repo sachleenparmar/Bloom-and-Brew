@@ -24,7 +24,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	if (registry.heights.has(entity))
 	{
 		float h = (render_request.used_effect == EFFECT_ASSET_ID::SHADOW) ? 0.f
-				: registry.heights.get(entity).h;
+																		  : registry.heights.get(entity).h;
 		if (registry.dripDrops.has(entity))
 			h = 0.f;
 		transform.translate(draw_position - glm::vec2(0, h));
@@ -34,8 +34,9 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	{
 		// Offset the flower sprite to stays at its tile centre.
 		transform.translate(draw_position - vec2(0.f, registry.flowers.get(entity).sprite_offset_y));
-	} 
-	else {
+	}
+	else
+	{
 		transform.translate(draw_position);
 	}
 	transform.rotate(motion.angle); // used by the angled debug lines of collision meshes
@@ -53,9 +54,9 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	float persp = (render_request.layer >= RENDER_LAYER::FLAT_START) ? 0.f : PERSPECTIVE;
 	glUniform1f(u_loc.persp, persp);
 	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
-    	glUniform1f(u_loc.ground_warp, render_request.layer == RENDER_LAYER::GROUND ? 1.f : 0.f);
-		glUniform1f(u_loc.alpha_mul, registry.occlusionFades.has(entity)? registry.occlusionFades.get(entity).alpha : 1.f);
-		
+		glUniform1f(u_loc.ground_warp, render_request.layer == RENDER_LAYER::GROUND ? 1.f : 0.f);
+	glUniform1f(u_loc.alpha_mul, registry.occlusionFades.has(entity) ? registry.occlusionFades.get(entity).alpha : 1.f);
+
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
 	const GLuint ibo = index_buffers[(GLuint)render_request.used_geometry];
@@ -66,7 +67,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 	// Input data location as in the vertex buffer
 	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
-		render_request.used_effect == EFFECT_ASSET_ID::TORCH 	||
+		render_request.used_effect == EFFECT_ASSET_ID::TORCH ||
 		render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 	{
 		GLint in_position_loc = glGetAttribLocation(program, "in_position");
@@ -92,16 +93,15 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
 			render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 		{
-			vec2 uv_scale = {1.f, 1.f};//default
+			vec2 uv_scale = {1.f, 1.f}; // default
 			vec2 uv_offset = {0.f, 0.f};
 			if (registry.animations.has(entity))
 			{
 				const Animation &anim = registry.animations.get(entity);
 
-				uv_scale  = vec2(
-					1.f / anim.columns, //size of frame
-					1.f / anim.rows
-				);
+				uv_scale = vec2(
+					1.f / anim.columns, // size of frame
+					1.f / anim.rows);
 
 				int column = 0;
 
@@ -119,10 +119,9 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 					column = anim.direction;
 				}
 
-    			uv_offset = vec2(
+				uv_offset = vec2(
 					column * uv_scale.x,
-					anim.row * uv_scale.y
-				);
+					anim.row * uv_scale.y);
 			}
 			glUniform2f(u_loc.uv_scale, uv_scale.x, uv_scale.y);
 			glUniform2f(u_loc.uv_offset, uv_offset.x, uv_offset.y);
@@ -143,7 +142,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 		if (render_request.used_effect == EFFECT_ASSET_ID::EGG)
 		{
-			const float height = registry.dripDrops.has(entity)? registry.heights.get(entity).h : 0.f;
+			const float height = registry.dripDrops.has(entity) ? registry.heights.get(entity).h : 0.f;
 			glUniform1f(glGetUniformLocation(program, "height"), height);
 		}
 
@@ -186,11 +185,12 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		use_preview_tint = true;
 		action_allowed = registry.previewPickup.get(entity).can_pick_up;
 	}
-	
-	if (use_preview_tint){
+
+	if (use_preview_tint)
+	{
 		color = action_allowed
-			? vec3(0.2f, 1.f, 0.2f)		// Green
-			: vec3(1.f, 0.2f, 0.2f);	// Red
+					? vec3(0.2f, 1.f, 0.2f)	 // Green
+					: vec3(1.f, 0.2f, 0.2f); // Red
 	}
 	else if (registry.breakablePreviews.has(entity))
 	{
@@ -220,7 +220,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 }
 
 void RenderSystem::GrassInstancedDraw(const mat3 &projection)
-{	
+{
 	static std::vector<GrassInstance> g_instances;
 	g_instances.clear();
 	for (size_t i = 0; i < registry.grassTiles.entities.size(); ++i)
@@ -230,9 +230,10 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 		Element display_element = tile.element;
 		float tint_opacity = 0.7f;
 		tint_opacity *= 0.3f + 0.7f * clamp(tile.charge / TILE_CHARGE_MAX, 0.f, 1.f);
-		if (registry.previewThrowing.has(entity)) {
-					display_element = registry.previewThrowing.get(entity).element;
-					tint_opacity = 0.35f;
+		if (registry.previewThrowing.has(entity))
+		{
+			display_element = registry.previewThrowing.get(entity).element;
+			tint_opacity = 0.35f;
 		}
 		vec3 element_colour = ::element_colour(display_element);
 		switch (display_element)
@@ -241,7 +242,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 			tint_opacity = 0.f;
 			break;
 		}
-		
+
 		if (dream_ground && !tile.plantable && display_element == Element::NEUTRAL)
 		{
 			element_colour = fog_wall_colour;
@@ -261,7 +262,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	glUniform1f(m_grass_tile_size_loc, ground_tile_size);
 
 	glBindBuffer(GL_ARRAY_BUFFER, m_grass_instance_vbo);
-	glBufferSubData(GL_ARRAY_BUFFER, 0, g_instances.size()* sizeof(GrassInstance), g_instances.data());
+	glBufferSubData(GL_ARRAY_BUFFER, 0, g_instances.size() * sizeof(GrassInstance), g_instances.data());
 
 	// TODO 4: ONE call that draws the 6-index quad 3 times
 	glBindVertexArray(m_grass_vao);
@@ -274,7 +275,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 // so they share the rain shader and instance buffer and only differ in color.
 void RenderSystem::RainInstancedDraw(const mat3 &projection)
 {
-	ParticleInstancedDraw(projection, registry.rainDrops.entities, vec3(0.6f, 0.75f, 1.f)); // light blue
+	ParticleInstancedDraw(projection, registry.rainDrops.entities, vec3(0.6f, 0.75f, 1.f));		// light blue
 	ParticleInstancedDraw(projection, registry.windStreaks.entities, vec3(0.78f, 0.78f, 0.8f)); // light grey
 }
 
@@ -289,7 +290,8 @@ void RenderSystem::ParticleInstancedDraw(const mat3 &projection, const std::vect
 		RainInstance r = {m.position, m.scale};
 		r_instances.push_back(r);
 	}
-	if (r_instances.empty()) return;
+	if (r_instances.empty())
+		return;
 
 	// the instance buffer only holds MAX_RAIN_DROPS; writing past it is a GL error
 	const size_t count = std::min(r_instances.size(), MAX_RAIN_DROPS);
@@ -339,14 +341,15 @@ void RenderSystem::drawToScreen()
 	const UniformLocs &u = uniform_locs[(int)EFFECT_ASSET_ID::WATER];
 
 	// Set clock
-	glUniform1f(u.time,(float)(glfwGetTime() * 10.0f));
+	glUniform1f(u.time, (float)(glfwGetTime() * 10.0f));
 
 	// brighten and darken at 25% of the day start and end; fully dark at night;
 	night_darkness = 1.f;
-	if (!is_night) {
+	if (!is_night)
+	{
 		night_darkness = 1.f - glm::smoothstep(0.f, 0.25f, glm::min(day_time, 1.f - day_time));
 	}
-	
+
 	glUniform1f(u.night_darkness, night_darkness);
 	// Set the vertex position and vertex texture coordinates (both stored in the
 	// same VBO)
@@ -386,25 +389,26 @@ static float compare_y(Entity e)
 	{
 		const SortFollow &s = registry.sortFollows.get(e);
 		const Motion &m = registry.motions.get(s.target);
-		return m.position.y + m.scale.y * 0.45f + s.bias;//0.45 matches TILT now
+		return m.position.y + m.scale.y * 0.45f + s.bias; // 0.45 matches TILT now
 	}
 	const Motion &m = registry.motions.get(e);
 	float y = m.position.y + m.sprite_offset.y + m.scale.y * 0.45f; // sort by where the sprite is drawn
-	if (registry.flowers.has(e))//take into account flower shift
+	if (registry.flowers.has(e))									// take into account flower shift
 		y -= registry.flowers.get(e).sprite_offset_y;
 	return y;
 }
 
-void RenderSystem::drawShadow(const mat3& projection)
-{	
+void RenderSystem::drawShadow(const mat3 &projection)
+{
 	// night time
-	vec2 day_light_pos = world_bounds.max + vec2(300.f, 500.f); 
+	vec2 day_light_pos = world_bounds.max + vec2(300.f, 500.f);
 	float shadow_length = 1.f;
-	float intensity = 1.f;//1 = full, 0 = none
-	if (is_night) {
+	float intensity = 1.f; // 1 = full, 0 = none
+	if (is_night)
+	{
 		intensity = 0.3f;
 	}
-	
+
 	vec2 world_center = world_bounds.max / 2.f;
 	vec2 sunrise_pos = world_center + vec2(20000.f, 8000.f);
 	vec2 sunset_pos = world_center + vec2(-20000.f, 8000.f);
@@ -415,7 +419,7 @@ void RenderSystem::drawShadow(const mat3& projection)
 	shadow_length = 0.7f + 0.6f * low_sun * low_sun; // shadow length change according to time
 
 	// fade in after sunrise and out before sunset
-	float shadow_alpha = intensity* 0.4f * glm::smoothstep(0.f, 0.15f, glm::min(day_time, 1.f - day_time));
+	float shadow_alpha = intensity * 0.4f * glm::smoothstep(0.f, 0.15f, glm::min(day_time, 1.f - day_time));
 
 	GLuint shadow_program = effects[static_cast<int>(EFFECT_ASSET_ID::SHADOW)];
 	glUseProgram(shadow_program);
@@ -436,23 +440,26 @@ void RenderSystem::drawShadow(const mat3& projection)
 
 	GLint lift_loc = glGetUniformLocation(shadow_program, "shadow_lift");
 
-	glEnable(GL_DEPTH_TEST);//so shadows dont overlap
+	glEnable(GL_DEPTH_TEST); // so shadows dont overlap
 	glDepthFunc(GL_LESS);
 	glDepthMask(GL_TRUE);
-	for (Entity entity: registry.renderRequests.entities)
+	for (Entity entity : registry.renderRequests.entities)
 	{
 		const RenderRequest &request = registry.renderRequests.get(entity);
-		
-		if(!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED) {
+
+		if (!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED)
+		{
 			continue;
 		}
 
-		// no shadow for any ui 
-		if (request.layer >= RENDER_LAYER::FLAT_START) {
+		// no shadow for any ui
+		if (request.layer >= RENDER_LAYER::FLAT_START)
+		{
 			continue;
 		}
 
-		if (request.layer == RENDER_LAYER::GROUND) {//same for flat
+		if (request.layer == RENDER_LAYER::GROUND)
+		{ // same for flat
 			continue;
 		}
 
@@ -461,34 +468,37 @@ void RenderSystem::drawShadow(const mat3& projection)
 			continue;
 		}
 
-		if (registry.potions.has(entity)) {
-			const Potion& potion = registry.potions.get(entity);
-			if (!potion.is_visible) {
+		if (registry.potions.has(entity))
+		{
+			const Potion &potion = registry.potions.get(entity);
+			if (!potion.is_visible)
+			{
 				continue;
 			}
 		}
 
-		if (registry.flowers.has(entity) && registry.flowers.get(entity).stage == GrowthStage::SPROUT) {
-			continue;  // no shadow for sprouts
+		if (registry.flowers.has(entity) && registry.flowers.get(entity).stage == GrowthStage::SPROUT)
+		{
+			continue; // no shadow for sprouts
 		}
 
-
-		Motion& motion = registry.motions.get(entity);
-		vec2 distance = glm::abs(motion.position - camera_position); //exclude drawing shadow for objects far outside the screen
+		Motion &motion = registry.motions.get(entity);
+		vec2 distance = glm::abs(motion.position - camera_position); // exclude drawing shadow for objects far outside the screen
 		vec2 scale = glm::abs(motion.scale);
-		
-		if(distance.x > window_width_px / 2.f + scale.x + scale.y || distance.y > window_height_px / 2.f + scale.y * 2.f) {
+
+		if (distance.x > window_width_px / 2.f + scale.x + scale.y || distance.y > window_height_px / 2.f + scale.y * 2.f)
+		{
 			continue;
 		}
 
-		float lift = registry.heights.has(entity)? registry.heights.get(entity).h : 0.f;
+		float lift = registry.heights.has(entity) ? registry.heights.get(entity).h : 0.f;
 		glUniform1f(lift_loc, lift);
 
 		RenderRequest shadow = request;
 		shadow.used_effect = EFFECT_ASSET_ID::SHADOW;
 		drawTexturedMesh(entity, shadow, motion, projection);
 	}
-	glDisable(GL_DEPTH_TEST);//stops everything from breaking (looked so crazy)
+	glDisable(GL_DEPTH_TEST); // stops everything from breaking (looked so crazy)
 }
 
 void RenderSystem::draw()
@@ -498,7 +508,8 @@ void RenderSystem::draw()
 	int w, h;
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
 
-	if (home_open) {
+	if (home_open)
+	{
 		// Home and its overlays do not require a world or player
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		glViewport(0, 0, w, h);
@@ -533,32 +544,30 @@ void RenderSystem::draw()
 	const mat3 projection_ui = {
 		{2.f / window_width_px, 0.f, 0.f},
 		{0.f, -2.f / window_height_px, 0.f},
-		{-1.f, 1.f, 1.f}
-	};
+		{-1.f, 1.f, 1.f}};
 
-	for (EFFECT_ASSET_ID id : {EFFECT_ASSET_ID::TEXTURED, EFFECT_ASSET_ID::GRASS})// fog
+	for (EFFECT_ASSET_ID id : {EFFECT_ASSET_ID::TEXTURED, EFFECT_ASSET_ID::GRASS}) // fog
 	{
 		glUseProgram(effects[(int)id]);
 		glUniform1f(uniform_locs[(int)id].fog_amount, fog_amount);
 		glUniform3f(uniform_locs[(int)id].OVERHEAD_COLOUR, overhead_colour.r, overhead_colour.g, overhead_colour.b);
 		glUniform1f(uniform_locs[(int)id].OVERHEAD_STRENGTH, overhead_strength);
 	}
-	
+
 	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
 
 	auto y_sorted_layer = [](int layer)
-	{ 
+	{
 		return layer == static_cast<int>(RENDER_LAYER::WORLD) ||
-		layer == static_cast<int>(RENDER_LAYER::GROUND) ||
-		layer == static_cast<int>(RENDER_LAYER::LIGHT); 
-
+			   layer == static_cast<int>(RENDER_LAYER::GROUND) ||
+			   layer == static_cast<int>(RENDER_LAYER::LIGHT);
 	};
 
 	struct DrawData
 	{
-		float y;	
-		unsigned int id; 
-		size_t index;	
+		float y;
+		unsigned int id;
+		size_t index;
 	};
 
 	static std::vector<DrawData> entities_by_layer[(int)RENDER_LAYER::COUNT];
@@ -566,19 +575,21 @@ void RenderSystem::draw()
 		v.clear();
 
 	auto &requests = registry.renderRequests;
-	for (size_t i = 0; i < requests.entities.size(); ++i){
+	for (size_t i = 0; i < requests.entities.size(); ++i)
+	{
 		int layer = static_cast<int>(requests.components[i].layer);
-		if (layer == (int)RENDER_LAYER::GRASS || layer == (int)RENDER_LAYER::RAIN) continue;// handled by the instanced rendering now
+		if (layer == (int)RENDER_LAYER::GRASS || layer == (int)RENDER_LAYER::RAIN)
+			continue; // handled by the instanced rendering now
 		Entity entity = requests.entities[i];
 		if (!registry.motions.has(entity))
 			continue;
 		Motion &motion = registry.motions.get(entity);
-		
 
-		if (layer < static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL))
+		if (layer < static_cast<int>(RENDER_LAYER::HUD))
 		{
 			vec2 draw_position = motion.position + motion.sprite_offset;
-			if (registry.flowers.has(entity)) {
+			if (registry.flowers.has(entity))
+			{
 				draw_position.y -= registry.flowers.get(entity).sprite_offset_y;
 			}
 			vec2 distance = glm::abs(draw_position - camera_position);
@@ -593,51 +604,54 @@ void RenderSystem::draw()
 			if (!registry.potions.get(entity).is_visible)
 				continue;
 		}
-		float y = y_sorted_layer(layer)? compare_y(entity) :0.f;
+		float y = y_sorted_layer(layer) ? compare_y(entity) : 0.f;
 		entities_by_layer[layer].push_back({y, (unsigned int)entity, i});
 	}
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::OVERLAY); ++layer)
-	{	
+	{
 		if (layer == static_cast<int>(RENDER_LAYER::LIGHT))
-    		continue;
+			continue;
 		// Render shadow before rendering objects
-		if (layer == static_cast<int>(RENDER_LAYER::WORLD)) {
-			drawShadow(projection_2D); //use the same projection to shadow
+		if (layer == static_cast<int>(RENDER_LAYER::WORLD))
+		{
+			drawShadow(projection_2D); // use the same projection to shadow
 		}
-		auto& layer_entities = entities_by_layer[layer];
-		if (y_sorted_layer(layer)){
-			std::sort(layer_entities.begin(), layer_entities.end(), 
-			[](const DrawData &a, const DrawData &b){return a.y != b.y ? a.y < b.y : a.id < b.id;});
+		auto &layer_entities = entities_by_layer[layer];
+		if (y_sorted_layer(layer))
+		{
+			std::sort(layer_entities.begin(), layer_entities.end(),
+					  [](const DrawData &a, const DrawData &b)
+					  { return a.y != b.y ? a.y < b.y : a.id < b.id; });
 		}
-		for (const DrawData &data: layer_entities){
+		for (const DrawData &data : layer_entities)
+		{
 			Entity entity = requests.entities[data.index];
 			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), projection_2D);
 		}
 		if (layer == static_cast<int>(RENDER_LAYER::RAIN))
-			RainInstancedDraw(projection_2D); 
+			RainInstancedDraw(projection_2D);
 
 		if (layer == static_cast<int>(RENDER_LAYER::GRASS))
 			GrassInstancedDraw(projection_2D);
 	}
-			
-		
+
 	// Truely render to the screen
 	world_calls_this_frame = draw_calls_this_frame;
 	drawToScreen();
 
 	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   // drawToScreen turned blending off
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // drawToScreen turned blending off
 	glDisable(GL_DEPTH_TEST);
 
 	for (const DrawData &data : entities_by_layer[(int)RENDER_LAYER::LIGHT])
 	{
 		Entity entity = requests.entities[data.index];
 		drawTexturedMesh(entity, requests.components[data.index],
-						registry.motions.get(entity), projection_2D);
+						 registry.motions.get(entity), projection_2D);
 	}
-	
+
 	for (int layer = static_cast<int>(RENDER_LAYER::OVERLAY);
-		layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
+		 layer < static_cast<int>(RENDER_LAYER::COUNT); ++layer)
 	{
 		for (const DrawData &data : entities_by_layer[layer])
 		{
@@ -664,11 +678,11 @@ void RenderSystem::draw()
 					glm::vec2(window_width_px, window_height_px) * 0.5f +
 					(motion.position - camera_position) - size * 0.5f;
 				const NineSliceBorder source_border = is_crafting_panel
-					? NineSliceBorder{56.f, 56.f, 56.f, 56.f}
-					: NineSliceBorder{24.f, 24.f, 24.f, 32.f};
+														  ? NineSliceBorder{56.f, 56.f, 56.f, 56.f}
+														  : NineSliceBorder{24.f, 24.f, 24.f, 32.f};
 				const NineSliceBorder display_border = is_crafting_panel
-					? NineSliceBorder{28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE}
-					: NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE};
+														   ? NineSliceBorder{28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE}
+														   : NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE};
 				if (is_crafting_button)
 				{
 					drawUIButton(
@@ -688,8 +702,10 @@ void RenderSystem::draw()
 				}
 				continue;
 			}
-			const bool tutorial_layer = layer == static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL) || layer == static_cast<int>(RENDER_LAYER::TUTORIAL_BUTTON);
-			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), tutorial_layer ? projection_ui : projection_2D);
+			const bool screen_layer = layer == static_cast<int>(RENDER_LAYER::HUD) ||
+									  layer == static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL) ||
+									  layer == static_cast<int>(RENDER_LAYER::TUTORIAL_BUTTON);
+			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), screen_layer ? projection_ui : projection_2D);
 		}
 	}
 
@@ -704,15 +720,14 @@ void RenderSystem::draw()
 		fps_frame_count = 0;												// reset
 		fps_last_time = now;												// moves frame
 	}
-	if (show_fps) {
-		renderText(FontId::PressStart2PRegular, "FPS: "+ std::to_string(fps_display), 20.f, window_height_px -110.f, 0.4f, glm::vec3(1.f,1.f,0.f));//format is (string,x pos, y pos, size, color)
-		renderText(FontId::PressStart2PRegular, "[drawCalls] world: "+ std::to_string((int) world_calls_display) +" | total(world+UI):" +std::to_string((int) total_calls_display), 20.f, window_height_px -155.f, 0.4f, glm::vec3(1.f,1.f,0.f));
+	if (show_fps)
+	{
+		renderText(FontId::PressStart2PRegular, "FPS: " + std::to_string(fps_display), 20.f, window_height_px - 110.f, 0.4f, glm::vec3(1.f, 1.f, 0.f)); // format is (string,x pos, y pos, size, color)
+		renderText(FontId::PressStart2PRegular, "[drawCalls] world: " + std::to_string((int)world_calls_display) + " | total(world+UI):" + std::to_string((int)total_calls_display), 20.f, window_height_px - 155.f, 0.4f, glm::vec3(1.f, 1.f, 0.f));
 
 		/* debug: time of the day, for checking the day/night cycle */
-		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + 
-			" time: " + std::to_string(day_time).substr(0, 4) + " darkness: " + 
-			std::to_string(night_darkness).substr(0, 4), 20.f, window_height_px - 130.f, 0.25f, 
-			glm::vec3(1.f, 1.f, 0.f));
+		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + " time: " + std::to_string(day_time).substr(0, 4) + " darkness: " + std::to_string(night_darkness).substr(0, 4), 20.f, window_height_px - 130.f, 0.25f,
+				   glm::vec3(1.f, 1.f, 0.f));
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
@@ -729,15 +744,18 @@ void RenderSystem::draw()
 	}
 	vec3 w_color = vec3(1.);
 	std::string w_msg = " (white seed x2)";
-	if(current_weather == "RAIN"){
+	if (current_weather == "RAIN")
+	{
 		w_color = vec3(0.216, 0.424, 0.871);
 		w_msg = " (blue seed x2)";
-	} else if(current_weather == "SUNNY"){
+	}
+	else if (current_weather == "SUNNY")
+	{
 		w_color = vec3(0.890, 0.812, 0.373);
 		w_msg = " (yellow seed x2)";
 	}
 
-	//PLACEHOLDER cutscene dialogue in bottom left rn
+	// PLACEHOLDER cutscene dialogue in bottom left rn
 	if (!dialogue_text.empty())
 	{
 		renderText(FontId::PixelifyRegular, dialogue_text, 140.f, 140.f, 0.6f, glm::vec3(1.f, 1.f, 1.f));
@@ -748,8 +766,8 @@ void RenderSystem::draw()
 	if (!timer_text.empty())
 	{
 		renderText(FontId::PressStart2PRegular, timer_text, window_width_px - 250.f, window_height_px - 55.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 365.f, window_height_px - 55.f, 0.4f,w_color);
+		renderText(FontId::PressStart2PRegular, ((is_night) ? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 20.f, window_height_px - 55.f, 0.4f, vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 365.f, window_height_px - 55.f, 0.4f, w_color);
 		if (!crafting_menu_visible && dialogue_text.empty())
 		{
 			renderText(FontId::PressStart2PRegular, "Materials", 24.f, 218.f, 0.4f, glm::vec3(1.f, 1.f, 1.f));
@@ -802,10 +820,10 @@ void RenderSystem::draw()
 		renderText(FontId::PixelifyRegular, "Continue :)", 595.f, 153.f, 0.6f, glm::vec3(0.f, 0.f, 0.f));
 
 	/* UI Screen */
-    drawUI();
-	world_calls_display = world_calls_this_frame; 
+	drawUI();
+	world_calls_display = world_calls_this_frame;
 	total_calls_display = draw_calls_this_frame;
-    glfwSwapBuffers(window);
+	glfwSwapBuffers(window);
 	gl_has_errors();
 }
 
@@ -813,14 +831,14 @@ mat3 RenderSystem::createProjectionMatrix()
 {
 	const float zoom = effectiveZoom();
 
-	//cam takeouver :3
+	// cam takeouver :3
 	if (camera_override)
 		camera_focus = camera_override_focus;
 	else if (registry.players.entities.size() > 0)
 		camera_focus = registry.motions.get(registry.players.entities[0]).position;
 
 	camera_position = camera_focus;
-	camera_position.y -= (window_height_px * 0.25f * PERSPECTIVE / (1.f + 0.5f * PERSPECTIVE)) / zoom;//fixed perspective making player look higher up 
+	camera_position.y -= (window_height_px * 0.25f * PERSPECTIVE / (1.f + 0.5f * PERSPECTIVE)) / zoom; // fixed perspective making player look higher up
 
 	const vec2 half_screen = vec2(window_width_px, window_height_px) / 2.f;
 	const vec2 camera_inset = vec2(410.f, half_screen.y) / zoom;
@@ -844,8 +862,8 @@ mat3 RenderSystem::createProjectionMatrix()
 vec2 RenderSystem::screenToWorld(vec2 s) const
 {
 	float k = PERSPECTIVE;
-	float dp = 1.f - s.y / window_height_px;      // warped height, 0 bottom, 1 top
-	float d = dp / (1.f + k - k * dp);            // original height
+	float dp = 1.f - s.y / window_height_px; // warped height, 0 bottom, 1 top
+	float d = dp / (1.f + k - k * dp);		 // original height
 	float w = 1.f + k * d;
 	float clip_x = (s.x / window_width_px) * 2.f - 1.f;
 	s.x = (clip_x * w / (1.f + k) + 1.f) * 0.5f * window_width_px;
@@ -862,10 +880,10 @@ vec2 RenderSystem::screenToWorldFlat(vec2 screen_position) const
 void RenderSystem::renderText(FontId font_id, const std::string &text, float x, float y, float scale, const glm::vec3 &color)
 {
 	const auto font_it = m_fonts.find(font_id);
-    if (font_it == m_fonts.end())
-        return;
+	if (font_it == m_fonts.end())
+		return;
 
-    const auto& characters = font_it->second.characters;
+	const auto &characters = font_it->second.characters;
 
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -897,7 +915,7 @@ void RenderSystem::renderText(FontId font_id, const std::string &text, float x, 
 		if (glyph_it == characters.end())
 			continue;
 
-		const Character& ch = glyph_it->second;
+		const Character &ch = glyph_it->second;
 
 		float xpos = x + ch.Bearing.x * scale;
 		float ypos = y - (ch.Size.y - ch.Bearing.y) * scale;
@@ -945,69 +963,80 @@ void RenderSystem::drawUI()
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 	// Menu Panel
-	if (home_open) {
+	if (home_open)
+	{
 		drawHomePage();
-		if (score_history_open) {
+		if (score_history_open)
+		{
 			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
-				glm::vec4(0.f, 0.f, 0.f, 0.7f));
+					   glm::vec4(0.f, 0.f, 0.f, 0.7f));
 			drawScoreHistoryPanel();
 		}
-		if (manual_open) {
+		if (manual_open)
+		{
 			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
-				glm::vec4(0.f, 0.f, 0.f, 0.7f));
+					   glm::vec4(0.f, 0.f, 0.f, 0.7f));
 			drawManualPanel();
 		}
-		if (save_dialog != SaveDialogState::None) {
+		if (save_dialog != SaveDialogState::None)
+		{
 			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
+					   glm::vec4(0.f, 0.f, 0.f, 0.4f));
+			drawSaveDialog();
+		}
+		return;
+	}
+
+	if (menu_open)
+	{
+		drawUIRect(
+			glm::vec2(0, 0),
+			glm::vec2(window_width_px, window_height_px),
+			glm::vec4(0.f, 0.f, 0.f, 0.7f));
+
+		if (manual_open)
+			drawManualPanel();
+		else
+			drawMenuPanel();
+
+		if (save_dialog != SaveDialogState::None)
+		{
+			// Dim the menu behind the dialog
+			drawUIRect(
+				glm::vec2(0, 0),
+				glm::vec2(window_width_px, window_height_px),
 				glm::vec4(0.f, 0.f, 0.f, 0.4f));
 			drawSaveDialog();
 		}
 		return;
 	}
 
-	if (menu_open){
-		drawUIRect(
-			glm::vec2(0, 0),
-			glm::vec2(window_width_px, window_height_px),
-			glm::vec4(0.f, 0.f, 0.f, 0.7f)
-		);
-
-        if (manual_open)
-            drawManualPanel();
-        else
-            drawMenuPanel();
-
-        if (save_dialog != SaveDialogState::None) {
-            // Dim the menu behind the dialog
-            drawUIRect(
-                glm::vec2(0, 0),
-                glm::vec2(window_width_px, window_height_px),
-                glm::vec4(0.f, 0.f, 0.f, 0.4f)
-            );
-            drawSaveDialog();
-        }
-        return;
-    }
+	// inventory popup: covers the game, no MENU button while it's open
+	if (inventory_open)
+	{
+		drawUIRect(glm::vec2(0.f), glm::vec2(window_width_px, window_height_px),
+				   glm::vec4(0.f, 0.f, 0.f, 0.6f));
+		drawInventoryPopup();
+		return;
+	}
 
 	// Hover
-	const glm::vec3 menu_text_color = menu_button_hovered ?
-		glm::vec3(1.f, 0.9f, 0.5f) :	// Hovered : Yellow
-		glm::vec3(1.f, 0.9f, 0.9f);		// Normal : White
-	
+	const glm::vec3 menu_text_color = menu_button_hovered ? glm::vec3(1.f, 0.9f, 0.5f) : // Hovered : Yellow
+										  glm::vec3(1.f, 0.9f, 0.9f);					 // Normal : White
+
 	// Menu Button
 	const UIRect menu_rect = getMenuButtonRect();
 
 	drawUIButton(
 		menu_rect.position,
-    	menu_rect.size,
+		menu_rect.size,
 		"MENU",
 		0.3f,
 		menu_text_color,
 		FontId::PressStart2PRegular,
 		TEXTURE_ASSET_ID::UI_BTN_WOOD,
 		NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-		NineSliceBorder{13.f, 13.f, 13.f, 13.f}
-	);
+		NineSliceBorder{13.f, 13.f, 13.f, 13.f});
 }
 
 void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)
@@ -1034,31 +1063,117 @@ void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 colo
 	glBindVertexArray(default_vao);
 }
 
+// plain placeholder look
+void RenderSystem::drawInventoryPopup()
+{
+	const UIRect panel = getInventoryPanelRect();
+	drawNineSliceUI(panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+					NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+					NineSliceBorder{28.f, 28.f, 28.f, 28.f});
+
+	const glm::vec3 brown(0.3f, 0.2f, 0.1f);
+	const glm::vec3 faded_brown(0.55f, 0.45f, 0.35f);
+	const glm::vec3 hover_yellow(0.9f, 0.9f, 0.1f);
+	const glm::vec3 button_white(1.f, 0.9f, 0.9f);
+	const NineSliceBorder btn_src{24.f, 24.f, 24.f, 32.f};
+	const NineSliceBorder btn_dst{16.f, 16.f, 16.f, 20.f};
+
+	// renderText measures y from the bottom
+	auto text_at = [&](const std::string &s, float x, float top_y, float scale, glm::vec3 color)
+	{
+		renderText(FontId::PressStart2PRegular, s, x, window_height_px - top_y, scale, color);
+	};
+
+	const float left = getInventoryCellRect(0).position.x;
+	text_at("Inventory", left, panel.position.y + 68.f, 0.5f, brown);
+
+	const UIRect close = getInventoryCloseRect();
+	drawUIButton(close.position, close.size, "X", 0.35f,
+				 inventory_hovered_button == 2 ? hover_yellow : button_white,
+				 FontId::PressStart2PRegular, TEXTURE_ASSET_ID::UI_BTN_RED,
+				 btn_src, NineSliceBorder{12.f, 12.f, 12.f, 14.f});
+
+	for (int i = 0; i < (int)inventory_items.size(); i++)
+	{
+		const InventoryItemView &item = inventory_items[i];
+		const UIRect cell = getInventoryCellRect(i);
+
+		const TEXTURE_ASSET_ID bg = (i == inventory_selected) ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
+		drawNineSliceUI(cell.position, cell.size, bg, btn_src, btn_dst);
+		if (i == inventory_hovered_item && i != inventory_selected)
+			drawUIRect(cell.position + vec2(4.f), cell.size - vec2(8.f), glm::vec4(1.f, 1.f, 1.f, 0.25f));
+
+		const vec2 icon_size = {48.f, 56.f};
+		const vec2 uv_max = item.animated ? vec2(1.f, 1.f / 8.f) : vec2(1.f);
+		const float shade = item.count > 0 ? 1.f : 0.35f;
+		drawUIImage(cell.position + (cell.size - icon_size) * 0.5f - vec2(0.f, 2.f), icon_size, item.texture,
+					vec2(0.f), uv_max, glm::vec4(item.tint * shade, 1.f));
+
+		drawBadgeNumber(cell.position + vec2(14.f, cell.size.y - 14.f), std::to_string(item.count), 0.8f,
+						item.count > 0 ? vec3(0.f) : vec3(0.478f, 0.129f, 0.129f), true, item.count > 0 ? 1.f : 0.6f);
+		if (item.ring_position >= 0)
+			drawBadgeNumber(cell.position + vec2(cell.size.x - 14.f, 14.f), std::to_string(item.ring_position + 1), 0.8f, vec3(0.f), true);
+	}
+
+	const int n = (int)inventory_items.size();
+	const bool has_selection = inventory_selected >= 0 && inventory_selected < n;
+	const bool in_ring = has_selection && inventory_items[inventory_selected].ring_position >= 0;
+	const int info_index = has_selection ? inventory_selected : inventory_hovered_item;
+	const float info_y = getInventoryCellRect(n > 0 ? n - 1 : 0).position.y + getInventoryCellRect(0).size.y + 36.f;
+
+	if (info_index >= 0 && info_index < n)
+	{
+		const InventoryItemView &item = inventory_items[info_index];
+		const std::string where = item.ring_position >= 0 ? "In ring on key " + std::to_string(item.ring_position + 1) : "Not in ring";
+		text_at(item.name + "  x" + std::to_string(item.count) + "  -  " + where, left, info_y, 0.3f, has_selection ? brown : faded_brown);
+	}
+	else
+		text_at("Click an item to select it", left, info_y, 0.3f, faded_brown);
+
+	if (!inventory_message.empty())
+		text_at(inventory_message, left, info_y + 34.f, 0.25f, glm::vec3(0.2f, 0.4f, 0.15f));
+
+	const char *labels[2] = {"Add to Ring", "Remove from Ring"};
+	const bool enabled[2] = {has_selection && !in_ring, in_ring};
+	const TEXTURE_ASSET_ID active_tex[2] = {TEXTURE_ASSET_ID::UI_BTN_GREEN, TEXTURE_ASSET_ID::UI_BTN_RED};
+	for (int b = 0; b < 2; b++)
+	{
+		const UIRect r = getInventoryButtonRect(b);
+		glm::vec3 color = faded_brown;
+		TEXTURE_ASSET_ID tex = TEXTURE_ASSET_ID::UI_BTN_PAPER;
+		if (enabled[b])
+		{
+			tex = active_tex[b];
+			color = (inventory_hovered_button == b) ? hover_yellow : button_white;
+		}
+		drawUIButton(r.position, r.size, labels[b], 0.3f, color, FontId::PressStart2PRegular, tex, btn_src, btn_dst);
+	}
+}
+
 void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint)
 {
 	glUseProgram(m_ui_shaderProgram);
 
 	// Basic Projection, Position, Size and Color
-    GLint projection_loc = glGetUniformLocation(m_ui_shaderProgram, "projection");
-    GLint position_loc = glGetUniformLocation(m_ui_shaderProgram, "position");
-    GLint size_loc = glGetUniformLocation(m_ui_shaderProgram, "size");
-    GLint color_loc = glGetUniformLocation(m_ui_shaderProgram, "fcolor");
+	GLint projection_loc = glGetUniformLocation(m_ui_shaderProgram, "projection");
+	GLint position_loc = glGetUniformLocation(m_ui_shaderProgram, "position");
+	GLint size_loc = glGetUniformLocation(m_ui_shaderProgram, "size");
+	GLint color_loc = glGetUniformLocation(m_ui_shaderProgram, "fcolor");
 
 	glm::mat4 projection = glm::ortho(0.f, static_cast<float>(window_width_px), static_cast<float>(window_height_px), 0.f);
-   
-    glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
-    glUniform2f(position_loc, position.x, position.y);
-    glUniform2f(size_loc, size.x, size.y);
-    glUniform4f(color_loc, tint.r, tint.g, tint.b, tint.a);
-    
+
+	glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
+	glUniform2f(position_loc, position.x, position.y);
+	glUniform2f(size_loc, size.x, size.y);
+	glUniform4f(color_loc, tint.r, tint.g, tint.b, tint.a);
 
 	// Texture
- 	GLint use_texture_loc = glGetUniformLocation(m_ui_shaderProgram, "use_texture");
-    GLint texture_loc = glGetUniformLocation(m_ui_shaderProgram, "ui_texture");
+	GLint use_texture_loc = glGetUniformLocation(m_ui_shaderProgram, "use_texture");
+	GLint texture_loc = glGetUniformLocation(m_ui_shaderProgram, "ui_texture");
 	glUniform1i(use_texture_loc, 1);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, texture_gl_handles[static_cast<size_t>(texture)]);
-    glUniform1i(texture_loc, 0);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[static_cast<size_t>(texture)]);
+	glUniform1i(texture_loc, 0);
 
 	// UV Range Select
 	GLint uv_min_loc = glGetUniformLocation(m_ui_shaderProgram, "uv_min");
@@ -1066,11 +1181,11 @@ void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET
 	glUniform2f(uv_min_loc, uv_min.x, uv_min.y);
 	glUniform2f(uv_max_loc, uv_max.x, uv_max.y);
 
-    glBindVertexArray(m_ui_vao);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
+	glBindVertexArray(m_ui_vao);
+	glDrawArrays(GL_TRIANGLES, 0, 6);
 	draw_calls_this_frame++;
-    glBindVertexArray(default_vao);
-    glBindTexture(GL_TEXTURE_2D, 0);
+	glBindVertexArray(default_vao);
+	glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
@@ -1079,94 +1194,90 @@ void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_A
 
 	// Get Texture Width and Height
 	const size_t texture_index = static_cast<size_t>(texture);
-    if (texture_index >= texture_dimensions.size()) return;
+	if (texture_index >= texture_dimensions.size())
+		return;
 
-    const glm::ivec2 dimensions = texture_dimensions[texture_index];
-    const float texture_width = static_cast<float>(dimensions.x);
-    const float texture_height = static_cast<float>(dimensions.y);
+	const glm::ivec2 dimensions = texture_dimensions[texture_index];
+	const float texture_width = static_cast<float>(dimensions.x);
+	const float texture_height = static_cast<float>(dimensions.y);
 
-    if (texture_width <= 0.f || texture_height <= 0.f) return;
+	if (texture_width <= 0.f || texture_height <= 0.f)
+		return;
 
 	/* Validity Check */
-    const auto valid_border = [](const NineSliceBorder& border)
-    {
-        return border.left >= 0.f &&
-               border.right >= 0.f &&
-               border.top >= 0.f &&
-               border.bottom >= 0.f;
-    };
+	const auto valid_border = [](const NineSliceBorder &border)
+	{
+		return border.left >= 0.f &&
+			   border.right >= 0.f &&
+			   border.top >= 0.f &&
+			   border.bottom >= 0.f;
+	};
 
 	// All borders must larger than 0
-    if (!valid_border(source_border) || !valid_border(display_border))
-        return;
+	if (!valid_border(source_border) || !valid_border(display_border))
+		return;
 
-    // Check if there's a center area where the content should be go in
-    if (source_border.left + source_border.right >= texture_width ||
-        source_border.top + source_border.bottom >= texture_height)
-        return;
+	// Check if there's a center area where the content should be go in
+	if (source_border.left + source_border.right >= texture_width ||
+		source_border.top + source_border.bottom >= texture_height)
+		return;
 
-    // Panel should be large enough so that the borders do not overlap
-    if (size.x <= 0.f || size.y <= 0.f ||
-        size.x < display_border.left + display_border.right ||
-        size.y < display_border.top + display_border.bottom)
-        return;
+	// Panel should be large enough so that the borders do not overlap
+	if (size.x <= 0.f || size.y <= 0.f ||
+		size.x < display_border.left + display_border.right ||
+		size.y < display_border.top + display_border.bottom)
+		return;
 
-    /* X and Y Range Calculation for each slice */
+	/* X and Y Range Calculation for each slice */
 	/* x[0] ---------- x[1] ------------------ x[2] --------- x[3]
 			Left Slice			Center Slice 		Right Slice */
-    const float x[4] = {
-        position.x,
-        position.x + display_border.left,
-        position.x + size.x - display_border.right,
-        position.x + size.x
-    };
+	const float x[4] = {
+		position.x,
+		position.x + display_border.left,
+		position.x + size.x - display_border.right,
+		position.x + size.x};
 
-    const float y[4] = {
-        position.y,
-        position.y + display_border.top,
-        position.y + size.y - display_border.bottom,
-        position.y + size.y
-    };
+	const float y[4] = {
+		position.y,
+		position.y + display_border.top,
+		position.y + size.y - display_border.bottom,
+		position.y + size.y};
 
-    /* U and V Range Calculation for each slice */
-    const float u[4] = {
-        0.f,
-        source_border.left / texture_width,
-        1.f - source_border.right / texture_width,
-        1.f
-    };
+	/* U and V Range Calculation for each slice */
+	const float u[4] = {
+		0.f,
+		source_border.left / texture_width,
+		1.f - source_border.right / texture_width,
+		1.f};
 
-    const float v[4] = {
-        0.f,
-        source_border.top / texture_height,
-        1.f - source_border.bottom / texture_height,
-        1.f
-    };
+	const float v[4] = {
+		0.f,
+		source_border.top / texture_height,
+		1.f - source_border.bottom / texture_height,
+		1.f};
 
 	/* Loop 3 x 3 slices and draw each slice using drawUIImage */
-    for (int row = 0; row < 3; ++row)
-    {
-        for (int col = 0; col < 3; ++col)
-        {
-            const glm::vec2 slice_position(x[col], y[row]);
+	for (int row = 0; row < 3; ++row)
+	{
+		for (int col = 0; col < 3; ++col)
+		{
+			const glm::vec2 slice_position(x[col], y[row]);
 
-            const glm::vec2 slice_size(
-                x[col + 1] - x[col],
-                y[row + 1] - y[row]
-            );
+			const glm::vec2 slice_size(
+				x[col + 1] - x[col],
+				y[row + 1] - y[row]);
 
-            if (slice_size.x <= 0.f || slice_size.y <= 0.f)
-                continue;
+			if (slice_size.x <= 0.f || slice_size.y <= 0.f)
+				continue;
 
-            drawUIImage(
-                slice_position,
-                slice_size,
-                texture,
-                glm::vec2(u[col], v[row]),
-                glm::vec2(u[col + 1], v[row + 1])
-            );
-        }
-    }
+			drawUIImage(
+				slice_position,
+				slice_size,
+				texture,
+				glm::vec2(u[col], v[row]),
+				glm::vec2(u[col + 1], v[row + 1]));
+		}
+	}
 }
 
 void RenderSystem::drawUIButton(
@@ -1177,48 +1288,51 @@ void RenderSystem::drawUIButton(
 	// Background Drawing
 	drawNineSliceUI(position, size, texture, source_border, display_border);
 
-	if (text.empty() || text_scale <= 0.f) return;
+	if (text.empty() || text_scale <= 0.f)
+		return;
 
 	const auto font_it = m_fonts.find(font_id);
 	if (font_it == m_fonts.end())
 		return;
 
-	const auto& characters = font_it->second.characters;
+	const auto &characters = font_it->second.characters;
 
 	// Find text width and offset above and below the baseline
 	// to calculate the position of text when center aligned
 	float text_width = 0.f;
-    float ascent = 0.f;
-    float descent = 0.f;
+	float ascent = 0.f;
+	float descent = 0.f;
 
-    for (char c : text)
-    {
-        const auto it = characters.find(c);
+	for (char c : text)
+	{
+		const auto it = characters.find(c);
 		if (it == characters.end())
-            continue;
+			continue;
 
-        const Character& glyph = it->second;
+		const Character &glyph = it->second;
 
-        text_width += static_cast<float>(glyph.Advance >> 6) * text_scale;
+		text_width += static_cast<float>(glyph.Advance >> 6) * text_scale;
 
-        const float glyph_ascent = static_cast<float>(glyph.Bearing.y) * text_scale;
-        const float glyph_descent = static_cast<float>(glyph.Size.y - glyph.Bearing.y) * text_scale;
+		const float glyph_ascent = static_cast<float>(glyph.Bearing.y) * text_scale;
+		const float glyph_descent = static_cast<float>(glyph.Size.y - glyph.Bearing.y) * text_scale;
 
-        if (glyph_ascent > ascent) ascent = glyph_ascent;
-        if (glyph_descent > descent) descent = glyph_descent;
-    }
+		if (glyph_ascent > ascent)
+			ascent = glyph_ascent;
+		if (glyph_descent > descent)
+			descent = glyph_descent;
+	}
 
-    // Center align the text
-    const float text_x = position.x + (size.x - text_width) * 0.5f;
-    const float text_height = ascent + descent;
-    const float baseline_from_top = position.y + (size.y - text_height) * 0.5f + ascent;
+	// Center align the text
+	const float text_x = position.x + (size.x - text_width) * 0.5f;
+	const float text_height = ascent + descent;
+	const float baseline_from_top = position.y + (size.y - text_height) * 0.5f + ascent;
 
-    // Convert UI's Y which measures from the top to 
+	// Convert UI's Y which measures from the top to
 	// renderText's Y which measures from the bottom
-    const float text_y = static_cast<float>(window_height_px) - baseline_from_top;
+	const float text_y = static_cast<float>(window_height_px) - baseline_from_top;
 
-    // Render Text 
-    renderText(font_id, text, text_x, text_y, text_scale, text_color);
+	// Render Text
+	renderText(font_id, text, text_x, text_y, text_scale, text_color);
 }
 
 void RenderSystem::drawScoreHistoryPanel()
@@ -1245,8 +1359,7 @@ void RenderSystem::drawHomePage()
 	// Draw Home Background
 	drawUIImage(
 		{0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
-		TEXTURE_ASSET_ID::HOME_BACKGROUND, {0.f, 0.f}, {1.f, 1.f}
-	);
+		TEXTURE_ASSET_ID::HOME_BACKGROUND, {0.f, 0.f}, {1.f, 1.f});
 
 	// Draw Home Button Panel
 	const UIRect panel = getHomePanelRect();
@@ -1254,23 +1367,22 @@ void RenderSystem::drawHomePage()
 	drawNineSliceUI(
 		panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
 		NineSliceBorder{56.f, 56.f, 56.f, 56.f},
-		NineSliceBorder{28.f * scale, 28.f * scale, 28.f * scale, 28.f * scale}
-	);
+		NineSliceBorder{28.f * scale, 28.f * scale, 28.f * scale, 28.f * scale});
 
 	// Draw Home Buttons
-	const char* labels[] = {"Start New Game", "Load Game", "Score History", "Manual", "Quit"};
-	for (int index = 0; index < 5; ++index) {
+	const char *labels[] = {"Start New Game", "Load Game", "Score History", "Manual", "Quit"};
+	for (int index = 0; index < 5; ++index)
+	{
 		const UIRect button = getHomeButtonRect(index);
-		
+
 		const bool primary = index == 0;
 		const glm::vec3 text_color = primary ? glm::vec3(1.f, 0.9f, 0.9f) : glm::vec3(0.4f, 0.3f, 0.2f);
 		const TEXTURE_ASSET_ID texture = primary ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
 
 		drawUIButton(button.position, button.size, labels[index], 0.5f * scale,
-			text_color, FontId::PressStart2PRegular, texture,
-			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale}
-		);
+					 text_color, FontId::PressStart2PRegular, texture,
+					 NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+					 NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale});
 	}
 }
 
@@ -1282,9 +1394,8 @@ void RenderSystem::drawManualPanel()
 		TEXTURE_ASSET_ID::MANUAL_GARDENING,
 		TEXTURE_ASSET_ID::MANUAL_POTIONS,
 		TEXTURE_ASSET_ID::MANUAL_CRAFTING,
-		TEXTURE_ASSET_ID::MANUAL_CREATURES
-	};
-	
+		TEXTURE_ASSET_ID::MANUAL_CREATURES};
+
 	const int page_index = static_cast<int>(manual_page);
 	if (page_index < 0 || page_index >= MANUAL_PAGE_COUNT)
 		return;
@@ -1297,20 +1408,17 @@ void RenderSystem::drawManualPanel()
 	drawUIImage(panel.position, panel.size, texture, {0.f, 0.f}, {1.f, 1.f});
 
 	// Draw Buttons
-	const char* labels[] = {
+	const char *labels[] = {
 		"Getting Started", "Controls", "Gardening",
-		"Potions", "Crafting", "Creatures", "Back"
-	};
+		"Potions", "Crafting", "Creatures", "Back"};
 
-	for (int index = 0; index <= MANUAL_BACK_INDEX; ++index) {
+	for (int index = 0; index <= MANUAL_BACK_INDEX; ++index)
+	{
 		const bool selected = (index == page_index);
 		const UIRect button = getManualButtonRect(index);
-		const glm::vec3 text_color = selected ?
-			glm::vec3(1.f, 0.9f, 0.9f) :		// White
-			glm::vec3(0.4f, 0.3f, 0.2f);		// Dark Brown
-		const TEXTURE_ASSET_ID texture = selected ?
-			TEXTURE_ASSET_ID::UI_BTN_GREEN :
-			TEXTURE_ASSET_ID::UI_BTN_PAPER;
+		const glm::vec3 text_color = selected ? glm::vec3(1.f, 0.9f, 0.9f) : // White
+										 glm::vec3(0.4f, 0.3f, 0.2f);		 // Dark Brown
+		const TEXTURE_ASSET_ID texture = selected ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
 
 		drawUIButton(
 			button.position,
@@ -1320,8 +1428,7 @@ void RenderSystem::drawManualPanel()
 			FontId::PressStart2PRegular,
 			texture,
 			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale}
-		);
+			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale});
 	}
 }
 
@@ -1330,73 +1437,70 @@ void RenderSystem::drawMenuPanel()
 	const UIRect panel = getMenuPanelRect();
 
 	drawNineSliceUI(
-        panel.position,
-        panel.size,
-        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
-        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
-        NineSliceBorder{28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE} 
-    );
+		panel.position,
+		panel.size,
+		TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+		NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+		NineSliceBorder{28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE, 28.f * MENU_SCALE});
 
-	const char* labels[] = {
-        "Resume",
-        "Manual",
-        "Load Game",
-        "Save",
-        "Return to Home Page"
-    };
+	const char *labels[] = {
+		"Resume",
+		"Manual",
+		"Load Game",
+		"Save",
+		"Return to Home Page"};
 
-	for (int i = 0; i < 5; i++){
+	for (int i = 0; i < 5; i++)
+	{
 		const UIRect button = getMenuItemRect(i);
 		const bool is_resume = i == 0;
 
 		const TEXTURE_ASSET_ID texture = is_resume
-            ? TEXTURE_ASSET_ID::UI_BTN_GREEN
-            : TEXTURE_ASSET_ID::UI_BTN_PAPER;
+											 ? TEXTURE_ASSET_ID::UI_BTN_GREEN
+											 : TEXTURE_ASSET_ID::UI_BTN_PAPER;
 
 		glm::vec3 text_color = is_resume
-			? glm::vec3(1.f, 0.9f, 0.9f)			// Normal Resume : White
-			: glm::vec3(0.4f, 0.3f, 0.2f);			// Normal Button : Brown
+								   ? glm::vec3(1.f, 0.9f, 0.9f)	  // Normal Resume : White
+								   : glm::vec3(0.4f, 0.3f, 0.2f); // Normal Button : Brown
 
 		if (menu_item_hovered == i)
 		{
 			text_color = is_resume
-				? glm::vec3(0.9f, 0.9f, 0.1f)		// Hovered Resume : Yellow
-				: glm::vec3(0.2f, 0.1f, 0.1f);		// Hovered Button : Dark Brown
+							 ? glm::vec3(0.9f, 0.9f, 0.1f)	// Hovered Resume : Yellow
+							 : glm::vec3(0.2f, 0.1f, 0.1f); // Hovered Button : Dark Brown
 		}
 
 		drawUIButton(
-            button.position,
-            button.size,
-            labels[i],
-            0.4f * MENU_SCALE,
-            text_color,
-            FontId::PressStart2PRegular,
-            texture,
-            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-            NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE}
-        );
+			button.position,
+			button.size,
+			labels[i],
+			0.4f * MENU_SCALE,
+			text_color,
+			FontId::PressStart2PRegular,
+			texture,
+			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+			NineSliceBorder{16.f * MENU_SCALE, 16.f * MENU_SCALE, 16.f * MENU_SCALE, 20.f * MENU_SCALE});
 	}
 }
 
-vec2 RenderSystem::worldToScreen(vec2 world, float &s) const//useful for in world text
+vec2 RenderSystem::worldToScreen(vec2 world, float &s) const // useful for in world text
 {
 	const float persp = PERSPECTIVE;
 
-	//world position->clip space
+	// world position->clip space
 	vec2 p;
-	p.x = (world.x - camera_position.x) * effectiveZoom() /(window_width_px /2.f);
-	p.y = -(world.y - camera_position.y) * effectiveZoom() /(window_height_px /2.f);
+	p.x = (world.x - camera_position.x) * effectiveZoom() / (window_width_px / 2.f);
+	p.y = -(world.y - camera_position.y) * effectiveZoom() / (window_height_px / 2.f);
 
-	//shader math yet again oh my gawd
-	float d = glm::max(p.y * 0.5f + 0.5f, -0.5f);  
+	// shader math yet again oh my gawd
+	float d = glm::max(p.y * 0.5f + 0.5f, -0.5f);
 	float w = 1.f + persp * d;
-	s = (1.f + persp) / w;                        
-	vec2 ndc = { p.x * s, (d * s) * 2.f - 1.f };    
+	s = (1.f + persp) / w;
+	vec2 ndc = {p.x * s, (d * s) * 2.f - 1.f};
 
-	//clip->pixels
-	return { (ndc.x * 0.5f + 0.5f) * window_width_px,(1.f - (ndc.y * 0.5f + 0.5f)) * window_height_px };
+	// clip->pixels
+	return {(ndc.x * 0.5f + 0.5f) * window_width_px, (1.f - (ndc.y * 0.5f + 0.5f)) * window_height_px};
 }
-
 
 void RenderSystem::drawBadgeNumber(vec2 centre, const std::string &text, float size_factor, vec3 color, bool circle, float brightness)
 {
@@ -1405,8 +1509,8 @@ void RenderSystem::drawBadgeNumber(vec2 centre, const std::string &text, float s
 		float d = 24.f * size_factor;
 		drawUIImage(centre - vec2(d * 0.5f), vec2(d), TEXTURE_ASSET_ID::UI_BADGE, {0.f, 0.f}, {1.f, 1.f}, vec4(vec3(brightness), 1.f));
 	}
-	float text_scale = 0.3f * size_factor; //text scale
-	float char_width = 48.f * text_scale; //HAS TO MATCH THE PX FONT WAS LOADED AT OR IT LOOKS BAD (checked and its 48)
+	float text_scale = 0.3f * size_factor; // text scale
+	float char_width = 48.f * text_scale;  // HAS TO MATCH THE PX FONT WAS LOADED AT OR IT LOOKS BAD (checked and its 48)
 	float x = centre.x - text.size() * char_width / 2.f;
 	float y = window_height_px - (centre.y + 21.f * text_scale);
 
@@ -1415,22 +1519,32 @@ void RenderSystem::drawBadgeNumber(vec2 centre, const std::string &text, float s
 
 void RenderSystem::drawCountLabels()
 {
-	//btm left for ring
+	// inventory ring (HUD positions are already screen pixels)
 	for (size_t i = 0; i < registry.radialSlots.entities.size(); i++)
 	{
 		const RadialSlot &slot = registry.radialSlots.components[i];
 		const Motion &m = registry.motions.get(registry.radialSlots.entities[i]);
-		float s;
-		vec2 c = worldToScreen(m.position, s);
-		vec2 p = c + vec2(-0.5f, 0.5f) * glm::abs(m.scale) * s;
-		drawBadgeNumber(p, std::to_string(slot.count), s, slot.count > 0 ? vec3(0.f) : vec3(0.478, 0.129, 0.129), true, slot.count > 0 ? 1.f : 0.35f);
+
+		if (slot.count >= 0)
+		{
+			vec2 p = m.position + vec2(-0.5f, 0.5f) * glm::abs(m.scale);
+			drawBadgeNumber(p, std::to_string(slot.count), 0.8f, slot.count > 0 ? vec3(0.f) : vec3(0.478, 0.129, 0.129), true, slot.count > 0 ? 1.f : 0.35f);
+		}
+
+		if (slot.label)
+			drawBadgeNumber(m.position, slot.label, 0.7f, vec3(1.f), false);
+
+		// key hint (1-9), top right
+		vec2 key_pos = m.position + vec2(0.5f, -0.5f) * glm::abs(m.scale);
+		drawBadgeNumber(key_pos, std::to_string(slot.index + 1), 0.7f, vec3(1.f), false);
 	}
 
-	//btm right for manu
+	// btm right for manu
 	for (size_t i = 0; i < registry.craftingMenus.entities.size(); i++)
 	{
 		int count = registry.craftingMenus.components[i].count;
-		if (count <= 0) continue;
+		if (count <= 0)
+			continue;
 		const Motion &m = registry.motions.get(registry.craftingMenus.entities[i]);
 		vec2 c = m.position - camera_position + vec2(window_width_px, window_height_px) / 2.f;
 		vec2 p = c + vec2(0.5f, 0.5f) * glm::abs(m.scale);
@@ -1440,163 +1554,167 @@ void RenderSystem::drawCountLabels()
 
 void RenderSystem::drawSaveDialog()
 {
-    if (save_dialog == SaveDialogState::None)
-        return;
+	if (save_dialog == SaveDialogState::None)
+		return;
 
-    std::string title;
-    std::string message;
-    std::string second_line;
-    std::string confirm_label;
+	std::string title;
+	std::string message;
+	std::string second_line;
+	std::string confirm_label;
 
-    const bool confirmation =
-        save_dialog == SaveDialogState::ConfirmLoad ||
-        save_dialog == SaveDialogState::ConfirmOverwrite ||
-        save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
-        save_dialog == SaveDialogState::ConfirmReturnHomeWithoutSave;
+	const bool confirmation =
+		save_dialog == SaveDialogState::ConfirmLoad ||
+		save_dialog == SaveDialogState::ConfirmOverwrite ||
+		save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
+		save_dialog == SaveDialogState::ConfirmReturnHomeWithoutSave;
 
-    switch (save_dialog) {
-        case SaveDialogState::ConfirmLoad:
-            title = "Load Game?";
-            message = "Any unsaved progress will be lost.";
-            confirm_label = "Load";
-            break;
+	switch (save_dialog)
+	{
+	case SaveDialogState::ConfirmLoad:
+		title = "Load Game?";
+		message = "Any unsaved progress will be lost.";
+		confirm_label = "Load";
+		break;
 
-        case SaveDialogState::ConfirmOverwrite:
-            title = "Overwrite Save?";
-            message = "This will replace your existing";
-            second_line = "save file.";
-            confirm_label = "Overwrite";
-            break;
+	case SaveDialogState::ConfirmOverwrite:
+		title = "Overwrite Save?";
+		message = "This will replace your existing";
+		second_line = "save file.";
+		confirm_label = "Overwrite";
+		break;
 
-        case SaveDialogState::ConfirmSaveAndReturnHome:
-            title = "Save & Return Home?";
-            message = "Save progress and return home.";
-            second_line = "Any existing save will be replaced.";
-            confirm_label = "OK";
-            break;
+	case SaveDialogState::ConfirmSaveAndReturnHome:
+		title = "Save & Return Home?";
+		message = "Save progress and return home.";
+		second_line = "Any existing save will be replaced.";
+		confirm_label = "OK";
+		break;
 
-        case SaveDialogState::ConfirmReturnHomeWithoutSave:
-            title = "Return Home?";
-            message = "Tutorial progress cannot be saved.";
-            second_line = "Return home without saving?";
-            confirm_label = "OK";
-            break;
+	case SaveDialogState::ConfirmReturnHomeWithoutSave:
+		title = "Return Home?";
+		message = "Tutorial progress cannot be saved.";
+		second_line = "Return home without saving?";
+		confirm_label = "OK";
+		break;
 
-        case SaveDialogState::SaveSucceeded:
-            title = "Game Saved!";
-            message = "Your progress has been saved.";
-            break;
+	case SaveDialogState::SaveSucceeded:
+		title = "Game Saved!";
+		message = "Your progress has been saved.";
+		break;
 
-        case SaveDialogState::SaveUnavailableInTutorial:
-            title = "Cannot Save Yet";
-            message = "Saving is unavailable during";
-            second_line = "the tutorial. Finish or skip it first.";
-            break;
+	case SaveDialogState::SaveUnavailableInTutorial:
+		title = "Cannot Save Yet";
+		message = "Saving is unavailable during";
+		second_line = "the tutorial. Finish or skip it first.";
+		break;
 
-        case SaveDialogState::LoadUnavailableInTutorial:
-            title = "Cannot Load Yet";
-            message = "Loading is unavailable during";
-            second_line = "the tutorial. Finish or skip it first.";
-            break;
+	case SaveDialogState::LoadUnavailableInTutorial:
+		title = "Cannot Load Yet";
+		message = "Loading is unavailable during";
+		second_line = "the tutorial. Finish or skip it first.";
+		break;
 
-        case SaveDialogState::SaveFailed:
-            title = "Save Failed";
-            message = "Could not save your progress.";
-            second_line = "See the console for details.";
-            break;
+	case SaveDialogState::SaveFailed:
+		title = "Save Failed";
+		message = "Could not save your progress.";
+		second_line = "See the console for details.";
+		break;
 
-        case SaveDialogState::LoadFailed:
-            title = "Load Failed";
-            message = "Could not load the saved game.";
-            second_line = "See the console for details.";
-            break;
+	case SaveDialogState::LoadFailed:
+		title = "Load Failed";
+		message = "Could not load the saved game.";
+		second_line = "See the console for details.";
+		break;
 
-        case SaveDialogState::None:
-            return;
-    }
+	case SaveDialogState::None:
+		return;
+	}
 
 	// Panel
-    const UIRect panel = getSaveDialogPanelRect();
+	const UIRect panel = getSaveDialogPanelRect();
 
-    drawNineSliceUI(
-        panel.position,
-        panel.size,
-        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
-        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
-        NineSliceBorder{28.f, 28.f, 28.f, 28.f}
-    );
+	drawNineSliceUI(
+		panel.position,
+		panel.size,
+		TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+		NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+		NineSliceBorder{28.f, 28.f, 28.f, 28.f});
 
 	// Main Body
-    const glm::vec3 text_color(0.3f, 0.2f, 0.1f);
-    const float text_x = panel.position.x + 48.f;
+	const glm::vec3 text_color(0.3f, 0.2f, 0.1f);
+	const float text_x = panel.position.x + 48.f;
 
-    // renderText uses Y measured from the bottom of the screen.
-    renderText(
-        FontId::PressStart2PRegular,
-        title,
-        text_x,
-        window_height_px - (panel.position.y + 68.f),
-        0.5f,
-        text_color
-    );
+	// renderText uses Y measured from the bottom of the screen.
+	renderText(
+		FontId::PressStart2PRegular,
+		title,
+		text_x,
+		window_height_px - (panel.position.y + 68.f),
+		0.5f,
+		text_color);
 
-    renderText(
-        FontId::PressStart2PRegular,
-        message,
-        text_x,
-        window_height_px - (panel.position.y + 120.f),
-        0.3f,
-        text_color
-    );
+	renderText(
+		FontId::PressStart2PRegular,
+		message,
+		text_x,
+		window_height_px - (panel.position.y + 120.f),
+		0.3f,
+		text_color);
 
-    if (!second_line.empty()) {
-        renderText(
-            FontId::PressStart2PRegular,
-            second_line,
-            text_x,
-            window_height_px - (panel.position.y + 150.f),
-            0.3f,
-            text_color
-        );
-    }
+	if (!second_line.empty())
+	{
+		renderText(
+			FontId::PressStart2PRegular,
+			second_line,
+			text_x,
+			window_height_px - (panel.position.y + 150.f),
+			0.3f,
+			text_color);
+	}
 
 	// Button
-    const int button_count = confirmation ? 2 : 1;
+	const int button_count = confirmation ? 2 : 1;
 
-    for (int index = 0; index < button_count; ++index) {
-        const UIRect button = getSaveDialogButtonRect(index, confirmation);
+	for (int index = 0; index < button_count; ++index)
+	{
+		const UIRect button = getSaveDialogButtonRect(index, confirmation);
 
-        const bool cancel_button = confirmation && index == 0;
-        const bool overwrite_button =
-            save_dialog == SaveDialogState::ConfirmOverwrite &&
-            index == 1;
+		const bool cancel_button = confirmation && index == 0;
+		const bool overwrite_button =
+			save_dialog == SaveDialogState::ConfirmOverwrite &&
+			index == 1;
 
-        std::string label;
-        if (cancel_button) label = "Cancel";
-        else if (confirmation) label = confirm_label;
-        else label = "OK";
+		std::string label;
+		if (cancel_button)
+			label = "Cancel";
+		else if (confirmation)
+			label = confirm_label;
+		else
+			label = "OK";
 
-        TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::UI_BTN_GREEN;
+		TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::UI_BTN_GREEN;
 
-        if (cancel_button) texture = TEXTURE_ASSET_ID::UI_BTN_PAPER;
-        else if (overwrite_button) texture = TEXTURE_ASSET_ID::UI_BTN_RED;
+		if (cancel_button)
+			texture = TEXTURE_ASSET_ID::UI_BTN_PAPER;
+		else if (overwrite_button)
+			texture = TEXTURE_ASSET_ID::UI_BTN_RED;
 
-        glm::vec3 button_text_color = cancel_button
-            ? glm::vec3(0.4f, 0.3f, 0.2f)		// Brown
-            : glm::vec3(1.f, 0.9f, 0.9f);		// White
+		glm::vec3 button_text_color = cancel_button
+										  ? glm::vec3(0.4f, 0.3f, 0.2f) // Brown
+										  : glm::vec3(1.f, 0.9f, 0.9f); // White
 
-        if (save_dialog_hovered == index) {
-            button_text_color = cancel_button
-                ? glm::vec3(0.2f, 0.1f, 0.1f)	// Black
-                : glm::vec3(0.9f, 0.9f, 0.1f);	// White
-        }
+		if (save_dialog_hovered == index)
+		{
+			button_text_color = cancel_button
+									? glm::vec3(0.2f, 0.1f, 0.1f)  // Black
+									: glm::vec3(0.9f, 0.9f, 0.1f); // White
+		}
 
-        drawUIButton(
-            button.position, button.size,
+		drawUIButton(
+			button.position, button.size,
 			label, 0.35f, button_text_color,
-            FontId::PressStart2PRegular, texture,
-            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-            NineSliceBorder{16.f, 16.f, 16.f, 20.f}
-        );
-    }
+			FontId::PressStart2PRegular, texture,
+			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+			NineSliceBorder{16.f, 16.f, 16.f, 20.f});
+	}
 }

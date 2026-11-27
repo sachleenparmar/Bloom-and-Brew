@@ -23,58 +23,70 @@ struct Character
 // Nine Slice UI Drawing
 struct NineSliceBorder
 {
-    float left;
-    float right;
-    float top;
-    float bottom;
+	float left;
+	float right;
+	float top;
+	float bottom;
 };
 
 enum class FontId
 {
-    PixelifyRegular,
-    PixelifyBold,
-    PressStart2PRegular
+	PixelifyRegular,
+	PixelifyBold,
+	PressStart2PRegular
 };
 
 struct FontData
 {
-    std::map<char, Character> characters;
+	std::map<char, Character> characters;
 };
 
 enum class SaveDialogState
 {
-    None,
-    ConfirmLoad,
-    ConfirmOverwrite,
-    SaveSucceeded,
-    SaveFailed,
-    LoadFailed,
-    SaveUnavailableInTutorial,
-    LoadUnavailableInTutorial,
-    ConfirmSaveAndReturnHome,
-    ConfirmReturnHomeWithoutSave
+	None,
+	ConfirmLoad,
+	ConfirmOverwrite,
+	SaveSucceeded,
+	SaveFailed,
+	LoadFailed,
+	SaveUnavailableInTutorial,
+	LoadUnavailableInTutorial,
+	ConfirmSaveAndReturnHome,
+	ConfirmReturnHomeWithoutSave
 };
 
 enum class ManualPage
 {
-    GettingStarted,
-    Controls,
-    Gardening,
-    Potions,
-    Crafting,
-    Creatures
+	GettingStarted,
+	Controls,
+	Gardening,
+	Potions,
+	Crafting,
+	Creatures
 };
 
 struct GrassInstance
 {
-	vec2 position; 
-	vec3 element_colour;  
+	vec2 position;
+	vec3 element_colour;
 	float tint_opacity;
 };
 
-struct RainInstance { 
-	vec2 position; 
-	vec2 size; 
+struct RainInstance
+{
+	vec2 position;
+	vec2 size;
+};
+
+// what the inventory popup needs to know about one item (filled in by the world system)
+struct InventoryItemView
+{
+	TEXTURE_ASSET_ID texture;
+	vec3 tint;
+	int count;
+	int ring_position;
+	bool animated;
+	std::string name;
 };
 
 // System responsible for setting up OpenGL and for rendering all the
@@ -111,13 +123,13 @@ class RenderSystem
 		textures_path("potion_red.png"),
 		textures_path("potion_yellow.png"),
 		textures_path("potion_white.png"),
-		textures_path("protect.png"), // Placeholder for enemy repellant
+		textures_path("protect.png"),	 // Placeholder for enemy repellant
 		textures_path("rock_break.png"), // Placeholder for obstacle destroying potion
 		textures_path("rock.png"),
 		textures_path("smol_rock.png"),
 		textures_path("PLACEHOLDER_mushroom.png"), // Placeholder for mushroom obstacle
-		textures_path("PLACEHOLDER_tree.png"), // Placeholder for tree obstacle
-		textures_path("PLACEHOLDER_branch.png"), // Placeholder for branch obstacle
+		textures_path("PLACEHOLDER_tree.png"),	   // Placeholder for tree obstacle
+		textures_path("PLACEHOLDER_branch.png"),   // Placeholder for branch obstacle
 		textures_path("blue_flower_seed_bag.png"),
 		textures_path("blue_flower_sprouts.png"),
 		textures_path("red_flower_seed_bag.png"),
@@ -126,7 +138,7 @@ class RenderSystem
 		textures_path("slime.png"),
 		textures_path("slime_white.png"),
 		textures_path("crow.png"),
-		
+
 		textures_path("Blue_Flower_Bud.png"),
 		textures_path("red_flower_sprouts.png"),
 		textures_path("yellow_flower_sprouts.png"),
@@ -180,22 +192,22 @@ class RenderSystem
 		textures_path("torch_red.png"),
 		textures_path("torch_blue.png"),
 		textures_path("torch_yellow.png"),
-		textures_path("torch_white.png"), 
+		textures_path("torch_white.png"),
 		textures_path("decorations/Fences.png"),
 		textures_path("decorations/Paths.png"),
 
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),
-		
+
 		textures_path("circle.png"),
-		
+
 		textures_path("manuals/ui-manual-1-getting-started-panel.png"),
 		textures_path("manuals/ui-manual-2-controls-panel.png"),
 		textures_path("manuals/ui-manual-3-gardening-panel.png"),
 		textures_path("manuals/ui-manual-4-potions-panel.png"),
 		textures_path("manuals/ui-manual-5-crafting-panel.png"),
 		textures_path("manuals/ui-manual-6-creatures-panel.png"),
-		
+
 		textures_path("home/ui-home-bglogo.png"),
 
 	};
@@ -211,34 +223,33 @@ class RenderSystem
 		shader_path("grass"),
 		shader_path("water"),
 		shader_path("torch"),
-		shader_path("shadow")
-	};
-	
+		shader_path("shadow")};
+
 	struct UniformLocs
 	{
-		GLint transform, 
-		projection, 
-		persp, 
-		fcolor, 
-		uv_scale, 
-		uv_offset, 
-		element_colour, 
-		tint_opacity, 
-		shadow_alpha, 
-		use_preview_tint, 
-		light_up, 
-		fog_amount, 
-		OVERHEAD_COLOUR, 
-		OVERHEAD_STRENGTH, 
-		ground_warp, 
-		alpha_mul, 
-		time, 
-		night_darkness, 
-		fade, 
-		inverse_projection, 
-		fog_centre, 
-		fog_radius, 
-		fog_wall_colour;
+		GLint transform,
+			projection,
+			persp,
+			fcolor,
+			uv_scale,
+			uv_offset,
+			element_colour,
+			tint_opacity,
+			shadow_alpha,
+			use_preview_tint,
+			light_up,
+			fog_amount,
+			OVERHEAD_COLOUR,
+			OVERHEAD_STRENGTH,
+			ground_warp,
+			alpha_mul,
+			time,
+			night_darkness,
+			fade,
+			inverse_projection,
+			fog_centre,
+			fog_radius,
+			fog_wall_colour;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 
@@ -249,7 +260,7 @@ class RenderSystem
 public:
 	// Initialize the window
 	bool init(GLFWwindow *window);
-	
+
 	template <class T>
 	void bindVBOandIBO(GEOMETRY_BUFFER_ID gid, std::vector<T> vertices, std::vector<uint16_t> indices);
 
@@ -276,26 +287,28 @@ public:
 	~RenderSystem();
 
 	// Draw all entities
-    void draw();
+	void draw();
 
-    mat3 createProjectionMatrix();
+	mat3 createProjectionMatrix();
 
 	vec2 screenToWorld(vec2 screen_position) const;
-	vec2 screenToWorldFlat(vec2 screen_position) const; //no perspective for menus
+	vec2 screenToWorldFlat(vec2 screen_position) const; // no perspective for menus
 	vec2 worldToScreen(vec2 world, float &scale) const;
 
 	void drawBadgeNumber(vec2 centre, const std::string &text, float size_factor, vec3 color, bool circle, float brightness = 1.f);
 	void drawCountLabels();
 
 	vec2 getCameraPosition() const { return camera_position; }
-	bool camera_override = false;            
+	bool camera_override = false;
 	vec2 camera_override_focus = {0.f, 0.f};
-	float camera_zoom = 1.f;                 
-	vec2 getCameraFocus() const { 
-		return camera_focus; 
+	float camera_zoom = 1.f;
+	vec2 getCameraFocus() const
+	{
+		return camera_focus;
 	}
-	float effectiveZoom() const { 
-		return glm::clamp(camera_zoom, 1.f, 8.f); 
+	float effectiveZoom() const
+	{
+		return glm::clamp(camera_zoom, 1.f, 8.f);
 	}
 
 	bool show_fps = false;
@@ -305,8 +318,8 @@ public:
 	float overhead_strength = 0.f;
 
 	std::string timer_text;
-	std::string dialogue_text;//cutscene text, empty = hidden					
-	std::vector<std::string> results_lines; //empty = hidden
+	std::string dialogue_text;				// cutscene text, empty = hidden
+	std::vector<std::string> results_lines; // empty = hidden
 	std::array<int, 7> material_counts = {};
 	std::array<int, 4> crafting_seed_counts = {};
 	std::string crafting_hover_description = "Hover over a recipe for more information.";
@@ -318,6 +331,12 @@ public:
 
 	/* UI */
 	bool menu_button_hovered = false;
+	bool inventory_open = false; // inventory popup (ring slot 9)
+	std::vector<InventoryItemView> inventory_items;
+	int inventory_selected = -1;   // index into inventory_items, -1 = nothing selected
+	std::string inventory_message; // feedback after pressing a button
+	int inventory_hovered_item = -1;
+	int inventory_hovered_button = -1; // 0 = add, 1 = remove, 2 = close
 	bool menu_open = false;
 	bool home_open = false;
 	bool score_history_open = false;
@@ -326,15 +345,15 @@ public:
 	ManualPage manual_page = ManualPage::GettingStarted;
 
 	/*  0 → Resume
-        1 → Manual
-        2 → Load Game
-        3 → Save
-        4 → Save & Return to Home    */
+		1 → Manual
+		2 → Load Game
+		3 → Save
+		4 → Save & Return to Home    */
 	int menu_item_hovered = -1;
 
 	SaveDialogState save_dialog = SaveDialogState::None;
 	int save_dialog_hovered = -1;
-	
+
 	int current_day = 1;
 	std::string current_weather = "SUNNY";
 
@@ -342,8 +361,8 @@ public:
 	float fade_alpha = 0.f;
 
 	vec2 fog_centre = {0.f, 0.f};
-	float fog_radius = 100000.f;//hyuuuuge = no fog wall
-	vec3 fog_wall_colour = FOG_WALL_COLOUR ;
+	float fog_radius = 100000.f; // hyuuuuge = no fog wall
+	vec3 fog_wall_colour = FOG_WALL_COLOUR;
 	bool fog_wall_locked = false;
 	bool dream_ground = false;
 
@@ -352,7 +371,7 @@ private:
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 						  Motion &motion, const mat3 &projection);
 	void drawToScreen();
-	void drawShadow(const mat3& projection);
+	void drawShadow(const mat3 &projection);
 
 	// Window handle
 	GLFWwindow *window;
@@ -381,13 +400,13 @@ private:
 	void ParticleInstancedDraw(const mat3 &projection, const std::vector<Entity> &entities, vec3 color);
 
 	bool initFontRendering();
-	bool loadFont(FontId id, const std::string& filename, unsigned int pixel_size);
+	bool loadFont(FontId id, const std::string &filename, unsigned int pixel_size);
 
 	double fps_last_time = 0.0;
 	int fps_frame_count = 0;
 	int fps_display = 0;
 
-	int draw_calls_this_frame = 0; //for performance
+	int draw_calls_this_frame = 0; // for performance
 	int world_calls_this_frame = 0;
 	int world_calls_display = 0;
 	int total_calls_display = 0;
@@ -408,13 +427,14 @@ private:
 	GLuint m_ui_vbo = 0;
 	void drawUI();
 	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
+	void drawInventoryPopup();
 	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint = glm::vec4(1.f));
 	void drawNineSliceUI(
-		glm::vec2 position,glm::vec2 size, TEXTURE_ASSET_ID texture,
+		glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture,
 		NineSliceBorder source_border, NineSliceBorder display_border);
 	void drawUIButton(
 		glm::vec2 position, glm::vec2 size,
-		const std::string& text, float text_scale, glm::vec3 text_color,
+		const std::string &text, float text_scale, glm::vec3 text_color,
 		FontId font_id,
 		TEXTURE_ASSET_ID texture,
 		NineSliceBorder source_border, NineSliceBorder display_border);

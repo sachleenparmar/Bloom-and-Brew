@@ -29,6 +29,7 @@ struct InventorySaveData
 {
     std::vector<InventorySlotSaveData> slots;
     int selected_slot = -1;
+    std::vector<int> loadout; // empty in older saves
 };
 
 // Held Object Data
