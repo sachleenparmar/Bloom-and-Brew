@@ -422,6 +422,10 @@ private:
 	std::vector<Mix_Chunk *> drainer_slurp_sounds;
 	void play_slime_eating_sound(float elapsed_ms);
 
+	// crafting sounds:
+	Mix_Chunk *crafting_success_sound = nullptr;
+	Mix_Chunk *crafting_fail_sound = nullptr;
+
 	// collect sounds:
 	std::vector<Mix_Chunk *> item_pickup_sounds;
 	void play_item_pickup_sound();
