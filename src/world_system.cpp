@@ -906,7 +906,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			range_tiles = MAX_THROW_RANGE_TILES;
 			range_origin = player_feet_pos;
 		}
-		else if (is_in_garden && getSelectedDecorationType().has_value())
+		else if (is_in_garden && getSelectedDecorationType().has_value() && ring.slots[ring.held].count > 0)
 		{
 			range_tiles = MAX_OBSTACLE_PLACEMENT_RANGE_TILES;
 			range_origin = player_feet_pos;
@@ -2884,15 +2884,14 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			}
 		}
 
-		if (shooCreature())
-		{
-			return;
-		}
 		if (pickUpObject())
 		{
 			return;
 		}
 	}
+
+	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && shooCreature())
+		return;
 
 	// Put down the held rock.
 	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && registry.objects.has(held_object))
@@ -2961,7 +2960,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 /* Shoo a creature the mouse is on, if the player is close enough */
 bool WorldSystem::shooCreature()
 {
-	if (is_holding_object || !is_in_garden)
+	if (!is_in_garden)
 	{
 		return false;
 	}
