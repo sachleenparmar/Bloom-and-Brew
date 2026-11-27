@@ -881,6 +881,12 @@ namespace SaveSystem {
             std::cout << "Issued evaluation: none\n";
         }
 
+        std::cout << "======== Tutorial Progress ========\n";
+        std::cout
+            << "Rain tutorial: " << (data.tutorial_progress.rain_tutorial ? "true" : "false") << '\n'
+            << "Wind tutorial: " << (data.tutorial_progress.wind_tutorial ? "true" : "false") << '\n'
+            << "Weather 3 tutorial: " << (data.tutorial_progress.weather_3_tutorial ? "true" : "false") << '\n';
+
         // const int seconds = static_cast<int>(std::ceil(static_cast<double>(data.time_left_ms) / 1000.0));
 
         // const std::string timer_text =
@@ -1203,6 +1209,12 @@ namespace SaveSystem {
                     : nlohmann::json(nullptr)}
         };
         
+        result["tutorial_progress"] = {
+            {"rain_tutorial", data.tutorial_progress.rain_tutorial},
+            {"wind_tutorial", data.tutorial_progress.wind_tutorial},
+            {"weather_3_tutorial", data.tutorial_progress.weather_3_tutorial}
+        };
+
         return result;
     }
 
@@ -3024,6 +3036,26 @@ namespace SaveSystem {
                 loaded.crow.last_completed_weekly_crow_day.reset();
                 loaded.crow.crow_intro_completed = true;
             }
+
+            // Older saves without tutorial_progress keep all tutorial hints unseen.
+            if (root.contains("tutorial_progress")) {
+                const auto& tutorial_progress = root.at("tutorial_progress");
+                if (!tutorial_progress.is_object()) {
+                    error = "Expected object: tutorial_progress";
+                    return false;
+                }
+
+                if (!readJsonBool(tutorial_progress.at("rain_tutorial"), loaded.tutorial_progress.rain_tutorial,
+                        "tutorial_progress.rain_tutorial", error))
+                    return false;
+                if (!readJsonBool(tutorial_progress.at("wind_tutorial"), loaded.tutorial_progress.wind_tutorial,
+                        "tutorial_progress.wind_tutorial", error))
+                    return false;
+                if (!readJsonBool(tutorial_progress.at("weather_3_tutorial"), loaded.tutorial_progress.weather_3_tutorial,
+                        "tutorial_progress.weather_3_tutorial", error))
+                    return false;
+            }
+
             // Normalize after parsing and applying compatibility defaults
             loaded.version = CURRENT_SAVE_VERSION;
 

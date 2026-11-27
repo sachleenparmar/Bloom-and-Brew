@@ -258,6 +258,14 @@ struct CrowSaveData
     std::optional<CrowEvaluationResult> issued_result;
 };
 
+/* ===================== Tutorial Progress Save Data ===================== */
+struct TutorialProgressSaveData
+{
+    bool rain_tutorial = false;
+    bool wind_tutorial = false;
+    bool weather_3_tutorial = false;
+};
+
 /* ===================== Full Save Data ===================== */
 struct GameSaveData
 {
@@ -290,4 +298,5 @@ struct GameSaveData
     std::vector<MaterialSaveData> materials;
 
     CrowSaveData crow;
+    TutorialProgressSaveData tutorial_progress;
 };

@@ -1202,6 +1202,13 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 {
 	run_id = data.run_id;
 
+	// Replace all tutorial progress so loading or restarting cannot inherit the old game's hints
+	flags.fill(false);
+	set_flag(ProgressFlag::TUTORIAL_DONE); // Saves restore the main game only
+	if (data.tutorial_progress.rain_tutorial) set_flag(ProgressFlag::RAIN_TUTORIAL);
+	if (data.tutorial_progress.wind_tutorial) set_flag(ProgressFlag::WIND_TUTORIAL);
+	if (data.tutorial_progress.weather_3_tutorial) set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+
 	// Remaining session time
 	// time_left_ms = data.time_left_ms;
 	// update_timer_text();
@@ -4908,6 +4915,10 @@ GameSaveData WorldSystem::capture_game_state()
 	data.crow.last_completed_weekly_crow_day = last_completed_weekly_crow_day;
 	data.crow.crow_intro_completed = crow_intro_completed;
 	data.crow.issued_result = crow_evaluation_result;
+
+	data.tutorial_progress.rain_tutorial = has_flag(ProgressFlag::RAIN_TUTORIAL);
+	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::WIND_TUTORIAL);
+	data.tutorial_progress.weather_3_tutorial = has_flag(ProgressFlag::WEATHER_3_TUTORIAL);
 
 	return data;
 }
