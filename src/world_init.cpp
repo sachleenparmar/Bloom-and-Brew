@@ -687,7 +687,7 @@ bool findCrowTreeSpot(vec2 near_pos, float max_dist, vec2 &out_pos, float &out_h
 
 Entity createEvaluationLetter(RenderSystem *renderer, vec2 ground_pos, float height)
 {
-    Entity letter = createSprite(renderer, ground_pos, {48.f, 48.f},
+    Entity letter = createSprite(renderer, ground_pos, {25.f * 1.5f, 19.f * 1.5f},
         TEXTURE_ASSET_ID::LETTER, RENDER_LAYER::OVERLAY);
 
     Height& letter_height = registry.heights.emplace(letter);
