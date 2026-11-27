@@ -391,7 +391,7 @@ private:
 	bool crow_intro_mail_pending = false;
 
 	int next_weekly_crow_day = -1;
-	void reset_weekly_crow_schedule();
+	// void reset_weekly_crow_schedule();
 
 	std::optional<int> pending_weekly_crow_day;
 	void queue_weekly_crow_visit_if_due();

@@ -1200,7 +1200,19 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	day_night_system->is_night = data.day_night.is_night;
 	day_night_system->timer_ms = data.day_night.timer_ms;
 
-	reset_weekly_crow_schedule();
+	// Crow state
+	const CrowSaveData& crow = data.crow;
+
+	next_weekly_crow_day = crow.next_weekly_crow_day;
+	pending_weekly_crow_day = crow.pending_weekly_crow_day;
+	weekly_crow_retry_day = crow.weekly_crow_retry_day;
+	last_completed_weekly_crow_day = crow.last_completed_weekly_crow_day;
+	crow_intro_completed = crow.crow_intro_completed;
+
+	// Active visits are restored as pending work.
+	active_weekly_crow_day.reset();
+	active_crow_intro = false;
+	crow_intro_mail_pending = !crow_intro_completed;
 
 	renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	renderer->is_night = day_night_system->is_night;
@@ -4867,8 +4879,6 @@ bool WorldSystem::load_game(const std::filesystem::path &path, std::string &erro
 		return false;
 	}
 
-	stop_cutscene();
-
 	// Keep the game paused after loading
 	setMenuOpen(true);
 
@@ -4882,6 +4892,8 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 
 	if (!SaveSystem::validateSaveData(data, error))
 		return false;
+
+	stop_cutscene();
 
 	registry.list_all_components();
 	printf("Restoring Saved Game\n");
@@ -5566,27 +5578,27 @@ void WorldSystem::draw_bezier_preview()
 	}
 }
 
-void WorldSystem::reset_weekly_crow_schedule()
-{
-	pending_weekly_crow_day.reset();
-	active_weekly_crow_day.reset();
+// void WorldSystem::reset_weekly_crow_schedule()
+// {
+// 	pending_weekly_crow_day.reset();
+// 	active_weekly_crow_day.reset();
 
-	last_completed_weekly_crow_day.reset();
-	active_crow_intro = false;
+// 	last_completed_weekly_crow_day.reset();
+// 	active_crow_intro = false;
 
-	crow_intro_completed = (days_passed != 0);
-	crow_intro_mail_pending = !crow_intro_completed;
+// 	crow_intro_completed = (days_passed != 0);
+// 	crow_intro_mail_pending = !crow_intro_completed;
 
-	weekly_crow_retry_day = 0;
+// 	weekly_crow_retry_day = 0;
 
-	const int week_index = days_passed / WEEKLY_CROW_INTERVAL_DAYS;
+// 	const int week_index = days_passed / WEEKLY_CROW_INTERVAL_DAYS;
 
-    next_weekly_crow_day = (week_index + 1) * WEEKLY_CROW_INTERVAL_DAYS - 1;
+//     next_weekly_crow_day = (week_index + 1) * WEEKLY_CROW_INTERVAL_DAYS - 1;
 
-    printf(
-		"Weekly Crow schedule: current DAY %d, next visit DAY %d\n",
-		days_passed + 1, next_weekly_crow_day + 1);
-}
+//     printf(
+// 		"Weekly Crow schedule: current DAY %d, next visit DAY %d\n",
+// 		days_passed + 1, next_weekly_crow_day + 1);
+// }
 
 void WorldSystem::queue_weekly_crow_visit_if_due()
 {
