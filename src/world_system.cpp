@@ -89,6 +89,8 @@ static ItemDef get_item_def(ItemType type)
 		return {"Bed", TEXTURE_ASSET_ID::BED, {1.f, 1.f, 1.f}};
 	case ItemType::STONE_POT:
 		return {"Stone Pot", TEXTURE_ASSET_ID::STONE_POT, {1.f, 1.f, 1.f}};
+	case ItemType::CHRISTMAS_TREE:
+		return {"Christmas Tree", TEXTURE_ASSET_ID::CHRISTMAS_TREE, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -107,6 +109,8 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 		return ItemType::BED;
 	case DecorationType::STONE_POT:
 		return ItemType::STONE_POT;
+	case DecorationType::CHRISTMAS_TREE:
+		return ItemType::CHRISTMAS_TREE;
 	}
 	return std::nullopt;
 }
@@ -182,6 +186,8 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Bed: A comfey bed that strangely has no sheets under the blanket.";
 	case TEXTURE_ASSET_ID::STONE_POT:
 		return "Stone Pot: A simple decorative pot.";
+	case TEXTURE_ASSET_ID::CHRISTMAS_TREE:
+		return "Christmas Tree: A decorated tree to celebrate the holidays.";
 	default:
 		return {};
 	}
@@ -1636,7 +1642,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		{
 			decoration_system.createDecoration(renderer, DecorationType::FENCE, position);
 		}
-		for (const glm::vec2 &position : data.world_objects.paths)
+		for (const glm::vec2 &position : data.world_objects.wood_paths)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::WOOD_PATH, position);
 		}
@@ -1644,9 +1650,13 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		{
 			decoration_system.createDecoration(renderer, DecorationType::BED, position);
 		}
-		for (const glm::vec2 &position : data.world_objects.pots)
+		for (const glm::vec2 &position : data.world_objects.stone_pots)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::STONE_POT, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.christmas_trees)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::CHRISTMAS_TREE, position);
 		}
 		decoration_system.refreshConnections();
 
@@ -3775,6 +3785,8 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::BED;
 	case ItemType::STONE_POT:
 		return DecorationType::STONE_POT;
+	case ItemType::CHRISTMAS_TREE:
+		return DecorationType::CHRISTMAS_TREE;
 	default:
 		return std::nullopt;
 	}
@@ -4601,11 +4613,13 @@ GameSaveData WorldSystem::capture_game_state()
 		if (type == DecorationType::FENCE)
 			data.world_objects.fences.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::WOOD_PATH)
-			data.world_objects.paths.push_back(registry.motions.get(entity).position);
+			data.world_objects.wood_paths.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::BED)
 			data.world_objects.beds.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::STONE_POT)
-			data.world_objects.pots.push_back(registry.motions.get(entity).position);
+			data.world_objects.stone_pots.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::CHRISTMAS_TREE)
+			data.world_objects.christmas_trees.push_back(registry.motions.get(entity).position);
 	}
 
 	// Garden tile elements

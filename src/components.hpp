@@ -332,7 +332,8 @@ enum class ItemType
 	FENCE,
 	WOOD_PATH,
 	BED,
-	STONE_POT
+	STONE_POT,
+	CHRISTMAS_TREE
 };
 
 enum class DecorationType
@@ -341,7 +342,8 @@ enum class DecorationType
 	WOOD_PATH,
 	TORCH,
 	BED,
-	STONE_POT
+	STONE_POT,
+	CHRISTMAS_TREE
 };
 
 struct PlacedDecoration
@@ -520,8 +522,9 @@ enum class TEXTURE_ASSET_ID
 	WOOD_PATH = WOOD_FENCE + 1,
 	BED = WOOD_PATH + 1,
 	STONE_POT = BED + 1,
+	CHRISTMAS_TREE = STONE_POT + 1,
 
-	TUTORIAL_BACK = STONE_POT + 1,
+	TUTORIAL_BACK = CHRISTMAS_TREE + 1,
 	TUTORIAL_GOAL_TICK = TUTORIAL_BACK + 1,
 	UI_BADGE = TUTORIAL_GOAL_TICK + 1,
 

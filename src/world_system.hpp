@@ -324,7 +324,8 @@ private:
 			{ItemType::FENCE, 0},
 			{ItemType::WOOD_PATH, 0},
 			{ItemType::BED, 0},
-			{ItemType::STONE_POT}};
+			{ItemType::STONE_POT, 0},
+			{ItemType::CHRISTMAS_TREE, 0}};
 	} ring;
 	std::array<int, 3> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};

@@ -62,6 +62,11 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 				{36.f, 36.f},
 				{48.f, 48.f}, {0.f, 0.f}, {0.f, 0.f}, true,
 				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::CHRISTMAS_TREE:
+		return {TEXTURE_ASSET_ID::CHRISTMAS_TREE, {144.f, 168.f},
+				{64.f, 64.f},
+				{108.f, 48.f}, {0.f, 0.f}, {0.f, -72.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
 	}
 	return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 			{24.f, 24.f},
@@ -423,6 +428,7 @@ void DecorationSystem::updatePlacementPreview(
 		const Entity preview = single_decoration_preview.value();
 		registry.motions.get(preview).position = torch_target_position;
 		registry.motions.get(preview).scale = definition.size;
+		registry.motions.get(preview).sprite_offset = definition.sprite_offset;
 		registry.renderRequests.get(preview).used_texture = definition.texture;
 		registry.renderRequests.get(preview).layer = definition.render_layer;
 		registry.previewPlacement.get(preview).can_place =
