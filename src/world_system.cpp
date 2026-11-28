@@ -1854,6 +1854,7 @@ void WorldSystem::update_day_night(float elapsed_ms)
 		{
 			++days_passed;
 			spawn_enemies_for_new_day();
+			spawn_seeds_for_new_day();
 
 			// a full day/night cycle finished: pick the weather for the new day
 			particle_system->choose_random_weather();
@@ -1862,6 +1863,74 @@ void WorldSystem::update_day_night(float elapsed_ms)
 	}
 	renderer->is_night = day_night_system->is_night;
 	renderer->current_day = days_passed + 1;
+}
+
+void WorldSystem::spawn_seeds_for_new_day()
+{
+	constexpr int seed_limit = 3;
+	constexpr int max_spawn_attempts = 120;
+	const std::array<TEXTURE_ASSET_ID, 4> seed_textures = {
+		TEXTURE_ASSET_ID::SEED_BAG_BLUE,
+		TEXTURE_ASSET_ID::SEED_BAG_RED,
+		TEXTURE_ASSET_ID::SEED_BAG_YELLOW,
+		TEXTURE_ASSET_ID::SEED_BAG_WHITE};
+	std::array<int, 4> seed_counts = {};
+	int full_types = 0;
+
+	// Count ground bags once, including flower drops but excluding held/collecting bags
+	for (Entity seed : registry.seeds.entities)
+	{
+		if ((is_holding_object && held_object == seed) || registry.seeds.get(seed).collecting)
+			continue;
+
+		const auto texture = registry.renderRequests.get(seed).used_texture;
+		for (size_t i = 0; i < seed_textures.size(); i++) {
+			if (texture == seed_textures[i] && seed_counts[i] < seed_limit) {
+				if (seed_counts[i]++ == seed_limit)
+					full_types++;
+				break;
+			}
+		}
+		if (full_types == static_cast<int>(seed_textures.size()))
+			break;
+	}
+
+	printf("[Day %d] Ground seeds before replenishment: blue=%d%s, red=%d%s, yellow=%d%s, white=%d%s\n",
+		days_passed + 1,
+		seed_counts[0], seed_counts[0] == seed_limit ? "+" : "",
+		seed_counts[1], seed_counts[1] == seed_limit ? "+" : "",
+		seed_counts[2], seed_counts[2] == seed_limit ? "+" : "",
+		seed_counts[3], seed_counts[3] == seed_limit ? "+" : "");
+
+	for (size_t i = 0; i < seed_textures.size(); i++)
+	{
+		if (seed_counts[i] >= seed_limit)
+			continue;
+
+		for (int attempt = 0; attempt < max_spawn_attempts; ++attempt){
+			const int row = 1 + rand() % (garden_rows - 2);
+			const int column = 1 + rand() % (garden_columns - 2);
+			// Match initial seed placement: outside the altar area and inside the garden
+			if (glm::distance(vec2(column, row), vec2(garden_columns / 2, garden_rows / 2)) < 12.f)
+				continue;
+
+			bool in_garden = true;
+			for (int dr = -1; dr <= 1; ++dr)
+				for (int dc = -1; dc <= 1; ++dc)
+					if (biome_at_tile(row + dr, column + dc) != Biome::GARDEN)
+						in_garden = false;
+
+			vec2 position = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+			if (!in_garden || !canPlaceSeed(position))
+				continue;
+
+			Entity seed = createSeed(renderer, position);
+			RenderRequest &request = registry.renderRequests.get(seed);
+			request.used_texture = seed_textures[i];
+			request.layer = RENDER_LAYER::WORLD;
+			break; // At most one new bag per element each day
+		}
+	}
 }
 
 void WorldSystem::spawn_enemies_for_new_day()
