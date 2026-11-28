@@ -209,12 +209,16 @@ class RenderSystem
 		textures_path("ui/ui_9slice_btn_red.png"),
 		textures_path("ui/ui_9slice_btn_wood.png"),
 
+		textures_path("rock_item.png"),
+		textures_path("mushroom_item.png"),
+		textures_path("wood_item.png"),
+
 		textures_path("mushroom.png"),
 
-		textures_path("torch_red.png"),
-		textures_path("torch_blue.png"),
-		textures_path("torch_yellow.png"),
-		textures_path("torch_white.png"),
+		textures_path("decorations/torch_red.png"),
+		textures_path("decorations/torch_blue.png"),
+		textures_path("decorations/torch_yellow.png"),
+		textures_path("decorations/torch_white.png"),
 		textures_path("decorations/Fences.png"),
 		textures_path("decorations/Paths.png"),
 		textures_path("decorations/bed.png"),
