@@ -208,8 +208,11 @@ Cutscene tutorial_finale_script(Entity crow, vec2 player_pos, vec2 flee_to,
 		.anim(crow, CROW_ANIM_FLY).with()
 		.move(crow, crow_pos, 250.f, 800.f)
 		.say("Pleasure doing business, bud. CAW!");
-	//swoops onto player
-	crow_arrive(s, crow, player_pos, HEAD_H);
+
+	const vec2 player_feet = player_pos + vec2(0.f, PLAYER_BB_HEIGHT / 2.f);
+	const float crow_ground = CROW_BB_HEIGHT * 4.f * 0.45;
+	const vec2 perch = player_feet - vec2(0.f, crow_ground);
+	crow_arrive(s, crow, perch, HEAD_H + (perch.y - player_pos.y));
 	//STEAL
 	s.anim(crow, CROW_ANIM_FLY).with()
 		.call(steal_seeds).with()

@@ -5454,8 +5454,7 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 	float perch_h;
 	if (!findCrowTreeSpot(player_pos, CROW_TREE_SEARCH_DIST, perch, perch_h) || deliver_letter)
 	{
-		perch = player_pos + vec2(0.f, 0.f);
-		;
+		perch = player_pos;
 		if (is_holding_object)
 		{
 			perch += vec2(80.f, 0.f); // no tree nearby, land next to the player
@@ -5463,7 +5462,11 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 		}
 		else
 		{
-			perch_h = 100.f;
+			const vec2 player_feet = player_pos + vec2(0.f, glm::abs(registry.motions.get(player).scale.y) / 2.f);
+			const float crow_ground = 0.45f * CROW_BB_HEIGHT * 4.f;
+
+			perch = player_feet - vec2(0.f, crow_ground); // move the crow up so its shadow calculation start at players feet
+			perch_h = 100.f + (perch.y - player_pos.y); // lower by the same amount, so the crow still on players head
 		}
 	}
 	Entity crow = createCrowOffscreen(renderer, perch, {600.f, -300.f});
@@ -5541,8 +5544,14 @@ void WorldSystem::start_tutorial()
 
 	const vec2 perch = tutorial.altar_pos;
 	const float perch_h = 10.f;
-	Entity crow = createCrow(renderer, player_spawn);
-	registry.heights.get(crow).h = 100.f; // sitting on player
+
+	const vec2 player_feet = player_spawn + vec2(0.f, glm::abs(registry.motions.get(player).scale.y) / 2.f);
+	const float crow_ground = 0.45f * CROW_BB_HEIGHT * 4.f;
+	const vec2 crow_on_head = player_feet - vec2(0.f, crow_ground);
+
+	Entity crow = createCrow(renderer, crow_on_head);
+	registry.heights.get(crow).h = 100.f + (crow_on_head.y - player_spawn.y);
+	
 	registry.renderRequests.get(crow).layer = RENDER_LAYER::WORLD;
 	registry.sortFollows.emplace(crow, SortFollow{player, 0.1f});
 	active_visit_crow = crow;
