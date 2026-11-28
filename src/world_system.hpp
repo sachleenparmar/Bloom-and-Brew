@@ -204,22 +204,7 @@ private:
 	void show_panel(TEXTURE_ASSET_ID texture);
 	void hide_panel();
 
-	void begin_tutorial_step();
-	void show_tutorial_ui();
-	void show_tutorial_tick();
-
-	struct TutorialPlot
-	{
-		vec2 position;
-		Element element;
-		bool drips;
-		float drip_timer_ms = 0.f;
-		bool revealed = false;
-	};
-	std::vector<TutorialPlot> tutorial_plots;
-	void update_drips(float elapsed_ms);
 	void update_biome_creators(float elapsed_ms);
-	GrassTile *tile_at(vec2 pos);
 
 	void initialize_inventory();
 

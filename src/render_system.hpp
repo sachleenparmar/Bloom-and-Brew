@@ -387,15 +387,11 @@ public:
 	vec3 overhead_colour = vec3(1.);
 	float overhead_strength = 0.f;
 
-	std::string timer_text;
-	std::string dialogue_text;				// cutscene text, empty = hidden
-	std::vector<std::string> results_lines; // empty = hidden
-	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	// std::string timer_text;
 	std::string dialogue_text; // cutscene text, empty = hidden
 	float letterbox = 0.f;
 	std::vector<std::string> results_lines; // empty = hidden
-	std::array<int, 3> material_counts = {};
+	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	std::array<int, 4> crafting_seed_counts = {};
 	std::string crafting_hover_description = "Hover over a recipe for more information.";
 	float crafting_scroll = 0.f;

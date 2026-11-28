@@ -1247,6 +1247,13 @@ void WorldSystem::restart_game()
 	}
 }
 
+// colour the placeholder biome creature sprite to match its biome
+static vec3 biome_creator_tint(int biome)
+{
+	const vec3 tints[] = {{0.65f, 0.65f, 1.f}, {0.9f, 0.8f, 1.f}, {0.55f, 0.85f, 1.f}, {1.f, 0.65f, 0.9f}};
+	return (biome >= 1 && biome <= 4) ? tints[biome - 1] : vec3(1.f);
+}
+
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data)
 {
 	run_id = data.run_id;
@@ -4482,25 +4489,55 @@ void WorldSystem::refresh_inventory_view()
 		renderer->inventory_items.push_back({def.texture, def.tint, slot.count, ring_position_of(i),
 											 is_torch_item(slot.type), def.name});
 	}
+
+	// biome materials show up once the player has picked some up
+	struct BiomeMaterialView
+	{
+		MaterialType type;
+		TEXTURE_ASSET_ID texture;
+		const char *name;
+	};
+	const BiomeMaterialView biome_materials[] = {
+		{MaterialType::STAR_FRAGMENT, TEXTURE_ASSET_ID::SPACE_SPARK, "Star Fragment"},
+		{MaterialType::CRYSTAL, TEXTURE_ASSET_ID::CRYSTAL_VIOLET, "Crystal"},
+		{MaterialType::CORAL, TEXTURE_ASSET_ID::UNDERWATER_BLUE_CORAL, "Coral"},
+		{MaterialType::FAIRY_DUST, TEXTURE_ASSET_ID::FAIRY_JAR_BLUE, "Fairy Dust"}};
+	for (const BiomeMaterialView &m : biome_materials)
+	{
+		const int count = material_counts[static_cast<size_t>(m.type)];
+		if (count > 0)
+			renderer->inventory_items.push_back({m.texture, vec3(1.f), count, NO_ITEM_EQUIPPED, false, m.name, false});
+	}
 }
-// biome materials show up once the player has picked some up
-struct BiomeMaterialView
+
+void WorldSystem::refresh_crafting_view()
 {
-	MaterialType type;
-	TEXTURE_ASSET_ID texture;
-	const char *name;
-};
-const BiomeMaterialView biome_materials[] = {
-	{MaterialType::STAR_FRAGMENT, TEXTURE_ASSET_ID::SPACE_SPARK, "Star Fragment"},
-	{MaterialType::CRYSTAL, TEXTURE_ASSET_ID::CRYSTAL_VIOLET, "Crystal"},
-	{MaterialType::CORAL, TEXTURE_ASSET_ID::UNDERWATER_BLUE_CORAL, "Coral"},
-	{MaterialType::FAIRY_DUST, TEXTURE_ASSET_ID::FAIRY_JAR_BLUE, "Fairy Dust"}};
-for (const BiomeMaterialView &m : biome_materials)
-{
-	const int count = material_counts[static_cast<size_t>(m.type)];
-	if (count > 0)
-		renderer->inventory_items.push_back({m.texture, vec3(1.f), count, NO_ITEM_EQUIPPED, false, m.name, false});
-}
+	renderer->crafting_items.clear();
+	for (int i = 0; i < NUM_RECIPES; i++)
+	{
+		const Recipe &r = RECIPES[i];
+		const InventorySlot &result = ring.slots[i + 4];
+
+		CraftingItemView view;
+		view.texture = r.potion_texture;
+		view.tint = r.potion_tint;
+		view.count = result.count;
+		view.animated = is_torch_item(result.type);
+		view.description = crafting_item_description(r.potion_texture);
+		view.can_craft = can_craft_recipe(i);
+
+		for (const Recipe::Ingredient &ingredient : r.ingredients)
+		{
+			const int have = ingredient.type == Recipe::Ingredient::Type::SEED
+								 ? ring.slots[ingredient.index].count
+								 : material_counts[ingredient.index];
+			view.ingredients.push_back({ingredient.texture, ingredient.tint, ingredient.count, have});
+		}
+		renderer->crafting_items.push_back(view);
+	}
+	renderer->material_counts = material_counts;
+	for (int i = 0; i < 4; ++i)
+		renderer->crafting_seed_counts[i] = ring.slots[i].count;
 }
 
 void WorldSystem::add_selected_to_ring()
@@ -6365,7 +6402,7 @@ Entity WorldSystem::wind_landing(vec2 &wind_offset)
 // One creature per biome: wanders inside its biome and drops that biome's material
 void WorldSystem::update_biome_creators(float elapsed_ms)
 {
-	const bool active = world_mode == WorldMode::GAME && !results_open && !cutscene.input_locked();
+	const bool active = world_mode == WorldMode::GAME && !cutscene.input_locked();
 	if (!active)
 	{
 		for (Entity e : registry.biomeCreators.entities)

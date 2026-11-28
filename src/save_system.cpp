@@ -722,14 +722,6 @@ namespace SaveSystem
             return "MUSHROOM";
         case MaterialType::WOOD:
             return "WOOD";
-        case MaterialType::WATER_FLOWER:
-            return "WATER_FLOWER";
-        case MaterialType::FIRE_FLOWER:
-            return "FIRE_FLOWER";
-        case MaterialType::LIGHTNING_FLOWER:
-            return "LIGHTNING_FLOWER";
-        case MaterialType::ICE_FLOWER:
-            return "ICE_FLOWER";
         case MaterialType::STAR_FRAGMENT:
             return "STAR_FRAGMENT";
         case MaterialType::CRYSTAL:
@@ -1833,158 +1825,6 @@ namespace SaveSystem
             }
         }
 
-        // Biome creators: one per biome at most, biome 1-4
-        std::unordered_set<int> creator_biomes;
-        for (const BiomeCreatorSaveData &creator : data.biome_creators)
-        {
-            if (creator.biome < 1 || creator.biome > 4 || !creator_biomes.insert(creator.biome).second)
-            {
-                error = "Invalid biome creator biome";
-                return false;
-            }
-
-            if (!validatePosition(creator.position, "biome_creator.position", error) ||
-                !validatePosition(creator.target, "biome_creator.target", error))
-                return false;
-
-            if (!std::isfinite(creator.timer_ms))
-            {
-                error = "Invalid biome creator timer";
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    bool validateCrow(const GameSaveData &data, std::string &error)
-    {
-        const CrowSaveData &crow = data.crow;
-        const int current_day = data.day_night.days_passed;
-
-        const auto is_weekly_day = [](int day)
-        { return day >= 6 && day % 7 == 6; };
-
-        if (!is_weekly_day(crow.next_weekly_crow_day))
-        {
-            error = "Invalid crow.next_weekly_crow_day";
-            return false;
-        }
-
-        if (crow.weekly_crow_retry_day < 0)
-        {
-            error = "Invalid crow.weekly_crow_retry_day";
-            return false;
-        }
-
-        if (crow.pending_weekly_crow_day.has_value())
-        {
-            const int pending_day = *crow.pending_weekly_crow_day;
-
-            if (!is_weekly_day(pending_day) || pending_day != crow.next_weekly_crow_day || pending_day > current_day)
-            {
-                error = "Invalid crow.pending_weekly_crow_day";
-                return false;
-            }
-
-            if (crow.weekly_crow_retry_day != 0)
-            {
-                const long long latest_retry_day = static_cast<long long>(current_day) + 1;
-
-                if (crow.weekly_crow_retry_day <= pending_day ||
-                    static_cast<long long>(crow.weekly_crow_retry_day) > latest_retry_day)
-                {
-                    error = "Invalid crow retry timing";
-                    return false;
-                }
-            }
-        }
-        else if (crow.weekly_crow_retry_day != 0)
-        {
-            error = "Crow retry day requires a pending evaluation";
-            return false;
-        }
-
-        if (crow.last_completed_weekly_crow_day.has_value())
-        {
-            const int completed_day = *crow.last_completed_weekly_crow_day;
-
-            if (!is_weekly_day(completed_day) || completed_day > current_day || completed_day >= crow.next_weekly_crow_day)
-            {
-                error = "Invalid crow.last_completed_weekly_crow_day";
-                return false;
-            }
-        }
-
-        if (crow.issued_result)
-        {
-            if (!validateEvaluation(*crow.issued_result, error))
-                return false;
-
-            if (!crow.pending_weekly_crow_day)
-            {
-                error = "Issued evaluation requires a pending weekly visit";
-                return false;
-            }
-
-            if (crow.issued_result->scheduled_day != *crow.pending_weekly_crow_day)
-            {
-                error = "Issued evaluation does not match pending weekly day";
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    bool validatePotionFlight(const GameSaveData &data, std::string &error)
-    {
-        if (!data.potion_flight)
-            return true;
-        const auto &potion = *data.potion_flight;
-
-        if (!validatePosition(potion.start_pos, "potion_flight.start_pos", error) ||
-            !validatePosition(potion.velocity, "potion_flight.velocity", error) ||
-            !validatePosition(potion.wind_offset, "potion_flight.wind_offset", error))
-            return false;
-
-        if (!std::isfinite(potion.elapsed_seconds) || potion.elapsed_seconds < 0.f ||
-            potion.elapsed_seconds >= PotionSystem::FLIGHT_DURATION_SECONDS)
-        {
-            error = "Invalid potion flight elapsed time";
-            return false;
-        }
-
-        // A finite input can still overflow while evaluating the trajectory
-        for (int axis = 0; axis < 2; ++axis)
-        {
-            const double bound = std::abs(static_cast<double>(potion.start_pos[axis])) +
-                                 std::abs(static_cast<double>(potion.velocity[axis])) * PotionSystem::FLIGHT_DURATION_SECONDS +
-                                 std::abs(static_cast<double>(potion.wind_offset[axis]));
-            if (bound > std::numeric_limits<float>::max())
-            {
-                error = "Potion flight trajectory exceeds finite position range";
-                return false;
-            }
-        }
-
-        // setup_game_world creates the whole garden before resolving this tile
-        if (potion.target_tile.x < 0 || potion.target_tile.x >= garden_columns ||
-            potion.target_tile.y < 0 || potion.target_tile.y >= garden_rows)
-        {
-            error = "Potion flight target tile is out of range";
-            return false;
-        }
-
-        if (std::string(elementName(potion.target_element)) == "UNKNOWN_ELEMENT" ||
-            (potion.destroys_obstacles && potion.destroys_flowers) ||
-            ((potion.destroys_obstacles || potion.destroys_flowers)
-                 ? potion.target_element != Element::NEUTRAL
-                 : potion.target_element == Element::NEUTRAL))
-        {
-            error = "Invalid potion flight effect combination";
-            return false;
-        }
         return true;
     }
 
@@ -3528,11 +3368,11 @@ namespace SaveSystem
             // Owned Materials Load
             const auto &counts = root.at("material_counts");
 
-            // older saves only have the first 7 materials, the rest stay 0
+            // older saves only have stone, mushroom and wood, the rest stay 0
             if (!counts.is_array() ||
-                (counts.size() != loaded.material_counts.size() && counts.size() != 7))
+                (counts.size() != loaded.material_counts.size() && counts.size() != 3))
             {
-                error = "Expected material_counts array with 7 or " +
+                error = "Expected material_counts array with 3 or " +
                         std::to_string(loaded.material_counts.size()) + " entries";
                 return false;
             }
@@ -3558,10 +3398,6 @@ namespace SaveSystem
                 MaterialType::STONE,
                 MaterialType::MUSHROOM,
                 MaterialType::WOOD,
-                MaterialType::WATER_FLOWER,
-                MaterialType::FIRE_FLOWER,
-                MaterialType::LIGHTNING_FLOWER,
-                MaterialType::ICE_FLOWER,
                 MaterialType::STAR_FRAGMENT,
                 MaterialType::CRYSTAL,
                 MaterialType::CORAL,
