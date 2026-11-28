@@ -31,6 +31,7 @@ class BezierSystem
 public:
 	uint64_t add_bezier_animation(Entity e, const BezierAnimationSettings &settings);
 	std::optional<BezierAnimationStatus> get_bezier_animation_status(uint64_t id) const;
+	std::optional<glm::vec3> get_active_endpoint(Entity entity) const;
 	void update_bezier_animations(float elapsed_ms);//call every frame
 	void cancel_bezier_animations();
 	std::vector<bezier::CubicBezierSegment> get_bezier_preview_segments() const;

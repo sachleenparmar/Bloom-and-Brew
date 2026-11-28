@@ -402,6 +402,8 @@ public:
 	bool home_open = false;
 	bool score_history_open = false;
 	std::string score_history_text = "No scores yet";
+	std::array<int, 4> score_history_ratings{};
+	std::string score_history_grade; // Empty when no evaluation is available.
 	bool manual_open = false;
 	ManualPage manual_page = ManualPage::GettingStarted;
 
@@ -520,6 +522,7 @@ private:
 	void drawManualPanel();
 	void drawHomePage();
 	void drawScoreHistoryPanel();
+	void drawRatingStars(int rating, glm::vec2 position, float scale);
 	void drawSaveDialog();
 	void drawEvaluationLetter();
 	void drawClockHUD();

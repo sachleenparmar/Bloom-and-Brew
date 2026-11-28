@@ -81,6 +81,8 @@ struct SeedBagSaveData
     glm::vec2 position = {0.f, 0.f};
     ItemType seed_type = ItemType::SEED_1;
     int amount = 1;
+    float pickup_delay_ms = 500.f; // Legacy saves used createSeed's default delay.
+    bool collecting = false;
 };
 
 struct WorldObjectsSaveData
@@ -197,11 +199,14 @@ struct FlowerSaveData
     float growth_timer_ms = 0.f;
     float seed_spawn_timer_ms = 0.f;
     bool growth_paused = false;
+    int next_seed_slot = 0;
 };
 
 struct HarvestedSeedSaveData
 {
     glm::vec2 position = {0.f, 0.f};
+    // An unfinished visual arc is restored grounded at its logical destination.
+    std::optional<glm::vec2> landing_position;
     ItemType seed_type = ItemType::SEED_1;
     int amount = 1;
 
@@ -279,7 +284,7 @@ struct GameSaveData
     std::string run_id;
 
     // Game Timer
-    float time_left_ms = 0.f;
+    // float time_left_ms = 0.f;
 
     PlayerSaveData player;
     InventorySaveData inventory;
