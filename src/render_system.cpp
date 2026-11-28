@@ -190,6 +190,11 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	if (render_request.used_effect == EFFECT_ASSET_ID::TORCH && registry.torches.has(entity))
 		color = element_colour(registry.torches.get(entity).element);
 
+	//biome tint
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED &&
+	render_request.layer < RENDER_LAYER::FLAT_START)
+	color *= biome_ambient_tint(registry.motions.get(entity).position);
+
 	/* Preview Color Change */
 	bool use_preview_tint = false;
 	bool action_allowed = false;

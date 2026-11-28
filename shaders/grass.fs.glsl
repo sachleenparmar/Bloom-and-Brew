@@ -12,17 +12,17 @@ const float GRASS_AVG_LUMA = 0.5;
 const float FOG_STRENGTH = 0.8;   
 const float GARDEN_TEX_WORLD_SIZE = 48.0;
 const float SPACE_TEX_WORLD_SIZE = 700.0;
-const float CRYSTAL_TEX_WORLD_SIZE = 48.0;
-const float UNDERWATER_TEX_WORLD_SIZE = 48.0;
-const float FAIRY_TEX_WORLD_SIZE = 48.0;
+const float CRYSTAL_TEX_WORLD_SIZE = 700.0;
+const float UNDERWATER_TEX_WORLD_SIZE = 900.0;
+const float FAIRY_TEX_WORLD_SIZE = 200.0;
 
 
 // Application data
 uniform sampler2D sampler0;
-uniform float fog_amount;   // 0 = clear, 1 = full fog
+uniform float fog_amount; // 0 = clear, 1 = full fog
 uniform vec3 OVERHEAD_COLOUR = vec3(1.);
 uniform float OVERHEAD_STRENGTH = 0.;
-uniform float grid_alpha;    // 0 = hidden, 1 = fully shown
+uniform float grid_alpha;  // 0 = hidden, 1 = fully shown
 uniform vec2 grid_centre;   
 uniform float grid_radius;
 
@@ -40,7 +40,7 @@ uniform sampler2D fairy_tex;
 uniform vec4 biome_rects[4]; 
 uniform float tile_size;
 
-const float BIOME_BLEND_TILES = 1.0;
+const float BIOME_BLEND_TILES = 1.5;
 
 float rect_dist(vec2 p, vec4 r)
 {
