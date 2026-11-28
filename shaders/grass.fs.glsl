@@ -7,7 +7,8 @@ in float tint_opacity;
 in float fog;
 in vec2 world_pos;
 
-const vec3 FOG_COLOUR = vec3(0.54, 0.82, 0.78);  
+const vec3 FOG_COLOUR = vec3(0.54, 0.82, 0.78); 
+const float GRASS_AVG_LUMA = 0.5;
 const float FOG_STRENGTH = 0.8;   
 const float GROUND_TEX_WORLD_SIZE = 48.0;
 
@@ -30,7 +31,17 @@ layout(location = 0) out vec4 color;
 void main(){
     vec2 ground_uv = world_pos / GROUND_TEX_WORLD_SIZE;
     vec4 grass = texture(sampler0, ground_uv);
-    vec3 tinted_grass = mix(grass.rgb, element_colour, tint_opacity);
+    
+    vec3 tinted_grass;
+    if (tint_opacity < 0.0)
+    {
+        // biome: keep the grass's light/dark pattern, take colour from element_colour
+        float luma = dot(grass.rgb, vec3(0.299, 0.587, 0.114));
+        vec3 shaded = clamp(element_colour * (luma / GRASS_AVG_LUMA), 0.0, 1.0);
+        tinted_grass = mix(grass.rgb, shaded, -tint_opacity);
+    }
+    else
+        tinted_grass = mix(grass.rgb, element_colour, tint_opacity);
     color = vec4(tinted_grass, grass.a);
 
      float edge = min(min(texcoord.x, 1.0 - texcoord.x), min(texcoord.y, 1.0 - texcoord.y));

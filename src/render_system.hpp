@@ -6,6 +6,7 @@
 
 #include "common.hpp"
 #include "components.hpp"
+#include "biome_system.hpp"
 #include "tiny_ecs.hpp"
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -87,13 +88,14 @@ struct InventoryItemView
 	int ring_position;
 	bool animated;
 	std::string name;
+	bool can_equip = true;
 };
 
 struct CraftingItemView
 {
 	TEXTURE_ASSET_ID texture;
 	vec3 tint;
-	int count;//in inventory
+	int count; // in inventory
 	bool animated;
 	std::string description;
 	bool can_craft;
@@ -247,7 +249,7 @@ class RenderSystem
 		textures_path("ui/key_q.png"),
 		textures_path("ui/key_e.png"),
 		textures_path("ui/mouse_left.png"),
-		
+
 		textures_path("ground.png"),
 
 		textures_path("clock/sky_24h.png"),
@@ -257,6 +259,25 @@ class RenderSystem
 		textures_path("clock/weather_snow.png"),
 		textures_path("clock/weather_storm.png"),
 		textures_path("clock/weather_night_clear.png"),
+		textures_path("biomes/space/gemini_32px.png"),
+		textures_path("biomes/space/libra_32px.png"),
+		textures_path("biomes/space/pisces_32px.png"),
+		textures_path("biomes/space/spark_32px.png"),
+
+		textures_path("biomes/crystal/Pink_crystal4.png"),
+		textures_path("biomes/crystal/Violet_crystal4.png"),
+		textures_path("biomes/crystal/Yellow-green_crystal4.png"),
+
+		textures_path("biomes/underwater/Blue_coral3_shadow2.png"),
+		textures_path("biomes/underwater/Pearl_sea_shell1_shadow2.png"),
+		textures_path("biomes/underwater/Riff4_shadow2.png"),
+		textures_path("biomes/underwater/Starfish2_shadow2.png"),
+		textures_path("biomes/underwater/Yellow-white-gray_shell1_shadow2.png"),
+
+		textures_path("biomes/fairy/fairy_jar_blue.png"),
+		textures_path("biomes/fairy/fairy_jar_red.png"),
+		textures_path("biomes/fairy/fairy_jar_green.png"),
+
 	};
 
 	std::array<GLuint, effect_count> effects;
@@ -274,31 +295,31 @@ class RenderSystem
 
 	struct UniformLocs
 	{
-		GLint transform, 
-		projection, 
-		persp, 
-		fcolor, 
-		uv_scale, 
-		uv_offset, 
-		element_colour, 
-		tint_opacity, 
-		shadow_alpha, 
-		use_preview_tint, 
-		light_up, 
-		fog_amount, 
-		OVERHEAD_COLOUR, 
-		OVERHEAD_STRENGTH, 
-		ground_warp, 
-		alpha_mul, 
-		time, 
-		night_darkness, 
-		fade, 
-		inverse_projection, 
-		fog_centre, 
-		fog_radius, 
-		fog_wall_colour,
-		glow,
-		glow_colour;
+		GLint transform,
+			projection,
+			persp,
+			fcolor,
+			uv_scale,
+			uv_offset,
+			element_colour,
+			tint_opacity,
+			shadow_alpha,
+			use_preview_tint,
+			light_up,
+			fog_amount,
+			OVERHEAD_COLOUR,
+			OVERHEAD_STRENGTH,
+			ground_warp,
+			alpha_mul,
+			time,
+			night_darkness,
+			fade,
+			inverse_projection,
+			fog_centre,
+			fog_radius,
+			fog_wall_colour,
+			glow,
+			glow_colour;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 
@@ -366,10 +387,14 @@ public:
 	vec3 overhead_colour = vec3(1.);
 	float overhead_strength = 0.f;
 
+	std::string timer_text;
+	std::string dialogue_text;				// cutscene text, empty = hidden
+	std::vector<std::string> results_lines; // empty = hidden
+	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	// std::string timer_text;
-	std::string dialogue_text;//cutscene text, empty = hidden	
-	float letterbox = 0.f;				
-	std::vector<std::string> results_lines; //empty = hidden
+	std::string dialogue_text; // cutscene text, empty = hidden
+	float letterbox = 0.f;
+	std::vector<std::string> results_lines; // empty = hidden
 	std::array<int, 3> material_counts = {};
 	std::array<int, 4> crafting_seed_counts = {};
 	std::string crafting_hover_description = "Hover over a recipe for more information.";
@@ -394,7 +419,7 @@ public:
 
 	bool crafting_open = false; // crafting popup
 	std::vector<CraftingItemView> crafting_items;
-	int crafting_selected = -1;	 // index into crafting_items, -1 = nothing selected
+	int crafting_selected = -1; // index into crafting_items, -1 = nothing selected
 	int crafting_hovered_item = -1;
 	int crafting_hovered_button = -1;
 
@@ -434,9 +459,9 @@ public:
 	float dream_ground = 0.f;
 	float element_tint = 1.f;
 
-	float grid_alpha = 0.f; 
-	vec2 grid_centre = {0.f, 0.f};     
-	float grid_radius = 0.f;   
+	float grid_alpha = 0.f;
+	vec2 grid_centre = {0.f, 0.f};
+	float grid_radius = 0.f;
 
 private:
 	// Internal drawing functions for each entity type
@@ -459,9 +484,9 @@ private:
 	GLuint m_grass_vao = 0;
 	GLuint m_grass_instance_vbo = 0;
 	GLuint m_grass_tile_size_loc = -1;
-	GLint m_grass_grid_alpha_loc = -1; 
-	GLint m_grass_grid_centre_loc = -1; 
-	GLint m_grass_grid_radius_loc = -1; 
+	GLint m_grass_grid_alpha_loc = -1;
+	GLint m_grass_grid_centre_loc = -1;
+	GLint m_grass_grid_radius_loc = -1;
 	void GrassInstancedInit();
 	void GrassInstancedDraw(const mat3 &projection);
 

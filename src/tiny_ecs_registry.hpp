@@ -53,6 +53,7 @@ public:
 	ComponentContainer<PlantEater> plantEaters;
 	ComponentContainer<PlantClaim> plantClaims;
 	ComponentContainer<ObstacleCreator> obstacleCreators;
+	ComponentContainer<BiomeCreator> biomeCreators;
 	ComponentContainer<Path> paths;
 	ComponentContainer<Shooable> shooables;
 	ComponentContainer<Feedable> feedables;
@@ -122,6 +123,7 @@ public:
 		registry_list.push_back(&plantEaters);
 		registry_list.push_back(&plantClaims);
 		registry_list.push_back(&obstacleCreators);
+		registry_list.push_back(&biomeCreators);
 		registry_list.push_back(&paths);
 		registry_list.push_back(&shooables);
 		registry_list.push_back(&feedables);
