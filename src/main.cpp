@@ -94,31 +94,39 @@ int main()
 			// double after_world = glfwGetTime();
 
 			if (!renderer.menu_open && !renderer.evaluation_letter_open){
-				if (!(world.is_tutorial_active() && world.is_cutscene_locked()))
-				{
-					flower_system.set_night(day_night.is_night);
-					if (world.is_tutorial_active())
-						flower_system.clear_boost();//tutorial has no weather
-					else
-						flower_system.set_boost(particle_system.get_weather());
-					flower_system.step(elapsed_ms);
-					// double after_flowers = glfwGetTime();
-					ai.step(elapsed_ms);
-					// double after_ai = glfwGetTime();
-				}
-				animation_system.step(elapsed_ms);
-				// double after_animation = glfwGetTime();
-				vfx.step(elapsed_ms);
-			physics.step(elapsed_ms);
-				// double after_physics = glfwGetTime();
-				if (potion.step(elapsed_ms))
-					ai.mark_nav_dirty();
-				// double after_potions = glfwGetTime();
-				world.post_physics_step(elapsed_ms);
-				particle_system.step(elapsed_ms);
+				if (world.is_crow_visit_paused()) {
+					// Keep Crow and weather moving while the rest of gameplay waits.
+					if (const auto crow = world.get_active_visit_crow())
+						animation_system.step(elapsed_ms, crow);
+					physics.step_weather(elapsed_ms);
+					particle_system.step(elapsed_ms);
+				} else {
+					if (!(world.is_tutorial_active() && world.is_cutscene_locked()))
+					{
+						flower_system.set_night(day_night.is_night);
+						if (world.is_tutorial_active())
+							flower_system.clear_boost();//tutorial has no weather
+						else
+							flower_system.set_boost(particle_system.get_weather());
+						flower_system.step(elapsed_ms);
+						// double after_flowers = glfwGetTime();
+						ai.step(elapsed_ms);
+						// double after_ai = glfwGetTime();
+					}
+					animation_system.step(elapsed_ms);
+					// double after_animation = glfwGetTime();
+					vfx.step(elapsed_ms);
+					physics.step(elapsed_ms);
+					// double after_physics = glfwGetTime();
+					if (potion.step(elapsed_ms))
+						ai.mark_nav_dirty();
+					// double after_potions = glfwGetTime();
+					world.post_physics_step(elapsed_ms);
+					particle_system.step(elapsed_ms);
 
-				world.handle_collisions();
-				// double after_collisions = glfwGetTime();
+					world.handle_collisions();
+					// double after_collisions = glfwGetTime();
+				}
 			}
 		}
 

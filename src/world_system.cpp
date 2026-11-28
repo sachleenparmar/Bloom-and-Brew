@@ -592,10 +592,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	const float bar_target = cutscene.input_locked() ? 1.f : 0.f;
 	const float max_move = elapsed_ms_since_last_update / BAR_SLIDE_MS;
 	renderer->letterbox += glm::clamp(bar_target - renderer->letterbox, -max_move, max_move);
-
-	if (!renderer->evaluation_letter_open)
-	{
-		bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
+	
+	if (!renderer->evaluation_letter_open){
+		if (is_crow_visit_paused()) {
+			if (active_visit_letter)
+				bezier_system.update_bezier_animations(elapsed_ms_since_last_update, active_visit_letter);
+		} else {
+			bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
+		}
 		update_letter_delivery_state();
 	}
 
@@ -613,7 +617,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	play_crow_voice(elapsed_ms_since_last_update, active_visit_crow ? cutscene.current_text() : "");
 	play_rain_sound();
 	play_wind_sound();
-	play_slime_eating_sound(elapsed_ms_since_last_update);
+	if (!is_crow_visit_paused())
+		play_slime_eating_sound(elapsed_ms_since_last_update);
 	renderer->dialogue_text = cutscene.current_text();
 	update_music_duck(elapsed_ms_since_last_update);
 	update_intro_music(elapsed_ms_since_last_update);
@@ -632,6 +637,22 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	// Queue mail
 	queue_weekly_crow_visit_if_due();
 	dispatch_crow_visits(); // Combine weather information queue to this function
+	// Recheck after dispatch: a visit can begin in this frame. Dialogue/camera,
+	// Crow motion, and letter delivery above keep running while gameplay waits.
+	if (is_crow_visit_paused()) {
+		// Match input-lock behavior without advancing movement or gameplay timers.
+		if (registry.motions.has(player))
+			registry.motions.get(player).velocity = vec2(0.f);
+		is_skidding = false;
+		if (registry.animations.has(player)) {
+			Animation &anim = registry.animations.get(player);
+			anim.play = false;
+			anim.row = 1;
+			anim.frame_index = 0;
+			anim.timer_ms = 0.f;
+		}
+		return true;
+	}
 
 	// // first weathers: crow explains (waits until nothing else is open)
 	// if (world_mode == WorldMode::GAME && !cutscene.is_playing() && !crafting_open)
