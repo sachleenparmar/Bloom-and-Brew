@@ -35,7 +35,7 @@ struct ScoreSaveData
 {
     int version = 2;
     int id = 0;
-    //int total_score = 0;
+    // int total_score = 0;
 
     // Identifies the game that produced this evaluation.
     std::string run_id;
@@ -63,7 +63,7 @@ struct InventorySaveData
 {
     static constexpr int LOADOUT_SIZE = 8;
     std::vector<InventorySlotSaveData> slots;
-    int selected_slot = -1; // Sole held/selected item identity; count remains in slots.
+    int selected_slot = -1;   // Sole held/selected item identity; count remains in slots.
     std::vector<int> loadout; // empty in older saves
 };
 
@@ -106,7 +106,7 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> ponds;
 };
 
-// Grass Element 
+// Grass Element
 struct GrassTileSaveData
 {
     int row = 0;
@@ -116,7 +116,8 @@ struct GrassTileSaveData
 };
 
 // Day and Night Cycle
-struct DayNightSaveData{
+struct DayNightSaveData
+{
     int days_passed = 0;
     bool is_night = false;
     float timer_ms = 0.f; // time since the current day or night started
@@ -236,6 +237,16 @@ struct MaterialSaveData
     bool collecting = false;
 };
 
+/* ===================== Biome Creator Save Data ===================== */
+struct BiomeCreatorSaveData
+{
+    int biome = 1; // Biome value from biome_system.hpp (1-4, never GARDEN)
+    glm::vec2 position = {0.f, 0.f};
+    glm::vec2 target = {0.f, 0.f};
+    float timer_ms = 0.f;
+    bool moving = false;
+};
+
 /* ===================== Crow Save Data ===================== */
 struct CrowSaveData
 {
@@ -243,7 +254,7 @@ struct CrowSaveData
     int next_weekly_crow_day = 6;
 
     std::optional<int> pending_weekly_crow_day; // Original scheduled day of an unfinished evaluation
-    int weekly_crow_retry_day = 0; // 0 means no retry delay
+    int weekly_crow_retry_day = 0;              // 0 means no retry delay
     std::optional<int> last_completed_weekly_crow_day;
     bool crow_intro_completed = false;
 
@@ -284,7 +295,7 @@ struct GameSaveData
     std::string run_id;
 
     // Game Timer
-    float time_left_ms = 0.f;
+    // float time_left_ms = 0.f;
 
     PlayerSaveData player;
     InventorySaveData inventory;
@@ -301,9 +312,11 @@ struct GameSaveData
 
     std::vector<TorchSaveData> torches;
 
-    // Order matches MaterialType: STONE, MUSHROOM, WOOD.
-    std::array<int, 3> material_counts{};
+    // Order matches MaterialType
+    std::array<int, MATERIAL_TYPE_COUNT> material_counts{};
     std::vector<MaterialSaveData> materials;
+
+    std::vector<BiomeCreatorSaveData> biome_creators; // empty in older saves
 
     CrowSaveData crow;
     TutorialProgressSaveData tutorial_progress;

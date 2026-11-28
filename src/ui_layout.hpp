@@ -184,29 +184,32 @@ inline UIRect getHomeButtonRect(int index)
 /* Score History */
 inline UIRect getScoreHistoryPanelRect()
 {
-    const glm::vec2 size(640.f, 300.f);
     const glm::vec2 screen(window_width_px, window_height_px);
+    const glm::vec2 available = glm::max(screen - glm::vec2(40.f), glm::vec2(1.f));
+    const float scale = glm::min(1.f, glm::min(available.x / 640.f, available.y / 460.f));
+    const glm::vec2 size = glm::vec2(640.f, 460.f) * scale;
     return {(screen - size) * 0.5f, size};
 }
 
 inline UIRect getScoreHistoryBackRect()
 {
     const UIRect panel = getScoreHistoryPanelRect();
-    const glm::vec2 size(240.f, 56.f);
-    return {panel.position + glm::vec2((panel.size.x - size.x) * 0.5f, panel.size.y - 84.f), size};
+    const float scale = panel.size.x / 640.f;
+    const glm::vec2 size = glm::vec2(240.f, 56.f) * scale;
+    return {panel.position + glm::vec2((panel.size.x - size.x) * 0.5f, panel.size.y - 80.f * scale), size};
 }
 
 // Inventory popup
 inline UIRect getInventoryPanelRect()
 {
-    const glm::vec2 size(760.f, 500.f);
+    const glm::vec2 size(760.f, 580.f);
     const glm::vec2 screen(window_width_px, window_height_px);
     return {(screen - size) * 0.5f, size};
 }
 
 inline constexpr int INVENTORY_GRID_COLUMNS = 8;
 
-// item squares: 7 per row, under the title
+// item squares: 8 per row, under the title
 inline UIRect getInventoryCellRect(int index)
 {
     const UIRect panel = getInventoryPanelRect();
@@ -231,7 +234,7 @@ inline UIRect getInventoryButtonRect(int index)
     const glm::vec2 size(260.f, 50.f);
     const float gap = 30.f;
     const float total_width = size.x * 2.f + gap;
-    return {panel.position + glm::vec2((panel.size.x - total_width) * 0.5f + index * (size.x + gap), 370.f), size};
+    return {panel.position + glm::vec2((panel.size.x - total_width) * 0.5f + index * (size.x + gap), panel.size.y - 90.f), size};
 }
 
 inline UIRect getInventoryCloseRect()

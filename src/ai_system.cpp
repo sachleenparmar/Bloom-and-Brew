@@ -1253,6 +1253,12 @@ bool AISystem::obstacle_spot_free(vec2 center, vec2 size, ivec2 lo, ivec2 hi) co
 		lo.x == 0 || lo.y == 0 || hi.x == nav_.width - 1 || hi.y == nav_.height - 1)
 		return false;
 
+	// creators can't dig obstacles into a biome
+	for (int ty = lo.y; ty <= hi.y; ty++)
+		for (int tx = lo.x; tx <= hi.x; tx++)
+			if (biome_at_tile(ty, tx) != Biome::GARDEN)
+				return false;
+
 	constexpr int OBSTACLE_SPACING_TILES = 1; // keep this many empty tiles between obstacles
 	for (int ty = lo.y - OBSTACLE_SPACING_TILES; ty <= hi.y + OBSTACLE_SPACING_TILES; ty++)
 		for (int tx = lo.x - OBSTACLE_SPACING_TILES; tx <= hi.x + OBSTACLE_SPACING_TILES; tx++)

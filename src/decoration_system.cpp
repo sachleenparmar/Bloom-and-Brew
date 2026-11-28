@@ -70,7 +70,7 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 	case DecorationType::WOOD_BENCH:
 		return {TEXTURE_ASSET_ID::WOOD_BENCH, {84.f, 60.f},
 				{48.f, 32.f},
-				{84.f, 60.f}, {0.f, 0.f}, {0.f, 0.f}, true,
+				{84.f, 36.f}, {0.f, 0.f}, {0.f, -12.f}, true,
 				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
 	case DecorationType::PICNIC_BASKET:
 		return {TEXTURE_ASSET_ID::PICNIC_BASKET, {36.f, 36.f},
@@ -85,7 +85,7 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 	case DecorationType::STONE_BENCH:
 		return {TEXTURE_ASSET_ID::STONE_BENCH, {84.f, 60.f}, 
 				{48.f, 32.f},
-				{84.f, 60.f}, {0.f, 0.f}, {0.f, 0.f}, true,
+				{84.f, 36.f}, {0.f, 0.f}, {0.f, -12.f}, true,
 				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
 	case DecorationType::PRAYER_STATUE:
 		return {TEXTURE_ASSET_ID::PRAYER_STATUE, {108.f, 168.f}, 

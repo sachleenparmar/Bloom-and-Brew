@@ -1,8 +1,9 @@
 #include "animation_system.hpp"
 #include "tiny_ecs_registry.hpp"
 
-void AnimationSystem::step(float elapsed_ms){
+void AnimationSystem::step(float elapsed_ms, std::optional<Entity> only_entity){
     for(Entity entity: registry.animations.entities){
+        if (only_entity && entity != *only_entity) continue;
         Animation &anim = registry.animations.get(entity);
 
         if(!anim.play || anim.segments.empty()){

@@ -79,7 +79,7 @@ public:
 
 	// Should the game be over ?
 	bool is_over() const;
-	
+
 	// pause the background music
 	void update_pause_music();
 
@@ -97,10 +97,15 @@ public:
 	{
 		return cutscene.input_locked();
 	}
+	bool is_crow_visit_paused() const
+	{
+		return world_mode == WorldMode::GAME && active_visit_crow.has_value() && cutscene.is_playing();
+	}
+	std::optional<Entity> get_active_visit_crow() const { return active_visit_crow; }
 
 	void start_tutorial();
 	void enter_game_from_tutorial();
-	
+
 	GrassTile *tile_at(vec2 pos);
 
 private:
@@ -203,6 +208,8 @@ private:
 	std::optional<Entity> panel;
 	void show_panel(TEXTURE_ASSET_ID texture);
 	void hide_panel();
+
+	void update_biome_creators(float elapsed_ms);
 
 	void initialize_inventory();
 
@@ -339,7 +346,7 @@ private:
 			{ItemType::PRAYER_STATUE, 0},
 			{ItemType::POND, 0}};
 	} ring;
-	std::array<int, 3> material_counts = {};
+	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
 
 	void open_ring();
@@ -359,7 +366,7 @@ private:
 	std::array<int, RING_ITEM_SLOTS> built_loadout = {};
 
 	int inventory_key() const { return hud_hotbar ? GLFW_KEY_E : GLFW_KEY_9; }
-	
+
 	bool hud_hotbar = true;
 	vec2 hud_center() const;
 	vec2 hud_icon_size() const;
@@ -495,12 +502,12 @@ private:
 
 	std::optional<Entity> altar;
 	vec2 altar_pos = {0.f, 0.f};
-	const float ALTAR_RADIUS = 3.f* ground_tile_size;
+	const float ALTAR_RADIUS = 3.f * ground_tile_size;
 
-	std::vector<Entity> altar_parts;//the 4 small element altars
+	std::vector<Entity> altar_parts; // the 4 small element altars
 	void play_tutorial_finale();
 	void begin_world_reveal();
-	
+
 	void cleanup_tutorial();
 	const int WEATHER_CHANNEL = 5;
 
@@ -511,10 +518,10 @@ private:
 	{
 		world_mode = WorldMode::GAME;
 		stop_cutscene();
-		restart_game();//same fresh world a normal new game gets
+		restart_game(); // same fresh world a normal new game gets
 		world_mode = WorldMode::TUTORIAL;
 		flags.fill(false);
-		initialize_inventory();//TUTORIAL mode = empty pockets
+		initialize_inventory(); // TUTORIAL mode = empty pockets
 		start_tutorial();
 	}
 
