@@ -59,6 +59,16 @@ std::optional<BezierAnimationStatus> BezierSystem::get_bezier_animation_status(u
     return std::nullopt;
 }
 
+std::optional<glm::vec3> BezierSystem::get_active_endpoint(Entity entity) const
+{
+    for (auto it = bezier_animations.rbegin(); it != bezier_animations.rend(); ++it) {
+        if (it->entity == entity && it->status == BezierAnimationStatus::PLAYING &&
+            !it->settings.path.segments.empty())
+            return it->settings.path.segments.back().p3;
+    }
+    return std::nullopt;
+}
+
 void BezierSystem::cancel_bezier_animations()
 {
     for (BezierAnimationState& animation : bezier_animations) {

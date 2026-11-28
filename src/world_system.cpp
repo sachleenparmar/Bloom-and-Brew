@@ -313,6 +313,10 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(crafting_fail_sound);
 	if (ui_click_sound != nullptr)
 		Mix_FreeChunk(ui_click_sound);
+	if (menu_open_sound != nullptr)
+		Mix_FreeChunk(menu_open_sound);
+	if (menu_close_sound != nullptr)
+		Mix_FreeChunk(menu_close_sound);
 	for (Mix_Chunk *chunk : drainer_slurp_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -479,7 +483,7 @@ GLFWwindow *WorldSystem::create_window()
 	if (crafting_success_sound == nullptr)
 		fprintf(stderr, "Failed to load crafting success sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * 0.5);
+		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * 0.30);
 
 	// UI click sound
 	ui_click_sound = Mix_LoadWAV(audio_path("ui_click.wav").c_str());
@@ -489,11 +493,20 @@ GLFWwindow *WorldSystem::create_window()
 	else
 		Mix_VolumeChunk(ui_click_sound, MIX_MAX_VOLUME * 0.5);
 
+	menu_open_sound = Mix_LoadWAV(audio_path("menu_open.wav").c_str());
+	menu_close_sound = Mix_LoadWAV(audio_path("menu_close.wav").c_str());
+	if (menu_open_sound == nullptr || menu_close_sound == nullptr)
+		fprintf(stderr, "Failed to load menu popup sound: %s\n", Mix_GetError());
+	if (menu_open_sound != nullptr)
+		Mix_VolumeChunk(menu_open_sound, MIX_MAX_VOLUME * 0.3);
+	if (menu_close_sound != nullptr)
+		Mix_VolumeChunk(menu_close_sound, MIX_MAX_VOLUME * 0.3);
+
 	crafting_fail_sound = Mix_LoadWAV(audio_path("crafting_fail.wav").c_str());
 	if (crafting_fail_sound == nullptr)
 		fprintf(stderr, "Failed to load crafting fail sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(crafting_fail_sound, MIX_MAX_VOLUME * 0.5);
+		Mix_VolumeChunk(crafting_fail_sound, MIX_MAX_VOLUME * 0.22);
 
 	for (int i = 1; i <= 4; i++)
 		drainer_slurp_sounds.push_back(Mix_LoadWAV(audio_path("drainer_slurp/slurp_" + std::to_string(i) + ".wav").c_str()));
@@ -503,7 +516,7 @@ GLFWwindow *WorldSystem::create_window()
 		else
 			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.3);
 
-	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.6);
+	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.35);
 
 	crow_caw_sound = Mix_LoadWAV(audio_path("crow/caw.wav").c_str());
 	if (crow_caw_sound == nullptr)
@@ -1491,10 +1504,13 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 			RenderRequest &request = registry.renderRequests.get(seed);
 			request.used_texture = def.texture;
-			request.layer = RENDER_LAYER::WORLD;
+			request.layer = bag.collecting ? RENDER_LAYER::OVERLAY : RENDER_LAYER::WORLD;
 
 			registry.colors.insert(seed, def.tint);
+			
 			registry.seeds.get(seed).amount = bag.amount;
+			registry.seeds.get(seed).pickup_delay_ms = bag.pickup_delay_ms;
+			registry.seeds.get(seed).collecting = bag.collecting;
 		}
 
 		// Mushrooms
@@ -1577,6 +1593,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			flower.growth_timer_ms = saved.growth_timer_ms;
 			flower.seed_spawn_timer_ms = saved.seed_spawn_timer_ms;
 			flower.growth_paused = saved.growth_paused;
+			flower.next_seed_slot = saved.next_seed_slot;
 
 			restored_flowers.emplace(saved.id, entity);
 		}
@@ -1584,9 +1601,11 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		// Harvested seeds
 		for (const HarvestedSeedSaveData &saved : data.harvested_seeds)
 		{
-			Entity entity = createSeed(renderer, saved.position);
-
-			registry.motions.get(entity).position = saved.position;
+			// Resume logical collection, not the interrupted visual spawn arc.
+			const vec2 position = saved.landing_position.value_or(saved.position);
+			Entity entity = createSeed(renderer, position);
+			registry.motions.get(entity).position = position;
+			registry.heights.get(entity).h = 0.f;
 
 			Seed &seed = registry.seeds.get(entity);
 			seed.is_harvested = true;
@@ -1885,9 +1904,18 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			setMenuOpen(true);
 			renderer->home_open = return_home;
 		}
-		else if (renderer->menu_open) setMenuOpen(false);
+		else if (renderer->menu_open)
+		{
+			if (!renderer->home_open)
+				Mix_PlayChannel(-1, menu_close_sound, 0);
+			setMenuOpen(false);
+		}
 		else if (crafting_open) close_crafting();
-		else setMenuOpen(true);
+		else
+		{
+			Mix_PlayChannel(-1, menu_open_sound, 0);
+			setMenuOpen(true);
+		}
 		return;
 	}
 
@@ -2612,43 +2640,51 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						// Score History
 						std::vector<ScoreSaveData> scores;
 						std::string error;
+						std::string saved_run_id;
+						std::error_code save_error;
+						const bool save_exists = std::filesystem::exists(SAVE_PATH, save_error);
+						renderer->score_history_ratings.fill(0);
+						renderer->score_history_grade.clear();
+						renderer->score_history_text.clear();
 
-						if (!SaveSystem::loadScore(scores, SCORE_PATH, error))
+						if (save_error) {
+							renderer->score_history_text = "Could not read saved game";
+							std::cerr << "[ERROR] Save lookup: " << save_error.message() << '\n';
+						}
+						else if (!save_exists) {
+							renderer->score_history_text = "No saved game yet";
+						}
+						else if (!SaveSystem::readSavedRunId(SAVE_PATH, saved_run_id, error)) {
+							renderer->score_history_text = "Could not read saved game";
+							std::cerr << "[ERROR] Saved game identity: " << error << '\n';
+						}
+						else if (saved_run_id.empty()) {
+							renderer->score_history_text = "No linked evaluation for this saved game";
+						}
+						else if (!SaveSystem::loadScore(scores, SCORE_PATH, error))
 						{
 							renderer->score_history_text = "Could not load scores";
 							std::cerr << "[ERROR] Score load: " << error << '\n';
 						}
-						else if (scores.empty())
-						{
-							renderer->score_history_text = "No scores yet";
-						}
 						else
 						{
-							std::optional<float> maximum;
-							int legacy_count = 0;
+							const CrowEvaluationResult* latest = nullptr;
 
 							for (const ScoreSaveData& score : scores) {
-								if (score.evaluation) {
-									const float value = score.evaluation->total_score;
-
-									if (!maximum || value > *maximum)
-										maximum = value;
-								} else {
-									++legacy_count;
-								}
+								if (score.run_id == saved_run_id && score.evaluation &&
+									(!latest || score.evaluation->scheduled_day > latest->scheduled_day))
+									latest = &*score.evaluation;
 							}
 
-							if (maximum) {
-								std::ostringstream text;
-								text << std::fixed << std::setprecision(1) << "Highest Crow Score: " << *maximum;
-
-								renderer->score_history_text = text.str();
+							if (latest) {
+								renderer->score_history_ratings = {
+									latest->flower_rating, latest->element_variety_rating,
+									latest->decoration_rating, latest->decoration_variety_rating
+								};
+								renderer->score_history_grade = latest->grade;
+								renderer->score_history_text = "DAY " + std::to_string(static_cast<long long>(latest->scheduled_day) + 1);
 							} else {
-								renderer->score_history_text = "No Crow evaluations yet.";
-							}
-
-							if (legacy_count > 0) {
-								renderer->score_history_text += " Legacy records: " + std::to_string(legacy_count);
+								renderer->score_history_text = "No evaluations for this saved game yet";
 							}
 						}
 
@@ -2707,6 +2743,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					if (hit_item == 0)
 					{
 						// Resume
+						Mix_PlayChannel(-1, menu_close_sound, 0);
 						setMenuOpen(false);
 					}
 
@@ -2787,7 +2824,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			if (inside)
 			{
 				std::cout << "[UI] Menu clicked\n";
-				play_ui_click();
+				Mix_PlayChannel(-1, menu_open_sound, 0);
 				setMenuOpen(true);
 			}
 
@@ -3125,6 +3162,10 @@ void WorldSystem::collectSeed(float elapsed_ms)
 			cur_seed.pickup_delay_ms = std::max(0.f, cur_seed.pickup_delay_ms - elapsed_ms);
 			continue;
 		}
+		// Spawn and collection timers can start on different frames. Let the arc
+		// finish before magnet collection starts writing this seed's position.
+		if (cur_seed.is_harvested && bezier_system.get_active_endpoint(seed))
+			continue;
 
 		Motion &seed_motion = registry.motions.get(seed);
 		vec2 direction = player_position - seed_motion.position;
@@ -4684,6 +4725,7 @@ GameSaveData WorldSystem::capture_game_state()
 		saved.growth_timer_ms = flower.growth_timer_ms;
 		saved.seed_spawn_timer_ms = flower.seed_spawn_timer_ms;
 		saved.growth_paused = flower.growth_paused;
+		saved.next_seed_slot = flower.next_seed_slot;
 
 		flower_save_ids.emplace(static_cast<unsigned int>(entity), saved.id);
 
@@ -4726,6 +4768,10 @@ GameSaveData WorldSystem::capture_game_state()
 		{
 			HarvestedSeedSaveData saved;
 			saved.position = position;
+			if (!seed.collecting) {
+				if (const auto endpoint = bezier_system.get_active_endpoint(entity))
+					saved.landing_position = vec2(endpoint->x, endpoint->y);
+			}
 			saved.seed_type = seed_type;
 			saved.amount = seed.amount;
 			saved.pickup_delay_ms = std::max(0.f, seed.pickup_delay_ms);
@@ -4747,6 +4793,8 @@ GameSaveData WorldSystem::capture_game_state()
 			saved.position = position;
 			saved.seed_type = seed_type;
 			saved.amount = seed.amount;
+			saved.pickup_delay_ms = std::max(0.f, seed.pickup_delay_ms);
+			saved.collecting = seed.collecting;
 
 			data.world_objects.seed_bags.push_back(saved);
 		}
