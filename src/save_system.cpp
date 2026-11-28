@@ -1044,28 +1044,28 @@ namespace SaveSystem {
 
         // christmas trees
         for (const auto& position : data.world_objects.christmas_trees){
-            world["christmas_tree"].push_back({
+            world["christmas_trees"].push_back({
                 {"position", {{"x", position.x},{"y", position.y}}}
             });
         }
 
         // wood benches
         for (const auto& position : data.world_objects.wood_benches){
-            world["wood_bench"].push_back({
+            world["wood_benches"].push_back({
                 {"position", {{"x", position.x},{"y", position.y}}}
             });
         }
 
         // picnic baskets
         for (const auto& position : data.world_objects.picnic_baskets){
-            world["picnic_basket"].push_back({
+            world["picnic_baskets"].push_back({
                 {"position", {{"x", position.x},{"y", position.y}}}
             });
         }
 
         // picnic blankets
         for (const auto& position : data.world_objects.picnic_blankets){
-            world["picnic_blanket"].push_back({
+            world["picnic_blankets"].push_back({
                 {"position", {{"x", position.x},{"y", position.y}}}
             });
         }
@@ -2448,7 +2448,7 @@ namespace SaveSystem {
                 }
             }
 
-            if (world.contains("paths") &&
+            if (world.contains("wood_paths") &&
                 !readJsonPositions(world.at("wood_paths"), loaded.world_objects.wood_paths,
                                    "world_objects.wood_paths", error))
             {
