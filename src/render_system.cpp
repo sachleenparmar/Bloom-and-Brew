@@ -268,16 +268,6 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 			break;
 		}
 
-		if (display_element == Element::NEUTRAL)
-		{
-			const Biome biome = biome_at_tile(tile.row, tile.column);
-			if (biome != Biome::GARDEN)
-			{
-				element_colour = get_biome_def(biome).ground_colour;
-				tint_opacity = -1.f;
-			}
-		}
-
 		if (dream_ground > 0.f && !tile.plantable && display_element == Element::NEUTRAL)
 		{
 			element_colour = {0.85f, 0.85f, 0.9f};
@@ -290,7 +280,16 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	glUseProgram(effects[(int)EFFECT_ASSET_ID::GRASS]);
 	glActiveTexture(GL_TEXTURE0);
 	// glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GRASS]);
-	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND]);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_GRASS]);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_SPACE]);
+	glActiveTexture(GL_TEXTURE2);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_CRYSTAL]);
+	glActiveTexture(GL_TEXTURE3);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_UNDERWATER]);
+	glActiveTexture(GL_TEXTURE4);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_FAIRY]);
+	glActiveTexture(GL_TEXTURE0); 
 
 	const UniformLocs &u = uniform_locs[(int)EFFECT_ASSET_ID::GRASS];
 	glUniformMatrix3fv(u.projection, 1, GL_FALSE, (float *)&projection);
@@ -299,6 +298,16 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	glUniform1f(m_grass_grid_alpha_loc, grid_alpha);
 	glUniform2f(m_grass_grid_centre_loc, grid_centre.x, grid_centre.y);
 	glUniform1f(m_grass_grid_radius_loc, grid_radius);
+	
+	vec4 biome_rects[4];
+	for (int i = 1; i < (int)Biome::COUNT; i++)//skip garden, same math as biome_center()
+	{
+		const BiomeDef &d = get_biome_def((Biome)i);
+		vec2 lo = world_bounds.min + vec2(d.min_tile) * ground_tile_size;
+		vec2 hi = lo + vec2(d.size_tiles) * ground_tile_size;
+		biome_rects[i - 1] = vec4(lo, hi);
+	}
+	glUniform4fv(m_grass_biome_rects_loc, 4, (float *)biome_rects);
 
 	glBindBuffer(GL_ARRAY_BUFFER, m_grass_instance_vbo);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, g_instances.size() * sizeof(GrassInstance), g_instances.data());

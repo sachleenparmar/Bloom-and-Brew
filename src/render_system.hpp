@@ -251,7 +251,11 @@ class RenderSystem
 		textures_path("ui/key_e.png"),
 		textures_path("ui/mouse_left.png"),
 
-		textures_path("ground.png"),
+		textures_path("ground_grass.png"),
+		textures_path("biomes/space/ground_space.png"),
+		textures_path("biomes/crystal/ground_crystal.png"),
+		textures_path("biomes/underwater/ground_underwater.png"),
+		textures_path("biomes/fairy/ground_fairy.png"),
 
 		textures_path("clock/sky_24h.png"),
 		textures_path("clock/weather_sunny.png"),
@@ -486,6 +490,7 @@ private:
 	GLuint m_grass_instance_vbo = 0;
 	GLuint m_grass_tile_size_loc = -1;
 	GLint m_grass_grid_alpha_loc = -1;
+	GLint m_grass_biome_rects_loc;
 	GLint m_grass_grid_centre_loc = -1;
 	GLint m_grass_grid_radius_loc = -1;
 	void GrassInstancedInit();

@@ -229,6 +229,16 @@ void RenderSystem::GrassInstancedInit()
 	glBindVertexArray(default_vao);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	gl_has_errors();
+
+	GLuint grass_prog = effects[(int)EFFECT_ASSET_ID::GRASS];
+	glUseProgram(grass_prog);
+	glUniform1i(glGetUniformLocation(grass_prog, "space_tex"), 1);
+	glUniform1i(glGetUniformLocation(grass_prog, "crystal_tex"), 2);
+	glUniform1i(glGetUniformLocation(grass_prog, "underwater_tex"), 3);
+	glUniform1i(glGetUniformLocation(grass_prog, "fairy_tex"), 4);
+	glUseProgram(0);
+
+m_grass_biome_rects_loc = glGetUniformLocation(grass_prog, "biome_rects");
 }
 
 void RenderSystem::RainInstancedInit()
