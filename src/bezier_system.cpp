@@ -92,11 +92,12 @@ std::vector<bezier::CubicBezierSegment> BezierSystem::get_bezier_preview_segment
     return segments;
 }
 
-void BezierSystem::update_bezier_animations(float elapsed_ms)
+void BezierSystem::update_bezier_animations(float elapsed_ms, std::optional<Entity> only_entity)
 {
     if (elapsed_ms < 0 || !std::isfinite(elapsed_ms)) return;
 
     for (BezierAnimationState& animation: bezier_animations){
+        if (only_entity && animation.entity != *only_entity) continue;
         if (animation.status != BezierAnimationStatus::PLAYING) continue;
         if (!registry.motions.has(animation.entity)
             || !registry.heights.has(animation.entity)){

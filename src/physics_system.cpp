@@ -200,6 +200,19 @@ void PhysicsSystem::move_player_against_meshes(Motion &motion, Entity player, fl
 		motion.position.y -= delta.y;
 }
 
+void PhysicsSystem::step_weather(float elapsed_ms)
+{
+	const float step_seconds = elapsed_ms / 1000.f;
+	for (Entity entity : registry.rainDrops.entities) {
+		Motion &motion = registry.motions.get(entity);
+		motion.position += motion.velocity * step_seconds;
+	}
+	for (Entity entity : registry.windStreaks.entities) {
+		Motion &motion = registry.motions.get(entity);
+		motion.position += motion.velocity * step_seconds;
+	}
+}
+
 void PhysicsSystem::step(float elapsed_ms)
 {
 	// Move fish based on how much time has passed, this is to (partially) avoid

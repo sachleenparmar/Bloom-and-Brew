@@ -97,6 +97,11 @@ public:
 	{
 		return cutscene.input_locked();
 	}
+	bool is_crow_visit_paused() const
+	{
+		return world_mode == WorldMode::GAME && active_visit_crow.has_value() && cutscene.is_playing();
+	}
+	std::optional<Entity> get_active_visit_crow() const { return active_visit_crow; }
 
 	void start_tutorial();
 	void enter_game_from_tutorial();
@@ -362,7 +367,7 @@ private:
 
 	int inventory_key() const { return hud_hotbar ? GLFW_KEY_E : GLFW_KEY_9; }
 
-	bool hud_hotbar = true;
+	bool hud_hotbar = false;
 	vec2 hud_center() const;
 	vec2 hud_icon_size() const;
 	vec2 hud_slot_offset(int i) const;
