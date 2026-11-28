@@ -1970,88 +1970,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		return;
 	}
 
-	// temp: cutscene test (works rn :3)
-	// if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
-	//	play_crow_visit({"CAW! this is a developer test message", "You weren't supposed to see this...","so...","ya like jazz? o-o","okok, in all seriousness I have been struggling these days", "no one to annoy...","no one to bitch about","until you came along, fuckface","you suck :) and that gives me purpose","thank you for existing", "later dumbass, CAW!"});
-
-	if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
-	{
-		stop_cutscene();
-		const vec2 start = registry.motions.get(player).position;
-		const vec3 fog = FOG_WALL_COLOUR;
-		const float side = (start.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
-		const vec2 perch = start + vec2(100.f * side, 0.f);
-		Entity crow = createCrow(renderer, perch + vec2(500.f * side, 0.f));
-		active_visit_crow = crow;
-		registry.heights.get(crow).h = 500.f;
-
-		Cutscene s;
-		s.lock_input(true)
-			.fade(fog, 1.f, 0.f)
-			.with()
-			.zoom_to(6.f, 0.f)
-			.fade(fog, 0.f, 2500.f)
-			.with()
-			.zoom_to(3.f, 2500.f)
-			.zoom_to(1.f, 0.f) // snap out
-			.camera_to((start + perch) * 0.5f, 1200.f)
-			.with();
-		crow_arrive(s, crow, perch, 0);
-		s.call([this]
-			   { show_panel(TEXTURE_ASSET_ID::TUTORIAL_POTION_THROWING); }) // test
-			.say("Rain makes potions SPLATTER everywhere.")
-			.say("Good luck aiming, CAW!")
-			.call([this]
-				  { hide_panel(); })
-			.say("walk away from me")
-			.camera_to_player(600.f)
-			.lock_input(false)
-			.wait_until([this, start]
-						{ return glm::distance(registry.motions.get(player).position, start) > 150.f; })
-			.lock_input(true)
-			.say("rude");
-		crow_leave(s, crow, perch + vec2(500.f * side, 0.f));
-		s.call([this]
-			   { cleanup_visit_crow(); })
-			.lock_input(false);
-		cutscene.play(s);
-	}
-
-	if (action == GLFW_RELEASE && key == GLFW_KEY_L && tutorial.altar && !cutscene.input_locked())
-	{
-		play_tutorial_finale();
-		return;
-	}
-
-	// Temp : Bezier Preview Toggle
-	if (action == GLFW_RELEASE && key == GLFW_KEY_B)
-	{
-		show_bezier_preview = !show_bezier_preview;
-		printf("Bezier preview %s\n", show_bezier_preview ? "on" : "off");
-		return;
-	}
-	// Temporary: Letter Animation Test
-	if (action == GLFW_RELEASE && key == GLFW_KEY_L)
-	{
-		if (world_mode == WorldMode::GAME && !cutscene.is_playing())
-		{
-			play_crow_visit(
-				{"CAW! That was your first evaluation letter.",
-				 "Next time, I'll have real ratings for you."},
-				true);
-		}
-
-		return;
-	}
-
-	// Temp : Finish current night
-	if (action == GLFW_RELEASE && key == GLFW_KEY_N && world_mode == WorldMode::GAME)
-	{
-		day_night_system->is_night = true;
-		day_night_system->timer_ms = DAY_NIGHT_SWITCH_MS;
-		return;
-	}
-
 	// crafting menu: Esc closes it
 	// if (crafting_open)
 	// {
@@ -2098,67 +2016,161 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	}
 	*/
 
-	// Resetting game
-	if (action == GLFW_RELEASE && key == GLFW_KEY_R)
-	{
-		int w, h;
-		glfwGetWindowSize(window, &w, &h);
-
-		stop_cutscene();
-
-		restart_game();
-	}
-
-	// f for fps
-	if (action == GLFW_RELEASE && key == GLFW_KEY_F)
-	{
-		renderer->show_fps = !renderer->show_fps;
-		printf("FPS counter %s\n", renderer->show_fps ? "on" : "off");
-	}
-
 	// Debugging (now press)
 	if (action == GLFW_RELEASE && key == GLFW_KEY_T)
 	{
 		debugging.in_debug_mode = !debugging.in_debug_mode;
 		printf("Debug mode %s\n", debugging.in_debug_mode ? "on" : "off");
 	}
-
-	if (action == GLFW_RELEASE && key == GLFW_KEY_Z)
+	if (debugging.in_debug_mode) {
+		if (action == GLFW_RELEASE && key == GLFW_KEY_Z)
 		renderer->camera_zoom = (renderer->camera_zoom >= 3.f) ? 1.f : renderer->camera_zoom + 1.f;
-	if (action == GLFW_RELEASE && key == GLFW_KEY_C)
-	{
-		renderer->camera_override = !renderer->camera_override;
-		renderer->camera_override_focus = registry.motions.get(player).position;
-	}
-
-	if (action == GLFW_RELEASE && key == GLFW_KEY_Y)
-	{
-		particle_system->toggle_rain();
-	}
-
-	// debug: switch between sunny and wind
-	if (action == GLFW_RELEASE && key == GLFW_KEY_U)
-	{
-		particle_system->toggle_wind();
-	}
-
-	// debug: switch between day and night, starting at the beginning of it
-	if (action == GLFW_RELEASE && key == GLFW_KEY_P && world_mode == WorldMode::GAME)
-	{
-		day_night_system->is_night = !day_night_system->is_night;
-		day_night_system->timer_ms = 0.f;
-		printf("Switched to %s\n", day_night_system->is_night ? "night" : "day");
-	}
-
-	// Debugging for testing: give 10 each item type and 60 minutes.
-	if (action == GLFW_PRESS && key == GLFW_KEY_0)
-	{
-		for (InventorySlot &slot : ring.slots)
+		if (action == GLFW_RELEASE && key == GLFW_KEY_C)
 		{
-			slot.count = 10;
+			renderer->camera_override = !renderer->camera_override;
+			renderer->camera_override_focus = registry.motions.get(player).position;
 		}
-		material_counts.fill(10);
-		// time_left_ms = 60.f * 60.f * 1000.f;
+
+		if (action == GLFW_RELEASE && key == GLFW_KEY_Y)
+		{
+			particle_system->toggle_rain();
+		}
+
+		// debug: switch between sunny and wind
+		if (action == GLFW_RELEASE && key == GLFW_KEY_U)
+		{
+			particle_system->toggle_wind();
+		}
+
+		// debug: switch between day and night, starting at the beginning of it
+		if (action == GLFW_RELEASE && key == GLFW_KEY_P && world_mode == WorldMode::GAME)
+		{
+			day_night_system->is_night = !day_night_system->is_night;
+			day_night_system->timer_ms = 0.f;
+			printf("Switched to %s\n", day_night_system->is_night ? "night" : "day");
+		}
+
+		// Debugging for testing: give 10 each item type and 60 minutes.
+		if (action == GLFW_PRESS && key == GLFW_KEY_0)
+		{
+			for (InventorySlot &slot : ring.slots)
+			{
+				slot.count = 10;
+			}
+			material_counts.fill(10);
+			// time_left_ms = 60.f * 60.f * 1000.f;
+		}
+
+		if (action == GLFW_PRESS && key == GLFW_KEY_TAB)
+		{
+			hud_hotbar = !hud_hotbar;
+			clear_ring_hud(); // sync_ring_hud rebuilds it next frame in the new layout
+		}
+		// f for fps
+		if (action == GLFW_RELEASE && key == GLFW_KEY_F)
+		{
+			renderer->show_fps = !renderer->show_fps;
+			printf("FPS counter %s\n", renderer->show_fps ? "on" : "off");
+		}
+		// Temp : Finish current night
+		if (action == GLFW_RELEASE && key == GLFW_KEY_N && world_mode == WorldMode::GAME)
+		{
+			day_night_system->is_night = true;
+			day_night_system->timer_ms = DAY_NIGHT_SWITCH_MS;
+			return;
+		}
+
+		// Resetting game
+		if (action == GLFW_RELEASE && key == GLFW_KEY_R)
+		{
+			int w, h;
+			glfwGetWindowSize(window, &w, &h);
+			stop_cutscene();
+			restart_game();
+		}
+
+		// temp: cutscene test (works rn :3)
+		// if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
+		//	play_crow_visit({"CAW! this is a developer test message", "You weren't supposed to see this...","so...","ya like jazz? o-o","okok, in all seriousness I have been struggling these days", "no one to annoy...","no one to bitch about","until you came along, fuckface","you suck :) and that gives me purpose","thank you for existing", "later dumbass, CAW!"});
+
+		if (action == GLFW_RELEASE && key == GLFW_KEY_K && !cutscene.is_playing())
+		{
+			stop_cutscene();
+			const vec2 start = registry.motions.get(player).position;
+			const vec3 fog = FOG_WALL_COLOUR;
+			const float side = (start.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
+			const vec2 perch = start + vec2(100.f * side, 0.f);
+			Entity crow = createCrow(renderer, perch + vec2(500.f * side, 0.f));
+			active_visit_crow = crow;
+			registry.heights.get(crow).h = 500.f;
+
+			Cutscene s;
+			s.lock_input(true)
+				.fade(fog, 1.f, 0.f)
+				.with()
+				.zoom_to(6.f, 0.f)
+				.fade(fog, 0.f, 2500.f)
+				.with()
+				.zoom_to(3.f, 2500.f)
+				.zoom_to(1.f, 0.f) // snap out
+				.camera_to((start + perch) * 0.5f, 1200.f)
+				.with();
+			crow_arrive(s, crow, perch, 0);
+			s.call([this]
+				{ show_panel(TEXTURE_ASSET_ID::TUTORIAL_POTION_THROWING); }) // test
+				.say("Rain makes potions SPLATTER everywhere.")
+				.say("Good luck aiming, CAW!")
+				.call([this]
+					{ hide_panel(); })
+				.say("walk away from me")
+				.camera_to_player(600.f)
+				.lock_input(false)
+				.wait_until([this, start]
+							{ return glm::distance(registry.motions.get(player).position, start) > 150.f; })
+				.lock_input(true)
+				.say("rude");
+			crow_leave(s, crow, perch + vec2(500.f * side, 0.f));
+			s.call([this]
+				{ cleanup_visit_crow(); })
+				.lock_input(false);
+			cutscene.play(s);
+		}
+
+		if (action == GLFW_RELEASE && key == GLFW_KEY_L && tutorial.altar && !cutscene.input_locked())
+		{
+			play_tutorial_finale();
+			return;
+		}
+
+		// Temp : Bezier Preview Toggle
+		if (action == GLFW_RELEASE && key == GLFW_KEY_B)
+		{
+			show_bezier_preview = !show_bezier_preview;
+			printf("Bezier preview %s\n", show_bezier_preview ? "on" : "off");
+			return;
+		}
+		// Temporary: Letter Animation Test
+		if (action == GLFW_RELEASE && key == GLFW_KEY_L)
+		{
+			if (world_mode == WorldMode::GAME && !cutscene.is_playing())
+			{
+				play_crow_visit(
+					{"CAW! That was your first evaluation letter.",
+					"Next time, I'll have real ratings for you."},
+					true);
+			}
+			return;
+		}
+
+	}
+	
+	if (action == GLFW_PRESS && key == inventory_key())
+		open_inventory();
+
+	if (action == GLFW_PRESS && key == GLFW_KEY_Q && !ring.open)
+	{
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
 	}
 
 	// 1-8 equip ring items, 9 opens the inventory
@@ -2167,26 +2179,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		const int position = key - GLFW_KEY_1;
 		if (ring.loadout[position] != NO_ITEM_EQUIPPED)
 			equip_slot(ring.loadout[position]);
-	}
-
-	if (action == GLFW_PRESS && key == inventory_key())
-		open_inventory();
-
-	if (action == GLFW_RELEASE && key == GLFW_KEY_LEFT_SHIFT)
-	{
-		close_ring();
-	}
-
-	if (action == GLFW_PRESS && key == GLFW_KEY_Q && !ring.open)
-	{
-		empty_hands();
-		ring.held = NO_ITEM_EQUIPPED;
-	}
-
-	if (action == GLFW_PRESS && key == GLFW_KEY_TAB)
-	{
-		hud_hotbar = !hud_hotbar;
-		clear_ring_hud(); // sync_ring_hud rebuilds it next frame in the new layout
 	}
 }
 

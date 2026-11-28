@@ -362,7 +362,7 @@ private:
 
 	int inventory_key() const { return hud_hotbar ? GLFW_KEY_E : GLFW_KEY_9; }
 
-	bool hud_hotbar = true;
+	bool hud_hotbar = false;
 	vec2 hud_center() const;
 	vec2 hud_icon_size() const;
 	vec2 hud_slot_offset(int i) const;
