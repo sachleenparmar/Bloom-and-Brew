@@ -1886,7 +1886,7 @@ void WorldSystem::spawn_seeds_for_new_day()
 		const auto texture = registry.renderRequests.get(seed).used_texture;
 		for (size_t i = 0; i < seed_textures.size(); i++) {
 			if (texture == seed_textures[i] && seed_counts[i] < seed_limit) {
-				if (seed_counts[i]++ == seed_limit)
+				if (++seed_counts[i] == seed_limit)
 					full_types++;
 				break;
 			}

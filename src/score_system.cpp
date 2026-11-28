@@ -6,7 +6,8 @@ namespace
 {
     // Minimum flower count for each half-star step
     constexpr int FLOWER_RATING_THRESHOLDS[] = {
-        1, 2, 4, 5, 8, 10, 13, 15, 18, 20
+        // 1, 2, 4, 5, 8, 10, 13, 15, 18, 20
+		1, 3, 6, 10, 15, 21, 28, 36, 47, 60
     };
 
 	// Index: number of represented elements, from 0 to 4

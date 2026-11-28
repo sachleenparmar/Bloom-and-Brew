@@ -54,7 +54,7 @@ const size_t MAX_RAIN_DROPS = 1000;
 // wind streaks share the rain's instance buffer, so keep this <= MAX_RAIN_DROPS
 const size_t MAX_WIND_STREAKS = 250;
 const float HELD_ITEM_HEIGHT = 59.f;
-const float TILE_CHARGE_MAX = 8.f;
+const float TILE_CHARGE_MAX = 4.f;
 
 const vec3 FOG_WALL_COLOUR = {0.85f, 0.85f, 0.9f};
 
