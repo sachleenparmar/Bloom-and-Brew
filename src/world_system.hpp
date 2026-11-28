@@ -97,6 +97,11 @@ public:
 	{
 		return cutscene.input_locked();
 	}
+	bool is_crow_visit_paused() const
+	{
+		return world_mode == WorldMode::GAME && active_visit_crow.has_value() && cutscene.is_playing();
+	}
+	std::optional<Entity> get_active_visit_crow() const { return active_visit_crow; }
 
 	void start_tutorial();
 	void enter_game_from_tutorial();
