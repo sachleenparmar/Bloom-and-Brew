@@ -184,16 +184,19 @@ inline UIRect getHomeButtonRect(int index)
 /* Score History */
 inline UIRect getScoreHistoryPanelRect()
 {
-    const glm::vec2 size(640.f, 300.f);
     const glm::vec2 screen(window_width_px, window_height_px);
+    const glm::vec2 available = glm::max(screen - glm::vec2(40.f), glm::vec2(1.f));
+    const float scale = glm::min(1.f, glm::min(available.x / 640.f, available.y / 460.f));
+    const glm::vec2 size = glm::vec2(640.f, 460.f) * scale;
     return {(screen - size) * 0.5f, size};
 }
 
 inline UIRect getScoreHistoryBackRect()
 {
     const UIRect panel = getScoreHistoryPanelRect();
-    const glm::vec2 size(240.f, 56.f);
-    return {panel.position + glm::vec2((panel.size.x - size.x) * 0.5f, panel.size.y - 84.f), size};
+    const float scale = panel.size.x / 640.f;
+    const glm::vec2 size = glm::vec2(240.f, 56.f) * scale;
+    return {panel.position + glm::vec2((panel.size.x - size.x) * 0.5f, panel.size.y - 80.f * scale), size};
 }
 
 // Inventory popup

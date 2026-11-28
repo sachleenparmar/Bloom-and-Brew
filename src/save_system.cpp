@@ -1085,7 +1085,7 @@ namespace SaveSystem
         result["run_id"] = data.run_id;
 
         // Game Timer Save
-        result["time_left_ms"] = data.time_left_ms;
+        // result["time_left_ms"] = data.time_left_ms;
 
         // Player Save
         result["player"] = {
@@ -1186,27 +1186,31 @@ namespace SaveSystem
         }
 
         // christmas trees
-        for (const auto &position : data.world_objects.christmas_trees)
-        {
-            world["christmas_tree"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        for (const auto& position : data.world_objects.christmas_trees){
+            world["christmas_trees"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
         }
 
         // wood benches
-        for (const auto &position : data.world_objects.wood_benches)
-        {
-            world["wood_bench"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        for (const auto& position : data.world_objects.wood_benches){
+            world["wood_benches"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
         }
 
         // picnic baskets
-        for (const auto &position : data.world_objects.picnic_baskets)
-        {
-            world["picnic_basket"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        for (const auto& position : data.world_objects.picnic_baskets){
+            world["picnic_baskets"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
         }
 
         // picnic blankets
-        for (const auto &position : data.world_objects.picnic_blankets)
-        {
-            world["picnic_blanket"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        for (const auto& position : data.world_objects.picnic_blankets){
+            world["picnic_blankets"].push_back({
+                {"position", {{"x", position.x},{"y", position.y}}}
+            });
         }
 
         // stone benches
@@ -1978,20 +1982,18 @@ namespace SaveSystem
         }
 
         // Remaining session time
-        if (!std::isfinite(data.time_left_ms) || data.time_left_ms < 0.f)
-        {
-            error = "Invalid remaining session time";
-            return false;
-        }
+        // if (!std::isfinite(data.time_left_ms) || data.time_left_ms < 0.f){
+        //     error = "Invalid remaining session time";
+        //     return false;
+        // }
 
         // Ensure the displayed seconds fit in an int
-        const double remaining_seconds = std::ceil(static_cast<double>(data.time_left_ms) / 1000.0);
+        // const double remaining_seconds = std::ceil(static_cast<double>(data.time_left_ms) / 1000.0);
 
-        if (remaining_seconds > std::numeric_limits<int>::max())
-        {
-            error = "Remaining session time is too large";
-            return false;
-        }
+        // if (remaining_seconds > std::numeric_limits<int>::max()){
+        //     error = "Remaining session time is too large";
+        //     return false;
+        // }
 
         // Player Position Check
         if (!validatePosition(data.player.position, "player", error))
@@ -2458,6 +2460,55 @@ namespace SaveSystem
         return true;
     }
 
+    bool readSavedRunId(const std::filesystem::path& path, std::string& out_run_id, std::string& error)
+    {
+        error.clear();
+        out_run_id.clear();
+        try {
+            std::ifstream file(path, std::ios::binary);
+
+            if (!file.is_open()) {
+                error = "Could not open saved game";
+                return false;
+            }
+
+            file.exceptions(std::ios::badbit);
+
+            const nlohmann::json root = nlohmann::json::parse(file);
+
+            if (!root.is_object()) {
+                error = "Expected saved game object";
+                return false;
+            }
+
+            int version = 0;
+
+            if (!readJsonInt(root.at("version"), version, "version", error))
+                return false;
+
+            if (version != 1 && version != CURRENT_SAVE_VERSION) {
+                error = "Unsupported save version";
+                return false;
+            }
+
+            if (!root.contains("run_id")) return true;
+
+            const auto& value = root.at("run_id");
+
+            if (!value.is_string() || value.get_ref<const std::string&>().empty()) {
+                error = "Saved run_id must be a non-empty string";
+                return false;
+            }
+
+            out_run_id = value.get<std::string>();
+            
+            return true;
+        } catch (const std::exception& exception) {
+            error = exception.what();
+            return false;
+        }
+    }
+
     bool loadGame(GameSaveData &out_data, const std::filesystem::path &path, std::string &error)
     {
         error.clear();
@@ -2518,8 +2569,9 @@ namespace SaveSystem
             }
 
             // Remaining session time
-            if (!readJsonFloat(root.at("time_left_ms"), loaded.time_left_ms, "time_left_ms", error))
-                return false;
+            // Older saves may contain this unused key; it is no longer required or read.
+            // if (!readJsonFloat(root.at("time_left_ms"), loaded.time_left_ms, "time_left_ms", error))
+            //     return false;
 
             // Player Load
             const auto &player = root.at("player");
@@ -2803,7 +2855,7 @@ namespace SaveSystem
                 }
             }
 
-            if (world.contains("paths") &&
+            if (world.contains("wood_paths") &&
                 !readJsonPositions(world.at("wood_paths"), loaded.world_objects.wood_paths,
                                    "world_objects.wood_paths", error))
             {

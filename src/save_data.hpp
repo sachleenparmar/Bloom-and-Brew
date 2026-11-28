@@ -295,7 +295,7 @@ struct GameSaveData
     std::string run_id;
 
     // Game Timer
-    float time_left_ms = 0.f;
+    // float time_left_ms = 0.f;
 
     PlayerSaveData player;
     InventorySaveData inventory;
