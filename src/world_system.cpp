@@ -2974,11 +2974,16 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 	if (cutscene.input_locked())
 	{
-		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && !cutscene.current_text().empty())
 		{
-			renderer->setCrowDialogueText(cutscene.current_text());
-			if (!renderer->advanceCrowDialoguePage())
-				cutscene.click(); // Advance SAY only after its last page.
+			if (getCrowDialogueSkipRect().contains(mouse_pos)){
+				cutscene.skip_dialogue();
+			}
+			else if (getCrowDialoguePanelRect().contains(mouse_pos)){
+				renderer->setCrowDialogueText(cutscene.current_text());
+				if (!renderer->advanceCrowDialoguePage())
+					cutscene.click(); // Advance SAY only after its last page
+			}
 		}
 		return;
 	}

@@ -87,6 +87,7 @@ class CutsceneSystem
 public:
 	void play(const Cutscene &scene); 
 	void stop();					 
+	void skip_dialogue();
 	void step(float elapsed_ms);	  
     void init(RenderSystem *renderer_arg);
 
@@ -114,6 +115,7 @@ private:
 	bool locked = false;
 	int play_count = 0;// play/stop calls
     bool clicked = false;
+	bool skipping_dialogue = false;
 	std::string text;
 
     RenderSystem *renderer = nullptr;
