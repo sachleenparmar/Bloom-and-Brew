@@ -230,6 +230,10 @@ class RenderSystem
 		textures_path("decorations/stone_bench.png"),
 		textures_path("decorations/stone_prayer_statue.png"),
 		textures_path("decorations/pond.png"),
+		textures_path("decorations/birdhouse.png"),
+		textures_path("decorations/floating crystal.png"),
+		textures_path("decorations/frog statue.png"),
+		textures_path("decorations/orb man statue.png"),
 
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),

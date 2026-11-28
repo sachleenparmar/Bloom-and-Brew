@@ -54,7 +54,7 @@ const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 const int OBSTACLE_CREATOR_ANIM_WALK = 0;
 const int OBSTACLE_CREATOR_ANIM_SLEEP = 1;
 
-const int NUM_RECIPES = 21;
+const int NUM_RECIPES = 25;
 
 const int CRAFTING_VISIBLE_RECIPES = 5;
 const float CRAFTING_ROW_SPACING = 88.f;
@@ -225,7 +225,19 @@ const Recipe RECIPES[NUM_RECIPES] = {
      TEXTURE_ASSET_ID::PRAYER_STATUE},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::STONE), 1, TEXTURE_ASSET_ID::STONE_ICON},
       {Recipe::Ingredient::Type::SEED, 0, 3, TEXTURE_ASSET_ID::SEED_BAG_BLUE}},
-     TEXTURE_ASSET_ID::POND}};
+     TEXTURE_ASSET_ID::POND},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::WOOD_ICON},
+      {Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::MUSHROOM), 1, TEXTURE_ASSET_ID::MUSHROOM_ICON}},
+     TEXTURE_ASSET_ID::BIRDHOUSE},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::STONE), 2, TEXTURE_ASSET_ID::STONE_ICON},
+      {Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::CRYSTAL), 2, TEXTURE_ASSET_ID::CRYSTAL_VIOLET}},
+     TEXTURE_ASSET_ID::FLOATING_CRYSTAL},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::STONE), 3, TEXTURE_ASSET_ID::STONE_ICON},
+      {Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::MUSHROOM), 1, TEXTURE_ASSET_ID::MUSHROOM_ICON}},
+     TEXTURE_ASSET_ID::FROG_STATUE},
+    {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 3, TEXTURE_ASSET_ID::WOOD_ICON},
+      {Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::STAR_FRAGMENT), 1, TEXTURE_ASSET_ID::SPACE_SPARK}},
+     TEXTURE_ASSET_ID::ORB_MAN_STATUE}};
 Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES], int first_recipe_index);
 
 /* AI System */

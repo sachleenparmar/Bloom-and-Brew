@@ -97,6 +97,26 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 				{36.f, 36.f},
 				{96.f, 96.f}, {0.f, 0.f}, {0.f, 0.f}, true,
 				PlacementMode::SINGLE, RENDER_LAYER::GROUND};
+	case DecorationType::BIRDHOUSE:
+		return {TEXTURE_ASSET_ID::BIRDHOUSE, {48.f, 96.f},
+				{24.f, 48.f},
+				{24.f, 24.f}, {0.f, 0.f}, {0.f, -36.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::FLOATING_CRYSTAL:
+		return {TEXTURE_ASSET_ID::FLOATING_CRYSTAL, {72.f, 96.f},
+				{48.f, 48.f},
+				{60.f, 48.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::FROG_STATUE:
+		return {TEXTURE_ASSET_ID::FROG_STATUE, {72.f, 72.f},
+				{48.f, 48.f},
+				{72.f, 36.f}, {0.f, 0.f}, {0.f, -12.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::ORB_MAN_STATUE:
+		return {TEXTURE_ASSET_ID::ORB_MAN_STATUE, {96.f, 96.f},
+				{48.f, 48.f},
+				{96.f, 48.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
 	}
 	return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 			{24.f, 24.f},

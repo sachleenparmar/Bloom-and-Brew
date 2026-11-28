@@ -614,6 +614,14 @@ namespace SaveSystem
             return "PRAYER_STATUE";
         case ItemType::POND:
             return "POND";
+        case ItemType::BIRDHOUSE:
+            return "BIRDHOUSE";
+        case ItemType::FLOATING_CRYSTAL:
+            return "FLOATING_CRYSTAL";
+        case ItemType::FROG_STATUE:
+            return "FROG_STATUE";
+        case ItemType::ORB_MAN_STATUE:
+            return "ORB_MAN_STATUE";
         }
 
         return "UNKNOWN_TYPE";
@@ -1122,7 +1130,11 @@ namespace SaveSystem
             {"picnic_blankets", nlohmann::json::array()},
             {"stone_benches", nlohmann::json::array()},
             {"prayer_statues", nlohmann::json::array()},
-            {"ponds", nlohmann::json::array()}};
+            {"ponds", nlohmann::json::array()},
+            {"birdhouses", nlohmann::json::array()},
+            {"floating_crystals", nlohmann::json::array()},
+            {"frog_statues", nlohmann::json::array()},
+            {"orb_man_statues", nlohmann::json::array()}};
 
         auto &world = result["world_objects"];
 
@@ -1229,6 +1241,22 @@ namespace SaveSystem
         for (const auto &position : data.world_objects.ponds)
         {
             world["ponds"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+        for (const auto &position : data.world_objects.birdhouses)
+        {
+            world["birdhouses"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+        for (const auto &position : data.world_objects.floating_crystals)
+        {
+            world["floating_crystals"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+        for (const auto &position : data.world_objects.frog_statues)
+        {
+            world["frog_statues"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+        for (const auto &position : data.world_objects.orb_man_statues)
+        {
+            world["orb_man_statues"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Garden tile elements
@@ -2135,6 +2163,14 @@ namespace SaveSystem
             return false;
         if (!validatePositions(data.world_objects.ponds, "ponds", error))
             return false;
+        if (!validatePositions(data.world_objects.birdhouses, "birdhouses", error))
+            return false;
+        if (!validatePositions(data.world_objects.floating_crystals, "floating_crystals", error))
+            return false;
+        if (!validatePositions(data.world_objects.frog_statues, "frog_statues", error))
+            return false;
+        if (!validatePositions(data.world_objects.orb_man_statues, "orb_man_statues", error))
+            return false;
 
         // Garden tiles
         if (!validateGrassTiles(data.grass_tiles, error))
@@ -2612,7 +2648,7 @@ namespace SaveSystem
             const auto &slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 25> expected_types = {
+            constexpr std::array<ItemType, 29> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -2637,7 +2673,11 @@ namespace SaveSystem
                 ItemType::PICNIC_BLANKET,
                 ItemType::STONE_BENCH,
                 ItemType::PRAYER_STATUE,
-                ItemType::POND};
+                ItemType::POND,
+                ItemType::BIRDHOUSE,
+                ItemType::FLOATING_CRYSTAL,
+                ItemType::FROG_STATUE,
+                ItemType::ORB_MAN_STATUE};
 
             // Older inventories may omit Potion 6 and/or trailing decorations.
             if (!slots.is_array() || slots.size() < expected_types.size() - 2 || slots.size() > expected_types.size())
@@ -2693,7 +2733,11 @@ namespace SaveSystem
                     missing_type != ItemType::PICNIC_BLANKET &&
                     missing_type != ItemType::STONE_BENCH &&
                     missing_type != ItemType::PRAYER_STATUE &&
-                    missing_type != ItemType::POND)
+                    missing_type != ItemType::POND &&
+                    missing_type != ItemType::BIRDHOUSE &&
+                    missing_type != ItemType::FLOATING_CRYSTAL &&
+                    missing_type != ItemType::FROG_STATUE &&
+                    missing_type != ItemType::ORB_MAN_STATUE)
                 {
                     error = "Missing required inventory slot";
                     return false;
@@ -2887,6 +2931,18 @@ namespace SaveSystem
                 return false;
 
             if (!readJsonPositions(world.at("ponds"), loaded.world_objects.ponds, "world_objects.ponds", error))
+                return false;
+            if (world.contains("birdhouses") &&
+                !readJsonPositions(world.at("birdhouses"), loaded.world_objects.birdhouses, "world_objects.birdhouses", error))
+                return false;
+            if (world.contains("floating_crystals") &&
+                !readJsonPositions(world.at("floating_crystals"), loaded.world_objects.floating_crystals, "world_objects.floating_crystals", error))
+                return false;
+            if (world.contains("frog_statues") &&
+                !readJsonPositions(world.at("frog_statues"), loaded.world_objects.frog_statues, "world_objects.frog_statues", error))
+                return false;
+            if (world.contains("orb_man_statues") &&
+                !readJsonPositions(world.at("orb_man_statues"), loaded.world_objects.orb_man_statues, "world_objects.orb_man_statues", error))
                 return false;
 
             // Grass Tiles Load

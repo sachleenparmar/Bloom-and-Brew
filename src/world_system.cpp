@@ -114,6 +114,14 @@ static ItemDef get_item_def(ItemType type)
 		return {"Prayer Statue", TEXTURE_ASSET_ID::PRAYER_STATUE, {1.f, 1.f, 1.f}};
 	case ItemType::POND:
 		return {"Pond", TEXTURE_ASSET_ID::POND, {1.f, 1.f, 1.f}};
+	case ItemType::BIRDHOUSE:
+		return {"Birdhouse", TEXTURE_ASSET_ID::BIRDHOUSE, {1.f, 1.f, 1.f}};
+	case ItemType::FLOATING_CRYSTAL:
+		return {"Floating Crystal", TEXTURE_ASSET_ID::FLOATING_CRYSTAL, {1.f, 1.f, 1.f}};
+	case ItemType::FROG_STATUE:
+		return {"Frog Statue", TEXTURE_ASSET_ID::FROG_STATUE, {1.f, 1.f, 1.f}};
+	case ItemType::ORB_MAN_STATUE:
+		return {"Orb Statue", TEXTURE_ASSET_ID::ORB_MAN_STATUE, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -146,6 +154,14 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 		return ItemType::PRAYER_STATUE;
 	case DecorationType::POND:
 		return ItemType::POND;
+	case DecorationType::BIRDHOUSE:
+		return ItemType::BIRDHOUSE;
+	case DecorationType::FLOATING_CRYSTAL:
+		return ItemType::FLOATING_CRYSTAL;
+	case DecorationType::FROG_STATUE:
+		return ItemType::FROG_STATUE;
+	case DecorationType::ORB_MAN_STATUE:
+		return ItemType::ORB_MAN_STATUE;
 	}
 	return std::nullopt;
 }
@@ -240,6 +256,14 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Prayer Statue: A statue depicting a devoted follower in prayer.";
 	case TEXTURE_ASSET_ID::POND:
 		return "Pond: A small pool of water to cool off in on warm days.";
+	case TEXTURE_ASSET_ID::BIRDHOUSE:
+		return "Birdhouse: A small birdhouse. Maybe the Crow will like it?";
+	case TEXTURE_ASSET_ID::FLOATING_CRYSTAL:
+		return "Floating Crystal: A large crystal imbued with powerful magic which lets it float.";
+	case TEXTURE_ASSET_ID::FROG_STATUE:
+		return "Frog Statue: A statue of a frog from a distant land.";
+	case TEXTURE_ASSET_ID::ORB_MAN_STATUE:
+		return "Orb Statue: The orb held by this statue is rumored to come from another galaxy.";
 	default:
 		return {};
 	}
@@ -1615,6 +1639,22 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		for (const glm::vec2 &position : data.world_objects.ponds)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::POND, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.birdhouses)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BIRDHOUSE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.floating_crystals)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::FLOATING_CRYSTAL, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.frog_statues)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::FROG_STATUE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.orb_man_statues)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::ORB_MAN_STATUE, position);
 		}
 		decoration_system.refreshConnections();
 
@@ -3898,6 +3938,14 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::PRAYER_STATUE;
 	case ItemType::POND:
 		return DecorationType::POND;
+	case ItemType::BIRDHOUSE:
+		return DecorationType::BIRDHOUSE;
+	case ItemType::FLOATING_CRYSTAL:
+		return DecorationType::FLOATING_CRYSTAL;
+	case ItemType::FROG_STATUE:
+		return DecorationType::FROG_STATUE;
+	case ItemType::ORB_MAN_STATUE:
+		return DecorationType::ORB_MAN_STATUE;
 	default:
 		return std::nullopt;
 	}
@@ -5002,6 +5050,14 @@ GameSaveData WorldSystem::capture_game_state()
 			data.world_objects.prayer_statues.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::POND)
 			data.world_objects.ponds.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BIRDHOUSE)
+			data.world_objects.birdhouses.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::FLOATING_CRYSTAL)
+			data.world_objects.floating_crystals.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::FROG_STATUE)
+			data.world_objects.frog_statues.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::ORB_MAN_STATUE)
+			data.world_objects.orb_man_statues.push_back(registry.motions.get(entity).position);
 	}
 
 	// Garden tile elements
