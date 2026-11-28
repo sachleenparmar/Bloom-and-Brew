@@ -333,3 +333,40 @@ inline UIRect getCraftingPanelRect()
     panel.size.y = button.position.y + button.size.y + 40.f - panel.position.y;
     return panel;
 }
+
+/* Crow Dialogue */
+inline constexpr float CROW_DIALOGUE_SCALE = 0.5f;
+
+inline UIRect getCrowDialoguePanelRect()
+{
+    const glm::vec2 size = glm::vec2(1728.f, 508.f) * CROW_DIALOGUE_SCALE;
+    return {{(window_width_px - size.x) * 0.5f, window_height_px - size.y - 24.f}, size};
+}
+
+inline UIRect getCrowDialogueNameRect()
+{
+    const UIRect panel = getCrowDialoguePanelRect();
+    const glm::vec2 size = glm::vec2(280.f, 96.f) * CROW_DIALOGUE_SCALE * 2.f * 0.6f;
+    return {panel.position + glm::vec2(44.f, -size.y * 0.5f), size};
+}
+
+inline UIRect getCrowDialogueBodyRect()
+{
+    const UIRect panel = getCrowDialoguePanelRect();
+    return {panel.position + glm::vec2(88.f, 116.f) * CROW_DIALOGUE_SCALE,
+            glm::vec2(1552.f, 192.f) * CROW_DIALOGUE_SCALE};
+}
+
+inline UIRect getCrowDialogueSkipRect()
+{
+    const UIRect panel = getCrowDialoguePanelRect();
+    const glm::vec2 size = glm::vec2(280.f, 96.f) * CROW_DIALOGUE_SCALE * 2.f * 0.6f;
+    return {panel.position + glm::vec2(panel.size.x - 44.f - size.x, -size.y * 0.5f), size};
+}
+
+inline UIRect getCrowDialogueArrowRect()
+{
+    const UIRect panel = getCrowDialoguePanelRect();
+    return {panel.position + glm::vec2(panel.size.x - 44.f - 80.f, 388.f * CROW_DIALOGUE_SCALE),
+            glm::vec2(40.f, 32.f) * CROW_DIALOGUE_SCALE};
+}

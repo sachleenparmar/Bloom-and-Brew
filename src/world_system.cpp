@@ -619,7 +619,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	play_wind_sound();
 	if (!is_crow_visit_paused())
 		play_slime_eating_sound(elapsed_ms_since_last_update);
-	renderer->dialogue_text = cutscene.current_text();
+	renderer->setCrowDialogueText(cutscene.current_text());
 	update_music_duck(elapsed_ms_since_last_update);
 	update_intro_music(elapsed_ms_since_last_update);
 
@@ -632,7 +632,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	if (renderer->inventory_open)
 		refresh_inventory_view(); // materials still flying to the player land while it's open
 
-	renderer->dialogue_text = cutscene.current_text();
+	renderer->setCrowDialogueText(cutscene.current_text());
 
 	// Queue mail
 	queue_weekly_crow_visit_if_due();
@@ -2263,7 +2263,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		ring.held = NO_ITEM_EQUIPPED;
 	}
 
-	// 1-8 equip ring items, 9 opens the inventory
+	// 1-8 equip ring items, E opens the inventory
 	if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_8)
 	{
 		const int position = key - GLFW_KEY_1;
@@ -2975,7 +2975,11 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	if (cutscene.input_locked())
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
-			cutscene.click(); // advances say() text
+		{
+			renderer->setCrowDialogueText(cutscene.current_text());
+			if (!renderer->advanceCrowDialoguePage())
+				cutscene.click(); // Advance SAY only after its last page.
+		}
 		return;
 	}
 
@@ -4364,7 +4368,7 @@ void WorldSystem::build_ring_hud()
 			e = createSprite(renderer, pos, hud_icon_size(), TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
 			registry.colors.insert(e, {1.f, 1.f, 1.f});
 			rs.label = "INV";
-			rs.key = hud_hotbar ? "E" : "9";
+			rs.key = "E";
 		}
 		else if (ring.loadout[i] == NO_ITEM_EQUIPPED)
 		{
@@ -5498,6 +5502,7 @@ void WorldSystem::stop_cutscene()
 	}
 	cutscene.stop();
 	hide_panel();
+	renderer->setCrowDialogueText("");
 	cleanup_visit_letter();
 	cleanup_visit_crow();
 	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);

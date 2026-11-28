@@ -7,6 +7,7 @@
 #include "common.hpp"
 #include "components.hpp"
 #include "biome_system.hpp"
+#include "crow_dialogue.hpp"
 #include "tiny_ecs.hpp"
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -389,6 +390,8 @@ public:
 
 	// std::string timer_text;
 	std::string dialogue_text; // cutscene text, empty = hidden
+	void setCrowDialogueText(const std::string &text);
+	bool advanceCrowDialoguePage();
 	float letterbox = 0.f;
 	std::vector<std::string> results_lines; // empty = hidden
 	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
@@ -547,6 +550,9 @@ private:
 	void drawSaveDialog();
 	void drawEvaluationLetter();
 	void drawClockHUD();
+	void drawCrowDialogue();
+	void updateCrowDialogue();
+	CrowDialogue crow_dialogue;
 
 	mat3 inverse_projection = mat3(1.f);
 };

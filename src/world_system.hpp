@@ -366,7 +366,7 @@ private:
 	// what loadout the ring HUD was last built with, so it rebuilds when it changes
 	std::array<int, RING_ITEM_SLOTS> built_loadout = {};
 
-	int inventory_key() const { return hud_hotbar ? GLFW_KEY_E : GLFW_KEY_9; }
+	int inventory_key() const { return GLFW_KEY_E; }
 
 	bool hud_hotbar = false;
 	vec2 hud_center() const;
