@@ -533,6 +533,7 @@ void DecorationSystem::updatePlacementPreview(
 		const Entity preview = line_placement_previews[i];
 		registry.motions.get(preview).position = positions[i];
 		registry.renderRequests.get(preview).used_texture = texture;
+		registry.renderRequests.get(preview).layer = definition.render_layer;
 		Animation &animation = registry.animations.get(preview);
 		animation.direction = 0;
 		animation.row = preview_row;
