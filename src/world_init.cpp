@@ -118,15 +118,48 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 	case MaterialType::WOOD:
 		texture = TEXTURE_ASSET_ID::BRANCH;
 		break;
+	case MaterialType::STAR_FRAGMENT:
+	{
+		const TEXTURE_ASSET_ID options[] = {TEXTURE_ASSET_ID::SPACE_GEMINI, TEXTURE_ASSET_ID::SPACE_LIBRA,
+											TEXTURE_ASSET_ID::SPACE_PISCES, TEXTURE_ASSET_ID::SPACE_SPARK};
+		texture = options[rand() % 4];
+		break;
+	}
+	case MaterialType::CRYSTAL:
+	{
+		const TEXTURE_ASSET_ID options[] = {TEXTURE_ASSET_ID::CRYSTAL_PINK, TEXTURE_ASSET_ID::CRYSTAL_VIOLET,
+											TEXTURE_ASSET_ID::CRYSTAL_YELLOW_GREEN};
+		texture = options[rand() % 3];
+		break;
+	}
+	case MaterialType::CORAL:
+	{
+		const TEXTURE_ASSET_ID options[] = {TEXTURE_ASSET_ID::UNDERWATER_BLUE_CORAL, TEXTURE_ASSET_ID::UNDERWATER_PEARL_SHELL,
+											TEXTURE_ASSET_ID::UNDERWATER_REEF, TEXTURE_ASSET_ID::UNDERWATER_STARFISH,
+											TEXTURE_ASSET_ID::UNDERWATER_SHELL};
+		texture = options[rand() % 5];
+		break;
+	}
+	case MaterialType::FAIRY_DUST:
+	{
+		const TEXTURE_ASSET_ID options[] = {TEXTURE_ASSET_ID::FAIRY_JAR_BLUE, TEXTURE_ASSET_ID::FAIRY_JAR_RED,
+											TEXTURE_ASSET_ID::FAIRY_JAR_GREEN};
+		texture = options[rand() % 3];
+		break;
+	}
 	default:
 		break;
 	}
 
-	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::WORLD);
+	// biome items fill a whole grid tile, the original materials are slightly tall
+	const bool biome_material = type >= MaterialType::STAR_FRAGMENT && type <= MaterialType::FAIRY_DUST;
+	const vec2 size = biome_material ? vec2(ground_tile_size) : vec2(36.f, 42.f);
+
+	Entity entity = createSprite(renderer, pos, size, texture, RENDER_LAYER::WORLD);
 	registry.materials.emplace(entity, Material{type});
 	registry.heights.emplace(entity);
 	registry.pulses.emplace(entity);
-	registry.pulses.get(entity).default_scale = {36.f, 42.f};
+	registry.pulses.get(entity).default_scale = size;
 
 	return entity;
 }
@@ -167,29 +200,17 @@ ObjectDef getObjectDef(ObjectType type)
 	switch (type)
 	{
 	case ObjectType::ROCK:
-		return {TEXTURE_ASSET_ID::ROCK, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT},
-				{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, false, true, MaterialType::STONE};
+		return {TEXTURE_ASSET_ID::ROCK, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f}, true, false, true, MaterialType::STONE};
 	case ObjectType::ROCK_SMALL:
-		return {TEXTURE_ASSET_ID::ROCK_SMALL, {ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT},
-				{ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, false, true, MaterialType::STONE};
+		return {TEXTURE_ASSET_ID::ROCK_SMALL, {ROCK_SMALL_BB_WIDTH, ROCK_SMALL_BB_HEIGHT}, {ROCK_BB_WIDTH, ROCK_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f}, true, false, true, MaterialType::STONE};
 	case ObjectType::MUSHROOM:
-		return {TEXTURE_ASSET_ID::MUSHROOM, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT},
-				{MUSHROOM_BB_WIDTH / 1.5f, MUSHROOM_BB_WIDTH / 1.5f}, {0.f, 0.f}, {0.f, -MUSHROOM_BB_WIDTH / 3.f},
-				true, false, true, MaterialType::MUSHROOM};
+		return {TEXTURE_ASSET_ID::MUSHROOM, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT}, {MUSHROOM_BB_WIDTH / 1.5f, MUSHROOM_BB_WIDTH / 1.5f}, {0.f, 0.f}, {0.f, -MUSHROOM_BB_WIDTH / 3.f}, true, false, true, MaterialType::MUSHROOM};
 	case ObjectType::BRANCH:
-		return {TEXTURE_ASSET_ID::BRANCH, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT},
-				{BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f},
-				true, false, true, MaterialType::WOOD};
+		return {TEXTURE_ASSET_ID::BRANCH, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f}, true, false, true, MaterialType::WOOD};
 	case ObjectType::CRAFTING_TABLE:
-		return {TEXTURE_ASSET_ID::CRAFTING_TABLE, {100.f, 96.f},
-				{90.f, 90.f}, {0.f, 0.f}, {0.f, -15.f},
-				true, false, false, MaterialType::NONE};
+		return {TEXTURE_ASSET_ID::CRAFTING_TABLE, {100.f, 96.f}, {90.f, 90.f}, {0.f, 0.f}, {0.f, -15.f}, true, false, false, MaterialType::NONE};
 	case ObjectType::TREE:
-		return {TEXTURE_ASSET_ID::TREE, {TREE_BB_WIDTH, TREE_BB_HEIGHT},
-				{TREE_BB_WIDTH / 5.3f, TREE_BB_WIDTH / 5.3f}, {0.f, 0.f}, {0.f, -(TREE_BB_WIDTH / 2.f + 15.f)},
-				true, false, false, MaterialType::NONE};
+		return {TEXTURE_ASSET_ID::TREE, {TREE_BB_WIDTH, TREE_BB_HEIGHT}, {TREE_BB_WIDTH / 5.3f, TREE_BB_WIDTH / 5.3f}, {0.f, 0.f}, {0.f, -(TREE_BB_WIDTH / 2.f + 15.f)}, true, false, false, MaterialType::NONE};
 	}
 }
 
@@ -303,9 +324,9 @@ static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID tex
 		anim.row = texture == TEXTURE_ASSET_ID::WOOD_FENCE ? 3 : 1;
 	}
 
-    registry.colors.insert(e, tint);
-    registry.craftingMenus.emplace(e).count = count;
-    return e;
+	registry.colors.insert(e, tint);
+	registry.craftingMenus.emplace(e).count = count;
+	return e;
 }
 
 static Entity addMenuTexture(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture)
@@ -552,6 +573,22 @@ Entity createObstacleCreator(RenderSystem *renderer, vec2 pos)
 	return e;
 }
 
+Entity createBiomeCreator(RenderSystem *renderer, vec2 pos, int biome, vec3 tint)
+{
+	// Placeholder art: the obstacle creator sprite, tinted to match its biome
+	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM_ENEMY, RENDER_LAYER::WORLD);
+	registry.biomeCreators.emplace(e, BiomeCreator{biome, pos});
+	registry.colors.insert(e, tint);
+
+	Animation &anim = registry.animations.emplace(e);
+	anim.columns = 8;
+	anim.rows = 3;
+	anim.segments.push_back({{0, 1, 2}, 200.f, true, 0});
+	anim.play = false;
+
+	return e;
+}
+
 /* Tutorial */
 TutorialUI createTutorialUI(RenderSystem *renderer)
 {
@@ -641,17 +678,17 @@ TEXTURE_ASSET_ID getSproutTexture(TEXTURE_ASSET_ID seed_bag_texture)
 
 Entity createCrow(RenderSystem *renderer, vec2 pos)
 {
-	Entity e = createSprite(renderer, pos, {CROW_BB_WIDTH*4,CROW_BB_HEIGHT*4}, TEXTURE_ASSET_ID::CROW, RENDER_LAYER::OVERLAY);
+	Entity e = createSprite(renderer, pos, {CROW_BB_WIDTH * 4, CROW_BB_HEIGHT * 4}, TEXTURE_ASSET_ID::CROW, RENDER_LAYER::OVERLAY);
 	registry.heights.emplace(e);
 	registry.crows.emplace(e);
 	Animation &anim = registry.animations.emplace(e);
 	anim.columns = 8;
 	anim.rows = 4;
-	anim.segments.push_back({{0,1,2,3},
+	anim.segments.push_back({{0, 1, 2, 3},
 							 200.f,
 							 true,
 							 0});
-	anim.segments.push_back({{0,1,2,3},
+	anim.segments.push_back({{0, 1, 2, 3},
 							 100.f,
 							 true,
 							 4});
@@ -660,7 +697,7 @@ Entity createCrow(RenderSystem *renderer, vec2 pos)
 
 Entity createCrowOffscreen(RenderSystem *renderer, vec2 perch, vec2 offset)
 {
-	const float side = (perch.x < world_bounds.max.x / 2.f)? 1.f : -1.f;
+	const float side = (perch.x < world_bounds.max.x / 2.f) ? 1.f : -1.f;
 	Entity crow = createCrow(renderer, perch + vec2(offset.x * side, offset.y));
 	registry.heights.get(crow).h = 500.f;
 	return crow;
@@ -679,19 +716,19 @@ bool findCrowTreeSpot(vec2 near_pos, float max_dist, vec2 &out_pos, float &out_h
 		best = d;
 		found = true;
 		const float tree_h = std::abs(tm.scale.y);
-		out_pos = tm.position + tm.sprite_offset + vec2(0.f, tree_h * 0.45f); 
-		out_height = tree_h;					   
+		out_pos = tm.position + tm.sprite_offset + vec2(0.f, tree_h * 0.45f);
+		out_height = tree_h;
 	}
 	return found;
 }
 
 Entity createEvaluationLetter(RenderSystem *renderer, vec2 ground_pos, float height)
 {
-    Entity letter = createSprite(renderer, ground_pos, {25.f * 1.5f, 19.f * 1.5f},
-        TEXTURE_ASSET_ID::LETTER, RENDER_LAYER::OVERLAY);
+	Entity letter = createSprite(renderer, ground_pos, {25.f * 1.5f, 19.f * 1.5f},
+								 TEXTURE_ASSET_ID::LETTER, RENDER_LAYER::OVERLAY);
 
-    Height& letter_height = registry.heights.emplace(letter);
-    letter_height.h = height;
+	Height &letter_height = registry.heights.emplace(letter);
+	letter_height.h = height;
 
-    return letter;
+	return letter;
 }

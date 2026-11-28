@@ -68,7 +68,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	if (registry.fades.has(entity))
 		alpha *= registry.fades.get(entity).alpha;
 	glUniform1f(u_loc.alpha_mul, alpha);
-		
+
 	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
 	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
 	const GLuint ibo = index_buffers[(GLuint)render_request.used_geometry];
@@ -267,7 +267,17 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 			tint_opacity = 0.f;
 			break;
 		}
-		
+
+		if (display_element == Element::NEUTRAL)
+		{
+			const Biome biome = biome_at_tile(tile.row, tile.column);
+			if (biome != Biome::GARDEN)
+			{
+				element_colour = get_biome_def(biome).ground_colour;
+				tint_opacity = -1.f;
+			}
+		}
+
 		if (dream_ground > 0.f && !tile.plantable && display_element == Element::NEUTRAL)
 		{
 			element_colour = {0.85f, 0.85f, 0.9f};
@@ -279,7 +289,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	}
 	glUseProgram(effects[(int)EFFECT_ASSET_ID::GRASS]);
 	glActiveTexture(GL_TEXTURE0);
-	//glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GRASS]);
+	// glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GRASS]);
 	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND]);
 
 	const UniformLocs &u = uniform_locs[(int)EFFECT_ASSET_ID::GRASS];
@@ -528,7 +538,7 @@ void RenderSystem::drawShadow(const mat3 &projection)
 
 		Motion shadow_motion = motion;
 		if (registry.fences.has(entity))
-			shadow_motion.position.y -= glm::abs(motion.scale.y) * 1/4;
+			shadow_motion.position.y -= glm::abs(motion.scale.y) * 1 / 4;
 
 		drawTexturedMesh(entity, shadow, shadow_motion, projection);
 	}
@@ -645,7 +655,7 @@ void RenderSystem::draw()
 	auto &hud_entities = entities_by_layer[(int)RENDER_LAYER::HUD];
 	std::stable_partition(hud_entities.begin(), hud_entities.end(), [&requests](const DrawData &d)
 						  { return registry.ringDots.has(requests.entities[d.index]); });
-						  
+
 	for (int layer = 0; layer < static_cast<int>(RENDER_LAYER::OVERLAY); ++layer)
 	{
 		if (layer == static_cast<int>(RENDER_LAYER::LIGHT))
@@ -782,8 +792,8 @@ void RenderSystem::draw()
 		renderText(FontId::PressStart2PRegular, std::string(is_night ? "NIGHT" : "DAY") + " time: " + std::to_string(day_time).substr(0, 4) + " darkness: " + std::to_string(night_darkness).substr(0, 4), 245.f, window_height_px - 57.f, 0.25f,
 				   glm::vec3(1.f, 1.f, 0.f));
 
-		renderText(FontId::PressStart2PRegular, ((is_night)? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 245.f, window_height_px - 85.f, 0.4f, vec3(1.f, 1.f, 1.f));
-				renderText(FontId::PressStart2PRegular, current_weather + w_msg, 345.f + 200.f, window_height_px - 85.f, 0.4f,w_color);
+		renderText(FontId::PressStart2PRegular, ((is_night) ? "NIGHT " : "DAY ") + std::to_string(current_day) + " - WEATHER: ", 245.f, window_height_px - 85.f, 0.4f, vec3(1.f, 1.f, 1.f));
+		renderText(FontId::PressStart2PRegular, current_weather + w_msg, 345.f + 200.f, window_height_px - 85.f, 0.4f, w_color);
 	}
 	// fonts text test
 	// renderText("TEST AHH THIS IS TEXT IN THE SCREEEEN maybe? :0", 50.f, window_height_px - 50.f, 1.f, glm::vec3(1.f, 1.f, 1.f));
@@ -795,10 +805,10 @@ void RenderSystem::draw()
 	{
 		const float bar_h = 70.f * glm::smoothstep(0.f, 1.f, letterbox);
 		const glm::vec4 black(0.f, 0.f, 0.f, 1.f);
-		drawUIRect({0.f, 0.f}, {window_width_px, bar_h}, black);					// top
+		drawUIRect({0.f, 0.f}, {window_width_px, bar_h}, black);					  // top
 		drawUIRect({0.f, window_height_px - bar_h}, {window_width_px, bar_h}, black); // bottom
 	}
-	
+
 	// PLACEHOLDER cutscene dialogue in bottom left rn
 	if (!dialogue_text.empty())
 	{
@@ -1004,7 +1014,8 @@ void RenderSystem::drawUI()
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-	if (evaluation_letter_open){
+	if (evaluation_letter_open)
+	{
 		drawEvaluationLetter();
 		return;
 	}
@@ -1067,7 +1078,7 @@ void RenderSystem::drawUI()
 		return;
 	}
 
-	//same as inventory for now, will tweak soon
+	// same as inventory for now, will tweak soon
 	if (crafting_open)
 	{
 		drawUIRect(glm::vec2(0.f), glm::vec2(window_width_px, window_height_px),
@@ -1101,21 +1112,21 @@ void RenderSystem::drawClockHUD()
 {
 	const float SCALE = 2.f;
 	const vec2 CLOCK_POS = {16.f, 16.f};
-	const vec2 CLOCK_FRAME = {80.f, 64.f}; // size of one sky frame
+	const vec2 CLOCK_FRAME = {80.f, 64.f};	 // size of one sky frame
 	const vec2 WEATHER_FRAME = {28.f, 28.f}; // size of one weather frame
-	const int TOTAL_SKY_FRAMES = 48;			   
+	const int TOTAL_SKY_FRAMES = 48;
 
 	// game time -> clock hour
 	const float hour = is_night ? 18.f + day_time * 12.f : 6.f + day_time * 12.f;
 	const int current_sky_frame = (int)(hour * 2.f) % TOTAL_SKY_FRAMES;
 
-	//Sky clock
+	// Sky clock
 	drawUIImage(CLOCK_POS, CLOCK_FRAME * SCALE, TEXTURE_ASSET_ID::CLOCK_SKY,
 				{(float)current_sky_frame / TOTAL_SKY_FRAMES, 0.f}, {(float)(current_sky_frame + 1) / TOTAL_SKY_FRAMES, 1.f});
 
-	//Day
+	// Day
 	const std::string day_text = "DAY " + std::to_string(current_day);
-	
+
 	const vec2 plaque_pos = CLOCK_POS + vec2(8.f, 42.f) * SCALE;
 	const vec2 plaque_size = vec2(64.f, 16.f) * SCALE;
 	const float text_scale = 0.3f;
@@ -1124,34 +1135,33 @@ void RenderSystem::drawClockHUD()
 	const vec2 text_pos = plaque_pos + (plaque_size - text_size) / 2.f;
 
 	renderText(FontId::PressStart2PRegular, day_text,
-			text_pos.x, window_height_px - (text_pos.y + text_size.y),
-			text_scale, vec3(0.32f, 0.2f, 0.12f));	
+			   text_pos.x, window_height_px - (text_pos.y + text_size.y),
+			   text_scale, vec3(0.32f, 0.2f, 0.12f));
 
-	//Weather
+	// Weather
 	TEXTURE_ASSET_ID weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_SUNNY;
-    int weather_frames = 4;
-    float frame_ms = 110.f;
+	int weather_frames = 4;
+	float frame_ms = 110.f;
 
-    if (current_weather == "RAIN")
-    {
-        weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_RAIN;
-        weather_frames = 7;
-    }
-    else if (current_weather == "WIND")
-    {
-        weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_WINDY;
-        weather_frames = 8;
-    }
-    else if (is_night)
-    {
-        weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_NIGHT;
-        frame_ms = 140.f;
-    }
-    const int current_weather_frame = (int)(glfwGetTime() * 1000.0 / frame_ms) % weather_frames; 
-    const vec2 weather_pos = CLOCK_POS + vec2(CLOCK_FRAME.x * SCALE + 6.f, 0.f);
-    drawUIImage(weather_pos, WEATHER_FRAME * SCALE, weather_texture,
-                {(float)current_weather_frame / weather_frames, 0.f}, {(float)(current_weather_frame + 1) / weather_frames, 1.f});
-
+	if (current_weather == "RAIN")
+	{
+		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_RAIN;
+		weather_frames = 7;
+	}
+	else if (current_weather == "WIND")
+	{
+		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_WINDY;
+		weather_frames = 8;
+	}
+	else if (is_night)
+	{
+		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_NIGHT;
+		frame_ms = 140.f;
+	}
+	const int current_weather_frame = (int)(glfwGetTime() * 1000.0 / frame_ms) % weather_frames;
+	const vec2 weather_pos = CLOCK_POS + vec2(CLOCK_FRAME.x * SCALE + 6.f, 0.f);
+	drawUIImage(weather_pos, WEATHER_FRAME * SCALE, weather_texture,
+				{(float)current_weather_frame / weather_frames, 0.f}, {(float)(current_weather_frame + 1) / weather_frames, 1.f});
 }
 
 void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)
@@ -1232,14 +1242,16 @@ void RenderSystem::drawInventoryPopup()
 
 	const int n = (int)inventory_items.size();
 	const bool has_selection = inventory_selected >= 0 && inventory_selected < n;
-	//const bool in_ring = has_selection && inventory_items[inventory_selected].ring_position >= 0;
+	// const bool in_ring = has_selection && inventory_items[inventory_selected].ring_position >= 0;
 	const int info_index = has_selection ? inventory_selected : inventory_hovered_item;
 	const float info_y = getInventoryCellRect(n > 0 ? n - 1 : 0).position.y + getInventoryCellRect(0).size.y + 36.f;
 
 	if (info_index >= 0 && info_index < n)
 	{
 		const InventoryItemView &item = inventory_items[info_index];
-		const std::string where = item.ring_position >= 0 ? "In ring on key " + std::to_string(item.ring_position + 1) : "Not in ring";
+		const std::string where = !item.can_equip			? "Material"
+								  : item.ring_position >= 0 ? "In ring on key " + std::to_string(item.ring_position + 1)
+															: "Not in ring";
 		text_at(item.name + "  x" + std::to_string(item.count) + "  -  " + where, left, info_y, 0.3f, has_selection ? brown : faded_brown);
 	}
 	else
@@ -1324,14 +1336,14 @@ void RenderSystem::drawCraftingPopup()
 		drawUIImage(cell.position + (cell.size - icon_size) * 0.5f - vec2(0.f, 2.f), icon_size, item.texture,
 					vec2(0.f), uv_max, glm::vec4(item.tint * shade, 1.f));
 
-		//same as inventory
+		// same as inventory
 		drawBadgeNumber(cell.position + vec2(14.f, cell.size.y - 14.f), std::to_string(item.count), 0.8f,
 						vec3(0.f), true, item.can_craft ? 1.f : 0.6f);
 	}
 
 	glDisable(GL_SCISSOR_TEST);
 
-	//hovered stays, otherwise selected stays
+	// hovered stays, otherwise selected stays
 	const int n = (int)crafting_items.size();
 	const bool has_selection = crafting_selected >= 0 && crafting_selected < n;
 	const int info_index = crafting_hovered_item >= 0 ? crafting_hovered_item : crafting_selected;
@@ -1350,10 +1362,10 @@ void RenderSystem::drawCraftingPopup()
 		const std::string title = colon == std::string::npos ? item.description : item.description.substr(0, colon);
 		const std::string body = colon == std::string::npos ? "" : item.description.substr(colon + 2);
 
-		text_at(title + "  (inventory: " + std::to_string(item.count) +")", left, getCraftingTitleY(), 0.3f, text_color);
+		text_at(title + "  (inventory: " + std::to_string(item.count) + ")", left, getCraftingTitleY(), 0.3f, text_color);
 		text_at(body, left, getCraftingBodyY(), 0.22f, text_color);
 
-		//ingredients like old craft menu
+		// ingredients like old craft menu
 		for (int k = 0; k < (int)item.ingredients.size(); k++)
 		{
 			const CraftingItemView::Ingredient &ingredient = item.ingredients[k];
@@ -1372,7 +1384,7 @@ void RenderSystem::drawCraftingPopup()
 	else
 		text_at("Click a recipe to select it", left, getCraftingTitleY(), 0.3f, faded_brown);
 
-	//craft button
+	// craft button
 	const bool can_craft = has_selection && crafting_items[crafting_selected].can_craft;
 	const UIRect craft_rect = getCraftingButtonRect();
 	glm::vec3 button_color = faded_brown;
@@ -1389,11 +1401,11 @@ void RenderSystem::drawCraftingPopup()
 
 void RenderSystem::drawMaterialTotals(bool show_seeds)
 {
-	const int first = show_seeds ? 0 : 4; //rows 0-3 are seeds, 4-6 materials
+	const int first = show_seeds ? 0 : 4; // rows 0-3 are seeds, 4-6 materials
 	const int rows = 7 - first;
 	const float first_row_y = -3.f * 48.f;
 
-	//box behind the column
+	// box behind the column
 	const vec2 totals_pos = vec2(window_width_px / 2.f - 540.f, window_height_px / 2.f + first_row_y - 76.f);
 	const vec2 totals_size = vec2(150.f, (rows - 1) * 48.f + 122.f);
 	drawNineSliceUI(totals_pos, totals_size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
@@ -1408,7 +1420,7 @@ void RenderSystem::drawMaterialTotals(bool show_seeds)
 			   window_width_px / 2.f - 465.f - label_width / 2.f, window_height_px / 2.f - first_row_y + 31.f,
 			   label_scale, glm::vec3(0.25f, 0.2f, 0.15f));
 
-	//material totals
+	// material totals
 	const TEXTURE_ASSET_ID resource_textures[] = {
 		TEXTURE_ASSET_ID::SEED_BAG_BLUE,
 		TEXTURE_ASSET_ID::SEED_BAG_RED,
@@ -1890,10 +1902,10 @@ void RenderSystem::drawCountLabels()
 
 void RenderSystem::drawButtonPrompts()
 {
-	//row 0 is bottom row
-	auto draw_row = [&](int row, const std::string &label,TEXTURE_ASSET_ID icon)
+	// row 0 is bottom row
+	auto draw_row = [&](int row, const std::string &label, TEXTURE_ASSET_ID icon)
 	{
-		const float top = window_height_px - 56.f - row * 40.f; 
+		const float top = window_height_px - 56.f - row * 40.f;
 		drawUIImage({24.f, top}, vec2(32.f), icon, {0.f, 0.f}, {1.f, 1.f});
 		renderText(FontId::PressStart2PRegular, label, 68.f, window_height_px - top - 26.f, 0.3f, glm::vec3(1.f));
 	};
@@ -1923,12 +1935,14 @@ void RenderSystem::drawButtonPrompts()
 			renderText(FontId::PressStart2PRegular, lines[i], 24.f, y, 0.25f, glm::vec3(1.f, 1.f, 0.f));
 		}
 		return;
-	}else if (prompt_holding_item)
+	}
+	else if (prompt_holding_item)
 	{
 		draw_row(1, "Unequip", TEXTURE_ASSET_ID::PROMPT_KEY_Q);
 		draw_row(0, "Place", TEXTURE_ASSET_ID::PROMPT_MOUSE_LEFT);
 	}
-	else{
+	else
+	{
 		draw_row(1, "Open Inventory", TEXTURE_ASSET_ID::PROMPT_KEY_E);
 		draw_row(0, "Shoo slimes", TEXTURE_ASSET_ID::PROMPT_MOUSE_LEFT);
 	}
@@ -2095,64 +2109,65 @@ void RenderSystem::drawSaveDialog()
 		drawUIButton(
 			button.position, button.size,
 			label, 0.35f, button_text_color,
-            FontId::PressStart2PRegular, texture,
-            NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-            NineSliceBorder{16.f, 16.f, 16.f, 20.f}
-        );
-    }
+			FontId::PressStart2PRegular, texture,
+			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+			NineSliceBorder{16.f, 16.f, 16.f, 20.f});
+	}
 }
 
 void RenderSystem::drawEvaluationLetter()
 {
 	const UIRect panel = getEvaluationLetterPanelRect();
-    const UIRect close_button = getEvaluationLetterCloseRect();
-    const float scale = panel.size.x / 640.f;
+	const UIRect close_button = getEvaluationLetterCloseRect();
+	const float scale = panel.size.x / 640.f;
 
-    const vec3 ink = {0.25f, 0.2f, 0.15f};
+	const vec3 ink = {0.25f, 0.2f, 0.15f};
 
-    drawUIRect(
-        {0.f, 0.f},
-        vec2(window_width_px, window_height_px),
-        {0.f, 0.f, 0.f, 0.65f});
+	drawUIRect(
+		{0.f, 0.f},
+		vec2(window_width_px, window_height_px),
+		{0.f, 0.f, 0.f, 0.65f});
 
-    drawNineSliceUI(
-        panel.position, panel.size,
-        TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
-        NineSliceBorder{56.f, 56.f, 56.f, 56.f},
-        NineSliceBorder{24.f * scale, 24.f * scale, 24.f * scale, 24.f * scale});
+	drawNineSliceUI(
+		panel.position, panel.size,
+		TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+		NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+		NineSliceBorder{24.f * scale, 24.f * scale, 24.f * scale, 24.f * scale});
 
 	renderText(
-        FontId::PressStart2PRegular,
-        "Farm Evaluation",
-        panel.position.x + 40.f * scale,
-        window_height_px - (panel.position.y + 80.f * scale),
-        0.7f,
-        ink
-    );
+		FontId::PressStart2PRegular,
+		"Farm Evaluation",
+		panel.position.x + 40.f * scale,
+		window_height_px - (panel.position.y + 80.f * scale),
+		0.7f,
+		ink);
 
-    const auto draw_line = [&](const std::string& text, float top) {
-        renderText(
-            FontId::PixelifyRegular, text,
-            panel.position.x + 40.f * scale,
-            window_height_px - (panel.position.y + top * scale),
-            0.6f * scale, ink);
-    };
+	const auto draw_line = [&](const std::string &text, float top)
+	{
+		renderText(
+			FontId::PixelifyRegular, text,
+			panel.position.x + 40.f * scale,
+			window_height_px - (panel.position.y + top * scale),
+			0.6f * scale, ink);
+	};
 
 	const auto draw_star = [&](const int rate, float top) {
 		drawRatingStars(rate,
 			panel.position + vec2(360.f * scale, (top - 25.6f + 4.f) * scale), scale);
 	};
 
-    // draw_line("Farm Evaluation", 60.f);
+	// draw_line("Farm Evaluation", 60.f);
 
-    for (size_t i = 0; i < evaluation_letter_lines.size(); ++i) {
+	for (size_t i = 0; i < evaluation_letter_lines.size(); ++i)
+	{
 		const float top = 125.f + static_cast<float>(i) * 44.f;
-		
-        draw_line(evaluation_letter_lines[i], top);
-		draw_star(evaluation_letter_ratings[i], top);
-    }
 
-	if (!evaluation_letter_grade.empty()){
+		draw_line(evaluation_letter_lines[i], top);
+		draw_star(evaluation_letter_ratings[i], top);
+	}
+
+	if (!evaluation_letter_grade.empty())
+	{
 		const vec3 grade_red = {0.8f, 0.12f, 0.12f};
 
 		renderText(
@@ -2163,10 +2178,10 @@ void RenderSystem::drawEvaluationLetter()
 			1.5f * scale, grade_red);
 	}
 
-    drawUIButton(
-        close_button.position, close_button.size,
-        "Close", 0.5f * scale, ink,
-        FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_PAPER,
-        NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-        NineSliceBorder{12.f * scale, 12.f * scale, 12.f * scale, 16.f * scale});
+	drawUIButton(
+		close_button.position, close_button.size,
+		"Close", 0.5f * scale, ink,
+		FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_PAPER,
+		NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+		NineSliceBorder{12.f * scale, 12.f * scale, 12.f * scale, 16.f * scale});
 }

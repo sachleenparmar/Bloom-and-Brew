@@ -13,7 +13,8 @@
 #include <iomanip>
 #include <set>
 
-namespace SaveSystem {
+namespace SaveSystem
+{
     std::string generateRunId()
     {
         std::random_device random;
@@ -28,51 +29,61 @@ namespace SaveSystem {
         return result.str();
     }
 
-    void printScoreData(const ScoreSaveData& data)
+    void printScoreData(const ScoreSaveData &data)
     {
         std::cout << "[Score] id=" << data.id;
 
-        if (data.evaluation) {
-            const auto& evaluation = *data.evaluation;
+        if (data.evaluation)
+        {
+            const auto &evaluation = *data.evaluation;
 
             std::cout
                 << " run=" << data.run_id
                 << " scheduled_day=" << evaluation.scheduled_day
                 << " points=" << evaluation.total_score
                 << " grade=" << evaluation.grade;
-        } else if (data.legacy_total_score) {
+        }
+        else if (data.legacy_total_score)
+        {
             std::cout << " legacy_points=" << *data.legacy_total_score;
         }
 
         std::cout << '\n';
     }
 
-    bool validateScoreData(const ScoreSaveData& data, std::string& error)
+    bool validateScoreData(const ScoreSaveData &data, std::string &error)
     {
         error.clear();
-        if (data.version != CURRENT_SCORE_VERSION) {
+        if (data.version != CURRENT_SCORE_VERSION)
+        {
             error = "Unsupported score version";
             return false;
         }
-        if (data.id <= 0) {
+        if (data.id <= 0)
+        {
             error = "Score ID must be a positive integer";
             return false;
         }
 
-        if (data.evaluation.has_value() == data.legacy_total_score.has_value()) {
+        if (data.evaluation.has_value() == data.legacy_total_score.has_value())
+        {
             error = "Score record must contain exactly one score format";
             return false;
         }
 
-        if (data.evaluation) {
-            if (data.run_id.empty()) {
+        if (data.evaluation)
+        {
+            if (data.run_id.empty())
+            {
                 error = "Crow score record requires run_id";
                 return false;
             }
 
             if (!validateEvaluation(*data.evaluation, error))
                 return false;
-        } else if (!data.run_id.empty()) {
+        }
+        else if (!data.run_id.empty())
+        {
             error = "Legacy score record must not contain run_id";
             return false;
         }
@@ -80,12 +91,13 @@ namespace SaveSystem {
         return true;
     }
 
-    bool readScoreHistory(std::vector<ScoreSaveData>& out_data, const std::filesystem::path& path, std::string& error)
-        {
+    bool readScoreHistory(std::vector<ScoreSaveData> &out_data, const std::filesystem::path &path, std::string &error)
+    {
         std::vector<ScoreSaveData> loaded;
 
         // Path Check
-        if (!std::filesystem::exists(path)) {
+        if (!std::filesystem::exists(path))
+        {
             out_data = std::move(loaded);
             return true;
         }
@@ -93,7 +105,8 @@ namespace SaveSystem {
         // Open File
         std::ifstream file(path, std::ios::binary);
         file.exceptions(std::ios::badbit);
-        if (!file.is_open()) {
+        if (!file.is_open())
+        {
             error = "Could not open score history";
             return false;
         }
@@ -101,25 +114,29 @@ namespace SaveSystem {
         // Score Json Validity Check
         const nlohmann::json json = nlohmann::json::parse(file);
         if (!json.is_object() || !json.contains("version") ||
-            !json.contains("scores") || !json.at("scores").is_array()) {
+            !json.contains("scores") || !json.at("scores").is_array())
+        {
             error = "Malformed score history";
             return false;
         }
 
         // Version Check
         int version;
-        if (!readJsonInt(json.at("version"), version, "scores.version", error)) return false;
-        if (version != 1 && version != CURRENT_SCORE_VERSION) {
+        if (!readJsonInt(json.at("version"), version, "scores.version", error))
+            return false;
+        if (version != 1 && version != CURRENT_SCORE_VERSION)
+        {
             error = "Unsupported score version";
             return false;
         }
 
-
         std::unordered_set<int> ids;
         std::set<std::pair<std::string, int>> evaluation_keys;
-        for (const auto& json_score : json.at("scores")) {
+        for (const auto &json_score : json.at("scores"))
+        {
             // Score Validity Check
-            if (!json_score.is_object()) {
+            if (!json_score.is_object())
+            {
                 error = "Expected object: score record";
                 return false;
             }
@@ -128,27 +145,33 @@ namespace SaveSystem {
             score.version = CURRENT_SCORE_VERSION;
 
             // Read Data
-            if (!readJsonInt(json_score.at("id"), score.id,"score.id", error)) return false;
+            if (!readJsonInt(json_score.at("id"), score.id, "score.id", error))
+                return false;
 
-            if (version == 1) {
+            if (version == 1)
+            {
                 int legacy_score = 0;
 
                 if (!readJsonInt(json_score.at("total_score"), legacy_score, "score.total_score", error))
                     return false;
 
                 score.legacy_total_score = legacy_score;
-            } else {
-                const auto& run_id = json_score.at("run_id");
+            }
+            else
+            {
+                const auto &run_id = json_score.at("run_id");
 
-                if (!run_id.is_string()) {
+                if (!run_id.is_string())
+                {
                     error = "Expected string: score.run_id";
                     return false;
                 }
 
                 score.run_id = run_id.get<std::string>();
 
-                const auto& evaluation = json_score.at("evaluation");
-                if (!evaluation.is_null()) {
+                const auto &evaluation = json_score.at("evaluation");
+                if (!evaluation.is_null())
+                {
                     CrowEvaluationResult parsed;
 
                     if (!readEvaluationJson(evaluation, parsed, error))
@@ -167,16 +190,19 @@ namespace SaveSystem {
                 return false;
 
             // Duplicate ID Check
-            if (!ids.insert(score.id).second) {
+            if (!ids.insert(score.id).second)
+            {
                 error = "Duplicate score ID";
                 return false;
             }
 
             // Duplicate evaluation period check
-            if (score.evaluation) {
+            if (score.evaluation)
+            {
                 const auto key = std::make_pair(score.run_id, score.evaluation->scheduled_day);
 
-                if (!evaluation_keys.insert(key).second) {
+                if (!evaluation_keys.insert(key).second)
+                {
                     error = "Duplicate Crow evaluation for the same game and period";
                     return false;
                 }
@@ -188,7 +214,7 @@ namespace SaveSystem {
         return true;
     }
 
-    bool saveScore(ScoreSaveData& data, const std::string& path_string, std::string& error)
+    bool saveScore(ScoreSaveData &data, const std::string &path_string, std::string &error)
     {
         error.clear();
         const std::filesystem::path path(path_string);
@@ -198,9 +224,11 @@ namespace SaveSystem {
         temp_path += ".tmp";
         bool owns_temp = false;
 
-        try {
+        try
+        {
             std::vector<ScoreSaveData> scores;
-            if (!readScoreHistory(scores, path, error)) return false;
+            if (!readScoreHistory(scores, path, error))
+                return false;
 
             ScoreSaveData saved = data;
 
@@ -214,8 +242,10 @@ namespace SaveSystem {
             if (!validateScoreData(validation_data, error))
                 return false;
 
-            if (saved.evaluation) {
-                for (const ScoreSaveData& existing : scores) {
+            if (saved.evaluation)
+            {
+                for (const ScoreSaveData &existing : scores)
+                {
                     if (!existing.evaluation)
                         continue;
 
@@ -226,12 +256,14 @@ namespace SaveSystem {
                     if (!same_period)
                         continue;
 
-                    if (saved.id != 0 && saved.id != existing.id) {
+                    if (saved.id != 0 && saved.id != existing.id)
+                    {
                         error = "Score ID does not match the existing Crow evaluation";
                         return false;
                     }
 
-                    if (makeEvaluationJson(*existing.evaluation) != makeEvaluationJson(*saved.evaluation)) {
+                    if (makeEvaluationJson(*existing.evaluation) != makeEvaluationJson(*saved.evaluation))
+                    {
                         error = "Conflicting Crow evaluation for the same game and period";
                         return false;
                     }
@@ -243,23 +275,28 @@ namespace SaveSystem {
             }
 
             int maximum_id = 0;
-            for (const ScoreSaveData& score : scores) {
+            for (const ScoreSaveData &score : scores)
+            {
                 maximum_id = std::max(maximum_id, score.id);
-                if (saved.id == score.id) {
+                if (saved.id == score.id)
+                {
                     error = "Score ID already exists";
                     return false;
                 }
             }
 
-            if (saved.id == 0) {
-                if (maximum_id == std::numeric_limits<int>::max()) {
+            if (saved.id == 0)
+            {
+                if (maximum_id == std::numeric_limits<int>::max())
+                {
                     error = "Score ID limit reached";
                     return false;
                 }
                 saved.id = maximum_id + 1;
             }
-            
-            if (!validateScoreData(saved, error)) return false;
+
+            if (!validateScoreData(saved, error))
+                return false;
             scores.push_back(saved);
 
             // Convert the complete history into json format
@@ -268,28 +305,27 @@ namespace SaveSystem {
             // for (const ScoreSaveData& score : scores){
             //     records.push_back({{"id", score.id}, {"total_score", score.total_score}});
             // }
-            for (const ScoreSaveData& score : scores) {
-                records.push_back({
-                    {"id", score.id},
-                    {"run_id", score.run_id},
-                    {"evaluation",
-                        score.evaluation
-                            ? makeEvaluationJson(*score.evaluation)
-                            : nlohmann::json(nullptr)},
-                    {"legacy_total_score",
-                        score.legacy_total_score
-                            ? nlohmann::json(*score.legacy_total_score)
-                            : nlohmann::json(nullptr)}
-                });
+            for (const ScoreSaveData &score : scores)
+            {
+                records.push_back({{"id", score.id},
+                                   {"run_id", score.run_id},
+                                   {"evaluation",
+                                    score.evaluation
+                                        ? makeEvaluationJson(*score.evaluation)
+                                        : nlohmann::json(nullptr)},
+                                   {"legacy_total_score",
+                                    score.legacy_total_score
+                                        ? nlohmann::json(*score.legacy_total_score)
+                                        : nlohmann::json(nullptr)}});
             }
-                
+
             const std::string contents = nlohmann::json{{"version", CURRENT_SCORE_VERSION}, {"scores", records}}.dump(4);
 
-            
             if (!path.parent_path().empty())
                 std::filesystem::create_directories(path.parent_path());
 
-            if (std::filesystem::exists(temp_path)) {
+            if (std::filesystem::exists(temp_path))
+            {
                 error = "Score history temporary file already exists";
                 return false;
             }
@@ -308,9 +344,12 @@ namespace SaveSystem {
             data = saved;
 
             return true;
-        } catch (const std::exception& exception) {
+        }
+        catch (const std::exception &exception)
+        {
             error = exception.what();
-            if (owns_temp) {
+            if (owns_temp)
+            {
                 std::error_code ignored;
                 std::filesystem::remove(temp_path, ignored);
             }
@@ -318,12 +357,15 @@ namespace SaveSystem {
         }
     }
 
-    bool loadScore(std::vector<ScoreSaveData>& out_data, const std::string& path, std::string& error)
+    bool loadScore(std::vector<ScoreSaveData> &out_data, const std::string &path, std::string &error)
     {
         error.clear();
-        try {
+        try
+        {
             return readScoreHistory(out_data, path, error);
-        } catch (const std::exception& exception) {
+        }
+        catch (const std::exception &exception)
+        {
             error = exception.what();
             return false;
         }
@@ -343,20 +385,21 @@ namespace SaveSystem {
             {"decoration_rating", data.decoration_rating},
             {"decoration_variety_rating", data.decoration_variety_rating},
             {"total_score", data.total_score},
-            {"grade", data.grade}
-        };
+            {"grade", data.grade}};
     }
 
     bool readEvaluationJson(const nlohmann::json &value, CrowEvaluationResult &out, std::string &error)
     {
         error.clear();
 
-        if (!value.is_object()) {
+        if (!value.is_object())
+        {
             error = "Expected object: evaluation";
             return false;
         }
 
-        try {
+        try
+        {
             CrowEvaluationResult loaded;
 
             // Grading rule and scheduled period
@@ -396,9 +439,10 @@ namespace SaveSystem {
             if (!readJsonFloat(value.at("total_score"), loaded.total_score, "evaluation.total_score", error))
                 return false;
 
-            const auto& grade = value.at("grade");
+            const auto &grade = value.at("grade");
 
-            if (!grade.is_string()) {
+            if (!grade.is_string())
+            {
                 error = "Expected string: evaluation.grade";
                 return false;
             }
@@ -411,7 +455,8 @@ namespace SaveSystem {
             out = std::move(loaded);
             return true;
         }
-        catch (const std::exception& exception) {
+        catch (const std::exception &exception)
+        {
             error = std::string("Invalid evaluation JSON: ") + exception.what();
             return false;
         }
@@ -421,36 +466,42 @@ namespace SaveSystem {
     {
         error.clear();
 
-        if (data.grading_version <= 0) {
+        if (data.grading_version <= 0)
+        {
             error = "Invalid evaluation.grading_version";
             return false;
         }
 
         // Internal scheduled days: 6, 13, 20, ...
-        if (data.scheduled_day < 6 || data.scheduled_day % 7 != 6) {
+        if (data.scheduled_day < 6 || data.scheduled_day % 7 != 6)
+        {
             error = "Invalid evaluation.scheduled_day";
             return false;
         }
 
         // Captured metrics
-        if (data.flower_count < 0) {
+        if (data.flower_count < 0)
+        {
             error = "Invalid evaluation.flower_count";
             return false;
         }
 
         if (data.element_variety_count < 0 || data.element_variety_count > 4 ||
-            data.element_variety_count > data.flower_count) {
+            data.element_variety_count > data.flower_count)
+        {
             error = "Invalid evaluation.element_variety_count";
             return false;
         }
 
-        if (data.decoration_count < 0) {
+        if (data.decoration_count < 0)
+        {
             error = "Invalid evaluation.decoration_count";
             return false;
         }
 
         if (data.decoration_variety_count < 0 ||
-            data.decoration_variety_count > data.decoration_count) {
+            data.decoration_variety_count > data.decoration_count)
+        {
             error = "Invalid evaluation.decoration_variety_count";
             return false;
         }
@@ -460,17 +511,19 @@ namespace SaveSystem {
             data.flower_rating,
             data.element_variety_rating,
             data.decoration_rating,
-            data.decoration_variety_rating
-        };
+            data.decoration_variety_rating};
 
-        for (int rating : ratings) {
-            if (rating < 0 || rating > 10) {
+        for (int rating : ratings)
+        {
+            if (rating < 0 || rating > 10)
+            {
                 error = "Evaluation ratings must be between 0 and 10";
                 return false;
             }
         }
 
-        if (!std::isfinite(data.total_score) || data.total_score < 0.f || data.total_score > 100.f) {
+        if (!std::isfinite(data.total_score) || data.total_score < 0.f || data.total_score > 100.f)
+        {
             error = "Invalid evaluation.total_score";
             return false;
         }
@@ -484,7 +537,8 @@ namespace SaveSystem {
         const float expected_score =
             static_cast<float>(rating_sum) * 2.5f;
 
-        if (data.total_score != expected_score) {
+        if (data.total_score != expected_score)
+        {
             error = "Evaluation total_score does not match ratings";
             return false;
         }
@@ -495,7 +549,8 @@ namespace SaveSystem {
             data.grade != "C" &&
             data.grade != "D" &&
             data.grade != "E" &&
-            data.grade != "F") {
+            data.grade != "F")
+        {
             error = "Invalid evaluation.grade";
             return false;
         }
@@ -503,105 +558,155 @@ namespace SaveSystem {
         return true;
     }
 
-    const char* itemTypeName(ItemType type)
+    const char *itemTypeName(ItemType type)
     {
-        switch (type){
-            case ItemType::SEED_1:   		return "SEED_1";
-            case ItemType::SEED_2:   		return "SEED_2";
-            case ItemType::SEED_3:   		return "SEED_3";
-            case ItemType::SEED_4:   		return "SEED_4";
-            
-            case ItemType::POTION_1: 		return "POTION_1";
-            case ItemType::POTION_2: 		return "POTION_2";
-            case ItemType::POTION_3: 		return "POTION_3";
-            case ItemType::POTION_4: 		return "POTION_4";
-            case ItemType::POTION_5: 		return "POTION_5";
-            case ItemType::POTION_6:	    return "POTION_6";
+        switch (type)
+        {
+        case ItemType::SEED_1:
+            return "SEED_1";
+        case ItemType::SEED_2:
+            return "SEED_2";
+        case ItemType::SEED_3:
+            return "SEED_3";
+        case ItemType::SEED_4:
+            return "SEED_4";
 
-            case ItemType::TORCH_FIRE:      return "TORCH_FIRE";
-            case ItemType::TORCH_ICE:       return "TORCH_ICE";
-            case ItemType::TORCH_WATER:     return "TORCH_WATER";
-            case ItemType::TORCH_LIGHTNING: return "TORCH_LIGHTNING";
-            case ItemType::FENCE:           return "FENCE";
-            case ItemType::WOOD_PATH:       return "WOOD_PATH";
-            case ItemType::BED:             return "BED";
-            case ItemType::STONE_POT:       return "STONE_POT";
-            case ItemType::CHRISTMAS_TREE:  return "CHRISTMAS_TREE";
-            case ItemType::WOOD_BENCH:      return "WOOD_BENCH";
-            case ItemType::PICNIC_BASKET:   return "PICNIC_BASKET";
-            case ItemType::PICNIC_BLANKET:  return "PICNIC_BLANKET";
-            case ItemType::STONE_BENCH:     return "STONE_BENCH";
-            case ItemType::PRAYER_STATUE:   return "PRAYER_STATUE";
-            case ItemType::POND:            return "POND";
+        case ItemType::POTION_1:
+            return "POTION_1";
+        case ItemType::POTION_2:
+            return "POTION_2";
+        case ItemType::POTION_3:
+            return "POTION_3";
+        case ItemType::POTION_4:
+            return "POTION_4";
+        case ItemType::POTION_5:
+            return "POTION_5";
+        case ItemType::POTION_6:
+            return "POTION_6";
+
+        case ItemType::TORCH_FIRE:
+            return "TORCH_FIRE";
+        case ItemType::TORCH_ICE:
+            return "TORCH_ICE";
+        case ItemType::TORCH_WATER:
+            return "TORCH_WATER";
+        case ItemType::TORCH_LIGHTNING:
+            return "TORCH_LIGHTNING";
+        case ItemType::FENCE:
+            return "FENCE";
+        case ItemType::WOOD_PATH:
+            return "WOOD_PATH";
+        case ItemType::BED:
+            return "BED";
+        case ItemType::STONE_POT:
+            return "STONE_POT";
+        case ItemType::CHRISTMAS_TREE:
+            return "CHRISTMAS_TREE";
+        case ItemType::WOOD_BENCH:
+            return "WOOD_BENCH";
+        case ItemType::PICNIC_BASKET:
+            return "PICNIC_BASKET";
+        case ItemType::PICNIC_BLANKET:
+            return "PICNIC_BLANKET";
+        case ItemType::STONE_BENCH:
+            return "STONE_BENCH";
+        case ItemType::PRAYER_STATUE:
+            return "PRAYER_STATUE";
+        case ItemType::POND:
+            return "POND";
         }
 
         return "UNKNOWN_TYPE";
     }
 
-    const char* elementName(Element element)
+    const char *elementName(Element element)
     {
         switch (element)
         {
-            case Element::NEUTRAL:   return "NEUTRAL";
-            case Element::FIRE:      return "FIRE";
-            case Element::ICE:       return "ICE";
-            case Element::WATER:     return "WATER";
-            case Element::LIGHTNING: return "LIGHTNING";
+        case Element::NEUTRAL:
+            return "NEUTRAL";
+        case Element::FIRE:
+            return "FIRE";
+        case Element::ICE:
+            return "ICE";
+        case Element::WATER:
+            return "WATER";
+        case Element::LIGHTNING:
+            return "LIGHTNING";
         }
 
         return "UNKNOWN_ELEMENT";
     }
 
-    const char* eaterStateName(EaterState state)
+    const char *eaterStateName(EaterState state)
     {
         switch (state)
         {
-            case EaterState::SPAWNING:   return "SPAWNING";
-            case EaterState::EVALUATING: return "EVALUATING";
-            case EaterState::MOVING:     return "MOVING";
-            case EaterState::EATING:     return "EATING";
-            case EaterState::LEAVING:    return "LEAVING";
-            case EaterState::FLEEING:    return "FLEEING";
-            case EaterState::RETREATING: return "RETREATING";
+        case EaterState::SPAWNING:
+            return "SPAWNING";
+        case EaterState::EVALUATING:
+            return "EVALUATING";
+        case EaterState::MOVING:
+            return "MOVING";
+        case EaterState::EATING:
+            return "EATING";
+        case EaterState::LEAVING:
+            return "LEAVING";
+        case EaterState::FLEEING:
+            return "FLEEING";
+        case EaterState::RETREATING:
+            return "RETREATING";
         }
 
         return "UNKNOWN_EATER_STATE";
     }
 
-    const char* creatorStateName(CreatorState state)
+    const char *creatorStateName(CreatorState state)
     {
         switch (state)
         {
-            case CreatorState::SPAWNING: return "SPAWNING";
-            case CreatorState::IDLE:     return "IDLE";
-            case CreatorState::WANDERING:return "WANDERING";
-            case CreatorState::DIGGING:  return "DIGGING";
-            case CreatorState::SLEEPING: return "SLEEPING";
+        case CreatorState::SPAWNING:
+            return "SPAWNING";
+        case CreatorState::IDLE:
+            return "IDLE";
+        case CreatorState::WANDERING:
+            return "WANDERING";
+        case CreatorState::DIGGING:
+            return "DIGGING";
+        case CreatorState::SLEEPING:
+            return "SLEEPING";
         }
 
         return "UNKNOWN_CREATOR_STATE";
     }
 
-    const char* flowerTextureName(TEXTURE_ASSET_ID texture)
+    const char *flowerTextureName(TEXTURE_ASSET_ID texture)
     {
         switch (texture)
         {
-            case TEXTURE_ASSET_ID::FLOWER_BLUE:     return "FLOWER_BLUE";
-            case TEXTURE_ASSET_ID::FLOWER_RED:      return "FLOWER_RED";
-            case TEXTURE_ASSET_ID::FLOWER_YELLOW:   return "FLOWER_YELLOW";
-            case TEXTURE_ASSET_ID::FLOWER_WHITE:    return "FLOWER_WHITE";
+        case TEXTURE_ASSET_ID::FLOWER_BLUE:
+            return "FLOWER_BLUE";
+        case TEXTURE_ASSET_ID::FLOWER_RED:
+            return "FLOWER_RED";
+        case TEXTURE_ASSET_ID::FLOWER_YELLOW:
+            return "FLOWER_YELLOW";
+        case TEXTURE_ASSET_ID::FLOWER_WHITE:
+            return "FLOWER_WHITE";
         }
 
         return "UNKNOWN_FLOWER_TEXTURE";
     }
 
-    const char* growthStageName(GrowthStage stage)
+    const char *growthStageName(GrowthStage stage)
     {
         switch (stage)
         {
-            case GrowthStage::SPROUT:   return "SPROUT";
-            case GrowthStage::BUD:      return "BUD";
-            case GrowthStage::MATURE:   return "MATURE";
+        case GrowthStage::SPROUT:
+            return "SPROUT";
+        case GrowthStage::BUD:
+            return "BUD";
+        case GrowthStage::MATURE:
+            return "MATURE";
         }
 
         return "UNKNOWN_GROWTH_STAGE";
@@ -611,10 +716,22 @@ namespace SaveSystem {
     {
         switch (type)
         {
-            case MaterialType::STONE:    return "STONE";
-            case MaterialType::MUSHROOM: return "MUSHROOM";
-            case MaterialType::WOOD:     return "WOOD";
-            case MaterialType::NONE:     return "NONE";
+        case MaterialType::STONE:
+            return "STONE";
+        case MaterialType::MUSHROOM:
+            return "MUSHROOM";
+        case MaterialType::WOOD:
+            return "WOOD";
+        case MaterialType::STAR_FRAGMENT:
+            return "STAR_FRAGMENT";
+        case MaterialType::CRYSTAL:
+            return "CRYSTAL";
+        case MaterialType::CORAL:
+            return "CORAL";
+        case MaterialType::FAIRY_DUST:
+            return "FAIRY_DUST";
+        case MaterialType::NONE:
+            return "NONE";
         }
 
         return "UNKNOWN_MATERIAL_TYPE";
@@ -633,7 +750,8 @@ namespace SaveSystem {
             << data.player.position.y << '\n';
 
         // Inventory
-        for (const auto& slot : data.inventory.slots){
+        for (const auto &slot : data.inventory.slots)
+        {
             std::cout
                 << "Item: " << itemTypeName(slot.type)
                 << ", count: " << slot.count << '\n';
@@ -642,8 +760,9 @@ namespace SaveSystem {
         // Held Object = Selected inventory slot
         const int selected = data.inventory.selected_slot;
         std::cout << "Selected slot: " << selected;
-        if (selected >= 0 && static_cast<std::size_t>(selected) < data.inventory.slots.size()) {
-            const auto& slot = data.inventory.slots[selected];
+        if (selected >= 0 && static_cast<std::size_t>(selected) < data.inventory.slots.size())
+        {
+            const auto &slot = data.inventory.slots[selected];
             std::cout << ", item: " << itemTypeName(slot.type) << ", count: " << slot.count;
         }
         std::cout << '\n';
@@ -651,32 +770,37 @@ namespace SaveSystem {
         std::cout << "======== World Objects ========\n";
 
         // Rock
-        for (const auto& rock : data.world_objects.rocks){
+        for (const auto &rock : data.world_objects.rocks)
+        {
             std::cout << "Rock: (" << rock.position.x << ", " << rock.position.y
-                    << "), small=" << rock.small << '\n';
+                      << "), small=" << rock.small << '\n';
         }
 
         // Seed Bags
-        for (const auto& bag : data.world_objects.seed_bags){
+        for (const auto &bag : data.world_objects.seed_bags)
+        {
             std::cout << "Seed bag: " << itemTypeName(bag.seed_type)
-                    << " x" << bag.amount
-                    << " at (" << bag.position.x << ", " << bag.position.y << ')'
-                    << ", pickup_delay_ms=" << bag.pickup_delay_ms
-                    << ", collecting=" << bag.collecting << '\n';
+                      << " x" << bag.amount
+                      << " at (" << bag.position.x << ", " << bag.position.y << ')'
+                      << ", pickup_delay_ms=" << bag.pickup_delay_ms
+                      << ", collecting=" << bag.collecting << '\n';
         }
 
         // Mushrooms
-        for (const auto& position : data.world_objects.mushrooms){
+        for (const auto &position : data.world_objects.mushrooms)
+        {
             std::cout << "Mushroom: (" << position.x << ", " << position.y << ")\n";
         }
 
         // Trees
-        for (const auto& position : data.world_objects.trees){
+        for (const auto &position : data.world_objects.trees)
+        {
             std::cout << "Tree: (" << position.x << ", " << position.y << ")\n";
         }
 
         // Branches
-        for (const auto& position : data.world_objects.branches){
+        for (const auto &position : data.world_objects.branches)
+        {
             std::cout << "Branch: (" << position.x << ", " << position.y << ")\n";
         }
 
@@ -684,12 +808,12 @@ namespace SaveSystem {
         std::cout << "======== Grass Tiles ========\n";
         std::cout << "Saved tiles: " << data.grass_tiles.size() << '\n';
 
-        for (const GrassTileSaveData& tile : data.grass_tiles)
+        for (const GrassTileSaveData &tile : data.grass_tiles)
         {
             std::cout << "Tile: (row=" << tile.row << ", col=" << tile.col
-                    << "), element = " << elementName(tile.element)
-                    << ", charge = " << tile.charge
-                    << '\n';
+                      << "), element = " << elementName(tile.element)
+                      << ", charge = " << tile.charge
+                      << '\n';
         }
 
         // Day and Night
@@ -704,7 +828,8 @@ namespace SaveSystem {
         std::cout << "======== Plant Eaters / Drainers ========\n";
         std::cout << "Count: " << data.ai.plant_eaters.size() << '\n';
 
-        for (const PlantEaterSaveData& eater : data.ai.plant_eaters){
+        for (const PlantEaterSaveData &eater : data.ai.plant_eaters)
+        {
             std::cout
                 << (eater.drains ? "Drainer" : "Eater")
                 << ": position=(" << eater.position.x << ", " << eater.position.y << ")"
@@ -722,15 +847,16 @@ namespace SaveSystem {
 
             std::cout
                 << "  target_flower_id=" << eater.target_flower_id
-                << ", target_tile=("<< eater.target_tile.x << ", " << eater.target_tile.y << ")"
-                << ", last_known_player_tile=("<< eater.last_known_player_tile.x << ", " << eater.last_known_player_tile.y << ")"
+                << ", target_tile=(" << eater.target_tile.x << ", " << eater.target_tile.y << ")"
+                << ", last_known_player_tile=(" << eater.last_known_player_tile.x << ", " << eater.last_known_player_tile.y << ")"
                 << '\n';
 
             std::cout
                 << "  path index=" << eater.path.index
                 << ", tiles=" << eater.path.tiles.size() << ':';
 
-            for (const glm::ivec2& tile : eater.path.tiles){
+            for (const glm::ivec2 &tile : eater.path.tiles)
+            {
                 std::cout << " (" << tile.x << ", " << tile.y << ")";
             }
             std::cout << '\n';
@@ -740,7 +866,8 @@ namespace SaveSystem {
         std::cout << "======== Obstacle Creators ========\n";
         std::cout << "Count: " << data.ai.obstacle_creators.size() << '\n';
 
-        for (const ObstacleCreatorSaveData& creator : data.ai.obstacle_creators){
+        for (const ObstacleCreatorSaveData &creator : data.ai.obstacle_creators)
+        {
             std::cout
                 << "Creator: position=("
                 << creator.position.x << ", " << creator.position.y << ")"
@@ -754,7 +881,8 @@ namespace SaveSystem {
                 << "  path index=" << creator.path.index
                 << ", tiles=" << creator.path.tiles.size() << ':';
 
-            for (const glm::ivec2& tile : creator.path.tiles){
+            for (const glm::ivec2 &tile : creator.path.tiles)
+            {
                 std::cout << " (" << tile.x << ", " << tile.y << ")";
             }
             std::cout << '\n';
@@ -764,8 +892,10 @@ namespace SaveSystem {
         std::cout << "======== AI Memory ========\n";
         std::cout << "Type preferences: " << data.ai.type_preferences.size() << " entries (non-zero values below)\n";
 
-        for (std::size_t i = 0; i < data.ai.type_preferences.size(); ++i){
-            if (data.ai.type_preferences[i] != 0.f){
+        for (std::size_t i = 0; i < data.ai.type_preferences.size(); ++i)
+        {
+            if (data.ai.type_preferences[i] != 0.f)
+            {
                 std::cout
                     << "  texture[" << i << "]="
                     << data.ai.type_preferences[i] << '\n';
@@ -776,8 +906,10 @@ namespace SaveSystem {
             << "Zone shoo memory: " << data.ai.zone_shoo_memory.size()
             << " entries (non-zero values below)\n";
 
-        for (std::size_t i = 0; i < data.ai.zone_shoo_memory.size(); ++i){
-            if (data.ai.zone_shoo_memory[i] != 0.f){
+        for (std::size_t i = 0; i < data.ai.zone_shoo_memory.size(); ++i)
+        {
+            if (data.ai.zone_shoo_memory[i] != 0.f)
+            {
                 std::cout
                     << "  zone[" << i << "]="
                     << data.ai.zone_shoo_memory[i] << '\n';
@@ -788,7 +920,8 @@ namespace SaveSystem {
         std::cout << "======== Flowers ========\n";
         std::cout << "Count: " << data.flowers.size() << '\n';
 
-        for (const FlowerSaveData& flower : data.flowers){
+        for (const FlowerSaveData &flower : data.flowers)
+        {
             std::cout
                 << "Flower: id=" << flower.id
                 << ", position=(" << flower.position.x << ", " << flower.position.y << ')'
@@ -808,7 +941,8 @@ namespace SaveSystem {
         std::cout << "======== Harvested Seeds ========\n";
         std::cout << "Count: " << data.harvested_seeds.size() << '\n';
 
-        for (const HarvestedSeedSaveData& seed : data.harvested_seeds){
+        for (const HarvestedSeedSaveData &seed : data.harvested_seeds)
+        {
             std::cout
                 << "Harvested seed: type=" << itemTypeName(seed.seed_type)
                 << ", amount=" << seed.amount
@@ -823,7 +957,7 @@ namespace SaveSystem {
 
             if (seed.landing_position)
                 std::cout << "  landing_position=(" << seed.landing_position->x
-                    << ", " << seed.landing_position->y << ")\n";
+                          << ", " << seed.landing_position->y << ")\n";
             else
                 std::cout << "  landing_position=none\n";
         }
@@ -832,7 +966,8 @@ namespace SaveSystem {
         std::cout << "======== Placed Torches ========\n";
         std::cout << "Count: " << data.torches.size() << '\n';
 
-        for (const TorchSaveData& torch : data.torches){
+        for (const TorchSaveData &torch : data.torches)
+        {
             std::cout
                 << "Torch: position=(" << torch.position.x << ", " << torch.position.y << ')'
                 << ", element=" << elementName(torch.element)
@@ -852,7 +987,8 @@ namespace SaveSystem {
         std::cout << "======== Dropped Materials ========\n";
         std::cout << "Count: " << data.materials.size() << '\n';
 
-        for (const MaterialSaveData& material : data.materials){
+        for (const MaterialSaveData &material : data.materials)
+        {
             std::cout
                 << "Material: type=" << materialTypeName(material.type)
                 << ", amount=" << material.amount
@@ -863,9 +999,10 @@ namespace SaveSystem {
         }
 
         // Crow
-        const CrowSaveData& crow = data.crow;
+        const CrowSaveData &crow = data.crow;
 
-        const auto optional_day_text = [](const std::optional<int>& day) {
+        const auto optional_day_text = [](const std::optional<int> &day)
+        {
             return day.has_value() ? std::to_string(*day) : std::string("none");
         };
 
@@ -877,10 +1014,14 @@ namespace SaveSystem {
             << "Retry day: " << crow.weekly_crow_retry_day << '\n'
             << "Last completed weekly day: " << optional_day_text(crow.last_completed_weekly_crow_day) << '\n'
             << "Intro completed: " << (crow.crow_intro_completed ? "true" : "false") << '\n';
-        
-        if (crow.issued_result) {
-            std::cout << "Issued evaluation:\n" << makeEvaluationJson(*crow.issued_result).dump(2) << '\n';
-        } else {
+
+        if (crow.issued_result)
+        {
+            std::cout << "Issued evaluation:\n"
+                      << makeEvaluationJson(*crow.issued_result).dump(2) << '\n';
+        }
+        else
+        {
             std::cout << "Issued evaluation: none\n";
         }
 
@@ -891,18 +1032,21 @@ namespace SaveSystem {
             << "Weather 3 tutorial: " << (data.tutorial_progress.weather_3_tutorial ? "true" : "false") << '\n';
 
         std::cout << "======== In-flight Potion ========\n";
-        if (data.potion_flight) {
-            const auto& potion = *data.potion_flight;
+        if (data.potion_flight)
+        {
+            const auto &potion = *data.potion_flight;
             std::cout << "Target tile: (" << potion.target_tile.x << ", " << potion.target_tile.y << ")\n"
-                << "Start: (" << potion.start_pos.x << ", " << potion.start_pos.y << ")\n"
-                << "Velocity: (" << potion.velocity.x << ", " << potion.velocity.y << ")\n"
-                << "Elapsed seconds: " << potion.elapsed_seconds << '\n'
-                << "Wind offset: (" << potion.wind_offset.x << ", " << potion.wind_offset.y << ")\n"
-                << "Element: " << elementName(potion.target_element) << '\n'
-                << "Destroys obstacles: " << potion.destroys_obstacles << '\n'
-                << "Destroys flowers: " << potion.destroys_flowers << '\n'
-                << "Splatters: " << potion.splatters << '\n';
-        } else {
+                      << "Start: (" << potion.start_pos.x << ", " << potion.start_pos.y << ")\n"
+                      << "Velocity: (" << potion.velocity.x << ", " << potion.velocity.y << ")\n"
+                      << "Elapsed seconds: " << potion.elapsed_seconds << '\n'
+                      << "Wind offset: (" << potion.wind_offset.x << ", " << potion.wind_offset.y << ")\n"
+                      << "Element: " << elementName(potion.target_element) << '\n'
+                      << "Destroys obstacles: " << potion.destroys_obstacles << '\n'
+                      << "Destroys flowers: " << potion.destroys_flowers << '\n'
+                      << "Splatters: " << potion.splatters << '\n';
+        }
+        else
+        {
             std::cout << "None\n";
         }
 
@@ -916,18 +1060,18 @@ namespace SaveSystem {
         // std::cout << "Remaining session time: " << timer_text << '\n';
     }
 
-    nlohmann::json makePathJson(const PathSaveData& path)
+    nlohmann::json makePathJson(const PathSaveData &path)
     {
         nlohmann::json tiles = nlohmann::json::array();
 
-        for (const glm::ivec2& tile : path.tiles){
+        for (const glm::ivec2 &tile : path.tiles)
+        {
             tiles.push_back({{"x", tile.x}, {"y", tile.y}});
         }
 
         return {
             {"tiles", tiles},
-            {"index", path.index}
-        };
+            {"index", path.index}};
     }
 
     nlohmann::json makeSaveJson(const GameSaveData &data)
@@ -946,23 +1090,20 @@ namespace SaveSystem {
         // Player Save
         result["player"] = {
             {"position", {{"x", data.player.position.x}, {"y", data.player.position.y}}},
-            {"facing", data.player.facing}
-        };
+            {"facing", data.player.facing}};
 
         // Inventory Save
         nlohmann::json slots = nlohmann::json::array();
-        for (const auto& slot : data.inventory.slots){
-            slots.push_back({
-                {"type", itemTypeName(slot.type)},
-                {"count", slot.count}
-            });
+        for (const auto &slot : data.inventory.slots)
+        {
+            slots.push_back({{"type", itemTypeName(slot.type)},
+                             {"count", slot.count}});
         }
 
         result["inventory"] = {
             {"selected_slot", data.inventory.selected_slot},
             {"slots", slots},
-            {"loadout", data.inventory.loadout}
-        };
+            {"loadout", data.inventory.loadout}};
 
         // World Objects Save
         result["world_objects"] = {
@@ -981,77 +1122,67 @@ namespace SaveSystem {
             {"picnic_blankets", nlohmann::json::array()},
             {"stone_benches", nlohmann::json::array()},
             {"prayer_statues", nlohmann::json::array()},
-            {"ponds", nlohmann::json::array()}
-        };
+            {"ponds", nlohmann::json::array()}};
 
-        auto& world = result["world_objects"];
+        auto &world = result["world_objects"];
 
         // Rocks
-        for (const auto& rock : data.world_objects.rocks){
-            world["rocks"].push_back({
-                {"position", {{"x", rock.position.x},{"y", rock.position.y}}},
-                {"small", rock.small}
-            });
+        for (const auto &rock : data.world_objects.rocks)
+        {
+            world["rocks"].push_back({{"position", {{"x", rock.position.x}, {"y", rock.position.y}}},
+                                      {"small", rock.small}});
         }
 
         // Seed bags
-        for (const auto& bag : data.world_objects.seed_bags){
-            world["seed_bags"].push_back({
-                {"position", {{"x", bag.position.x},{"y", bag.position.y}}},
-                {"seed_type", itemTypeName(bag.seed_type)},
-                {"amount", bag.amount},
-                {"pickup_delay_ms", bag.pickup_delay_ms},
-                {"collecting", bag.collecting}
-            });
+        for (const auto &bag : data.world_objects.seed_bags)
+        {
+            world["seed_bags"].push_back({{"position", {{"x", bag.position.x}, {"y", bag.position.y}}},
+                                          {"seed_type", itemTypeName(bag.seed_type)},
+                                          {"amount", bag.amount},
+                                          {"pickup_delay_ms", bag.pickup_delay_ms},
+                                          {"collecting", bag.collecting}});
         }
 
         // Mushrooms
-        for (const auto& position : data.world_objects.mushrooms){
-            world["mushrooms"].push_back({
-                {"position", {{"x", position.x},{"y", position.y}}}
-            });
+        for (const auto &position : data.world_objects.mushrooms)
+        {
+            world["mushrooms"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Trees
-        for (const auto& position : data.world_objects.trees){
-            world["trees"].push_back({
-                {"position", {{"x", position.x},{"y", position.y}}}
-            });
+        for (const auto &position : data.world_objects.trees)
+        {
+            world["trees"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Branches
-        for (const auto& position : data.world_objects.branches){
-            world["branches"].push_back({
-                {"position", {{"x", position.x},{"y", position.y}}}
-            });
+        for (const auto &position : data.world_objects.branches)
+        {
+            world["branches"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Paths
-        for (const auto& position : data.world_objects.wood_paths){
-            world["wood_paths"].push_back({
-                {"position", {{"x", position.x},{"y", position.y}}}
-            });
+        for (const auto &position : data.world_objects.wood_paths)
+        {
+            world["wood_paths"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Fences
-        for (const auto& position : data.world_objects.fences){
-            world["fences"].push_back({
-                {"position", {{"x", position.x},{"y", position.y}}}
-            });
+        for (const auto &position : data.world_objects.fences)
+        {
+            world["fences"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Beds
-        for (const auto& position : data.world_objects.beds){
-            world["beds"].push_back({
-                {"position", {{"x", position.x},{"y", position.y}}}
-            });
+        for (const auto &position : data.world_objects.beds)
+        {
+            world["beds"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // pots
-        for (const auto& position : data.world_objects.stone_pots){
-            world["stone_pots"].push_back({
-                {"position", {{"x", position.x},{"y", position.y}}}
-            });
+        for (const auto &position : data.world_objects.stone_pots)
+        {
+            world["stone_pots"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // christmas trees
@@ -1083,45 +1214,39 @@ namespace SaveSystem {
         }
 
         // stone benches
-        for (const auto& position : data.world_objects.stone_benches){
-            world["stone_benches"].push_back({
-                {"position", {{"x", position.x},{"y", position.y}}}
-            });
+        for (const auto &position : data.world_objects.stone_benches)
+        {
+            world["stone_benches"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // prayer statues
-        for (const auto& position : data.world_objects.prayer_statues){
-            world["prayer_statues"].push_back({
-                {"position", {{"x", position.x},{"y", position.y}}}
-            });
+        for (const auto &position : data.world_objects.prayer_statues)
+        {
+            world["prayer_statues"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // ponds
-        for (const auto& position : data.world_objects.ponds){
-            world["ponds"].push_back({
-                {"position", {{"x", position.x},{"y", position.y}}}
-            });
+        for (const auto &position : data.world_objects.ponds)
+        {
+            world["ponds"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Garden tile elements
         result["grass_tiles"] = nlohmann::json::array();
 
-        for (const GrassTileSaveData& tile : data.grass_tiles)
+        for (const GrassTileSaveData &tile : data.grass_tiles)
         {
-            result["grass_tiles"].push_back({
-                {"row", tile.row},
-                {"col", tile.col},
-                {"element", elementName(tile.element)},
-                {"charge", tile.charge}
-            });
+            result["grass_tiles"].push_back({{"row", tile.row},
+                                             {"col", tile.col},
+                                             {"element", elementName(tile.element)},
+                                             {"charge", tile.charge}});
         }
 
         // Day and Night
         result["day_night"] = {
             {"days_passed", data.day_night.days_passed},
             {"is_night", data.day_night.is_night},
-            {"timer_ms", data.day_night.timer_ms}
-        };
+            {"timer_ms", data.day_night.timer_ms}};
         result["weather"] = data.weather;
 
         // AI
@@ -1129,90 +1254,84 @@ namespace SaveSystem {
             {"plant_eaters", nlohmann::json::array()},
             {"obstacle_creators", nlohmann::json::array()},
             {"type_preferences", data.ai.type_preferences},
-            {"zone_shoo_memory", data.ai.zone_shoo_memory}
-        };
+            {"zone_shoo_memory", data.ai.zone_shoo_memory}};
 
-        auto& ai = result["ai"];
+        auto &ai = result["ai"];
 
         // Plant eaters and drainers
-        for (const PlantEaterSaveData& eater : data.ai.plant_eaters) {
-            ai["plant_eaters"].push_back({
-                {"position", {{"x", eater.position.x}, {"y", eater.position.y}}},
+        for (const PlantEaterSaveData &eater : data.ai.plant_eaters)
+        {
+            ai["plant_eaters"].push_back({{"position", {{"x", eater.position.x}, {"y", eater.position.y}}},
 
-                {"state", eaterStateName(eater.state)},
-                {"timer_ms", eater.timer_ms},
-                {"spawn_offscreen", eater.spawn_offscreen},
-                {"drains", eater.drains},
+                                          {"state", eaterStateName(eater.state)},
+                                          {"timer_ms", eater.timer_ms},
+                                          {"spawn_offscreen", eater.spawn_offscreen},
+                                          {"drains", eater.drains},
 
-                {"hunger", eater.hunger},
-                {"fear", eater.fear},
+                                          {"hunger", eater.hunger},
+                                          {"fear", eater.fear},
 
-                {"target_flower_id", eater.target_flower_id},
-                {"target_tile", {{"x", eater.target_tile.x}, {"y", eater.target_tile.y}}},
+                                          {"target_flower_id", eater.target_flower_id},
+                                          {"target_tile", {{"x", eater.target_tile.x}, {"y", eater.target_tile.y}}},
 
-                {"last_known_player_tile", {{"x", eater.last_known_player_tile.x}, {"y", eater.last_known_player_tile.y}}},
-                {"confidence", eater.confidence},
+                                          {"last_known_player_tile", {{"x", eater.last_known_player_tile.x}, {"y", eater.last_known_player_tile.y}}},
+                                          {"confidence", eater.confidence},
 
-                {"path", makePathJson(eater.path)},
-                {"shooed", eater.shooed}
-            });
+                                          {"path", makePathJson(eater.path)},
+                                          {"shooed", eater.shooed}});
         }
 
         // Obstacle creators
-        for (const ObstacleCreatorSaveData& creator : data.ai.obstacle_creators) {
-            ai["obstacle_creators"].push_back({
-                {"position", {{"x", creator.position.x}, {"y", creator.position.y}}},
+        for (const ObstacleCreatorSaveData &creator : data.ai.obstacle_creators)
+        {
+            ai["obstacle_creators"].push_back({{"position", {{"x", creator.position.x}, {"y", creator.position.y}}},
 
-                {"state", creatorStateName(creator.state)},
-                {"timer_ms", creator.timer_ms},
-                {"spawn_offscreen", creator.spawn_offscreen},
+                                               {"state", creatorStateName(creator.state)},
+                                               {"timer_ms", creator.timer_ms},
+                                               {"spawn_offscreen", creator.spawn_offscreen},
 
-                {"path", makePathJson(creator.path)},
-                {"fed", creator.fed}
-            });
+                                               {"path", makePathJson(creator.path)},
+                                               {"fed", creator.fed}});
         }
 
         // Flowers
         result["flowers"] = nlohmann::json::array();
 
-        for (const FlowerSaveData& flower : data.flowers) {
-            result["flowers"].push_back({
-                {"id", flower.id},
-                {"position", {{"x", flower.position.x}, {"y", flower.position.y}}},
-                {"mature_texture", flowerTextureName(flower.mature_texture)},
-                {"stage", growthStageName(flower.stage)},
-                {"growth_timer_ms", flower.growth_timer_ms},
-                {"seed_spawn_timer_ms", flower.seed_spawn_timer_ms},
-                {"growth_paused", flower.growth_paused},
-                {"next_seed_slot", flower.next_seed_slot}
-            });
+        for (const FlowerSaveData &flower : data.flowers)
+        {
+            result["flowers"].push_back({{"id", flower.id},
+                                         {"position", {{"x", flower.position.x}, {"y", flower.position.y}}},
+                                         {"mature_texture", flowerTextureName(flower.mature_texture)},
+                                         {"stage", growthStageName(flower.stage)},
+                                         {"growth_timer_ms", flower.growth_timer_ms},
+                                         {"seed_spawn_timer_ms", flower.seed_spawn_timer_ms},
+                                         {"growth_paused", flower.growth_paused},
+                                         {"next_seed_slot", flower.next_seed_slot}});
         }
 
         // Harvested seeds
         result["harvested_seeds"] = nlohmann::json::array();
 
-        for (const HarvestedSeedSaveData& seed : data.harvested_seeds){
-            result["harvested_seeds"].push_back({
-                {"position", {{"x", seed.position.x},{"y", seed.position.y}}},
-                {"seed_type", itemTypeName(seed.seed_type)},
-                {"amount", seed.amount},
-                {"pickup_delay_ms", seed.pickup_delay_ms},
-                {"collecting", seed.collecting},
-                {"landing_position", seed.landing_position
-                    ? nlohmann::json{{"x", seed.landing_position->x}, {"y", seed.landing_position->y}}
-                    : nlohmann::json(nullptr)},
-                {"source_flower_id", seed.source_flower_id}
-            });
+        for (const HarvestedSeedSaveData &seed : data.harvested_seeds)
+        {
+            result["harvested_seeds"].push_back({{"position", {{"x", seed.position.x}, {"y", seed.position.y}}},
+                                                 {"seed_type", itemTypeName(seed.seed_type)},
+                                                 {"amount", seed.amount},
+                                                 {"pickup_delay_ms", seed.pickup_delay_ms},
+                                                 {"collecting", seed.collecting},
+                                                 {"landing_position", seed.landing_position
+                                                                          ? nlohmann::json{{"x", seed.landing_position->x}, {"y", seed.landing_position->y}}
+                                                                          : nlohmann::json(nullptr)},
+                                                 {"source_flower_id", seed.source_flower_id}});
         }
 
         // Placed torches
         result["torches"] = nlohmann::json::array();
 
-        for (const TorchSaveData& torch : data.torches){
-            result["torches"].push_back({
-                {"position", {{"x", torch.position.x},{"y", torch.position.y}}},
-                {"element", elementName(torch.element)}
-            });
+        for (const TorchSaveData &torch : data.torches)
+        {
+            result["torches"].push_back({{"position", {{"x", torch.position.x}, {"y", torch.position.y}}},
+                                         {"element", elementName(torch.element)}});
         }
 
         // Owned materials: [STONE, MUSHROOM, WOOD]
@@ -1221,41 +1340,52 @@ namespace SaveSystem {
         // Dropped materials
         result["materials"] = nlohmann::json::array();
 
-        for (const MaterialSaveData& material : data.materials){
-            result["materials"].push_back({
-                {"position", {{"x", material.position.x}, {"y", material.position.y}}},
-                {"type", materialTypeName(material.type)},
-                {"amount", material.amount},
-                {"pickup_delay_ms", material.pickup_delay_ms},
-                {"collecting", material.collecting}
-            });
+        for (const MaterialSaveData &material : data.materials)
+        {
+            result["materials"].push_back({{"position", {{"x", material.position.x}, {"y", material.position.y}}},
+                                           {"type", materialTypeName(material.type)},
+                                           {"amount", material.amount},
+                                           {"pickup_delay_ms", material.pickup_delay_ms},
+                                           {"collecting", material.collecting}});
+        }
+
+        // Biome creators
+        result["biome_creators"] = nlohmann::json::array();
+
+        for (const BiomeCreatorSaveData &creator : data.biome_creators)
+        {
+            result["biome_creators"].push_back({{"biome", creator.biome},
+                                                {"position", {{"x", creator.position.x}, {"y", creator.position.y}}},
+                                                {"target", {{"x", creator.target.x}, {"y", creator.target.y}}},
+                                                {"timer_ms", creator.timer_ms},
+                                                {"moving", creator.moving}});
         }
 
         // Crow Save
-        const CrowSaveData& crow = data.crow;
+        const CrowSaveData &crow = data.crow;
 
         result["crow"] = {
             {"next_weekly_crow_day", crow.next_weekly_crow_day},
             {"pending_weekly_crow_day",
-                crow.pending_weekly_crow_day.has_value()
-                    ? nlohmann::json(*crow.pending_weekly_crow_day)
-                    : nlohmann::json(nullptr)},
+             crow.pending_weekly_crow_day.has_value()
+                 ? nlohmann::json(*crow.pending_weekly_crow_day)
+                 : nlohmann::json(nullptr)},
             {"weekly_crow_retry_day", crow.weekly_crow_retry_day},
             {"last_completed_weekly_crow_day",
-                crow.last_completed_weekly_crow_day.has_value()
-                    ? nlohmann::json(*crow.last_completed_weekly_crow_day)
-                    : nlohmann::json(nullptr)},
+             crow.last_completed_weekly_crow_day.has_value()
+                 ? nlohmann::json(*crow.last_completed_weekly_crow_day)
+                 : nlohmann::json(nullptr)},
             {"crow_intro_completed", crow.crow_intro_completed},
             {"issued_result",
-                crow.issued_result
-                    ? makeEvaluationJson(*crow.issued_result)
-                    : nlohmann::json(nullptr)}
-        };
-        
+             crow.issued_result
+                 ? makeEvaluationJson(*crow.issued_result)
+                 : nlohmann::json(nullptr)}};
+
         // Potion In-Flight
         result["potion_flight"] = nullptr;
-        if (data.potion_flight) {
-            const auto& potion = *data.potion_flight;
+        if (data.potion_flight)
+        {
+            const auto &potion = *data.potion_flight;
             result["potion_flight"] = {
                 {"target_tile", {{"x", potion.target_tile.x}, {"y", potion.target_tile.y}}},
                 {"start_pos", {{"x", potion.start_pos.x}, {"y", potion.start_pos.y}}},
@@ -1265,22 +1395,22 @@ namespace SaveSystem {
                 {"target_element", elementName(potion.target_element)},
                 {"destroys_obstacles", potion.destroys_obstacles},
                 {"destroys_flowers", potion.destroys_flowers},
-                {"splatters", potion.splatters}
-            };
+                {"splatters", potion.splatters}};
         }
 
         // Tutorial Progress
         result["tutorial_progress"] = {
             {"rain_tutorial", data.tutorial_progress.rain_tutorial},
             {"wind_tutorial", data.tutorial_progress.wind_tutorial},
-            {"weather_3_tutorial", data.tutorial_progress.weather_3_tutorial}
-        };
+            {"weather_3_tutorial", data.tutorial_progress.weather_3_tutorial}};
 
         return result;
     }
 
-    bool validatePosition(const glm::vec2& position, const char* field, std::string& error) {
-        if (!std::isfinite(position.x) ||!std::isfinite(position.y)) {
+    bool validatePosition(const glm::vec2 &position, const char *field, std::string &error)
+    {
+        if (!std::isfinite(position.x) || !std::isfinite(position.y))
+        {
             error = std::string("Invalid position: ") + field;
             return false;
         }
@@ -1288,9 +1418,12 @@ namespace SaveSystem {
         return true;
     }
 
-    bool validatePositions(const std::vector<glm::vec2>& positions, const char* field, std::string& error){
-        for (const auto& position : positions) {
-            if (!validatePosition(position, field, error)) return false;
+    bool validatePositions(const std::vector<glm::vec2> &positions, const char *field, std::string &error)
+    {
+        for (const auto &position : positions)
+        {
+            if (!validatePosition(position, field, error))
+                return false;
         }
 
         return true;
@@ -1298,22 +1431,26 @@ namespace SaveSystem {
 
     bool validateGrassTiles(const std::vector<GrassTileSaveData> &tiles, std::string &error)
     {
-        for (const GrassTileSaveData& tile : tiles){
+        for (const GrassTileSaveData &tile : tiles)
+        {
             // Row & column Range Check
             if (tile.row < 0 || tile.row >= garden_rows ||
-                tile.col < 0 || tile.col >= garden_columns){
+                tile.col < 0 || tile.col >= garden_columns)
+            {
                 error = "Grass tile position out of range";
                 return false;
             }
 
             // Element Validity Check
-            if (std::string(elementName(tile.element)) == "UNKNOWN_ELEMENT"){
+            if (std::string(elementName(tile.element)) == "UNKNOWN_ELEMENT")
+            {
                 error = "Invalid grass tile element";
                 return false;
             }
 
             // Charge Float Check
-            if (tile.charge < 0 || tile.charge > TILE_CHARGE_MAX || !std::isfinite(tile.charge)){
+            if (tile.charge < 0 || tile.charge > TILE_CHARGE_MAX || !std::isfinite(tile.charge))
+            {
                 error = "Grass tile charge is out of range";
                 return false;
             }
@@ -1322,15 +1459,18 @@ namespace SaveSystem {
         return true;
     }
 
-    bool validatePath(const PathSaveData& path, int grid_width, int grid_height, std::string& error)
+    bool validatePath(const PathSaveData &path, int grid_width, int grid_height, std::string &error)
     {
-        if (path.index < 0 || static_cast<std::size_t>(path.index) > path.tiles.size()) {
+        if (path.index < 0 || static_cast<std::size_t>(path.index) > path.tiles.size())
+        {
             error = "Invalid AI path index";
             return false;
         }
 
-        for (const glm::ivec2& tile : path.tiles) {
-            if (tile.x < 0 || tile.x >= grid_width || tile.y < 0 || tile.y >= grid_height) {
+        for (const glm::ivec2 &tile : path.tiles)
+        {
+            if (tile.x < 0 || tile.x >= grid_width || tile.y < 0 || tile.y >= grid_height)
+            {
                 error = "AI path tile is out of range";
                 return false;
             }
@@ -1339,9 +1479,10 @@ namespace SaveSystem {
         return true;
     }
 
-    bool validateUnitValue(float value, const char* field, std::string& error)
+    bool validateUnitValue(float value, const char *field, std::string &error)
     {
-        if (!std::isfinite(value) || value < 0.f || value > 1.f){
+        if (!std::isfinite(value) || value < 0.f || value > 1.f)
+        {
             error = std::string("Invalid AI value: ") + field;
             return false;
         }
@@ -1349,15 +1490,17 @@ namespace SaveSystem {
         return true;
     }
 
-    bool validateMemory(const std::vector<float>& values, std::size_t expected_size, const char* field, std::string& error)
+    bool validateMemory(const std::vector<float> &values, std::size_t expected_size, const char *field, std::string &error)
     {
         // Empty memories are valid before the first AI update
-        if (!values.empty() && values.size() != expected_size){
+        if (!values.empty() && values.size() != expected_size)
+        {
             error = std::string("Invalid AI memory size: ") + field;
             return false;
         }
 
-        for (float value : values){
+        for (float value : values)
+        {
             if (!validateUnitValue(value, field, error))
                 return false;
         }
@@ -1365,29 +1508,33 @@ namespace SaveSystem {
         return true;
     }
 
-    bool validateAI(const AISaveData& ai, std::string& error)
+    bool validateAI(const AISaveData &ai, std::string &error)
     {
         // Match AISystem::rebuild_nav().
         const int grid_width = static_cast<int>(std::floor((world_bounds.max.x - world_bounds.min.x) / ground_tile_size));
         const int grid_height = static_cast<int>(std::floor((world_bounds.max.y - world_bounds.min.y) / ground_tile_size));
 
-        if (grid_width <= 0 || grid_height <= 0){
+        if (grid_width <= 0 || grid_height <= 0)
+        {
             error = "Invalid AI grid dimensions";
             return false;
         }
 
         // Plant eaters and drainers
-        for (const PlantEaterSaveData& eater : ai.plant_eaters){
+        for (const PlantEaterSaveData &eater : ai.plant_eaters)
+        {
             if (!validatePosition(eater.position, "plant_eater.position", error))
                 return false;
 
-            if (std::string(eaterStateName(eater.state)) == "UNKNOWN_EATER_STATE"){
+            if (std::string(eaterStateName(eater.state)) == "UNKNOWN_EATER_STATE")
+            {
                 error = "Invalid plant eater state";
                 return false;
             }
 
             // Negative residual timers can occur after state transitions.
-            if (!std::isfinite(eater.timer_ms)){
+            if (!std::isfinite(eater.timer_ms))
+            {
                 error = "Invalid plant eater timer";
                 return false;
             }
@@ -1403,9 +1550,9 @@ namespace SaveSystem {
 
             if (!validatePosition(eater.last_known_player_tile, "plant_eater.last_known_player_tile", error))
                 return false;
-        
 
-            if (eater.target_flower_id < 0){
+            if (eater.target_flower_id < 0)
+            {
                 error = "Invalid target flower ID";
                 return false;
             }
@@ -1416,7 +1563,8 @@ namespace SaveSystem {
                 eater.target_tile.x >= 0 && eater.target_tile.x < grid_width &&
                 eater.target_tile.y >= 0 && eater.target_tile.y < grid_height;
 
-            if (!no_target_tile && !valid_target_tile){
+            if (!no_target_tile && !valid_target_tile)
+            {
                 error = "Invalid plant eater target tile";
                 return false;
             }
@@ -1426,16 +1574,19 @@ namespace SaveSystem {
         }
 
         // Obstacle creators
-        for (const ObstacleCreatorSaveData& creator : ai.obstacle_creators){
+        for (const ObstacleCreatorSaveData &creator : ai.obstacle_creators)
+        {
             if (!validatePosition(creator.position, "obstacle_creator.position", error))
                 return false;
 
-            if (std::string(creatorStateName(creator.state)) == "UNKNOWN_CREATOR_STATE"){
+            if (std::string(creatorStateName(creator.state)) == "UNKNOWN_CREATOR_STATE")
+            {
                 error = "Invalid obstacle creator state";
                 return false;
             }
 
-            if (!std::isfinite(creator.timer_ms)){
+            if (!std::isfinite(creator.timer_ms))
+            {
                 error = "Invalid obstacle creator timer";
                 return false;
             }
@@ -1462,14 +1613,16 @@ namespace SaveSystem {
         std::unordered_set<int> flower_ids;
 
         // Flowers
-        for (const FlowerSaveData& flower : data.flowers)
+        for (const FlowerSaveData &flower : data.flowers)
         {
-            if (flower.id <= 0){
+            if (flower.id <= 0)
+            {
                 error = "Flower ID must be positive";
                 return false;
             }
 
-            if (!flower_ids.insert(flower.id).second){
+            if (!flower_ids.insert(flower.id).second)
+            {
                 error = "Duplicate flower ID: " + std::to_string(flower.id);
                 return false;
             }
@@ -1477,37 +1630,44 @@ namespace SaveSystem {
             if (!validatePosition(flower.position, "flower.position", error))
                 return false;
 
-            if (std::string(flowerTextureName(flower.mature_texture)) == "UNKNOWN_FLOWER_TEXTURE"){
+            if (std::string(flowerTextureName(flower.mature_texture)) == "UNKNOWN_FLOWER_TEXTURE")
+            {
                 error = "Invalid flower texture";
                 return false;
             }
 
-            if (std::string(growthStageName(flower.stage)) == "UNKNOWN_GROWTH_STAGE"){
+            if (std::string(growthStageName(flower.stage)) == "UNKNOWN_GROWTH_STAGE")
+            {
                 error = "Invalid flower growth stage";
                 return false;
             }
 
-            if (!std::isfinite(flower.growth_timer_ms) || !std::isfinite(flower.seed_spawn_timer_ms)){
+            if (!std::isfinite(flower.growth_timer_ms) || !std::isfinite(flower.seed_spawn_timer_ms))
+            {
                 error = "Invalid flower timer";
                 return false;
             }
 
-            if (flower.next_seed_slot < 0 || flower.next_seed_slot >= MAX_UNCOLLECTED_SEEDS) {
+            if (flower.next_seed_slot < 0 || flower.next_seed_slot >= MAX_UNCOLLECTED_SEEDS)
+            {
                 error = "Invalid flower next seed slot";
                 return false;
             }
         }
 
         // Harvested seeds
-        for (const HarvestedSeedSaveData& seed : data.harvested_seeds)
+        for (const HarvestedSeedSaveData &seed : data.harvested_seeds)
         {
-            if (!validatePosition(seed.position, "harvested_seed.position", error)){
+            if (!validatePosition(seed.position, "harvested_seed.position", error))
+            {
                 return false;
             }
-            if (seed.landing_position) {
+            if (seed.landing_position)
+            {
                 if (!validatePosition(*seed.landing_position, "harvested_seed.landing_position", error))
                     return false;
-                if (seed.collecting) {
+                if (seed.collecting)
+                {
                     error = "Collecting seed cannot have an unfinished landing position";
                     return false;
                 }
@@ -1515,34 +1675,38 @@ namespace SaveSystem {
 
             switch (seed.seed_type)
             {
-                case ItemType::SEED_1:
-                case ItemType::SEED_2:
-                case ItemType::SEED_3:
-                case ItemType::SEED_4:
-                    break;
+            case ItemType::SEED_1:
+            case ItemType::SEED_2:
+            case ItemType::SEED_3:
+            case ItemType::SEED_4:
+                break;
 
-                default:
-                    error = "Invalid harvested seed type";
-                    return false;
+            default:
+                error = "Invalid harvested seed type";
+                return false;
             }
 
-            if (seed.amount <= 0) {
+            if (seed.amount <= 0)
+            {
                 error = "Harvested seed amount must be positive";
                 return false;
             }
 
-            if (!std::isfinite(seed.pickup_delay_ms)) {
+            if (!std::isfinite(seed.pickup_delay_ms))
+            {
                 error = "Invalid harvested seed pickup delay";
                 return false;
             }
 
-            if (seed.source_flower_id < 0) {
+            if (seed.source_flower_id < 0)
+            {
                 error = "Invalid source flower ID";
                 return false;
             }
 
             // 0 is valid when the source flower no longer exists.
-            if (seed.source_flower_id != 0 && (flower_ids.find(seed.source_flower_id) == flower_ids.end())){
+            if (seed.source_flower_id != 0 && (flower_ids.find(seed.source_flower_id) == flower_ids.end()))
+            {
                 error = "Unknown source flower ID: " + std::to_string(seed.source_flower_id);
                 return false;
             }
@@ -1551,8 +1715,10 @@ namespace SaveSystem {
         // AI targets and exclusive flower claims
         std::unordered_set<int> claimed_flower_ids;
 
-        for (const PlantEaterSaveData& eater : data.ai.plant_eaters){
-            if (eater.target_flower_id < 0){
+        for (const PlantEaterSaveData &eater : data.ai.plant_eaters)
+        {
+            if (eater.target_flower_id < 0)
+            {
                 error = "Invalid target flower ID";
                 return false;
             }
@@ -1561,17 +1727,20 @@ namespace SaveSystem {
             if (eater.target_flower_id == 0)
                 continue;
 
-            if (flower_ids.find(eater.target_flower_id) == flower_ids.end()){
+            if (flower_ids.find(eater.target_flower_id) == flower_ids.end())
+            {
                 error = "Unknown target flower ID: " + std::to_string(eater.target_flower_id);
                 return false;
             }
 
-            if (eater.state != EaterState::MOVING && eater.state != EaterState::EATING){
+            if (eater.state != EaterState::MOVING && eater.state != EaterState::EATING)
+            {
                 error = "AI state cannot have a flower target";
                 return false;
             }
 
-            if (!claimed_flower_ids.insert(eater.target_flower_id).second){
+            if (!claimed_flower_ids.insert(eater.target_flower_id).second)
+            {
                 error = "Multiple AI claim flower ID: " + std::to_string(eater.target_flower_id);
                 return false;
             }
@@ -1582,20 +1751,22 @@ namespace SaveSystem {
 
     bool validateTorches(const std::vector<TorchSaveData> &torches, std::string &error)
     {
-        for (const TorchSaveData& torch : torches){
-            if (!validatePosition(torch.position, "torch.position", error)) return false;
+        for (const TorchSaveData &torch : torches)
+        {
+            if (!validatePosition(torch.position, "torch.position", error))
+                return false;
 
             switch (torch.element)
             {
-                case Element::FIRE:
-                case Element::ICE:
-                case Element::WATER:
-                case Element::LIGHTNING:
-                    break;
+            case Element::FIRE:
+            case Element::ICE:
+            case Element::WATER:
+            case Element::LIGHTNING:
+                break;
 
-                default:
-                    error = "Invalid torch element";
-                    return false;
+            default:
+                error = "Invalid torch element";
+                return false;
             }
         }
 
@@ -1604,29 +1775,56 @@ namespace SaveSystem {
 
     bool validateMaterials(const GameSaveData &data, std::string &error)
     {
-        for (int count : data.material_counts){
-            if (count < 0){
+        for (int count : data.material_counts)
+        {
+            if (count < 0)
+            {
                 error = "Material count cannot be negative";
                 return false;
             }
         }
 
-        for (const MaterialSaveData& material : data.materials){
+        for (const MaterialSaveData &material : data.materials)
+        {
             if (!validatePosition(material.position, "material.position", error))
                 return false;
 
-            if (std::string(materialTypeName(material.type)) == "UNKNOWN_MATERIAL_TYPE"){
+            if (std::string(materialTypeName(material.type)) == "UNKNOWN_MATERIAL_TYPE")
+            {
                 error = "Invalid material type";
                 return false;
             }
 
-            if (material.amount <= 0){
+            if (material.amount <= 0)
+            {
                 error = "Dropped material amount must be positive";
                 return false;
             }
 
-            if (!std::isfinite(material.pickup_delay_ms)){
+            if (!std::isfinite(material.pickup_delay_ms))
+            {
                 error = "Invalid material pickup delay";
+                return false;
+            }
+        }
+
+        // Biome creators: one per biome at most, biome 1-4
+        std::unordered_set<int> creator_biomes;
+        for (const BiomeCreatorSaveData &creator : data.biome_creators)
+        {
+            if (creator.biome < 1 || creator.biome > 4 || !creator_biomes.insert(creator.biome).second)
+            {
+                error = "Invalid biome creator biome";
+                return false;
+            }
+
+            if (!validatePosition(creator.position, "biome_creator.position", error) ||
+                !validatePosition(creator.target, "biome_creator.target", error))
+                return false;
+
+            if (!std::isfinite(creator.timer_ms))
+            {
+                error = "Invalid biome creator timer";
                 return false;
             }
         }
@@ -1636,62 +1834,76 @@ namespace SaveSystem {
 
     bool validateCrow(const GameSaveData &data, std::string &error)
     {
-        const CrowSaveData& crow = data.crow;
+        const CrowSaveData &crow = data.crow;
         const int current_day = data.day_night.days_passed;
 
-        const auto is_weekly_day = [](int day) {return day >= 6 && day % 7 == 6;};
+        const auto is_weekly_day = [](int day)
+        { return day >= 6 && day % 7 == 6; };
 
-        if (!is_weekly_day(crow.next_weekly_crow_day)) {
+        if (!is_weekly_day(crow.next_weekly_crow_day))
+        {
             error = "Invalid crow.next_weekly_crow_day";
             return false;
         }
 
-        if (crow.weekly_crow_retry_day < 0) {
+        if (crow.weekly_crow_retry_day < 0)
+        {
             error = "Invalid crow.weekly_crow_retry_day";
             return false;
         }
 
-        if (crow.pending_weekly_crow_day.has_value()) {
+        if (crow.pending_weekly_crow_day.has_value())
+        {
             const int pending_day = *crow.pending_weekly_crow_day;
 
-            if (!is_weekly_day(pending_day) || pending_day != crow.next_weekly_crow_day || pending_day > current_day) {
+            if (!is_weekly_day(pending_day) || pending_day != crow.next_weekly_crow_day || pending_day > current_day)
+            {
                 error = "Invalid crow.pending_weekly_crow_day";
                 return false;
             }
 
-            if (crow.weekly_crow_retry_day != 0) {
-                const long long latest_retry_day =static_cast<long long>(current_day) + 1;
+            if (crow.weekly_crow_retry_day != 0)
+            {
+                const long long latest_retry_day = static_cast<long long>(current_day) + 1;
 
                 if (crow.weekly_crow_retry_day <= pending_day ||
-                    static_cast<long long>(crow.weekly_crow_retry_day) > latest_retry_day) {
+                    static_cast<long long>(crow.weekly_crow_retry_day) > latest_retry_day)
+                {
                     error = "Invalid crow retry timing";
                     return false;
                 }
             }
-        } else if (crow.weekly_crow_retry_day != 0) {
+        }
+        else if (crow.weekly_crow_retry_day != 0)
+        {
             error = "Crow retry day requires a pending evaluation";
             return false;
         }
 
-        if (crow.last_completed_weekly_crow_day.has_value()) {
-            const int completed_day =*crow.last_completed_weekly_crow_day;
+        if (crow.last_completed_weekly_crow_day.has_value())
+        {
+            const int completed_day = *crow.last_completed_weekly_crow_day;
 
-            if (!is_weekly_day(completed_day) || completed_day > current_day || completed_day >= crow.next_weekly_crow_day) {
+            if (!is_weekly_day(completed_day) || completed_day > current_day || completed_day >= crow.next_weekly_crow_day)
+            {
                 error = "Invalid crow.last_completed_weekly_crow_day";
                 return false;
             }
         }
 
-        if (crow.issued_result) {
+        if (crow.issued_result)
+        {
             if (!validateEvaluation(*crow.issued_result, error))
                 return false;
 
-            if (!crow.pending_weekly_crow_day) {
+            if (!crow.pending_weekly_crow_day)
+            {
                 error = "Issued evaluation requires a pending weekly visit";
                 return false;
             }
 
-            if (crow.issued_result->scheduled_day != *crow.pending_weekly_crow_day) {
+            if (crow.issued_result->scheduled_day != *crow.pending_weekly_crow_day)
+            {
                 error = "Issued evaluation does not match pending weekly day";
                 return false;
             }
@@ -1700,10 +1912,11 @@ namespace SaveSystem {
         return true;
     }
 
-    bool validatePotionFlight(const GameSaveData& data, std::string& error)
+    bool validatePotionFlight(const GameSaveData &data, std::string &error)
     {
-        if (!data.potion_flight) return true;
-        const auto& potion = *data.potion_flight;
+        if (!data.potion_flight)
+            return true;
+        const auto &potion = *data.potion_flight;
 
         if (!validatePosition(potion.start_pos, "potion_flight.start_pos", error) ||
             !validatePosition(potion.velocity, "potion_flight.velocity", error) ||
@@ -1711,17 +1924,20 @@ namespace SaveSystem {
             return false;
 
         if (!std::isfinite(potion.elapsed_seconds) || potion.elapsed_seconds < 0.f ||
-            potion.elapsed_seconds >= PotionSystem::FLIGHT_DURATION_SECONDS) {
+            potion.elapsed_seconds >= PotionSystem::FLIGHT_DURATION_SECONDS)
+        {
             error = "Invalid potion flight elapsed time";
             return false;
         }
 
         // A finite input can still overflow while evaluating the trajectory
-        for (int axis = 0; axis < 2; ++axis) {
+        for (int axis = 0; axis < 2; ++axis)
+        {
             const double bound = std::abs(static_cast<double>(potion.start_pos[axis])) +
-                std::abs(static_cast<double>(potion.velocity[axis])) * PotionSystem::FLIGHT_DURATION_SECONDS +
-                std::abs(static_cast<double>(potion.wind_offset[axis]));
-            if (bound > std::numeric_limits<float>::max()) {
+                                 std::abs(static_cast<double>(potion.velocity[axis])) * PotionSystem::FLIGHT_DURATION_SECONDS +
+                                 std::abs(static_cast<double>(potion.wind_offset[axis]));
+            if (bound > std::numeric_limits<float>::max())
+            {
                 error = "Potion flight trajectory exceeds finite position range";
                 return false;
             }
@@ -1729,16 +1945,18 @@ namespace SaveSystem {
 
         // setup_game_world creates the whole garden before resolving this tile
         if (potion.target_tile.x < 0 || potion.target_tile.x >= garden_columns ||
-            potion.target_tile.y < 0 || potion.target_tile.y >= garden_rows) {
+            potion.target_tile.y < 0 || potion.target_tile.y >= garden_rows)
+        {
             error = "Potion flight target tile is out of range";
             return false;
         }
-        
+
         if (std::string(elementName(potion.target_element)) == "UNKNOWN_ELEMENT" ||
             (potion.destroys_obstacles && potion.destroys_flowers) ||
             ((potion.destroys_obstacles || potion.destroys_flowers)
-                ? potion.target_element != Element::NEUTRAL
-                : potion.target_element == Element::NEUTRAL)) {
+                 ? potion.target_element != Element::NEUTRAL
+                 : potion.target_element == Element::NEUTRAL))
+        {
             error = "Invalid potion flight effect combination";
             return false;
         }
@@ -1750,13 +1968,15 @@ namespace SaveSystem {
         error.clear();
 
         // Save Version Check
-        if (data.version != CURRENT_SAVE_VERSION){
+        if (data.version != CURRENT_SAVE_VERSION)
+        {
             error = "Unsupported save version (Current Version = 2)";
             return false;
         }
 
         // Game ID Check
-        if (data.run_id.empty()) {
+        if (data.run_id.empty())
+        {
             error = "Game save requires run_id";
             return false;
         }
@@ -1776,10 +1996,12 @@ namespace SaveSystem {
         // }
 
         // Player Position Check
-        if (!validatePosition(data.player.position, "player", error)) return false;
+        if (!validatePosition(data.player.position, "player", error))
+            return false;
 
         // Player Facing Check
-        if (data.player.facing < 0 || data.player.facing > 7){
+        if (data.player.facing < 0 || data.player.facing > 7)
+        {
             error = "Invalid player facing";
             return false;
         }
@@ -1789,37 +2011,44 @@ namespace SaveSystem {
 
         if (selected < -1 ||
             (selected >= 0 &&
-            static_cast<std::size_t>(selected) >= data.inventory.slots.size())) {
+             static_cast<std::size_t>(selected) >= data.inventory.slots.size()))
+        {
             error = "Invalid selected slot";
             return false;
         }
 
         // Inventroy Type and Count Check
-        for (const auto& slot : data.inventory.slots){
-            if (std::string(itemTypeName(slot.type)) == "UNKNOWN_TYPE"){
+        for (const auto &slot : data.inventory.slots)
+        {
+            if (std::string(itemTypeName(slot.type)) == "UNKNOWN_TYPE")
+            {
                 error = "Invalid ItemType";
                 return false;
             }
 
-            if (slot.count < 0){
+            if (slot.count < 0)
+            {
                 error = "Invalid item count";
                 return false;
             }
         }
 
-        if (!data.inventory.loadout.empty() && data.inventory.loadout.size() != InventorySaveData::LOADOUT_SIZE) {
+        if (!data.inventory.loadout.empty() && data.inventory.loadout.size() != InventorySaveData::LOADOUT_SIZE)
+        {
             error = "Invalid ring loadout length";
             return false;
         }
 
         // Ring Loadout Check
         std::unordered_set<int> loadout_items;
-        for (int item : data.inventory.loadout){
+        for (int item : data.inventory.loadout)
+        {
             if (item == -1)
                 continue;
             if (item < 0 ||
                 static_cast<std::size_t>(item) >= data.inventory.slots.size() ||
-                !loadout_items.insert(item).second){
+                !loadout_items.insert(item).second)
+            {
                 error = "Invalid ring loadout";
                 return false;
             }
@@ -1827,103 +2056,133 @@ namespace SaveSystem {
 
         // Empty Hand
         if (selected >= 0 &&
-            (data.inventory.loadout.empty() ? selected >= InventorySaveData::LOADOUT_SIZE : loadout_items.count(selected) == 0)) {
+            (data.inventory.loadout.empty() ? selected >= InventorySaveData::LOADOUT_SIZE : loadout_items.count(selected) == 0))
+        {
             error = "Selected item is not in the ring loadout";
             return false;
         }
 
         // Rock Position Check
-        for (const auto& rock : data.world_objects.rocks){
+        for (const auto &rock : data.world_objects.rocks)
+        {
             if (!validatePosition(rock.position, "rocks", error))
                 return false;
         }
 
         // Seed Bag
-        for (const auto& bag : data.world_objects.seed_bags){
+        for (const auto &bag : data.world_objects.seed_bags)
+        {
             // Seed Bag Position Check
             if (!validatePosition(bag.position, "seed_bags", error))
                 return false;
 
             // Seed Type Check
-            switch (bag.seed_type){
-                case ItemType::SEED_1:
-                case ItemType::SEED_2:
-                case ItemType::SEED_3:
-                case ItemType::SEED_4:
-                    break;
+            switch (bag.seed_type)
+            {
+            case ItemType::SEED_1:
+            case ItemType::SEED_2:
+            case ItemType::SEED_3:
+            case ItemType::SEED_4:
+                break;
 
-                default:
-                    error = "Invalid seed bag type";
-                    return false;
+            default:
+                error = "Invalid seed bag type";
+                return false;
             }
 
             // Seed Amount Check
-            if (bag.amount <= 0){
+            if (bag.amount <= 0)
+            {
                 error = "Seed bag amount must be positive";
                 return false;
             }
 
-            if (!std::isfinite(bag.pickup_delay_ms) || bag.pickup_delay_ms < 0.f) {
+            if (!std::isfinite(bag.pickup_delay_ms) || bag.pickup_delay_ms < 0.f)
+            {
                 error = "Invalid seed bag pickup delay";
                 return false;
             }
         }
 
         // Mushrooms, Trees, Branches Position Check
-        if (!validatePositions(data.world_objects.mushrooms, "mushrooms", error)) return false;
-        if (!validatePositions(data.world_objects.trees, "trees", error)) return false;
-        if (!validatePositions(data.world_objects.branches, "branches", error)) return false;
+        if (!validatePositions(data.world_objects.mushrooms, "mushrooms", error))
+            return false;
+        if (!validatePositions(data.world_objects.trees, "trees", error))
+            return false;
+        if (!validatePositions(data.world_objects.branches, "branches", error))
+            return false;
 
         // Decorations Position Check
-        if (!validatePositions(data.world_objects.wood_paths, "wood_paths", error)) return false;
-        if (!validatePositions(data.world_objects.fences, "fences", error)) return false;
-        if (!validatePositions(data.world_objects.beds, "beds", error)) return false;
-        if (!validatePositions(data.world_objects.stone_pots, "stone_pots", error)) return false;
-        if (!validatePositions(data.world_objects.christmas_trees, "christmas_trees", error)) return false;
-        if (!validatePositions(data.world_objects.wood_benches, "wood_benches", error)) return false;
-        if (!validatePositions(data.world_objects.picnic_baskets, "picnic_baskets", error)) return false;
-        if (!validatePositions(data.world_objects.picnic_blankets, "picnic_blankets", error)) return false;
-        if (!validatePositions(data.world_objects.stone_benches, "stone_benches", error)) return false;
-        if (!validatePositions(data.world_objects.prayer_statues, "prayer_statues", error)) return false;
-        if (!validatePositions(data.world_objects.ponds, "ponds", error)) return false;
+        if (!validatePositions(data.world_objects.wood_paths, "wood_paths", error))
+            return false;
+        if (!validatePositions(data.world_objects.fences, "fences", error))
+            return false;
+        if (!validatePositions(data.world_objects.beds, "beds", error))
+            return false;
+        if (!validatePositions(data.world_objects.stone_pots, "stone_pots", error))
+            return false;
+        if (!validatePositions(data.world_objects.christmas_trees, "christmas_trees", error))
+            return false;
+        if (!validatePositions(data.world_objects.wood_benches, "wood_benches", error))
+            return false;
+        if (!validatePositions(data.world_objects.picnic_baskets, "picnic_baskets", error))
+            return false;
+        if (!validatePositions(data.world_objects.picnic_blankets, "picnic_blankets", error))
+            return false;
+        if (!validatePositions(data.world_objects.stone_benches, "stone_benches", error))
+            return false;
+        if (!validatePositions(data.world_objects.prayer_statues, "prayer_statues", error))
+            return false;
+        if (!validatePositions(data.world_objects.ponds, "ponds", error))
+            return false;
 
         // Garden tiles
-        if (!validateGrassTiles(data.grass_tiles, error)) return false;
+        if (!validateGrassTiles(data.grass_tiles, error))
+            return false;
 
         // Day and Night
-        const DayNightSaveData& day_night = data.day_night;
-        if (day_night.days_passed < 0){
+        const DayNightSaveData &day_night = data.day_night;
+        if (day_night.days_passed < 0)
+        {
             error = "Invalid day count";
             return false;
         }
 
-        if (day_night.timer_ms < 0 || day_night.timer_ms > DAY_NIGHT_SWITCH_MS || !std::isfinite(day_night.timer_ms)){
+        if (day_night.timer_ms < 0 || day_night.timer_ms > DAY_NIGHT_SWITCH_MS || !std::isfinite(day_night.timer_ms))
+        {
             error = "Invalid day and night timer";
             return false;
         }
 
-        if (data.weather != "SUNNY" && data.weather != "RAIN" && data.weather != "WIND") {
+        if (data.weather != "SUNNY" && data.weather != "RAIN" && data.weather != "WIND")
+        {
             error = "Invalid weather";
             return false;
         }
 
         // Crow
-        if (!validateCrow(data, error)) return false;
+        if (!validateCrow(data, error))
+            return false;
 
         // Potion In-Flight
-        if (!validatePotionFlight(data, error)) return false;
+        if (!validatePotionFlight(data, error))
+            return false;
 
         // AI
-        if (!validateAI(data.ai, error)) return false;
+        if (!validateAI(data.ai, error))
+            return false;
 
         // Flowers, harvested seeds, and cross-references
-        if (!validateFlowers(data, error)) return false;
+        if (!validateFlowers(data, error))
+            return false;
 
         // Placed torches
-        if (!validateTorches(data.torches, error)) return false;
+        if (!validateTorches(data.torches, error))
+            return false;
 
         // Materials
-        if (!validateMaterials(data, error)) return false;
+        if (!validateMaterials(data, error))
+            return false;
 
         return true;
     }
@@ -1936,17 +2195,20 @@ namespace SaveSystem {
         std::filesystem::path temp_path = path;
         temp_path += ".tmp";
 
-        try {
-            if (!validateSaveData(data, error)) return false;
+        try
+        {
+            if (!validateSaveData(data, error))
+                return false;
 
             // Convert data into json format
             const std::string contents = makeSaveJson(data).dump(4);
 
             // Create parent_path if not exists
-            if (!path.parent_path().empty()){
+            if (!path.parent_path().empty())
+            {
                 std::filesystem::create_directories(path.parent_path());
             }
-            
+
             std::ofstream file;
 
             // Handle exceptions in catch
@@ -1960,7 +2222,9 @@ namespace SaveSystem {
             // Move saved data into real path from temporary path
             std::filesystem::rename(temp_path, path);
             return true;
-        } catch (const std::exception& exception) {
+        }
+        catch (const std::exception &exception)
+        {
             error = exception.what();
 
             std::error_code ignored;
@@ -1973,23 +2237,29 @@ namespace SaveSystem {
     bool readJsonInt(const nlohmann::json &value, int &out, const char *field, std::string &error)
     {
         // Integer value check
-        if (!value.is_number_integer()){
+        if (!value.is_number_integer())
+        {
             error = std::string("Expected integer: ") + field;
             return false;
         }
 
         // Value Range Check
-        if (value.is_number_unsigned()){
+        if (value.is_number_unsigned())
+        {
             const auto number = value.get<nlohmann::json::number_unsigned_t>();
 
-            if (number <= std::numeric_limits<int>::max()){
+            if (number <= std::numeric_limits<int>::max())
+            {
                 out = static_cast<int>(number);
                 return true;
             }
-        } else {
+        }
+        else
+        {
             const auto number = value.get<nlohmann::json::number_integer_t>();
 
-            if (number >= std::numeric_limits<int>::min() && number <= std::numeric_limits<int>::max()){
+            if (number >= std::numeric_limits<int>::min() && number <= std::numeric_limits<int>::max())
+            {
                 out = static_cast<int>(number);
                 return true;
             }
@@ -2002,16 +2272,18 @@ namespace SaveSystem {
     bool readJsonFloat(const nlohmann::json &value, float &out, const char *field, std::string &error)
     {
         // Number Check
-        if (!value.is_number()){
+        if (!value.is_number())
+        {
             error = std::string("Expected number: ") + field;
             return false;
         }
 
         // Float Range Check
-        const double number = value.get<double>();      // nlohmann::json store real numbers with double
+        const double number = value.get<double>(); // nlohmann::json store real numbers with double
         const double limit = std::numeric_limits<float>::max();
 
-        if (!std::isfinite(number) || number < -limit || number > limit){
+        if (!std::isfinite(number) || number < -limit || number > limit)
+        {
             error = std::string("Invalid number: ") + field;
             return false;
         }
@@ -2020,10 +2292,11 @@ namespace SaveSystem {
         return true;
     }
 
-    bool readJsonPosition(const nlohmann::json& value, glm::vec2& out, const char* field, std::string& error)
+    bool readJsonPosition(const nlohmann::json &value, glm::vec2 &out, const char *field, std::string &error)
     {
         // Object Check
-        if (!value.is_object()){
+        if (!value.is_object())
+        {
             error = std::string("Expected position object: ") + field;
             return false;
         }
@@ -2032,14 +2305,14 @@ namespace SaveSystem {
         const std::string x_field = std::string(field) + ".x";
         const std::string y_field = std::string(field) + ".y";
 
-        return readJsonFloat(value.at("x"), out.x, x_field.c_str(), error)
-            && readJsonFloat(value.at("y"), out.y, y_field.c_str(), error);
+        return readJsonFloat(value.at("x"), out.x, x_field.c_str(), error) && readJsonFloat(value.at("y"), out.y, y_field.c_str(), error);
     }
 
     bool readJsonPositions(const nlohmann::json &values, std::vector<glm::vec2> &out, const char *field, std::string &error)
     {
         // Object Array Check
-        if (!values.is_array()){
+        if (!values.is_array())
+        {
             error = std::string("Expected array: ") + field;
             return false;
         }
@@ -2047,10 +2320,12 @@ namespace SaveSystem {
         // Position check for each objects
         const std::string position_field = std::string(field) + ".position";
 
-        for (const auto& value : values){
+        for (const auto &value : values)
+        {
             glm::vec2 position{0.f, 0.f};
 
-            if (!readJsonPosition(value.at("position"), position, position_field.c_str(), error)){
+            if (!readJsonPosition(value.at("position"), position, position_field.c_str(), error))
+            {
                 return false;
             }
 
@@ -2062,7 +2337,8 @@ namespace SaveSystem {
 
     bool readJsonBool(const nlohmann::json &value, bool &out, const char *field, std::string &error)
     {
-        if (!value.is_boolean()){
+        if (!value.is_boolean())
+        {
             error = std::string("Expected boolean: ") + field;
             return false;
         }
@@ -2073,12 +2349,14 @@ namespace SaveSystem {
 
     bool readJsonTile(const nlohmann::json &value, glm::ivec2 &out, const char *field, std::string &error)
     {
-        if (!value.is_object()){
+        if (!value.is_object())
+        {
             error = std::string("Expected tile object: ") + field;
             return false;
         }
 
-        if (!value.contains("x") || !value.contains("y")){
+        if (!value.contains("x") || !value.contains("y"))
+        {
             error = std::string("Missing tile coordinates: ") + field;
             return false;
         }
@@ -2099,18 +2377,21 @@ namespace SaveSystem {
 
     bool readJsonPath(const nlohmann::json &value, PathSaveData &out, const char *field, std::string &error)
     {
-        if (!value.is_object()){
+        if (!value.is_object())
+        {
             error = std::string("Expected path object: ") + field;
             return false;
         }
 
-        if (!value.contains("tiles") || !value.contains("index")){
+        if (!value.contains("tiles") || !value.contains("index"))
+        {
             error = std::string("Missing path fields: ") + field;
             return false;
         }
 
-        const auto& tiles = value.at("tiles");
-        if (!tiles.is_array()){
+        const auto &tiles = value.at("tiles");
+        if (!tiles.is_array())
+        {
             error = std::string("Expected array: ") + field + ".tiles";
             return false;
         }
@@ -2118,11 +2399,13 @@ namespace SaveSystem {
         PathSaveData path;
         const std::string index_field = std::string(field) + ".index";
 
-        if (!readJsonInt(value.at("index"), path.index, index_field.c_str(), error)){
+        if (!readJsonInt(value.at("index"), path.index, index_field.c_str(), error))
+        {
             return false;
         }
 
-        for (std::size_t i = 0; i < tiles.size(); ++i){
+        for (std::size_t i = 0; i < tiles.size(); ++i)
+        {
             glm::ivec2 tile{0, 0};
             const std::string tile_field = std::string(field) + ".tiles[" + std::to_string(i) + "]";
 
@@ -2138,14 +2421,16 @@ namespace SaveSystem {
 
     bool readJsonFloatArray(const nlohmann::json &value, std::vector<float> &out, const char *field, std::string &error)
     {
-        if (!value.is_array()){
+        if (!value.is_array())
+        {
             error = std::string("Expected array: ") + field;
             return false;
         }
 
         std::vector<float> values;
 
-        for (std::size_t i = 0; i < value.size(); ++i){
+        for (std::size_t i = 0; i < value.size(); ++i)
+        {
             float number = 0.f;
             const std::string item_field = std::string(field) + "[" + std::to_string(i) + "]";
 
@@ -2161,13 +2446,15 @@ namespace SaveSystem {
 
     bool readJsonOptionalInt(const nlohmann::json &value, std::optional<int> &out, const char *field, std::string &error)
     {
-        if (value.is_null()) {
+        if (value.is_null())
+        {
             out.reset();
             return true;
         }
 
         int parsed = 0;
-        if (!readJsonInt(value, parsed, field, error)) return false;
+        if (!readJsonInt(value, parsed, field, error))
+            return false;
 
         out = parsed;
         return true;
@@ -2226,10 +2513,12 @@ namespace SaveSystem {
     {
         error.clear();
 
-        try {
+        try
+        {
             std::ifstream file(path, std::ios::binary);
 
-            if (!file.is_open()){
+            if (!file.is_open())
+            {
                 error = "Could not open save file";
                 return false;
             }
@@ -2246,7 +2535,8 @@ namespace SaveSystem {
             if (!readJsonInt(root.at("version"), file_version, "version", error))
                 return false;
 
-            if (file_version != 1 && file_version != CURRENT_SAVE_VERSION) {
+            if (file_version != 1 && file_version != CURRENT_SAVE_VERSION)
+            {
                 error = "Unsupported save version";
                 return false;
             }
@@ -2254,20 +2544,25 @@ namespace SaveSystem {
             // Game identity
             const bool needs_run_id = !root.contains("run_id");
 
-            if (needs_run_id) {
+            if (needs_run_id)
+            {
                 // Old saves did not contain a game identity
                 loaded.run_id = generateRunId();
-            } else {
-                const auto& value = root.at("run_id");
+            }
+            else
+            {
+                const auto &value = root.at("run_id");
 
-                if (!value.is_string()) {
+                if (!value.is_string())
+                {
                     error = "Expected string: run_id";
                     return false;
                 }
 
                 loaded.run_id = value.get<std::string>();
 
-                if (loaded.run_id.empty()) {
+                if (loaded.run_id.empty())
+                {
                     error = "run_id must not be empty";
                     return false;
                 }
@@ -2279,31 +2574,34 @@ namespace SaveSystem {
             //     return false;
 
             // Player Load
-            const auto& player = root.at("player");
-            const auto& position = player.at("position");
+            const auto &player = root.at("player");
+            const auto &position = player.at("position");
 
             if (!readJsonFloat(position.at("x"), loaded.player.position.x, "player.position.x", error))
                 return false;
 
-            if (!readJsonFloat(position.at("y"), loaded.player.position.y,"player.position.y", error))
+            if (!readJsonFloat(position.at("y"), loaded.player.position.y, "player.position.y", error))
                 return false;
 
-            if (!readJsonInt(player.at("facing"), loaded.player.facing,"player.facing", error))
+            if (!readJsonInt(player.at("facing"), loaded.player.facing, "player.facing", error))
                 return false;
 
             // Inventory Load
-            const auto& inventory = root.at("inventory");
+            const auto &inventory = root.at("inventory");
 
             if (!readJsonInt(inventory.at("selected_slot"), loaded.inventory.selected_slot, "inventory.selected_slot", error))
                 return false;
 
-            if (inventory.contains("loadout")){
-                const auto& loadout = inventory.at("loadout");
-                if (!loadout.is_array()){
+            if (inventory.contains("loadout"))
+            {
+                const auto &loadout = inventory.at("loadout");
+                if (!loadout.is_array())
+                {
                     error = "Expected array: inventory.loadout";
                     return false;
                 }
-                for (const auto& entry : loadout){
+                for (const auto &entry : loadout)
+                {
                     int item = -1;
                     if (!readJsonInt(entry, item, "inventory.loadout", error))
                         return false;
@@ -2311,7 +2609,7 @@ namespace SaveSystem {
                 }
             }
 
-            const auto& slots = inventory.at("slots");
+            const auto &slots = inventory.at("slots");
 
             // Current Slot
             constexpr std::array<ItemType, 25> expected_types = {
@@ -2339,11 +2637,11 @@ namespace SaveSystem {
                 ItemType::PICNIC_BLANKET,
                 ItemType::STONE_BENCH,
                 ItemType::PRAYER_STATUE,
-                ItemType::POND
-            };
+                ItemType::POND};
 
             // Older inventories may omit Potion 6 and/or trailing decorations.
-            if (!slots.is_array() || slots.size() < expected_types.size() - 2 || slots.size() > expected_types.size()){
+            if (!slots.is_array() || slots.size() < expected_types.size() - 2 || slots.size() > expected_types.size())
+            {
                 error = "Invalid inventory slot count";
                 return false;
             }
@@ -2353,19 +2651,22 @@ namespace SaveSystem {
                 slots.at(9).contains("type") &&
                 slots.at(9).at("type").is_string() &&
                 slots.at(9).at("type").get<std::string>() == "TORCH_FIRE";
-                
+
             std::size_t expected_index = 0;
-            for (std::size_t i = 0; i < slots.size(); ++i){
-                const auto& entry = slots.at(i);
+            for (std::size_t i = 0; i < slots.size(); ++i)
+            {
+                const auto &entry = slots.at(i);
 
                 const std::string type_name = entry.at("type").get<std::string>();
-                if (missing_potion_six && i == 9){
+                if (missing_potion_six && i == 9)
+                {
                     loaded.inventory.slots.push_back({ItemType::POTION_6, 0});
                     ++expected_index;
                 }
 
                 if (expected_index >= expected_types.size() ||
-                    type_name != itemTypeName(expected_types[expected_index])){
+                    type_name != itemTypeName(expected_types[expected_index]))
+                {
                     error = "Invalid inventory slot type or order";
                     return false;
                 }
@@ -2402,20 +2703,24 @@ namespace SaveSystem {
 
             // References use the saved slot order. Check bounds before migration
             // so inserting Potion 6 cannot make an invalid old index appear valid.
-            const auto restore_slot_index = [&](int& index) {
+            const auto restore_slot_index = [&](int &index)
+            {
                 if (index < -1 || (index >= 0 &&
-                    static_cast<std::size_t>(index) >= slots.size()))
+                                   static_cast<std::size_t>(index) >= slots.size()))
                     return false;
                 if (missing_potion_six && index >= 9)
                     ++index;
                 return true;
             };
-            if (!restore_slot_index(loaded.inventory.selected_slot)) {
+            if (!restore_slot_index(loaded.inventory.selected_slot))
+            {
                 error = "Invalid saved selected slot";
                 return false;
             }
-            for (int& item : loaded.inventory.loadout) {
-                if (!restore_slot_index(item)) {
+            for (int &item : loaded.inventory.loadout)
+            {
+                if (!restore_slot_index(item))
+                {
                     error = "Invalid saved ring loadout index";
                     return false;
                 }
@@ -2428,15 +2733,16 @@ namespace SaveSystem {
                 loaded.inventory.selected_slot = -1;
 
             // World Objects Load
-            const auto& world = root.at("world_objects");
+            const auto &world = root.at("world_objects");
 
-            if (!world.is_object()){
+            if (!world.is_object())
+            {
                 error = "Expected object: world_objects";
                 return false;
             }
 
-            const auto& rocks = world.at("rocks");
-            const auto& seed_bags = world.at("seed_bags");
+            const auto &rocks = world.at("rocks");
+            const auto &seed_bags = world.at("seed_bags");
 
             if (!rocks.is_array() || !seed_bags.is_array())
             {
@@ -2445,14 +2751,15 @@ namespace SaveSystem {
             }
 
             // World Rocks Load
-            for (const auto& entry : rocks) {
+            for (const auto &entry : rocks)
+            {
                 RockSaveData rock;
 
                 if (!readJsonPosition(entry.at("position"), rock.position, "world_objects.rocks.position", error))
                     return false;
-                
 
-                if (!entry.at("small").is_boolean()){
+                if (!entry.at("small").is_boolean())
+                {
                     error = "Expected boolean: world_objects.rocks.small";
                     return false;
                 }
@@ -2466,10 +2773,10 @@ namespace SaveSystem {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
-                ItemType::SEED_4
-            };
+                ItemType::SEED_4};
 
-            for (const auto& entry : seed_bags){
+            for (const auto &entry : seed_bags)
+            {
                 SeedBagSaveData bag;
 
                 // Position Read
@@ -2481,15 +2788,18 @@ namespace SaveSystem {
                 // Type Read
                 bool found_type = false;
 
-                for (ItemType type : seed_types){
-                    if (type_name == itemTypeName(type)){
+                for (ItemType type : seed_types)
+                {
+                    if (type_name == itemTypeName(type))
+                    {
                         bag.seed_type = type;
                         found_type = true;
                         break;
                     }
                 }
 
-                if (!found_type){
+                if (!found_type)
+                {
                     error = "Unknown seed type: " + type_name;
                     return false;
                 }
@@ -2509,7 +2819,7 @@ namespace SaveSystem {
 
                 loaded.world_objects.seed_bags.push_back(bag);
             }
-            
+
             // Mushrooms, Trees, Branches Load
             if (!readJsonPositions(world.at("mushrooms"), loaded.world_objects.mushrooms, "world_objects.mushrooms", error))
                 return false;
@@ -2520,15 +2830,19 @@ namespace SaveSystem {
             if (!readJsonPositions(world.at("branches"), loaded.world_objects.branches, "world_objects.branches", error))
                 return false;
 
-            if (world.contains("fences")){
-                const auto& fences = world.at("fences");
-                if (!fences.is_array()){
+            if (world.contains("fences"))
+            {
+                const auto &fences = world.at("fences");
+                if (!fences.is_array())
+                {
                     error = "Expected array: world_objects.fences";
                     return false;
                 }
 
-                for (const auto& entry : fences){
-                    if (!entry.is_object()){
+                for (const auto &entry : fences)
+                {
+                    if (!entry.is_object())
+                    {
                         error = "Expected object: world_objects.fences entry";
                         return false;
                     }
@@ -2576,9 +2890,10 @@ namespace SaveSystem {
                 return false;
 
             // Grass Tiles Load
-            const auto& grass_tiles = root.at("grass_tiles");
+            const auto &grass_tiles = root.at("grass_tiles");
 
-            if (!grass_tiles.is_array()){
+            if (!grass_tiles.is_array())
+            {
                 error = "Expected array: grass_tiles";
                 return false;
             }
@@ -2588,46 +2903,53 @@ namespace SaveSystem {
                 Element::FIRE,
                 Element::ICE,
                 Element::WATER,
-                Element::LIGHTNING
-            };
+                Element::LIGHTNING};
 
-            for (const auto& entry : grass_tiles){
+            for (const auto &entry : grass_tiles)
+            {
                 GrassTileSaveData tile;
 
                 // Row & Column Int Check
-                if (!readJsonInt(entry.at("row"), tile.row, "grass_tiles.row", error)) return false;
-                if (!readJsonInt(entry.at("col"), tile.col, "grass_tiles.col", error)) return false;
+                if (!readJsonInt(entry.at("row"), tile.row, "grass_tiles.row", error))
+                    return false;
+                if (!readJsonInt(entry.at("col"), tile.col, "grass_tiles.col", error))
+                    return false;
 
                 // Element Check
                 const std::string element_name = entry.at("element").get<std::string>();
 
                 bool found_element = false;
 
-                for (Element element : elements){
-                    if (element_name == elementName(element)) {
+                for (Element element : elements)
+                {
+                    if (element_name == elementName(element))
+                    {
                         tile.element = element;
                         found_element = true;
                         break;
                     }
                 }
 
-                if (!found_element){
+                if (!found_element)
+                {
                     error = "Unknown grass tile element: " + element_name;
                     return false;
                 }
 
-                if (!readJsonFloat(entry.at("charge"), tile.charge, "grass_tiles.charge", error)) return false;
+                if (!readJsonFloat(entry.at("charge"), tile.charge, "grass_tiles.charge", error))
+                    return false;
 
                 loaded.grass_tiles.push_back(tile);
             }
 
             // Day and Night Load
-            const auto& day_night = root.at("day_night");
+            const auto &day_night = root.at("day_night");
 
             if (!readJsonInt(day_night.at("days_passed"), loaded.day_night.days_passed, "day_night.days_passed", error))
                 return false;
-            
-            if (!day_night.at("is_night").is_boolean()){
+
+            if (!day_night.at("is_night").is_boolean())
+            {
                 error = "Expected boolean: day_night.is_night";
                 return false;
             }
@@ -2637,8 +2959,10 @@ namespace SaveSystem {
                 return false;
 
             // Older version-1 saves have no weather field and retain the SUNNY default.
-            if (root.contains("weather")) {
-                if (!root.at("weather").is_string()) {
+            if (root.contains("weather"))
+            {
+                if (!root.at("weather").is_string())
+                {
                     error = "Expected string: weather";
                     return false;
                 }
@@ -2646,19 +2970,22 @@ namespace SaveSystem {
             }
 
             // AI Load
-            const auto& ai = root.at("ai");
+            const auto &ai = root.at("ai");
 
-            if (!ai.is_object()){
+            if (!ai.is_object())
+            {
                 error = "Expected object: ai";
                 return false;
             }
 
-            if (!ai.at("plant_eaters").is_array()) {
+            if (!ai.at("plant_eaters").is_array())
+            {
                 error = "Expected array: ai.plant_eaters";
                 return false;
             }
 
-            if (!ai.at("obstacle_creators").is_array()){
+            if (!ai.at("obstacle_creators").is_array())
+            {
                 error = "Expected array: ai.obstacle_creators";
                 return false;
             }
@@ -2670,13 +2997,14 @@ namespace SaveSystem {
                 EaterState::EATING,
                 EaterState::LEAVING,
                 EaterState::FLEEING,
-                EaterState::RETREATING
-            };
+                EaterState::RETREATING};
 
-            const auto& plant_eaters = ai.at("plant_eaters");
+            const auto &plant_eaters = ai.at("plant_eaters");
 
-            for (const auto& entry : plant_eaters){
-                if (!entry.is_object()){
+            for (const auto &entry : plant_eaters)
+            {
+                if (!entry.is_object())
+                {
                     error = "Expected object: ai.plant_eaters entry";
                     return false;
                 }
@@ -2688,8 +3016,9 @@ namespace SaveSystem {
                     return false;
 
                 // State
-                const auto& state_value = entry.at("state");
-                if (!state_value.is_string()){
+                const auto &state_value = entry.at("state");
+                if (!state_value.is_string())
+                {
                     error = "Expected string: ai.plant_eaters.state";
                     return false;
                 }
@@ -2697,15 +3026,18 @@ namespace SaveSystem {
                 const std::string state_name = state_value.get<std::string>();
                 bool found_state = false;
 
-                for (EaterState state : eater_states){
-                    if (state_name == eaterStateName(state)){
+                for (EaterState state : eater_states)
+                {
+                    if (state_name == eaterStateName(state))
+                    {
                         eater.state = state;
                         found_state = true;
                         break;
                     }
                 }
 
-                if (!found_state){
+                if (!found_state)
+                {
                     error = "Unknown eater state: " + state_name;
                     return false;
                 }
@@ -2736,8 +3068,7 @@ namespace SaveSystem {
                 // Awareness
                 if (!readJsonPosition(
                         entry.at("last_known_player_tile"), eater.last_known_player_tile,
-                        "ai.plant_eaters.last_known_player_tile", error
-                    ))
+                        "ai.plant_eaters.last_known_player_tile", error))
                     return false;
 
                 if (!readJsonFloat(entry.at("confidence"), eater.confidence, "ai.plant_eaters.confidence", error))
@@ -2754,18 +3085,19 @@ namespace SaveSystem {
                 loaded.ai.plant_eaters.push_back(std::move(eater));
             }
 
-            const auto& obstacle_creators = ai.at("obstacle_creators");
+            const auto &obstacle_creators = ai.at("obstacle_creators");
 
             const CreatorState creator_states[] = {
                 CreatorState::SPAWNING,
                 CreatorState::IDLE,
                 CreatorState::WANDERING,
                 CreatorState::DIGGING,
-                CreatorState::SLEEPING
-            };
+                CreatorState::SLEEPING};
 
-            for (const auto& entry : obstacle_creators){
-                if (!entry.is_object()){
+            for (const auto &entry : obstacle_creators)
+            {
+                if (!entry.is_object())
+                {
                     error = "Expected object: ai.obstacle_creators entry";
                     return false;
                 }
@@ -2777,8 +3109,9 @@ namespace SaveSystem {
                     return false;
 
                 // State
-                const auto& state_value = entry.at("state");
-                if (!state_value.is_string()){
+                const auto &state_value = entry.at("state");
+                if (!state_value.is_string())
+                {
                     error = "Expected string: ai.obstacle_creators.state";
                     return false;
                 }
@@ -2786,15 +3119,18 @@ namespace SaveSystem {
                 const std::string state_name = state_value.get<std::string>();
                 bool found_state = false;
 
-                for (CreatorState state : creator_states){
-                    if (state_name == creatorStateName(state)){
+                for (CreatorState state : creator_states)
+                {
+                    if (state_name == creatorStateName(state))
+                    {
                         creator.state = state;
                         found_state = true;
                         break;
                     }
                 }
 
-                if (!found_state){
+                if (!found_state)
+                {
                     error = "Unknown creator state: " + state_name;
                     return false;
                 }
@@ -2804,12 +3140,11 @@ namespace SaveSystem {
 
                 if (!readJsonBool(
                         entry.at("spawn_offscreen"), creator.spawn_offscreen,
-                        "ai.obstacle_creators.spawn_offscreen", error
-                    ))
+                        "ai.obstacle_creators.spawn_offscreen", error))
                     return false;
 
                 // Movement
-                if (!readJsonPath( entry.at("path"), creator.path, "ai.obstacle_creators.path", error))
+                if (!readJsonPath(entry.at("path"), creator.path, "ai.obstacle_creators.path", error))
                     return false;
 
                 // Pending interaction
@@ -2820,16 +3155,17 @@ namespace SaveSystem {
             }
 
             // Shared AI memory
-            if (!readJsonFloatArray(ai.at("type_preferences"), loaded.ai.type_preferences,"ai.type_preferences", error))
+            if (!readJsonFloatArray(ai.at("type_preferences"), loaded.ai.type_preferences, "ai.type_preferences", error))
                 return false;
 
             if (!readJsonFloatArray(ai.at("zone_shoo_memory"), loaded.ai.zone_shoo_memory, "ai.zone_shoo_memory", error))
                 return false;
 
             // Flowers Load
-            const auto& flowers = root.at("flowers");
+            const auto &flowers = root.at("flowers");
 
-            if (!flowers.is_array()){
+            if (!flowers.is_array())
+            {
                 error = "Expected array: flowers";
                 return false;
             }
@@ -2838,29 +3174,32 @@ namespace SaveSystem {
                 TEXTURE_ASSET_ID::FLOWER_BLUE,
                 TEXTURE_ASSET_ID::FLOWER_RED,
                 TEXTURE_ASSET_ID::FLOWER_YELLOW,
-                TEXTURE_ASSET_ID::FLOWER_WHITE
-            };
+                TEXTURE_ASSET_ID::FLOWER_WHITE};
 
             const GrowthStage growth_stages[] = {
                 GrowthStage::SPROUT,
                 GrowthStage::BUD,
-                GrowthStage::MATURE
-            };
+                GrowthStage::MATURE};
 
-            for (const auto& entry : flowers){
-                if (!entry.is_object()){
+            for (const auto &entry : flowers)
+            {
+                if (!entry.is_object())
+                {
                     error = "Expected object: flowers entry";
                     return false;
                 }
 
                 FlowerSaveData flower;
 
-                if (!readJsonInt(entry.at("id"), flower.id, "flowers.id", error)) return false;
-                if (!readJsonPosition(entry.at("position"), flower.position, "flowers.position", error)) return false;
+                if (!readJsonInt(entry.at("id"), flower.id, "flowers.id", error))
+                    return false;
+                if (!readJsonPosition(entry.at("position"), flower.position, "flowers.position", error))
+                    return false;
 
                 // Flower type
-                const auto& texture_value = entry.at("mature_texture");
-                if (!texture_value.is_string()){
+                const auto &texture_value = entry.at("mature_texture");
+                if (!texture_value.is_string())
+                {
                     error = "Expected string: flowers.mature_texture";
                     return false;
                 }
@@ -2868,22 +3207,26 @@ namespace SaveSystem {
                 const std::string texture_name = texture_value.get<std::string>();
                 bool found_texture = false;
 
-                for (TEXTURE_ASSET_ID texture : flower_textures){
-                    if (texture_name == flowerTextureName(texture)){
+                for (TEXTURE_ASSET_ID texture : flower_textures)
+                {
+                    if (texture_name == flowerTextureName(texture))
+                    {
                         flower.mature_texture = texture;
                         found_texture = true;
                         break;
                     }
                 }
 
-                if (!found_texture){
+                if (!found_texture)
+                {
                     error = "Unknown flower texture: " + texture_name;
                     return false;
                 }
 
                 // Growth stage
-                const auto& stage_value = entry.at("stage");
-                if (!stage_value.is_string()){
+                const auto &stage_value = entry.at("stage");
+                if (!stage_value.is_string())
+                {
                     error = "Expected string: flowers.stage";
                     return false;
                 }
@@ -2891,15 +3234,18 @@ namespace SaveSystem {
                 const std::string stage_name = stage_value.get<std::string>();
                 bool found_stage = false;
 
-                for (GrowthStage stage : growth_stages){
-                    if (stage_name == growthStageName(stage)){
+                for (GrowthStage stage : growth_stages)
+                {
+                    if (stage_name == growthStageName(stage))
+                    {
                         flower.stage = stage;
                         found_stage = true;
                         break;
                     }
                 }
 
-                if (!found_stage){
+                if (!found_stage)
+                {
                     error = "Unknown flower growth stage: " + stage_name;
                     return false;
                 }
@@ -2922,16 +3268,17 @@ namespace SaveSystem {
 
                 if (entry.contains("next_seed_slot") &&
                     !readJsonInt(entry.at("next_seed_slot"), flower.next_seed_slot,
-                        "flowers.next_seed_slot", error))
+                                 "flowers.next_seed_slot", error))
                     return false;
 
                 loaded.flowers.push_back(flower);
             }
 
             // Harvested Seeds Load
-            const auto& harvested_seeds = root.at("harvested_seeds");
+            const auto &harvested_seeds = root.at("harvested_seeds");
 
-            if (!harvested_seeds.is_array()){
+            if (!harvested_seeds.is_array())
+            {
                 error = "Expected array: harvested_seeds";
                 return false;
             }
@@ -2940,11 +3287,12 @@ namespace SaveSystem {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
-                ItemType::SEED_4
-            };
+                ItemType::SEED_4};
 
-            for (const auto& entry : harvested_seeds){
-                if (!entry.is_object()){
+            for (const auto &entry : harvested_seeds)
+            {
+                if (!entry.is_object())
+                {
                     error = "Expected object: harvested_seeds entry";
                     return false;
                 }
@@ -2955,8 +3303,9 @@ namespace SaveSystem {
                     return false;
 
                 // Seed type
-                const auto& type_value = entry.at("seed_type");
-                if (!type_value.is_string()){
+                const auto &type_value = entry.at("seed_type");
+                if (!type_value.is_string())
+                {
                     error = "Expected string: harvested_seeds.seed_type";
                     return false;
                 }
@@ -2964,15 +3313,18 @@ namespace SaveSystem {
                 const std::string type_name = type_value.get<std::string>();
                 bool found_type = false;
 
-                for (ItemType type : harvested_seed_types){
-                    if (type_name == itemTypeName(type)){
+                for (ItemType type : harvested_seed_types)
+                {
+                    if (type_name == itemTypeName(type))
+                    {
                         seed.seed_type = type;
                         found_type = true;
                         break;
                     }
                 }
 
-                if (!found_type){
+                if (!found_type)
+                {
                     error = "Unknown harvested seed type: " + type_name;
                     return false;
                 }
@@ -2995,7 +3347,8 @@ namespace SaveSystem {
                         "harvested_seeds.source_flower_id", error))
                     return false;
 
-                if (entry.contains("landing_position") && !entry.at("landing_position").is_null()) {
+                if (entry.contains("landing_position") && !entry.at("landing_position").is_null())
+                {
                     glm::vec2 landing;
 
                     if (!readJsonPosition(entry.at("landing_position"), landing, "harvested_seeds.landing_position", error))
@@ -3007,9 +3360,10 @@ namespace SaveSystem {
             }
 
             // Placed Torches Load
-            const auto& torches = root.at("torches");
+            const auto &torches = root.at("torches");
 
-            if (!torches.is_array()){
+            if (!torches.is_array())
+            {
                 error = "Expected array: torches";
                 return false;
             }
@@ -3018,11 +3372,12 @@ namespace SaveSystem {
                 Element::FIRE,
                 Element::ICE,
                 Element::WATER,
-                Element::LIGHTNING
-            };
+                Element::LIGHTNING};
 
-            for (const auto& entry : torches){
-                if (!entry.is_object()){
+            for (const auto &entry : torches)
+            {
+                if (!entry.is_object())
+                {
                     error = "Expected object: torches entry";
                     return false;
                 }
@@ -3032,9 +3387,10 @@ namespace SaveSystem {
                 if (!readJsonPosition(entry.at("position"), torch.position, "torches.position", error))
                     return false;
 
-                const auto& element_value = entry.at("element");
+                const auto &element_value = entry.at("element");
 
-                if (!element_value.is_string()){
+                if (!element_value.is_string())
+                {
                     error = "Expected string: torches.element";
                     return false;
                 }
@@ -3042,15 +3398,18 @@ namespace SaveSystem {
                 const std::string element_name = element_value.get<std::string>();
                 bool found_element = false;
 
-                for (Element element : torch_elements){
-                    if (element_name == elementName(element)){
+                for (Element element : torch_elements)
+                {
+                    if (element_name == elementName(element))
+                    {
                         torch.element = element;
                         found_element = true;
                         break;
                     }
                 }
 
-                if (!found_element){
+                if (!found_element)
+                {
                     error = "Unknown torch element: " + element_name;
                     return false;
                 }
@@ -3059,23 +3418,30 @@ namespace SaveSystem {
             }
 
             // Owned Materials Load
-            const auto& counts = root.at("material_counts");
+            const auto &counts = root.at("material_counts");
 
-            if (!counts.is_array() || counts.size() != loaded.material_counts.size()){
-                error = "Expected material_counts array with 3 entries";
+            // older saves only have stone, mushroom and wood, the rest stay 0
+            if (!counts.is_array() ||
+                (counts.size() != loaded.material_counts.size() && counts.size() != 3))
+            {
+                error = "Expected material_counts array with 3 or " +
+                        std::to_string(loaded.material_counts.size()) + " entries";
                 return false;
             }
 
-            for (std::size_t i = 0; i < counts.size(); ++i){
+            for (std::size_t i = 0; i < counts.size(); ++i)
+            {
                 const std::string field = "material_counts[" + std::to_string(i) + "]";
 
-                if (!readJsonInt(counts.at(i), loaded.material_counts[i], field.c_str(), error)) return false;
+                if (!readJsonInt(counts.at(i), loaded.material_counts[i], field.c_str(), error))
+                    return false;
             }
 
             // Dropped Materials Load
-            const auto& materials = root.at("materials");
+            const auto &materials = root.at("materials");
 
-            if (!materials.is_array()){
+            if (!materials.is_array())
+            {
                 error = "Expected array: materials";
                 return false;
             }
@@ -3083,22 +3449,29 @@ namespace SaveSystem {
             const MaterialType material_types[] = {
                 MaterialType::STONE,
                 MaterialType::MUSHROOM,
-                MaterialType::WOOD
-            };
+                MaterialType::WOOD,
+                MaterialType::STAR_FRAGMENT,
+                MaterialType::CRYSTAL,
+                MaterialType::CORAL,
+                MaterialType::FAIRY_DUST};
 
-            for (const auto& entry : materials){
-                if (!entry.is_object()){
+            for (const auto &entry : materials)
+            {
+                if (!entry.is_object())
+                {
                     error = "Expected object: materials entry";
                     return false;
                 }
 
                 MaterialSaveData material;
 
-                if (!readJsonPosition(entry.at("position"), material.position, "materials.position", error)) return false;
+                if (!readJsonPosition(entry.at("position"), material.position, "materials.position", error))
+                    return false;
 
-                const auto& type_value = entry.at("type");
+                const auto &type_value = entry.at("type");
 
-                if (!type_value.is_string()) {
+                if (!type_value.is_string())
+                {
                     error = "Expected string: materials.type";
                     return false;
                 }
@@ -3106,20 +3479,24 @@ namespace SaveSystem {
                 const std::string type_name = type_value.get<std::string>();
                 bool found_type = false;
 
-                for (MaterialType type : material_types){
-                    if (type_name == materialTypeName(type)){
+                for (MaterialType type : material_types)
+                {
+                    if (type_name == materialTypeName(type))
+                    {
                         material.type = type;
                         found_type = true;
                         break;
                     }
                 }
 
-                if (!found_type){
+                if (!found_type)
+                {
                     error = "Unknown material type: " + type_name;
                     return false;
                 }
 
-                if (!readJsonInt(entry.at("amount"), material.amount, "materials.amount", error)) return false;
+                if (!readJsonInt(entry.at("amount"), material.amount, "materials.amount", error))
+                    return false;
                 if (!readJsonFloat(entry.at("pickup_delay_ms"), material.pickup_delay_ms, "materials.pickup_delay_ms", error))
                     return false;
                 if (!readJsonBool(entry.at("collecting"), material.collecting, "materials.collecting", error))
@@ -3127,12 +3504,49 @@ namespace SaveSystem {
 
                 loaded.materials.push_back(material);
             }
-            
-            // Crow Load
-            if (root.contains("crow")) {
-                const auto& crow = root.at("crow");
 
-                if (!crow.is_object()) {
+            // Biome Creators Load (missing in older saves)
+            if (root.contains("biome_creators"))
+            {
+                const auto &biome_creators = root.at("biome_creators");
+
+                if (!biome_creators.is_array())
+                {
+                    error = "Expected array: biome_creators";
+                    return false;
+                }
+
+                for (const auto &entry : biome_creators)
+                {
+                    if (!entry.is_object())
+                    {
+                        error = "Expected object: biome_creators entry";
+                        return false;
+                    }
+
+                    BiomeCreatorSaveData creator;
+                    if (!readJsonInt(entry.at("biome"), creator.biome, "biome_creators.biome", error))
+                        return false;
+                    if (!readJsonPosition(entry.at("position"), creator.position, "biome_creators.position", error))
+                        return false;
+                    if (!readJsonPosition(entry.at("target"), creator.target, "biome_creators.target", error))
+                        return false;
+                    if (!readJsonFloat(entry.at("timer_ms"), creator.timer_ms, "biome_creators.timer_ms", error))
+                        return false;
+                    if (!readJsonBool(entry.at("moving"), creator.moving, "biome_creators.moving", error))
+                        return false;
+
+                    loaded.biome_creators.push_back(creator);
+                }
+            }
+
+            // Crow Load
+            if (root.contains("crow"))
+            {
+                const auto &crow = root.at("crow");
+
+                if (!crow.is_object())
+                {
                     error = "Expected object: crow";
                     return false;
                 }
@@ -3164,10 +3578,12 @@ namespace SaveSystem {
 
                 loaded.crow.issued_result.reset();
 
-                if (crow.contains("issued_result")) {
-                    const auto& issued = crow.at("issued_result");
+                if (crow.contains("issued_result"))
+                {
+                    const auto &issued = crow.at("issued_result");
 
-                    if (!issued.is_null()) {
+                    if (!issued.is_null())
+                    {
                         CrowEvaluationResult result;
 
                         if (!readEvaluationJson(issued, result, error))
@@ -3176,11 +3592,14 @@ namespace SaveSystem {
                         loaded.crow.issued_result = std::move(result);
                     }
                 }
-            } else {
+            }
+            else
+            {
                 // Compatibility defaults for saves without Crow data
                 const int saved_day = loaded.day_night.days_passed;
 
-                if (saved_day < 0) {
+                if (saved_day < 0)
+                {
                     error = "Invalid day count";
                     return false;
                 }
@@ -3188,7 +3607,8 @@ namespace SaveSystem {
                 // First weekly evaluation strictly after the saved day
                 const long long next_day = ((static_cast<long long>(saved_day) + 1) / 7 + 1) * 7 - 1;
 
-                if (next_day > std::numeric_limits<int>::max()) {
+                if (next_day > std::numeric_limits<int>::max())
+                {
                     error = "Day count is too large for Crow scheduling";
                     return false;
                 }
@@ -3202,29 +3622,33 @@ namespace SaveSystem {
             }
 
             // Tutorial Progress Load
-            if (root.contains("tutorial_progress")) {
-                const auto& tutorial_progress = root.at("tutorial_progress");
-                if (!tutorial_progress.is_object()) {
+            if (root.contains("tutorial_progress"))
+            {
+                const auto &tutorial_progress = root.at("tutorial_progress");
+                if (!tutorial_progress.is_object())
+                {
                     error = "Expected object: tutorial_progress";
                     return false;
                 }
 
                 if (!readJsonBool(tutorial_progress.at("rain_tutorial"), loaded.tutorial_progress.rain_tutorial,
-                        "tutorial_progress.rain_tutorial", error))
+                                  "tutorial_progress.rain_tutorial", error))
                     return false;
                 if (!readJsonBool(tutorial_progress.at("wind_tutorial"), loaded.tutorial_progress.wind_tutorial,
-                        "tutorial_progress.wind_tutorial", error))
+                                  "tutorial_progress.wind_tutorial", error))
                     return false;
                 if (!readJsonBool(tutorial_progress.at("weather_3_tutorial"), loaded.tutorial_progress.weather_3_tutorial,
-                        "tutorial_progress.weather_3_tutorial", error))
+                                  "tutorial_progress.weather_3_tutorial", error))
                     return false;
             }
 
             // Potion In-Flight Load
-            if (root.contains("potion_flight") && !root.at("potion_flight").is_null()) {
-                const auto& value = root.at("potion_flight");
+            if (root.contains("potion_flight") && !root.at("potion_flight").is_null())
+            {
+                const auto &value = root.at("potion_flight");
 
-                if (!value.is_object()) {
+                if (!value.is_object())
+                {
                     error = "Expected object: potion_flight";
                     return false;
                 }
@@ -3244,27 +3668,32 @@ namespace SaveSystem {
                 const std::string element_name = value.at("target_element").get<std::string>();
                 bool found_element = false;
 
-                for (Element element : {Element::NEUTRAL, Element::FIRE, Element::ICE, Element::WATER, Element::LIGHTNING}) {
-                    if (element_name == elementName(element)) {
+                for (Element element : {Element::NEUTRAL, Element::FIRE, Element::ICE, Element::WATER, Element::LIGHTNING})
+                {
+                    if (element_name == elementName(element))
+                    {
                         potion.target_element = element;
                         found_element = true;
                         break;
                     }
                 }
 
-                if (!found_element) {
+                if (!found_element)
+                {
                     error = "Unknown potion flight element: " + element_name;
                     return false;
                 }
-                
+
                 loaded.potion_flight = potion;
             }
 
             // Version 1 : Held Object Legacy
-            if (root.contains("held_object")) {
-                const auto& held = root.at("held_object");
+            if (root.contains("held_object"))
+            {
+                const auto &held = root.at("held_object");
 
-                if (!held.is_object()) {
+                if (!held.is_object())
+                {
                     error = "Expected object: held_object";
                     return false;
                 }
@@ -3274,14 +3703,15 @@ namespace SaveSystem {
 
                 if (held.contains("small") && !readJsonBool(held.at("small"), small, "held_object.small", error))
                     return false;
-                
+
                 if (kind == "Rock")
                     loaded.world_objects.rocks.push_back({loaded.player.position, small});
                 else if (kind == "Mushroom")
                     loaded.world_objects.mushrooms.push_back(loaded.player.position);
                 else if (kind == "Branch")
                     loaded.world_objects.branches.push_back(loaded.player.position);
-                else if (kind != "None" && kind != "Seed" && kind != "Potion") {
+                else if (kind != "None" && kind != "Seed" && kind != "Potion")
+                {
                     error = "Invalid legacy held object kind";
                     return false;
                 }
@@ -3297,13 +3727,15 @@ namespace SaveSystem {
                 return false;
 
             // Persist the generated ID before this game can produce history
-            if (needs_run_id) {
+            if (needs_run_id)
+            {
                 // Close the source file before replacing it on Windows
                 file.close();
 
                 std::string migration_error;
 
-                if (!saveGame(loaded, path, migration_error)) {
+                if (!saveGame(loaded, path, migration_error))
+                {
                     error = "Could not persist run_id migration: " + migration_error;
                     return false;
                 }
@@ -3312,7 +3744,7 @@ namespace SaveSystem {
             out_data = std::move(loaded);
             return true;
         }
-        catch (const std::exception& exception)
+        catch (const std::exception &exception)
         {
             error = exception.what();
             return false;

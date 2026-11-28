@@ -73,6 +73,15 @@ struct ObstacleCreator
 	bool spawn_offscreen = false;
 };
 
+// One per biome: wanders inside its biome and drops that biome's material
+struct BiomeCreator
+{
+	int biome = 0; // Biome value from biome_system.hpp
+	vec2 target = {0.f, 0.f};
+	float timer_ms = 0.f;
+	bool moving = false;
+};
+
 // On plants, so eaters can reserve them
 struct PlantClaim
 {
@@ -123,8 +132,14 @@ enum class MaterialType
 	STONE,
 	MUSHROOM,
 	WOOD,
+	STAR_FRAGMENT,
+	CRYSTAL,
+	CORAL,
+	FAIRY_DUST,
 	NONE // drops nothing
 };
+
+const int MATERIAL_TYPE_COUNT = (int)MaterialType::NONE;
 
 struct Breakable
 {
@@ -307,11 +322,16 @@ inline vec3 element_colour(Element e)
 {
 	switch (e)
 	{
-	case Element::FIRE:      return {1.f, 0.f, 0.f};
-	case Element::ICE:       return {0.9f, 0.95f, 1.f};
-	case Element::WATER:     return {0.2f, 0.4f, 1.f};
-	case Element::LIGHTNING: return {1.f, 0.9f, 0.2f};
-	default:                 return {1.f, 1.f, 1.f};
+	case Element::FIRE:
+		return {1.f, 0.f, 0.f};
+	case Element::ICE:
+		return {0.9f, 0.95f, 1.f};
+	case Element::WATER:
+		return {0.2f, 0.4f, 1.f};
+	case Element::LIGHTNING:
+		return {1.f, 0.9f, 0.2f};
+	default:
+		return {1.f, 1.f, 1.f};
 	}
 }
 
@@ -493,7 +513,7 @@ enum class TEXTURE_ASSET_ID
 	CRAFTING_TABLE = FLOWER_WHITE + 1,
 
 	ALTAR = CRAFTING_TABLE + 1,
-	SMOL_ALTAR = ALTAR +1,
+	SMOL_ALTAR = ALTAR + 1,
 
 	TUTORIAL_NEXT = SMOL_ALTAR + 1,
 	TUTORIAL_SKIP = TUTORIAL_NEXT + 1,
@@ -560,6 +580,7 @@ enum class TEXTURE_ASSET_ID
 	MANUAL_CREATURES = MANUAL_CRAFTING + 1,
 
 	HOME_BACKGROUND = MANUAL_CREATURES + 1,
+
 	RUNE_STRIP = HOME_BACKGROUND + 1,
 	LETTER = RUNE_STRIP + 1,
 
@@ -572,16 +593,35 @@ enum class TEXTURE_ASSET_ID
 	PROMPT_MOUSE_LEFT = PROMPT_KEY_E + 1,
 
 	GROUND = PROMPT_MOUSE_LEFT + 1,
-	
+
 	CLOCK_SKY = GROUND + 1,
 	CLOCK_WEATHER_SUNNY = CLOCK_SKY + 1,
 	CLOCK_WEATHER_RAIN = CLOCK_WEATHER_SUNNY + 1,
 	CLOCK_WEATHER_WINDY = CLOCK_WEATHER_RAIN + 1,
-	CLOCK_WEATHER_SNOW = CLOCK_WEATHER_WINDY + 1,  
+	CLOCK_WEATHER_SNOW = CLOCK_WEATHER_WINDY + 1,
 	CLOCK_WEATHER_STORM = CLOCK_WEATHER_SNOW + 1,
 	CLOCK_WEATHER_NIGHT = CLOCK_WEATHER_STORM + 1,
 
-	TEXTURE_COUNT = CLOCK_WEATHER_NIGHT + 1,
+	SPACE_GEMINI = CLOCK_WEATHER_NIGHT + 1,
+	SPACE_LIBRA = SPACE_GEMINI + 1,
+	SPACE_PISCES = SPACE_LIBRA + 1,
+	SPACE_SPARK = SPACE_PISCES + 1,
+
+	CRYSTAL_PINK = SPACE_SPARK + 1,
+	CRYSTAL_VIOLET = CRYSTAL_PINK + 1,
+	CRYSTAL_YELLOW_GREEN = CRYSTAL_VIOLET + 1,
+
+	UNDERWATER_BLUE_CORAL = CRYSTAL_YELLOW_GREEN + 1,
+	UNDERWATER_PEARL_SHELL = UNDERWATER_BLUE_CORAL + 1,
+	UNDERWATER_REEF = UNDERWATER_PEARL_SHELL + 1,
+	UNDERWATER_STARFISH = UNDERWATER_REEF + 1,
+	UNDERWATER_SHELL = UNDERWATER_STARFISH + 1,
+
+	FAIRY_JAR_BLUE = UNDERWATER_SHELL + 1,
+	FAIRY_JAR_RED = FAIRY_JAR_BLUE + 1,
+	FAIRY_JAR_GREEN = FAIRY_JAR_RED + 1,
+
+	TEXTURE_COUNT = FAIRY_JAR_GREEN + 1,
 };
 
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -759,7 +799,7 @@ struct Crow
 struct Fade
 {
 	float alpha = 1.f;
-	float speed = 0.f;            // alpha change per ms (negative = fading out)
+	float speed = 0.f; // alpha change per ms (negative = fading out)
 	bool remove_when_gone = true;
 };
 
@@ -782,14 +822,14 @@ struct Glow
 
 	// pulsing = false
 	float target = 0.f;
-	float speed = 0.f;  // amount per ms
+	float speed = 0.f; // amount per ms
 
 	float amount = 0.f; // current value, the renderer reads this
 };
 
 struct UVScroll
 {
-	vec2 speed = {0.f, 0.f}; 
+	vec2 speed = {0.f, 0.f};
 	vec2 offset = {0.f, 0.f};
-	vec2 repeat = {1.f, 1.f}; 
+	vec2 repeat = {1.f, 1.f};
 };
