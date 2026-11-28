@@ -249,6 +249,7 @@ class RenderSystem
 		textures_path("ui/key_q.png"),
 		textures_path("ui/key_e.png"),
 		textures_path("ui/mouse_left.png"),
+		textures_path("ui/mouse_right.png"),
 
 		textures_path("ground.png"),
 

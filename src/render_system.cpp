@@ -1956,7 +1956,7 @@ void RenderSystem::drawButtonPrompts()
 	else
 	{
 		draw_row(1, "Open Inventory", TEXTURE_ASSET_ID::PROMPT_KEY_E);
-		draw_row(0, "Shoo slimes", TEXTURE_ASSET_ID::PROMPT_MOUSE_LEFT);
+		draw_row(0, "Shoo slimes", TEXTURE_ASSET_ID::PROMPT_MOUSE_RIGHT);
 	}
 }
 

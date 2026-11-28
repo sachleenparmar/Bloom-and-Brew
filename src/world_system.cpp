@@ -1375,7 +1375,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	{
 		// ONLY USE FOR DEBUGGING/TESTING!
 		// DON'T PUSH THIS UNCOMMENTED!!!
-		/*
+		/* */
 		createPlantEater(renderer, {10.f, 10.f});
 		createPlantEater(renderer, {9.f, 10.f});
 		createPlantEater(renderer, {8.f, 10.f});
@@ -1392,7 +1392,6 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		createObstacleCreator(renderer, {1500.f, 850.f});
 		createObstacleCreator(renderer, {1500.f, 1500.f});
 		createObstacleCreator(renderer, {2000.f, 1800.f});
-		*/
 
 		/* Initaite map with random rock position */
 		int rock_num = 16;
@@ -2938,6 +2937,16 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
+	// right click for ai interaction
+	if (button == GLFW_MOUSE_BUTTON_RIGHT)
+	{
+		if (action == GLFW_PRESS)
+		{
+			shooCreature();
+			feedCreature(button, action);
+		}
+	}
+
 	if (tutorial.altar && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
 		const bool clicked_centre = glm::distance(renderer->screenToWorld(mouse_pos), tutorial.altar_pos) <= tutorial.ALTAR_RADIUS;
@@ -3069,9 +3078,6 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		}
 	}
 
-	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && shooCreature())
-		return;
-
 	// Put down the held rock.
 	if (is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && registry.objects.has(held_object))
 	{
@@ -3082,11 +3088,6 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	/* seed planting -> sprouts */
 	if (is_holding_object && registry.seeds.has(held_object))
 	{
-		if (feedCreature(button, action))
-		{
-			return;
-		}
-
 		/* Testing: number of flowers before: */
 		// int flowers_before = registry.flowers.entities.size();
 
@@ -3169,7 +3170,7 @@ bool WorldSystem::feedCreature(int button, int action)
 	if (!findFeedTarget(target))
 		return false;
 
-	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
+	if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS &&
 		physics_system->isWithinInteractionRange(player, target) && holding_usable(true))
 	{
 		registry.feedables.get(target).fed = true;
