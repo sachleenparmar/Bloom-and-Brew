@@ -1401,13 +1401,21 @@ void RenderSystem::drawCraftingPopup()
 
 void RenderSystem::drawMaterialTotals(bool show_seeds)
 {
-	const int first = show_seeds ? 0 : 4; // rows 0-3 are seeds, 4-6 materials
-	const int rows = 7 - first;
-	const float first_row_y = -3.f * 48.f;
+	constexpr int seed_count = 4;
+	const int first = show_seeds ? 0 : seed_count;
+	const int rows = (show_seeds ? seed_count : 0) + MATERIAL_TYPE_COUNT;
+	const float first_row_y = -((rows - 1) / 2) * 48.f;
+
+	const vec2 totals_size = vec2(150.f, (rows - 1) * 48.f + 122.f);
+	vec2 totals_pos(window_width_px / 2.f - 540.f, window_height_px / 2.f + first_row_y - 76.f);
+	if (show_seeds)
+	{
+		const UIRect crafting_panel = getCraftingPanelRect();
+		totals_pos.x = crafting_panel.position.x + crafting_panel.size.x + 20.f;
+		totals_pos.y = crafting_panel.position.y + (crafting_panel.size.y - totals_size.y) * 0.5f;
+	}
 
 	// box behind the column
-	const vec2 totals_pos = vec2(window_width_px / 2.f - 540.f, window_height_px / 2.f + first_row_y - 76.f);
-	const vec2 totals_size = vec2(150.f, (rows - 1) * 48.f + 122.f);
 	drawNineSliceUI(totals_pos, totals_size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
 					NineSliceBorder{56.f, 56.f, 56.f, 56.f},
 					NineSliceBorder{20.f, 20.f, 20.f, 20.f});
@@ -1417,28 +1425,32 @@ void RenderSystem::drawMaterialTotals(bool show_seeds)
 	const float label_scale = 0.3f;
 	const float label_width = have_label.size() * 48.f * label_scale; // PressStart2P letters are 48 * scale wide
 	renderText(FontId::PressStart2PRegular, have_label,
-			   window_width_px / 2.f - 465.f - label_width / 2.f, window_height_px / 2.f - first_row_y + 31.f,
+			   totals_pos.x + (totals_size.x - label_width) * 0.5f, window_height_px - totals_pos.y - 45.f,
 			   label_scale, glm::vec3(0.25f, 0.2f, 0.15f));
 
 	// material totals
-	const TEXTURE_ASSET_ID resource_textures[] = {
+	const std::array<TEXTURE_ASSET_ID, seed_count + MATERIAL_TYPE_COUNT> resource_textures = {
 		TEXTURE_ASSET_ID::SEED_BAG_BLUE,
 		TEXTURE_ASSET_ID::SEED_BAG_RED,
 		TEXTURE_ASSET_ID::SEED_BAG_YELLOW,
 		TEXTURE_ASSET_ID::SEED_BAG_WHITE,
 		TEXTURE_ASSET_ID::ROCK,
 		TEXTURE_ASSET_ID::MUSHROOM,
-		TEXTURE_ASSET_ID::BRANCH};
-	for (int i = first; i < 7; ++i)
+		TEXTURE_ASSET_ID::BRANCH,
+		TEXTURE_ASSET_ID::SPACE_SPARK,
+		TEXTURE_ASSET_ID::CRYSTAL_VIOLET,
+		TEXTURE_ASSET_ID::UNDERWATER_BLUE_CORAL,
+		TEXTURE_ASSET_ID::FAIRY_JAR_BLUE};
+	for (int i = first; i < first + rows; ++i)
 	{
-		const float row_offset = first_row_y + (i - first) * 48.f; // shown rows stack from the top
-		const vec2 centre = vec2(window_width_px / 2.f - 500.f, window_height_px / 2.f + row_offset);
+		const float row_y = totals_pos.y + 76.f + (i - first) * 48.f; // shown rows stack from the top
+		const vec2 centre = vec2(totals_pos.x + 40.f, row_y);
 		const vec2 icon_size = {36.f, 42.f};
 		drawUIImage(centre - icon_size * 0.5f, icon_size, resource_textures[i], vec2(0.f), vec2(1.f));
 
 		const int count = i < 4 ? crafting_seed_counts[i] : material_counts[i - 4];
 		renderText(FontId::PressStart2PRegular, std::to_string(count),
-				   window_width_px / 2.f - 460.f, window_height_px / 2.f - row_offset - 5.f,
+				   totals_pos.x + 80.f, window_height_px - row_y - 5.f,
 				   0.4f, glm::vec3(0.25f, 0.2f, 0.15f));
 	}
 }
