@@ -145,8 +145,8 @@ class RenderSystem
 		textures_path("potion_red.png"),
 		textures_path("potion_yellow.png"),
 		textures_path("potion_white.png"),
-		textures_path("protect.png"),	 // Placeholder for enemy repellant
-		textures_path("rock_break.png"), // Placeholder for obstacle destroying potion
+		textures_path("potion_triangle_green.png"),	 // Placeholder for enemy repellant
+		textures_path("potion_triangle_black.png"), // Placeholder for obstacle destroying potion
 		textures_path("rock.png"),
 		textures_path("smol_rock.png"),
 		textures_path("PLACEHOLDER_mushroom.png"), // Placeholder for mushroom obstacle

@@ -209,7 +209,7 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 	case TEXTURE_ASSET_ID::POTION_GREEN:
 		return "Flower-clearing Potion: Destroys the flower on the targeted tile.";
 	case TEXTURE_ASSET_ID::POTION_BLACK:
-		return "Clearing 'Potion': Destroys obstacles in an area, leaving behind materials to collect.";
+		return "obstacle-clearing: Destroys obstacles in an area, leaving behind materials to collect.";
 	case TEXTURE_ASSET_ID::TORCH_RED:
 		return "Fire torch: A decorative torch that burns a firey red.";
 	case TEXTURE_ASSET_ID::TORCH_WHITE:

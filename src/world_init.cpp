@@ -110,13 +110,13 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 	switch (type)
 	{
 	case MaterialType::STONE:
-		texture = TEXTURE_ASSET_ID::ROCK;
+		texture = TEXTURE_ASSET_ID::STONE_ICON;
 		break;
 	case MaterialType::MUSHROOM:
-		texture = TEXTURE_ASSET_ID::MUSHROOM;
+		texture = TEXTURE_ASSET_ID::MUSHROOM_ICON;
 		break;
 	case MaterialType::WOOD:
-		texture = TEXTURE_ASSET_ID::BRANCH;
+		texture = TEXTURE_ASSET_ID::WOOD_ICON;
 		break;
 	case MaterialType::STAR_FRAGMENT:
 	{
