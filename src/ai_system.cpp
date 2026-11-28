@@ -698,6 +698,15 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 		}
 	}
 
+	// At night: stop eating and leave
+	if (day_night_system->is_night &&
+		(eater.state == EaterState::EVALUATING || eater.state == EaterState::MOVING ||
+		 eater.state == EaterState::EATING))
+	{
+		release_target(eater);
+		start_leaving(motion, eater, path);
+	}
+
 	switch (eater.state)
 	{
 	// Appears at the exit tile with fresh hunger and no memory of the player (fear carries over)
@@ -806,6 +815,8 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 
 	// Waits off-map for COOLDOWN_MS, then spawns again.
 	case EaterState::RETREATING:
+		if (day_night_system->is_night)
+			break;
 		eater.timer_ms -= dt;
 		if (eater.timer_ms <= 0.f)
 			set_state(eater, EaterState::SPAWNING);
@@ -1122,6 +1133,15 @@ void AISystem::update_creator(Entity e, float dt)
 		}
 	}
 
+	if (day_night_system->is_night &&
+		(creator.state == CreatorState::IDLE || creator.state == CreatorState::WANDERING ||
+		 creator.state == CreatorState::DIGGING))
+	{
+		motion.velocity = {0.f, 0.f};
+		creator.timer_ms = 0.f;
+		set_state(creator, CreatorState::SLEEPING);
+	}
+
 	switch (creator.state)
 	{
 	// Snaps to the nearest tile center, then starts idling
@@ -1180,6 +1200,8 @@ void AISystem::update_creator(Entity e, float dt)
 		anim.current_segment = 1; // Wandering anim
 		anim.play = true;
 		motion.velocity = {0.f, 0.f};
+		if (day_night_system->is_night)
+			break;
 		creator.timer_ms -= dt;
 		if (creator.timer_ms > 0.f)
 			break;
