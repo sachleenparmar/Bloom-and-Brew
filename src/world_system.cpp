@@ -592,12 +592,16 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	const float bar_target = cutscene.input_locked() ? 1.f : 0.f;
 	const float max_move = elapsed_ms_since_last_update / BAR_SLIDE_MS;
 	renderer->letterbox += glm::clamp(bar_target - renderer->letterbox, -max_move, max_move);
-	
-	if (!renderer->evaluation_letter_open){
-		if (is_crow_visit_paused()) {
+
+	if (!renderer->evaluation_letter_open)
+	{
+		if (is_crow_visit_paused())
+		{
 			if (active_visit_letter)
 				bezier_system.update_bezier_animations(elapsed_ms_since_last_update, active_visit_letter);
-		} else {
+		}
+		else
+		{
 			bezier_system.update_bezier_animations(elapsed_ms_since_last_update);
 		}
 		update_letter_delivery_state();
@@ -629,6 +633,26 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	tutorial.update_drips(elapsed_ms_since_last_update);
 	update_biome_creators(elapsed_ms_since_last_update);
+	const float BIOME_FOG_CLEAR_MS = 2500.f;
+	for (int i = 0; i < (int)Biome::COUNT; i++)
+	{
+		if (biome_unlocked[i])
+			biome_lock_open_ms[i] = std::min(BIOME_LOCK_OPEN_MS, biome_lock_open_ms[i] + elapsed_ms_since_last_update);
+		biome_lock_error_ms[i] = std::max(0.f, biome_lock_error_ms[i] - elapsed_ms_since_last_update);
+
+		// fog starts clearing once the lock has popped open
+		if (biome_unlocked[i] && biome_lock_open_ms[i] > BIOME_LOCK_OPEN_MS * 0.4f)
+			biome_fog_fade[i] = std::max(0.f, biome_fog_fade[i] - elapsed_ms_since_last_update / BIOME_FOG_CLEAR_MS);
+		const float f = biome_fog_fade[i];
+		renderer->biome_fog[i] = f * f * (3.f - 2.f * f); // ease out
+
+		float lock = biome_unlocked[i] ? biome_lock_open_ms[i] / BIOME_LOCK_OPEN_MS : 0.f;
+		if (lock >= 1.f || world_mode != WorldMode::GAME)
+			lock = -1.f;
+		renderer->biome_lock_anim[i] = lock;
+		renderer->biome_lock_error_ms[i] = biome_lock_error_ms[i];
+	}
+
 	if (renderer->inventory_open)
 		refresh_inventory_view(); // materials still flying to the player land while it's open
 
@@ -639,12 +663,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	dispatch_crow_visits(); // Combine weather information queue to this function
 	// Recheck after dispatch: a visit can begin in this frame. Dialogue/camera,
 	// Crow motion, and letter delivery above keep running while gameplay waits.
-	if (is_crow_visit_paused()) {
+	if (is_crow_visit_paused())
+	{
 		// Match input-lock behavior without advancing movement or gameplay timers.
 		if (registry.motions.has(player))
 			registry.motions.get(player).velocity = vec2(0.f);
 		is_skidding = false;
-		if (registry.animations.has(player)) {
+		if (registry.animations.has(player))
+		{
 			Animation &anim = registry.animations.get(player);
 			anim.play = false;
 			anim.row = 1;
@@ -893,6 +919,27 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		const float dist = glm::length(from_centre);
 		if (dist > wall_radius)
 			pm.position = renderer->fog_centre + from_centre / dist * wall_radius;
+	}
+
+	// locked biomes act like walls; slide along them instead of stopping dead
+	if (world_mode == WorldMode::GAME && registry.motions.has(player))
+	{
+		Motion &pm = registry.motions.get(player);
+		const vec2 feet_offset = vec2(0.f, std::abs(pm.scale.y) / 2.f);
+		auto blocked = [&](vec2 p)
+		{ return is_biome_locked_at(p + feet_offset); };
+		if (blocked(pm.position))
+		{
+			const vec2 slide_x = {pm.position.x, last_player_pos.y};
+			const vec2 slide_y = {last_player_pos.x, pm.position.y};
+			if (!blocked(slide_x))
+				pm.position = slide_x;
+			else if (!blocked(slide_y))
+				pm.position = slide_y;
+			else if (!blocked(last_player_pos))
+				pm.position = last_player_pos;
+		}
+		last_player_pos = pm.position;
 	}
 
 	if (tutorial.altar && registry.motions.has(player)) // same but reverse for altar
@@ -1279,6 +1326,12 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 {
 	run_id = data.run_id;
 
+	// saved seed rebuilds the same biomes; new games and older saves get a fresh one (kept in int range for the save file)
+	const int biome_seed = data.biomes.seed > 0 ? data.biomes.seed : 1 + (int)(std::random_device{}() % 2147483646u);
+	generate_biome_map((uint32_t)biome_seed);
+	renderer->upload_biome_map();
+	spawn_biome_decor();
+
 	// Replace all tutorial progress so loading or restarting cannot inherit the old game's hints
 	flags.fill(false);
 	set_flag(ProgressFlag::TUTORIAL_DONE); // Saves restore the main game only
@@ -1354,6 +1407,15 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	// Inventory
 	ring = RingState();
 	ring.slots.clear();
+	biome_unlocked = {true, false, false, false, false}; // regular grass open, biomes locked
+	for (int biome : data.biomes.unlocked)
+		biome_unlocked[biome] = true;
+	for (int i = 0; i < (int)Biome::COUNT; i++)
+	{
+		biome_fog_fade[i] = biome_unlocked[i] ? 0.f : 1.f;
+		biome_lock_open_ms[i] = biome_unlocked[i] ? BIOME_LOCK_OPEN_MS : 0.f;
+		biome_lock_error_ms[i] = 0.f;
+	}
 
 	// Owned materials
 	material_counts = data.material_counts;
@@ -1395,7 +1457,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		*/
 
 		/* Initaite map with random rock position */
-		int rock_num = 16;
+		const float map_density = garden_rows * garden_columns / (50.f * 50.f); // counts were tuned for a 50x50 map
+		int rock_num = (int)(16 * map_density);
 		const int max_spawn_attempts = rock_num * 10;
 		int i = 0;
 
@@ -1449,7 +1512,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		}
 
 		/* Initiate map with random mushroom positions*/
-		int mushroom_num = 10;
+		int mushroom_num = (int)(10 * map_density);
 		for (int attempt = 0, placed = 0; attempt < mushroom_num * 10 && placed < mushroom_num; attempt++)
 		{
 			int row = 1 + rand() % (garden_rows - 2);
@@ -1464,7 +1527,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		}
 
 		/* Initiate map with random tree positions*/
-		int tree_num = 20;
+		int tree_num = (int)(20 * map_density);
 		for (int attempt = 0, placed = 0; attempt < tree_num * 10 && placed < tree_num; attempt++)
 		{
 			int row = 1 + rand() % (garden_rows - 2);
@@ -1479,7 +1542,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		}
 
 		/* Initiate map with random branch positions*/
-		int branch_num = 8;
+		int branch_num = (int)(8 * map_density);
 		for (int attempt = 0, placed = 0; attempt < branch_num * 10 && placed < branch_num; attempt++)
 		{
 			int row = 1 + rand() % (garden_rows - 2);
@@ -1493,7 +1556,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			placed++;
 		}
 
-		int seed_num = 12;
+		int seed_num = (int)(12 * map_density);
 		for (int attempt = 0, placed = 0; attempt < seed_num * 10 && placed < seed_num; attempt++)
 		{
 			int row = 1 + rand() % (garden_rows - 2);
@@ -2043,9 +2106,10 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		debugging.in_debug_mode = !debugging.in_debug_mode;
 		printf("Debug mode %s\n", debugging.in_debug_mode ? "on" : "off");
 	}
-	if (debugging.in_debug_mode) {
+	if (debugging.in_debug_mode)
+	{
 		if (action == GLFW_RELEASE && key == GLFW_KEY_Z)
-		renderer->camera_zoom = (renderer->camera_zoom >= 3.f) ? 1.f : renderer->camera_zoom + 1.f;
+			renderer->camera_zoom = (renderer->camera_zoom >= 3.f) ? 1.f : renderer->camera_zoom + 1.f;
 		if (action == GLFW_RELEASE && key == GLFW_KEY_C)
 		{
 			renderer->camera_override = !renderer->camera_override;
@@ -2076,7 +2140,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		{
 			for (InventorySlot &slot : ring.slots)
 			{
-				slot.count = 10;
+				slot.count += 10;
 			}
 			material_counts.fill(10);
 			// time_left_ms = 60.f * 60.f * 1000.f;
@@ -2138,11 +2202,11 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 				.with();
 			crow_arrive(s, crow, perch, 0);
 			s.call([this]
-				{ show_panel(TEXTURE_ASSET_ID::TUTORIAL_POTION_THROWING); }) // test
+				   { show_panel(TEXTURE_ASSET_ID::TUTORIAL_POTION_THROWING); }) // test
 				.say("Rain makes potions SPLATTER everywhere.")
 				.say("Good luck aiming, CAW!")
 				.call([this]
-					{ hide_panel(); })
+					  { hide_panel(); })
 				.say("walk away from me")
 				.camera_to_player(600.f)
 				.lock_input(false)
@@ -2152,7 +2216,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 				.say("rude");
 			crow_leave(s, crow, perch + vec2(500.f * side, 0.f));
 			s.call([this]
-				{ cleanup_visit_crow(); })
+				   { cleanup_visit_crow(); })
 				.lock_input(false);
 			cutscene.play(s);
 		}
@@ -2177,14 +2241,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			{
 				play_crow_visit(
 					{"CAW! That was your first evaluation letter.",
-					"Next time, I'll have real ratings for you."},
+					 "Next time, I'll have real ratings for you."},
 					true);
 			}
 			return;
 		}
-
 	}
-	
+
 	if (action == GLFW_PRESS && key == inventory_key())
 		open_inventory();
 
@@ -2710,18 +2773,22 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						renderer->score_history_grade.clear();
 						renderer->score_history_text.clear();
 
-						if (save_error) {
+						if (save_error)
+						{
 							renderer->score_history_text = "Could not read saved game";
 							std::cerr << "[ERROR] Save lookup: " << save_error.message() << '\n';
 						}
-						else if (!save_exists) {
+						else if (!save_exists)
+						{
 							renderer->score_history_text = "No saved game yet";
 						}
-						else if (!SaveSystem::readSavedRunId(SAVE_PATH, saved_run_id, error)) {
+						else if (!SaveSystem::readSavedRunId(SAVE_PATH, saved_run_id, error))
+						{
 							renderer->score_history_text = "Could not read saved game";
 							std::cerr << "[ERROR] Saved game identity: " << error << '\n';
 						}
-						else if (saved_run_id.empty()) {
+						else if (saved_run_id.empty())
+						{
 							renderer->score_history_text = "No linked evaluation for this saved game";
 						}
 						else if (!SaveSystem::loadScore(scores, SCORE_PATH, error))
@@ -2731,22 +2798,25 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						}
 						else
 						{
-							const CrowEvaluationResult* latest = nullptr;
+							const CrowEvaluationResult *latest = nullptr;
 
-							for (const ScoreSaveData& score : scores) {
+							for (const ScoreSaveData &score : scores)
+							{
 								if (score.run_id == saved_run_id && score.evaluation &&
 									(!latest || score.evaluation->scheduled_day > latest->scheduled_day))
 									latest = &*score.evaluation;
 							}
 
-							if (latest) {
+							if (latest)
+							{
 								renderer->score_history_ratings = {
 									latest->flower_rating, latest->element_variety_rating,
-									latest->decoration_rating, latest->decoration_variety_rating
-								};
+									latest->decoration_rating, latest->decoration_variety_rating};
 								renderer->score_history_grade = latest->grade;
 								renderer->score_history_text = "DAY " + std::to_string(static_cast<long long>(latest->scheduled_day) + 1);
-							} else {
+							}
+							else
+							{
 								renderer->score_history_text = "No evaluations for this saved game yet";
 							}
 						}
@@ -2948,6 +3018,18 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		{
 			open_crafting();
 			return; // this click is used up
+		}
+	}
+
+	if (world_mode == WorldMode::GAME && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+	{
+		for (int b = 1; b < (int)Biome::COUNT; b++)
+		{
+			if (is_biome_locked((Biome)b) && renderer->biome_lock_hit(b, mouse_pos))
+			{
+				try_unlock_biome((Biome)b);
+				return;
+			}
 		}
 	}
 
@@ -3656,6 +3738,9 @@ bool WorldSystem::canPlaceObstacle(
 	int tile_margin)
 {
 	vec2 half_size = obstacle_size / 2.f;
+
+	if (world_mode == WorldMode::GAME && is_biome_locked_at(position))
+		return false;
 
 	// Should be within the world
 	if (position.x - half_size.x < world_bounds.min.x ||
@@ -5027,6 +5112,12 @@ GameSaveData WorldSystem::capture_game_state()
 		saved.moving = creator.moving;
 		data.biome_creators.push_back(saved);
 	}
+
+	// Biomes
+	data.biomes.seed = (int)biome_map().seed;
+	for (int b = 1; b < (int)Biome::COUNT; b++)
+		if (biome_unlocked[b])
+			data.biomes.unlocked.push_back(b);
 
 	// Placed torches
 	for (Entity entity : registry.torches.entities)
@@ -6413,6 +6504,68 @@ Entity WorldSystem::wind_landing(vec2 &wind_offset)
 }
 
 // One creature per biome: wanders inside its biome and drops that biome's material
+static ivec2 creator_tile_at(vec2 p) { return ivec2(glm::floor((p - world_bounds.min) / ground_tile_size)); }
+static vec2 creator_tile_centre(ivec2 t) { return world_bounds.min + (vec2(t) + 0.5f) * ground_tile_size; }
+
+// a biome creature can stand here: inside its biome, off the map edge, and no solid object on the tile
+static bool creator_can_walk(int biome, ivec2 t)
+{
+	if (biome_at_tile(t.y, t.x) != (Biome)biome || t.x < 1 || t.y < 2 || t.x >= garden_columns - 1 || t.y >= garden_rows - 1)
+		return false;
+
+	const vec2 lo = world_bounds.min + vec2(t) * ground_tile_size + 4.f;
+	const vec2 hi = lo + ground_tile_size - 8.f;
+	for (Entity s : registry.solids.entities)
+	{
+		if (!registry.motions.has(s))
+			continue;
+		const Motion &m = registry.motions.get(s);
+		vec2 size = glm::abs(m.scale), offset = {0.f, 0.f};
+		if (registry.colliders.has(s))
+		{
+			size = registry.colliders.get(s).size;
+			offset = registry.colliders.get(s).offset;
+		}
+		const vec2 c = m.position + offset;
+		if (c.x - size.x / 2.f < hi.x && c.x + size.x / 2.f > lo.x && c.y - size.y / 2.f < hi.y && c.y + size.y / 2.f > lo.y)
+			return false;
+	}
+	return true;
+}
+
+// shortest 4-way tile path (breadth-first search), start not included; empty if the goal can't be reached
+static std::vector<ivec2> find_creator_path(int biome, ivec2 start, ivec2 goal)
+{
+	if (start == goal || !creator_can_walk(biome, goal))
+		return {};
+
+	auto key = [](ivec2 t) { return t.y * garden_columns + t.x; };
+	std::unordered_map<int, int> came_from = {{key(start), -1}};
+	std::vector<ivec2> open = {start};
+	const ivec2 steps[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+	for (size_t i = 0; i < open.size(); i++)
+	{
+		const ivec2 t = open[i];
+		if (t == goal)
+		{
+			std::vector<ivec2> path;
+			for (int k = key(goal); k != key(start); k = came_from[k])
+				path.push_back({k % garden_columns, k / garden_columns});
+			std::reverse(path.begin(), path.end());
+			return path;
+		}
+		for (ivec2 step : steps)
+		{
+			const ivec2 next = t + step;
+			if (came_from.count(key(next)) || !creator_can_walk(biome, next))
+				continue;
+			came_from[key(next)] = key(t);
+			open.push_back(next);
+		}
+	}
+	return {};
+}
+
 void WorldSystem::update_biome_creators(float elapsed_ms)
 {
 	const bool active = world_mode == WorldMode::GAME && !cutscene.input_locked();
@@ -6444,20 +6597,47 @@ void WorldSystem::update_biome_creators(float elapsed_ms)
 	{
 		BiomeCreator &creator = registry.biomeCreators.get(e);
 		Motion &motion = registry.motions.get(e);
+		if (is_biome_locked((Biome)creator.biome))
+		{
+			motion.velocity = {0.f, 0.f};
+			registry.animations.get(e).play = false;
+			continue;
+		}
 		registry.animations.get(e).play = creator.moving;
+
+		// walk so the creature's feet (not its middle) follow the tile centres
+		const vec2 feet_offset = {0.f, std::abs(motion.scale.y) * 0.4f};
 
 		if (creator.moving)
 		{
-			const vec2 to_target = creator.target - motion.position;
-			const float distance = glm::length(to_target);
-			if (distance < 4.f)
+			// rebuild after loading, or if something was put down on the next tile
+			if (creator.path.empty() || !creator_can_walk(creator.biome, creator.path.front()))
+				creator.path = find_creator_path(creator.biome, creator_tile_at(motion.position + feet_offset), creator_tile_at(creator.target + feet_offset));
+
+			if (creator.path.empty())
 			{
 				creator.moving = false;
 				motion.velocity = {0.f, 0.f};
 				creator.timer_ms = 1500.f + rand() % 2500;
+				continue;
+			}
+
+			const vec2 waypoint = creator_tile_centre(creator.path.front()) - feet_offset;
+			const vec2 to_waypoint = waypoint - motion.position;
+			const float distance = glm::length(to_waypoint);
+			if (distance < 4.f)
+			{
+				motion.position = waypoint;
+				motion.velocity = {0.f, 0.f};
+				creator.path.erase(creator.path.begin());
+				if (creator.path.empty())
+				{
+					creator.moving = false;
+					creator.timer_ms = 1500.f + rand() % 2500;
+				}
 			}
 			else
-				motion.velocity = to_target / distance * CREATOR_WALK_SPEED;
+				motion.velocity = to_waypoint / distance * CREATOR_WALK_SPEED;
 			continue;
 		}
 
@@ -6491,6 +6671,13 @@ void WorldSystem::update_biome_creators(float elapsed_ms)
 					for (Entity o : registry.objects.entities)
 						if (ivec2(glm::floor((registry.motions.get(o).position - world_bounds.min) / ground_tile_size)) == tile)
 							occupied = true;
+					for (Entity d : registry.biomeDecors.entities)
+					{
+						const ivec2 decor_tile = ivec2(glm::floor((registry.motions.get(d).position - world_bounds.min) / ground_tile_size));
+						const int reach = registry.biomeDecors.get(d).big ? 1 : 0;
+						if (std::abs(decor_tile.x - tile.x) <= reach && std::abs(decor_tile.y - tile.y) <= reach)
+							occupied = true;
+					}
 					if (!occupied)
 						free_tiles.push_back(tile);
 				}
@@ -6505,11 +6692,168 @@ void WorldSystem::update_biome_creators(float elapsed_ms)
 		}
 		else
 		{
-			const BiomeDef &def = get_biome_def((Biome)creator.biome);
-			const int column = def.min_tile.x + 1 + rand() % (def.size_tiles.x - 2);
-			const int row = def.min_tile.y + 1 + rand() % (def.size_tiles.y - 2);
-			creator.target = world_bounds.min + vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
-			creator.moving = true;
+			const std::vector<ivec2> &tiles = biome_map().tile_lists[creator.biome];
+			if (!tiles.empty())
+			{
+				const ivec2 tile = tiles[rand() % tiles.size()];
+				std::vector<ivec2> path = find_creator_path(creator.biome, creator_tile_at(motion.position + feet_offset), tile);
+				if (!path.empty())
+				{
+					creator.target = creator_tile_centre(tile) - feet_offset;
+					creator.path = std::move(path);
+					creator.moving = true;
+				}
+			}
+		}
+	}
+}
+
+WorldSystem::InventorySlot *WorldSystem::find_slot(ItemType type)
+{
+	for (InventorySlot &slot : ring.slots)
+		if (slot.type == type)
+			return &slot;
+	return nullptr;
+}
+
+void WorldSystem::try_unlock_biome(Biome biome)
+{
+	const BiomeUnlockCost cost = get_biome_unlock_cost(biome);
+	InventorySlot *seeds = find_slot(cost.seed);
+	if (!seeds || seeds->count < cost.amount)
+	{
+		biome_lock_error_ms[(int)biome] = 2000.f;
+		return;
+	}
+
+	seeds->count -= cost.amount;
+	biome_unlocked[(int)biome] = true;
+	biome_lock_open_ms[(int)biome] = 0.f;
+	Mix_PlayChannel(-1, menu_open_sound, 0);
+}
+
+struct BiomeDecorDef
+{
+	Biome biome;
+	TEXTURE_ASSET_ID texture;
+	vec2 art_px; // trimmed image size
+	float scale;
+};
+
+static const BiomeDecorDef BIOME_DECOR[] = {
+	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_BLUE, {50, 47}, 2.f},
+	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_DARK_RED, {41, 38}, 2.f},
+	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_PINK, {53, 47}, 2.f},
+	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_VIOLET, {38, 39}, 2.f},
+	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_YELLOW_GREEN, {55, 50}, 2.f},
+	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_YELLOW, {53, 59}, 2.f},
+	{Biome::FAIRY, TEXTURE_ASSET_ID::DECOR_FAIRY_CURVED_TREE, {54, 60}, 1.8f},
+	{Biome::FAIRY, TEXTURE_ASSET_ID::DECOR_FAIRY_LIGHT_BALLS_TREE, {45, 70}, 1.8f},
+	{Biome::FAIRY, TEXTURE_ASSET_ID::DECOR_FAIRY_GAZEBO, {106, 112}, 1.6f},
+	{Biome::FAIRY, TEXTURE_ASSET_ID::DECOR_FAIRY_TREE_IDOL, {93, 94}, 1.5f},
+	{Biome::UNDERWATER, TEXTURE_ASSET_ID::DECOR_UNDERWATER_ANCHOR, {56, 48}, 1.3f},
+	{Biome::UNDERWATER, TEXTURE_ASSET_ID::DECOR_UNDERWATER_CRAB, {137, 104}, 0.9f},
+	{Biome::UNDERWATER, TEXTURE_ASSET_ID::DECOR_UNDERWATER_STATUE, {81, 174}, 0.75f},
+	{Biome::UNDERWATER, TEXTURE_ASSET_ID::DECOR_UNDERWATER_BROKEN_COLUMN, {83, 94}, 1.f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_MOON_PURPLE, {32, 32}, 1.3f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_MOON_SAND, {32, 32}, 1.3f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_MOON_RED, {32, 32}, 1.3f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_RED, {30, 27}, 1.3f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_CYAN, {32, 29}, 1.3f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_YELLOW, {31, 29}, 1.3f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_PINK, {32, 29}, 1.3f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_ASTEROID_A, {31, 31}, 1.5f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_ASTEROID_B, {60, 30}, 1.5f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_ASTEROID_C, {25, 18}, 1.5f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_SPARKLE_A, {32, 31}, 1.2f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_SPARKLE_B, {27, 25}, 1.2f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_SPARKLE_C, {32, 30}, 1.2f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_PLANET_BLUE, {64, 64}, 1.6f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_PLANET_TEAL, {64, 64}, 1.6f},
+};
+
+// scatter decorations over each biome; same seed as the biome shapes, so a map always gets the same decorations
+void WorldSystem::spawn_biome_decor()
+{
+	const int TILES_PER_DECOR = 40;
+	std::mt19937 decor_rng(biome_map().seed + 12345u);
+	auto random_int = [&](int n)
+	{ return (int)(decor_rng() % (uint32_t)n); };
+	auto tile_of = [](vec2 p)
+	{ return ivec2(glm::floor((p - world_bounds.min) / ground_tile_size)); };
+
+	for (int b = 1; b < (int)Biome::COUNT; b++)
+	{
+		std::vector<const BiomeDecorDef *> defs;
+		for (const BiomeDecorDef &d : BIOME_DECOR)
+			if (d.biome == (Biome)b)
+				defs.push_back(&d);
+		const std::vector<ivec2> &tiles = biome_map().tile_lists[b];
+		if (defs.empty() || tiles.empty())
+			continue;
+
+		const ivec2 lock_tile = tile_of(biome_map().lock_pos[b]);
+		const ivec2 creator_tile = tile_of(biome_center((Biome)b));
+		struct Placed
+		{
+			ivec2 tile;
+			bool big;
+		};
+		std::vector<Placed> placed;
+		const int target = std::max((int)tiles.size() / TILES_PER_DECOR, (int)defs.size());
+
+		auto chebyshev = [](ivec2 a, ivec2 c)
+		{ return std::max(std::abs(a.x - c.x), std::abs(a.y - c.y)); };
+
+		// tries random tiles for one decoration type; false if it can't fit anywhere
+		auto try_place = [&](const BiomeDecorDef &def)
+		{
+			const vec2 size = def.art_px * def.scale;
+			const bool big = size.x > 100.f || size.y > 120.f;
+			for (int attempt = 0; attempt < 80; attempt++)
+			{
+				const ivec2 tile = tiles[random_int((int)tiles.size())];
+				if (chebyshev(tile, lock_tile) <= 2 || chebyshev(tile, creator_tile) <= 1)
+					continue;
+
+				bool fits = true;
+				const int room = big ? 1 : 0; // big pieces need their neighbours inside the biome too
+				for (int dy = -room; dy <= room && fits; dy++)
+					for (int dx = -room; dx <= room && fits; dx++)
+						fits = biome_at_tile(tile.y + dy, tile.x + dx) == (Biome)b;
+				for (const Placed &p : placed)
+					if (chebyshev(tile, p.tile) < ((big || p.big) ? 3 : 2))
+						fits = false;
+				if (!fits)
+					continue;
+
+				const vec2 jitter = {(float)random_int(17) - 8.f, (float)random_int(9) + 8.f};
+				const vec2 feet = world_bounds.min + (vec2(tile) + 0.5f) * ground_tile_size + jitter;
+
+				// the whole sprite has to stay on the map, not hang off its edge
+				const float margin = ground_tile_size * 0.5f;
+				if (feet.x - size.x / 2.f < world_bounds.min.x + margin || feet.x + size.x / 2.f > world_bounds.max.x - margin ||
+					feet.y - size.y < world_bounds.min.y + margin || feet.y + ground_tile_size * 0.5f > world_bounds.max.y - margin)
+					continue;
+
+				Entity e = createBiomeDecor(renderer, feet, def.texture, size, big);
+				if (random_int(2))
+					registry.motions.get(e).scale.x *= -1.f; // mirror half of them for variety
+				placed.push_back({tile, big});
+				return true;
+			}
+			return false;
+		};
+
+		// deal the types out in shuffled rounds so every type shows up before any repeats
+		bool progress = true;
+		while ((int)placed.size() < target && progress)
+		{
+			progress = false;
+			std::shuffle(defs.begin(), defs.end(), decor_rng);
+			for (size_t i = 0; i < defs.size() && (int)placed.size() < target; i++)
+				if (try_place(*defs[i]))
+					progress = true;
 		}
 	}
 }

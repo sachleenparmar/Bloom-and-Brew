@@ -208,8 +208,16 @@ private:
 	std::optional<Entity> panel;
 	void show_panel(TEXTURE_ASSET_ID texture);
 	void hide_panel();
-
 	void update_biome_creators(float elapsed_ms);
+	void spawn_biome_decor();
+	std::array<bool, (int)Biome::COUNT> biome_unlocked = {true, false, false, false, false};
+	bool is_biome_locked(Biome biome) const { return !biome_unlocked[(int)biome]; }
+	bool is_biome_locked_at(vec2 pos) const { return is_biome_locked(biome_at(pos)); }
+	void try_unlock_biome(Biome biome);
+	static constexpr float BIOME_LOCK_OPEN_MS = 1400.f;
+	std::array<float, (int)Biome::COUNT> biome_lock_open_ms = {};
+	std::array<float, (int)Biome::COUNT> biome_lock_error_ms = {};
+	std::array<float, (int)Biome::COUNT> biome_fog_fade = {0.f, 1.f, 1.f, 1.f, 1.f};
 
 	void initialize_inventory();
 
@@ -310,6 +318,8 @@ private:
 		int count;
 	};
 
+	InventorySlot *find_slot(ItemType type);
+
 	// Ring hotbar stuff, for now on world system but can be moved to inventory component once made
 	struct RingState
 	{
@@ -348,6 +358,7 @@ private:
 	} ring;
 	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
+	vec2 last_player_pos = {0.f, 0.f};
 
 	void open_ring();
 	// more ring stuff

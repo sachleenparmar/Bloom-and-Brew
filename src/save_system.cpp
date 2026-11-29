@@ -1361,6 +1361,10 @@ namespace SaveSystem
                                                 {"moving", creator.moving}});
         }
 
+        // Biomes
+        result["biomes"] = {{"seed", data.biomes.seed},
+                            {"unlocked", data.biomes.unlocked}};
+
         // Crow Save
         const CrowSaveData &crow = data.crow;
 
@@ -1825,6 +1829,22 @@ namespace SaveSystem
             if (!std::isfinite(creator.timer_ms))
             {
                 error = "Invalid biome creator timer";
+                return false;
+            }
+        }
+
+        // Biomes: non-negative seed, each unlocked biome 1-4 listed once
+        if (data.biomes.seed < 0)
+        {
+            error = "Invalid biome seed";
+            return false;
+        }
+        std::unordered_set<int> unlocked_biomes;
+        for (int biome : data.biomes.unlocked)
+        {
+            if (biome < 1 || biome > 4 || !unlocked_biomes.insert(biome).second)
+            {
+                error = "Invalid unlocked biome";
                 return false;
             }
         }
@@ -3161,6 +3181,15 @@ namespace SaveSystem
             if (!readJsonFloatArray(ai.at("zone_shoo_memory"), loaded.ai.zone_shoo_memory, "ai.zone_shoo_memory", error))
                 return false;
 
+            // Saves from before textures were added or the map grew: new textures go on the end, so pad
+            // preferences with 0; zones no longer line up after a map resize, so let the AI start them fresh
+            if (!loaded.ai.type_preferences.empty())
+                loaded.ai.type_preferences.resize(static_cast<std::size_t>(texture_count), 0.f);
+            const int zones_w = (garden_columns + AI_ZONE_SIZE - 1) / AI_ZONE_SIZE;
+            const int zones_h = (garden_rows + AI_ZONE_SIZE - 1) / AI_ZONE_SIZE;
+            if (loaded.ai.zone_shoo_memory.size() != static_cast<std::size_t>(zones_w * zones_h))
+                loaded.ai.zone_shoo_memory.clear();
+
             // Flowers Load
             const auto &flowers = root.at("flowers");
 
@@ -3537,6 +3566,28 @@ namespace SaveSystem
                         return false;
 
                     loaded.biome_creators.push_back(creator);
+                }
+            }
+
+            // Biomes Load (missing in older saves)
+            if (root.contains("biomes"))
+            {
+                const auto &biomes = root.at("biomes");
+                if (!biomes.is_object() || !biomes.contains("seed") || !biomes.contains("unlocked") ||
+                    !biomes.at("unlocked").is_array())
+                {
+                    error = "Expected object with seed and unlocked: biomes";
+                    return false;
+                }
+
+                if (!readJsonInt(biomes.at("seed"), loaded.biomes.seed, "biomes.seed", error))
+                    return false;
+                for (const auto &entry : biomes.at("unlocked"))
+                {
+                    int biome = 0;
+                    if (!readJsonInt(entry, biome, "biomes.unlocked", error))
+                        return false;
+                    loaded.biomes.unlocked.push_back(biome);
                 }
             }
 
