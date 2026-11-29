@@ -285,6 +285,8 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(crow_caw_sound);
 	if (crow_steal_sound != nullptr)
 		Mix_FreeChunk(crow_steal_sound);
+	if (rating_announcement_sound != nullptr)
+		Mix_FreeChunk(rating_announcement_sound);
 	for (Mix_Chunk *chunk : item_pickup_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -524,6 +526,11 @@ GLFWwindow *WorldSystem::create_window()
 	crow_steal_sound = Mix_LoadWAV(audio_path("crow/steal.wav").c_str());
 	if (crow_steal_sound == nullptr)
 		fprintf(stderr, "Failed to load crow steal sound: %s\n", Mix_GetError());
+	rating_announcement_sound = Mix_LoadWAV(audio_path("rating_announcement.wav").c_str());
+	if (rating_announcement_sound == nullptr)
+		fprintf(stderr, "Failed to load rating announcement sound: %s\n", Mix_GetError());
+	else
+		Mix_VolumeChunk(rating_announcement_sound, MIX_MAX_VOLUME * 0.5);
 	for (int i = 1; i <= INTRO_LAYER_COUNT; i++)
 	{
 		Mix_Chunk *layer = Mix_LoadWAV(audio_path("music/intro_layer_" + std::to_string(i) + ".wav").c_str());
@@ -6023,6 +6030,10 @@ void WorldSystem::dispatch_crow_visits()
 	{
 		return;
 	}
+
+	const bool letter_coming = crow_intro_mail_pending || (pending_weekly_crow_day && !active_weekly_crow_day && days_passed >= weekly_crow_retry_day);
+	if (letter_coming)
+		Mix_PlayChannel(-1, rating_announcement_sound, 0);
 
 	if (crow_intro_mail_pending)
 	{
