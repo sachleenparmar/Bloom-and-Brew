@@ -499,6 +499,7 @@ public:
 
 	int current_day = 1;
 	std::string current_weather = "SUNNY";
+	std::vector<std::string> current_weather_effects; // current weather effect explanation
 
 	vec3 fade_color = {1.f, 1.f, 1.f};
 	float fade_alpha = 0.f;
