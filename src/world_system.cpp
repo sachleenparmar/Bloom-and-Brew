@@ -4876,25 +4876,6 @@ void WorldSystem::refresh_inventory_view()
 			 is_torch_item(slot.type), def.name, true,
 			 is_torch_item(slot.type) ? 8 : slot.type == ItemType::FENCE_GATE ? 4 : 1});
 	}
-
-	// biome materials show up once the player has picked some up
-	struct BiomeMaterialView
-	{
-		MaterialType type;
-		TEXTURE_ASSET_ID texture;
-		const char *name;
-	};
-	const BiomeMaterialView biome_materials[] = {
-		{MaterialType::STAR_FRAGMENT, TEXTURE_ASSET_ID::SPACE_SPARK, "Star Fragment"},
-		{MaterialType::CRYSTAL, TEXTURE_ASSET_ID::CRYSTAL_VIOLET, "Crystal"},
-		{MaterialType::CORAL, TEXTURE_ASSET_ID::UNDERWATER_BLUE_CORAL, "Coral"},
-		{MaterialType::FAIRY_DUST, TEXTURE_ASSET_ID::FAIRY_JAR_BLUE, "Fairy Dust"}};
-	for (const BiomeMaterialView &m : biome_materials)
-	{
-		const int count = material_counts[static_cast<size_t>(m.type)];
-		if (count > 0)
-			renderer->inventory_items.push_back({m.texture, vec3(1.f), count, NO_ITEM_EQUIPPED, false, m.name, false});
-	}
 }
 
 void WorldSystem::refresh_crafting_view()
