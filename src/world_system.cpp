@@ -2520,6 +2520,7 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 		renderer->save_dialog_hovered = -1;
 
 		const bool confirmation =
+			renderer->save_dialog == SaveDialogState::ChooseTutorial ||
 			renderer->save_dialog == SaveDialogState::ConfirmLoad ||
 			renderer->save_dialog == SaveDialogState::ConfirmOverwrite ||
 			renderer->save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
@@ -2873,6 +2874,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		if (button == GLFW_MOUSE_BUTTON_LEFT)
 		{
 			const bool confirmation =
+				renderer->save_dialog == SaveDialogState::ChooseTutorial ||
 				renderer->save_dialog == SaveDialogState::ConfirmLoad ||
 				renderer->save_dialog == SaveDialogState::ConfirmOverwrite ||
 				renderer->save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
@@ -2940,7 +2942,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						play_ui_click();
 					if (hit_item == 0)
 					{
-						start_new_game();
+						open_save_dialog(SaveDialogState::ChooseTutorial);
 					}
 					else if (hit_item == 1)
 					{
@@ -5697,6 +5699,15 @@ void WorldSystem::handle_save_dialog_button(int index)
 
 	if (state == SaveDialogState::None)
 		return;
+
+	if (state == SaveDialogState::ChooseTutorial)
+	{
+		if (index == 0)
+			skip_tutorial();
+		else if (index == 1)
+			start_new_game();
+		return;
+	}
 
 	// Cancel or OK
 	if (index == 0)

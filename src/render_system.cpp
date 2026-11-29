@@ -2217,8 +2217,10 @@ void RenderSystem::drawSaveDialog()
 	std::string message;
 	std::string second_line;
 	std::string confirm_label;
+	std::string cancel_label = "Cancel";
 
 	const bool confirmation =
+		save_dialog == SaveDialogState::ChooseTutorial ||
 		save_dialog == SaveDialogState::ConfirmLoad ||
 		save_dialog == SaveDialogState::ConfirmOverwrite ||
 		save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
@@ -2226,6 +2228,14 @@ void RenderSystem::drawSaveDialog()
 
 	switch (save_dialog)
 	{
+	case SaveDialogState::ChooseTutorial:
+		title = "Play Tutorial?";
+		message = "Learn the basics before you begin,";
+		second_line = "or skip straight to a new game.";
+		cancel_label = "Skip";
+		confirm_label = "Tutorial";
+		break;
+
 	case SaveDialogState::ConfirmLoad:
 		title = "Load Game?";
 		message = "Any unsaved progress will be lost.";
@@ -2342,7 +2352,7 @@ void RenderSystem::drawSaveDialog()
 
 		std::string label;
 		if (cancel_button)
-			label = "Cancel";
+			label = cancel_label;
 		else if (confirmation)
 			label = confirm_label;
 		else

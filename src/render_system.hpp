@@ -54,7 +54,8 @@ enum class SaveDialogState
 	SaveUnavailableInTutorial,
 	LoadUnavailableInTutorial,
 	ConfirmSaveAndReturnHome,
-	ConfirmReturnHomeWithoutSave
+	ConfirmReturnHomeWithoutSave,
+	ChooseTutorial
 };
 
 enum class ManualPage
