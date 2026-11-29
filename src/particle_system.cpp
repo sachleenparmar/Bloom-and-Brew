@@ -78,10 +78,23 @@ void ParticleSystem::choose_random_weather()
     set_weather(static_cast<WeatherType>(pick(rng)));
 }
 
+// weather effect for weather icon
+static std::vector<std::string> weather_effects(WeatherType type)
+{
+    switch (type)
+    {
+    case WeatherType::SUNNY: return {"SUNNY", "Yellow seeds give double"};
+    case WeatherType::RAIN:  return {"RAIN", "Blue seeds give double", "Potions splatter around"};
+    case WeatherType::WIND:  return {"WIND", "White seeds give double", "Potions get blown sideways"};
+    default:                 return {};
+    }
+}
+
 void ParticleSystem::set_weather(WeatherType new_weather)
 {
     weather = new_weather;
     renderer->current_weather = weather_name(weather);
+    renderer->current_weather_effects = weather_effects(weather);
     if (weather == WeatherType::WIND)
     {
         // each windy day blows left or right at random
