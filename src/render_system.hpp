@@ -440,6 +440,7 @@ public:
 
 	// std::string timer_text;
 	std::string dialogue_text; // cutscene text, empty = hidden
+	bool show_crow_dialogue_skip = true;
 	void setCrowDialogueText(const std::string &text);
 	bool advanceCrowDialoguePage();
 	float letterbox = 0.f;

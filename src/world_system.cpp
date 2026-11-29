@@ -3168,7 +3168,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && !cutscene.current_text().empty())
 		{
 			if (getCrowDialogueSkipRect().contains(mouse_pos)){
-				cutscene.skip_dialogue();
+				if (renderer->show_crow_dialogue_skip)
+					cutscene.skip_dialogue();
 			}
 			else if (getCrowDialoguePanelRect().contains(mouse_pos)){
 				renderer->setCrowDialogueText(cutscene.current_text());
@@ -5966,6 +5967,7 @@ void WorldSystem::start_tutorial()
 	const vec2 drop = tutorial.altar_pos + vec2(0.f, tutorial.ALTAR_RADIUS + ground_tile_size);
 
 	Cutscene s = tutorial_intro_script(crow, player_spawn, perch, perch_h, crow_caw_sound);
+	s.allow_dialogue_skip = false;
 	tutorial_main_script(s, crow, tutorial, toss_seeds, drop, set_layers);
 	s.call([this]
 		   { play_tutorial_finale(); });
@@ -5996,6 +5998,8 @@ void WorldSystem::play_tutorial_finale()
 				stolen_seeds.push_back(seed);
 			} }, crow_steal_sound);
 
+	// Keep dialogue skipping disabled through the final line, even after entering GAME mode
+	s.allow_dialogue_skip = false;
 	// altar gone, fog opens, ground and element charges fade (still have to fade sprites tho)
 	s.call([this]
 		   { 	

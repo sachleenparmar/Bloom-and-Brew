@@ -2496,8 +2496,9 @@ void RenderSystem::drawCrowDialogue()
 				 FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_WOOD, button_source, button_display);
 
 	// Skip Button
-	drawUIButton(skip.position, skip.size, "Skip", 0.6f, brown,
-				 FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_PAPER, button_source, button_display);
+	if (show_crow_dialogue_skip)
+		drawUIButton(skip.position, skip.size, "Skip", 0.6f, brown,
+					 FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_PAPER, button_source, button_display);
 
 	// Dialogue
 	const auto font = m_fonts.find(FontId::PixelifyRegular);
