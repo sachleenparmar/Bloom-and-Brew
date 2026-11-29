@@ -2940,11 +2940,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						play_ui_click();
 					if (hit_item == 0)
 					{
-						stop_cutscene();
-						if (world_mode == WorldMode::TUTORIAL)
-							start_new_game();
-						else
-							restart_game();
+						start_new_game();
 					}
 					else if (hit_item == 1)
 					{
