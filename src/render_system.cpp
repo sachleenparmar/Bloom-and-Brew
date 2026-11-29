@@ -1385,9 +1385,10 @@ void RenderSystem::drawWeatherExplanation(vec2 pos, vec2 size)
 	{
 		const float line_top = box_pos.y + padding + i * (line_height + line_gap);
 
+		vec3 colour = i == 0? vec3(1.f, 0.9f, 0.5f) : vec3(1.f);
 		renderText(FontId::PressStart2PRegular, lines[i],
 				   box_pos.x + padding, window_height_px - (line_top + line_height),
-				   text_size, vec3(1.f, 1.f, 1.f));
+				   text_size, colour);
 	}
 }
 
