@@ -83,9 +83,9 @@ static std::vector<std::string> weather_effects(WeatherType type)
 {
     switch (type)
     {
-    case WeatherType::SUNNY: return {"Yellow seeds give double"};
-    case WeatherType::RAIN:  return {"Blue seeds give double", "Ground is slippery", "Potions splatter around"};
-    case WeatherType::WIND:  return {"White seeds give double", "Potions get blown sideways", "Walk faster with the wind"};
+    case WeatherType::SUNNY: return {"SUNNY", "Yellow seeds give double"};
+    case WeatherType::RAIN:  return {"RAIN", "Blue seeds give double", "Potions splatter around"};
+    case WeatherType::WIND:  return {"WIND", "White seeds give double", "Potions get blown sideways"};
     default:                 return {};
     }
 }

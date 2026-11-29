@@ -617,6 +617,7 @@ private:
 	void drawClockHUD();
 	void drawCrowDialogue();
 	void updateCrowDialogue();
+	void drawWeatherExplanation(vec2 pos, vec2 size);
 	CrowDialogue crow_dialogue;
 
 	mat3 inverse_projection = mat3(1.f);
