@@ -1936,7 +1936,7 @@ void WorldSystem::spawn_seeds_for_new_day()
 void WorldSystem::spawn_enemies_for_new_day()
 {
 	const int flower_count = static_cast<int>(registry.flowers.entities.size());
-	const int difficulty_steps = std::min(days_passed / 2, flower_count / FLOWERS_PER_DIFFICULTY_STEP);
+	const int difficulty_steps = std::min(days_passed / 4, flower_count / FLOWERS_PER_DIFFICULTY_STEP);
 	const int desired_eaters = std::min(MAX_PLANT_EATERS, difficulty_steps);
 	const int desired_drainers = std::min(MAX_PLANT_DRAINERS, difficulty_steps - 1);
 	const int desired_creators = std::min(MAX_OBSTACLE_CREATORS, difficulty_steps);
