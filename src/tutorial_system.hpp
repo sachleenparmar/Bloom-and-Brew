@@ -29,8 +29,10 @@ public:
 		bool revealed = false;
 		bool strip = false;
 		bool altar_strip = false;
+		bool gifted = false;
 	};
 	std::vector<TutorialPlot> tutorial_plots;
+	std::vector<Entity> blockers;
 	std::optional<Entity> altar;
 	vec2 altar_pos = {0.f, 0.f};
 	const float ALTAR_RADIUS = 3.f * ground_tile_size;
@@ -41,6 +43,7 @@ public:
 	Entity planted_seed{0};
 	bool harvested = false;
 	bool crafted = false;
+	bool drips_on = false;
 	void reset_checks();
 
 private:
@@ -49,4 +52,5 @@ private:
 	bool active = false;
 
 	Entity spawn_rune_strip(vec2 from, vec2 to, Element element);
+	void spawn_sky_potion(vec2 pos, Element element);
 };

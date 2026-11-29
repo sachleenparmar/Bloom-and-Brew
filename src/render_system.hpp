@@ -324,7 +324,8 @@ class RenderSystem
 			fog_radius,
 			fog_wall_colour,
 			glow,
-			glow_colour;
+			glow_colour,
+			lift;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 

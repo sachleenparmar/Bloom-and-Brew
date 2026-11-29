@@ -24,3 +24,7 @@ std::vector<std::string> crow_lines(ProgressFlag which);
 
 void crow_arrive(Cutscene &s, Entity crow, vec2 perch, float perch_h);
 void crow_leave(Cutscene &s, Entity crow, vec2 to);
+
+const float CROW_HEAD_H = 80.; 
+
+void crow_arrive_on_head(Cutscene &s, Entity crow, vec2 player_pos);

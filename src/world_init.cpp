@@ -715,7 +715,7 @@ bool findCrowTreeSpot(vec2 near_pos, float max_dist, vec2 &out_pos, float &out_h
 		found = true;
 		const float tree_h = std::abs(tm.scale.y);
 		out_pos = tm.position + tm.sprite_offset + vec2(0.f, tree_h * 0.45f);
-		out_height = tree_h;
+		out_height = tree_h-50.f;
 	}
 	return found;
 }

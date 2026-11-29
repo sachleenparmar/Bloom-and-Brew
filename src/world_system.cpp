@@ -2141,16 +2141,6 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		}
 
 		// Debugging for testing: give 10 each item type and 60 minutes.
-		if (action == GLFW_PRESS && key == GLFW_KEY_0)
-		{
-			for (InventorySlot &slot : ring.slots)
-			{
-				slot.count = 10;
-			}
-			material_counts.fill(10);
-			// time_left_ms = 60.f * 60.f * 1000.f;
-		}
-
 		if (action == GLFW_PRESS && key == GLFW_KEY_TAB)
 		{
 			hud_hotbar = !hud_hotbar;
@@ -5531,8 +5521,7 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 	float perch_h;
 	if (!findCrowTreeSpot(player_pos, CROW_TREE_SEARCH_DIST, perch, perch_h) || deliver_letter)
 	{
-		perch = player_pos + vec2(0.f, 0.f);
-		;
+		perch = player_pos;
 		if (is_holding_object)
 		{
 			perch += vec2(80.f, 0.f); // no tree nearby, land next to the player
@@ -5540,7 +5529,7 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 		}
 		else
 		{
-			perch_h = 100.f;
+			perch_h = HELD_ITEM_HEIGHT;
 		}
 	}
 	Entity crow = createCrowOffscreen(renderer, perch, {600.f, -300.f});
@@ -5619,7 +5608,7 @@ void WorldSystem::start_tutorial()
 	const vec2 perch = tutorial.altar_pos;
 	const float perch_h = 10.f;
 	Entity crow = createCrow(renderer, player_spawn);
-	registry.heights.get(crow).h = 100.f; // sitting on player
+	registry.heights.get(crow).h = CROW_HEAD_H; // sitting on player
 	registry.renderRequests.get(crow).layer = RENDER_LAYER::WORLD;
 	registry.sortFollows.emplace(crow, SortFollow{player, 0.1f});
 	active_visit_crow = crow;
@@ -5659,8 +5648,9 @@ void WorldSystem::play_tutorial_finale()
 										{
 			empty_hands();
 			ring.held = NO_ITEM_EQUIPPED;
-			for (int i = 0; i < 4; i++)
-				ring.slots[i].count = 0;//crow STEALS :0
+			for (InventorySlot &slot : ring.slots)
+				if (slot.type <= ItemType::SEED_4 || is_potion_item(slot.type))
+					slot.count = 0;//crow STEALS :0 
 			const Entity crow = *active_visit_crow;
 			for (TEXTURE_ASSET_ID bag : {TEXTURE_ASSET_ID::SEED_BAG_BLUE, TEXTURE_ASSET_ID::SEED_BAG_RED,
 										 TEXTURE_ASSET_ID::SEED_BAG_YELLOW, TEXTURE_ASSET_ID::SEED_BAG_WHITE})

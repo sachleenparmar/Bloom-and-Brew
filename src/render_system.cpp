@@ -9,6 +9,19 @@
 
 const float PERSPECTIVE = 0.65f;
 
+static void carried_ground_fix(Entity e, vec2 &position, float &h)
+{
+	if (!registry.sortFollows.has(e))
+		return;
+	const float TILT = 0.45f; // same as the shaders and compare_y
+	const Motion &self = registry.motions.get(e);
+	const Motion &target = registry.motions.get(registry.sortFollows.get(e).target);
+	const float drop = (target.position.y + std::abs(target.scale.y) * TILT) -
+					   (self.position.y + std::abs(self.scale.y) * TILT);
+	position.y += drop;
+	h += drop;
+}
+
 void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 									Motion &motion, const mat3 &projection)
 {
@@ -21,12 +34,23 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	vec2 draw_position = motion.position + motion.sprite_offset;
 
 	/* Offset the held item sprite upward by its height without changing its ground position */
-	if (registry.heights.has(entity))
+	float lift = 0.f; // height after perspective
+
+	if (registry.heights.has(entity) || registry.sortFollows.has(entity))
 	{
-		float h = (render_request.used_effect == EFFECT_ASSET_ID::SHADOW) ? 0.f
-																		  : registry.heights.get(entity).h;
-		if (registry.dripDrops.has(entity))
-			h = 0.f;
+		float h = registry.heights.has(entity) ? registry.heights.get(entity).h : 0.f;
+		
+		if (render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
+			h = 0.f; // drawShadow moves the shadow's ground point itself and passes the height as shadow_lift
+		else
+		{
+			carried_ground_fix(entity, draw_position, h); // carried things stand where their carrier stands
+			if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED && render_request.layer != RENDER_LAYER::GROUND)
+			{
+				lift = h;
+				h = 0.f;
+			}
+		}
 		transform.translate(draw_position - glm::vec2(0, h));
 	}
 
@@ -57,6 +81,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
 	{
 		glUniform1f(u_loc.ground_warp, render_request.layer == RENDER_LAYER::GROUND ? 1.f : 0.f);
+		glUniform1f(u_loc.lift, lift);
 		const bool glows = registry.glows.has(entity);
 		const vec3 glow_col = glows ? registry.glows.get(entity).colour : vec3(1.f);
 		glUniform1f(u_loc.glow, glows ? registry.glows.get(entity).amount : 0.f);
@@ -544,13 +569,13 @@ void RenderSystem::drawShadow(const mat3 &projection)
 			continue;
 		}
 
+		Motion shadow_motion = motion;
 		float lift = registry.heights.has(entity) ? registry.heights.get(entity).h : 0.f;
+		carried_ground_fix(entity, shadow_motion.position, lift);
 		glUniform1f(lift_loc, lift);
 
 		RenderRequest shadow = request;
 		shadow.used_effect = EFFECT_ASSET_ID::SHADOW;
-
-		Motion shadow_motion = motion;
 		if (registry.fences.has(entity))
 			shadow_motion.position.y -= glm::abs(motion.scale.y) * 1 / 4;
 

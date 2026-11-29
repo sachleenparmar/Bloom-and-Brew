@@ -27,7 +27,10 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
             .call(release_letter);
     }
 
-	crow_arrive(s, crow, perch, perch_h);
+	if (perch == player_pos)
+		crow_arrive_on_head(s, crow, player_pos);
+	else
+		crow_arrive(s, crow, perch, perch_h);
 	s.player_face(crow);
 	if (is_letter_landed){
 		s.wait_until(is_letter_landed);
@@ -116,16 +119,35 @@ static void crow_toss(Cutscene &s, Entity seed, vec2 land)
 }
 
 void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
-                           const std::vector<Entity> &seeds, vec2 drop, std::function<void(int)> set_layers)
+                          const std::vector<Entity> &seeds, vec2 drop, std::function<void(int)> set_layers)
 {
-	//1st seed
+	vec2 red_plot = tutorial.altar_pos;   // where the sky drips
+	vec2 red_primed = tutorial.altar_pos; // the one that only gets one bottle
+	for (const TutorialSystem::TutorialPlot &plot : tutorial.tutorial_plots)
+	{
+		if (plot.element == Element::FIRE)
+		{
+			if (plot.drips)
+				red_plot = plot.position;
+			else
+				red_primed = plot.position;
+		}
+	}
+
+	//1st seed: red
 	s.lock_input(true)
-		.say("Here, take this BLUE seed.")
-		.say("Press 1 to hold it. Then plant it on the blue spot, where the sky drips. Go on.");
-	crow_toss(s, seeds[0], drop);
-	const Entity blue = seeds[0];
+		.say("Here, take this RED seed.")
+		.say("Why? ...for reasons. Totally normal reasons. CAW.")
+		.camera_to(red_plot, 800.f).with()
+		.call([&tutorial] { tutorial.drips_on = true; })//the sky starts throwing
+		.wait(4000.f)
+		.say("See that? The sky throws potions on those spots. (don't question it) Plant it on the red one.")
+		.say("Press 2 to hold it. Go on.")
+		.camera_to_player(800.f);
+	crow_toss(s, seeds[1], drop);
+	const Entity red = seeds[1];
 	s.lock_input(false)
-		.wait_until([blue] { return !registry.seeds.has(blue); })
+		.wait_until([red] { return !registry.seeds.has(red); })
 		.lock_input(true)
 		.call([&tutorial] { tutorial.seed_plant = false; })
 		.lock_input(false)
@@ -147,33 +169,88 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.wait_until([&tutorial] { return tutorial.harvested; })
 		//primed plot
 		.lock_input(true)
-		.say("Plant one on the OTHER blue spot.")
+		.say("Plant one on the OTHER red spot.")
 		.call([&tutorial] { tutorial.seed_plant = false; })
 		.lock_input(false)
-		.wait_until([&tutorial] { return tutorial.seed_plant; })
-		//crafting
+		.wait_until([&tutorial] {//the sky's one potion grows it a single stage
+			return registry.flowers.has(tutorial.planted_seed) &&
+				   registry.flowers.get(tutorial.planted_seed).stage == GrowthStage::BUD;
+		})
 		.lock_input(true)
-		.say("See? That ground was already charged. I'm a sucker for free stuff.")
-		.say("But the sky doesn't drip over there. You need a potion.")
-		.say("C'mere. Click the purple stuff to brew.")
-		.call([&tutorial] { tutorial.crafted = false; })
+		.camera_to(red_primed - vec2(0.f, 250.f), 1000.f)//looks up at the stingy sky lmfao
+		.say("Wait. That's IT? ONE potion? The sky's a scam.")
+		.camera_to_player(800.f)
+		.say("It needs another one to finish growing. Guess you're making your own.")
+		.say("C'mere. Click the purple stuff and brew a RED one.")
 		.lock_input(false)
 		.wait_until([&tutorial] { return tutorial.crafted && registry.craftingMenus.entities.empty(); })
 		//throwing
 		.lock_input(true)
-		.say("Now throw it on that bud. Press 5 to grab the potion.")
+		.say("Now throw it on that bud. Press 6 to grab the potion.")
 		.lock_input(false)
 		.wait_until([] { return mature_flowers() >= 2; })
 		.call([set_layers] { set_layers(2); })
-		//other 3
+			//yellow
 		.lock_input(true)
 		.say("...Fine. You're not hopeless.")
-		.say("Here. One of each. Same thing, three more times.");
-	const float T = ground_tile_size;
-	crow_toss(s, seeds[1], drop + vec2(-T, 0.f));
+		.say("Here. Yellow. Same deal.");
 	crow_toss(s, seeds[2], drop);
-	crow_toss(s, seeds[3], drop + vec2(T, 0.f));
-	const std::vector<Entity> rest = {seeds[1], seeds[2], seeds[3]};
+	const Entity yellow = seeds[2];
+	vec2 rocks_mid = {0.f, 0.f};
+	for (Entity rock : tutorial.blockers)
+		rocks_mid += registry.motions.get(rock).position / (float)tutorial.blockers.size();
+	s.lock_input(false)
+		.wait_until([yellow] { return !registry.seeds.has(yellow); })
+		.wait_until([] { return mature_flowers() >= 4; })
+		//fake ending
+		.lock_input(true)
+		.lock_input(true)
+		.camera_to(tutorial.altar_pos, 800.f).with()
+		.say("HA! That's it!")
+		.anim(crow, CROW_ANIM_FLY).with()
+		.move(crow, tutorial.altar_pos, 250.f, 500.f)//same as the real finale
+		.say("Pleasure doing busi-")
+		.call([set_layers] { set_layers(0); })//music drops out
+		.wait(2000.f)
+		.say("...")
+		.move(crow, tutorial.altar_pos, 10.f, 1200.f)
+		.anim(crow, CROW_ANIM_PERCH)
+		.say("Why is the fog still here.")
+		.camera_to(rocks_mid, 1200.f)
+		.wait(600.f)
+		.say("Oh. Oh no. It needs all FOUR.")
+		.say("(ugh... I can't believe I have to give those up too...)")
+		.say("And they're under ROCKS. I'm a BIRD. I don't do rocks.")
+		.say("...wait.")
+		.say("Red... yellow... hehehe. Oh, this'll be good.")
+		.camera_to_player(800.f)
+		.say("Grab a red and a yellow seed off your flowers and mix them at the pot. Then throw it at a rock. Trust me.")
+		.call([set_layers] { set_layers(2); })//music comes back
+		.lock_input(false)
+		//first boom
+		.wait_until([&tutorial] {
+			for (Entity rock : tutorial.blockers)
+				if (!registry.rocks.has(rock))
+					return true;
+			return false;
+		})
+		.lock_input(true)
+		.say("HAHA! YES! I LOVE that.")
+		.say("Oh, grab the rubble. You can build stuff out of that junk later.")
+		.lock_input(false)
+		//all rocks gone and the rubble picked up
+		.wait_until([&tutorial] {
+			for (Entity rock : tutorial.blockers)
+				if (registry.rocks.has(rock))
+					return false;
+			return registry.materials.entities.empty();
+		})
+		.call([set_layers] { set_layers(3); })
+		.lock_input(true)
+		.say("Fine. FINE. Blue and white. Take them.");
+	crow_toss(s, seeds[0], tutorial.altar_pos + vec2(-5.f * ground_tile_size, -4.f * ground_tile_size));
+	crow_toss(s, seeds[3], tutorial.altar_pos + vec2(5.f * ground_tile_size, -4.f * ground_tile_size));
+	const std::vector<Entity> rest = {seeds[0], seeds[3]};
 	s.lock_input(false)
 		.wait_until([rest] {
 			for (Entity e : rest)
@@ -182,11 +259,8 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 			return true;
 		})
 		.lock_input(true)
-		.say("...for reasons. Totally normal reasons. CAW.")
+		.say("Now plant them. Quick. Before I change my mind.")
 		.lock_input(false)
-		.lock_input(false)
-		.wait_until([] { return mature_flowers() >= 5; })
-		.call([set_layers] { set_layers(3); })
 		.wait_until([] { return mature_flowers() >= 8; })
 		.lock_input(true)
 		.say("PERFECT. Hehehe.")
@@ -197,9 +271,8 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 Cutscene tutorial_finale_script(Entity crow, vec2 player_pos, vec2 flee_to,
                                 std::function<void()> steal_seeds, Mix_Chunk *steal_sound)
 {
-	const float HEAD_H = 100.f;
 	const vec2 crow_pos = registry.motions.get(crow).position;
-	const vec2 head = player_pos - vec2(0.f, HEAD_H);
+	const vec2 head = player_pos - vec2(0.f, CROW_HEAD_H);
 
 	Cutscene s;
 	//flies up off pot
@@ -209,7 +282,7 @@ Cutscene tutorial_finale_script(Entity crow, vec2 player_pos, vec2 flee_to,
 		.move(crow, crow_pos, 250.f, 800.f)
 		.say("Pleasure doing business, bud. CAW!");
 	//swoops onto player
-	crow_arrive(s, crow, player_pos, HEAD_H);
+	crow_arrive_on_head(s, crow, player_pos);
 	//STEAL
 	s.anim(crow, CROW_ANIM_FLY).with()
 		.call(steal_seeds).with()
@@ -237,10 +310,21 @@ void crow_arrive(Cutscene &s, Entity crow, vec2 perch, float perch_h)
 		.anim(crow, CROW_ANIM_PERCH);
 }
 
+void crow_arrive_on_head(Cutscene &s, Entity crow, vec2 player_pos)
+{
+	crow_arrive(s, crow, player_pos, CROW_HEAD_H);
+	s.call([crow] {
+		registry.sortFollows.remove(crow);
+		registry.sortFollows.emplace(crow, SortFollow{registry.players.entities[0], 0.1f});
+	});
+}
+
 void crow_leave(Cutscene &s, Entity crow, vec2 to)
 {
+	s.call([crow] { registry.sortFollows.remove(crow); });
 	s.anim(crow, CROW_ANIM_FLY).with()
 		.move_curve(crow, to, 500.f, 2000.f,
 			{0.f, 0.f, 150.f},
 			{0.f, 0.f, -200.f});
 }
+

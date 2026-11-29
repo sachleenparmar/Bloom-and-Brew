@@ -13,6 +13,7 @@ uniform mat3 transform;
 uniform mat3 projection;
 uniform float persp;
 uniform float ground_warp;
+uniform float lift;
 
 //for spritesheets (chooses sub rectangle in sprite sheet) standars is uv_offset(0,0) and uv_scale(1,1) for single sprites
 uniform vec2 uv_offset;
@@ -43,5 +44,6 @@ void main()
 	float s = (1.0 + persp) / w;// how much closer
 	float past_clamp = min(d_raw + 0.5, 0.0);
 	vec2 warped_centre = vec2(centre.x * s, ((d + past_clamp) * s) * 2.0 - 1.0);
-	gl_Position = vec4(warped_centre + (p - centre) * s, in_position.z, 1.0);
+	vec2 lift_offset = (projection * vec3(0.0, -lift, 0.0)).xy * s; // straight up on screen, shrunk like the sprite
+	gl_Position = vec4(warped_centre + (p - centre) * s + lift_offset, in_position.z, 1.0);
 }
