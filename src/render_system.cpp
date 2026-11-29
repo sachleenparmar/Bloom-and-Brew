@@ -596,6 +596,7 @@ void RenderSystem::drawToScreen()
 	glUniform1f(u.fog_radius, fog_radius);
 	glUniform3f(u.fog_wall_colour, fog_wall_colour.r, fog_wall_colour.g, fog_wall_colour.b);
 	glUniform1f(u.fog_amount, fog_amount);
+	glUniform1f(u.heat_amount, heat_amount);
 
 	bind_biome_map(water_program);
 

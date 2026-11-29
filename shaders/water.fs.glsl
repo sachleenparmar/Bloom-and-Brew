@@ -12,6 +12,7 @@ uniform float fog_radius;
 uniform vec3 fog_wall_colour;
 
 uniform float fog_amount;
+uniform float heat_amount; // 0 = no heatwave, 1 = full heatwave
 
 uniform sampler2D biome_map;      // one channel per biome, 1 = inside
 uniform vec2 biome_map_origin;
@@ -52,6 +53,22 @@ float noise(vec2 p)
 	return mix(mix(a, b, f.x), mix(c, e, f.x), f.y);
 }
 
+// Heatwave mirage: same idea as the A1 water waves, but much smaller and faster
+vec2 distort(vec2 uv)
+{
+	if (heat_amount <= 0.0)
+		return uv;
+
+	float wave_x = sin(uv.y * 90.0 + time * 0.8) * 0.0015;
+	float wave_y = cos(uv.x * 60.0 + time * 0.6) * 0.0008;
+
+	// stronger near the bottom of the screen, like heat rising off the ground
+	float strength = heat_amount * mix(1.0, 0.4, uv.y);
+
+	// clamp so the edges don't sample outside the screen
+	return clamp(uv + vec2(wave_x, wave_y) * strength, vec2(0.002), vec2(0.998));
+}
+
 vec4 night_color(vec4 in_color)
 {
 	vec3 night = in_color.rgb * vec3(0.35, 0.45, 0.75); // midnight blue
@@ -61,7 +78,7 @@ vec4 night_color(vec4 in_color)
 
 void main()
 {
-	vec2 coord = texcoord;
+	vec2 coord = distort(texcoord);
 
     vec4 in_color = texture(screen_texture, coord);
 

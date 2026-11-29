@@ -372,7 +372,8 @@ class RenderSystem
 			fog_wall_colour,
 			glow,
 			glow_colour,
-			lift;
+			lift,
+			heat_amount;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 
@@ -437,6 +438,7 @@ public:
 	bool show_fps = false;
 
 	float fog_amount = 0.f;
+	float heat_amount = 0.f; // heatwave mirage strength, 0..1
 	vec3 overhead_colour = vec3(1.);
 	float overhead_strength = 0.f;
 

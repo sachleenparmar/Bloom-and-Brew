@@ -1,5 +1,6 @@
 #include "particle_system.hpp"
 #include "tiny_ecs_registry.hpp"
+#include "world_init.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -91,6 +92,13 @@ const float BOLT_WIDTH = 5.f;                // px
 const float BOLT_BRANCH_CHANCE = 0.3f;       // chance each piece sprouts a small side branch
 const vec2 BOLT_STRIKE_RANGE = {600.f, 350.f}; // lands this far from the player at most
 const vec3 BOLT_COLOR = {1.f, 0.9f, 0.2f};     // yellow
+const float LIGHTNING_HIT_CHANCE = 0.5f;       // chance a strike aims at an item instead of empty ground
+const int SPARK_COUNT = 8;                     // little lines that burst out when an item breaks
+const float SPARK_LENGTH = 35.f;               // px
+
+// ---- Weather gameplay tuning ----
+const float HEATWAVE_AI_SPEED = 0.5f;   // AI moves at half speed in a heatwave
+const float SNOWSTORM_WORLD_SPEED = 0.6f; // everything moves at 60% speed in a snowstorm
 
 // ---- Fog tuning ----
 const float FOG_FADE_SPEED = 0.7f; // higher = fog reacts to rain on/off faster
@@ -131,9 +139,9 @@ static std::vector<std::string> weather_effects(WeatherType type)
     case WeatherType::SUNNY: return {"SUNNY", "No seed bonus"};
     case WeatherType::RAIN:  return {"RAIN", "Blue seeds give double", "Potions splatter around"};
     case WeatherType::WIND:  return {"WIND", "No seed bonus", "Potions get blown sideways"};
-    case WeatherType::HEATWAVE:     return {"HEATWAVE", "Red seeds give double"};
-    case WeatherType::SNOWSTORM:    return {"SNOWSTORM", "White seeds give double"};
-    case WeatherType::THUNDERSTORM: return {"THUNDERSTORM", "Yellow seeds give double"};
+    case WeatherType::HEATWAVE:     return {"HEATWAVE", "Red seeds give double", "Creatures move slower"};
+    case WeatherType::SNOWSTORM:    return {"SNOWSTORM", "White seeds give double", "Everything moves slower"};
+    case WeatherType::THUNDERSTORM: return {"THUNDERSTORM", "Yellow seeds give double", "Lightning breaks things"};
     default:                 return {};
     }
 }
@@ -167,6 +175,16 @@ void ParticleSystem::toggle_rain()
 void ParticleSystem::toggle_wind()
 {
     set_weather(is_windy() ? WeatherType::SUNNY : WeatherType::WIND);
+}
+
+float ParticleSystem::ai_speed_multiplier() const
+{
+    return weather == WeatherType::HEATWAVE ? HEATWAVE_AI_SPEED : 1.f;
+}
+
+float ParticleSystem::world_speed_multiplier() const
+{
+    return weather == WeatherType::SNOWSTORM ? SNOWSTORM_WORLD_SPEED : 1.f;
 }
 
 void ParticleSystem::cycle_extra_weather()
@@ -407,10 +425,13 @@ void ParticleSystem::spawn_lightning_bolt()
     if (registry.players.entities.empty())
         return;
 
-    // pick a spot near the player so the strike is on screen
+    // aim at an item near the player some of the time, otherwise a random spot near the player
     vec2 player_pos = registry.motions.get(registry.players.entities[0]).position;
+    Entity target = pick_lightning_target(player_pos);
     vec2 ground = player_pos + vec2((uniform_dist(rng) * 2.f - 1.f) * BOLT_STRIKE_RANGE.x,
                                     (uniform_dist(rng) * 2.f - 1.f) * BOLT_STRIKE_RANGE.y);
+    if (target)
+        ground = registry.motions.get(target).position;
 
     // walk down from the sky, wandering left and right a bit each step
     vec2 prev = ground - vec2(0.f, BOLT_HEIGHT);
@@ -429,6 +450,45 @@ void ParticleSystem::spawn_lightning_bolt()
             create_bolt_segment(next, branch_end, BOLT_WIDTH * 0.5f);
         }
         prev = next;
+    }
+
+    if (target)
+        break_item(target);
+}
+
+Entity ParticleSystem::pick_lightning_target(vec2 player_pos)
+{
+    if (!lightning_can_break || uniform_dist(rng) >= LIGHTNING_HIT_CHANCE)
+        return Entity(0u);
+
+    // rocks, small rocks, mushrooms and branches, close enough to be on screen
+    std::vector<Entity> candidates;
+    for (Entity e : registry.breakables.entities)
+    {
+        if (!registry.motions.has(e) || !registry.solids.has(e))
+            continue; // not placed in the world
+        vec2 d = registry.motions.get(e).position - player_pos;
+        if (std::abs(d.x) <= BOLT_STRIKE_RANGE.x && std::abs(d.y) <= BOLT_STRIKE_RANGE.y)
+            candidates.push_back(e);
+    }
+    if (candidates.empty())
+        return Entity(0u);
+    return candidates[(size_t)(uniform_dist(rng) * candidates.size()) % candidates.size()];
+}
+
+// Same result as a bomb potion: the item becomes the material it drops (rock -> stone)
+void ParticleSystem::break_item(Entity item)
+{
+    vec2 pos = registry.motions.get(item).position;
+    createMaterial(renderer, pos, registry.breakables.get(item).drop);
+    registry.remove_all_components_of(item); // the AI notices the rock is gone and re-routes
+
+    // burst of yellow sparks
+    for (int i = 0; i < SPARK_COUNT; i++)
+    {
+        float angle = (i + uniform_dist(rng) * 0.5f) * 2.f * M_PI / SPARK_COUNT;
+        vec2 dir = {std::cos(angle), std::sin(angle)};
+        create_bolt_segment(pos + dir * 10.f, pos + dir * (10.f + SPARK_LENGTH), BOLT_WIDTH * 0.6f);
     }
 }
 
@@ -495,6 +555,10 @@ void ParticleSystem::update_fog(float elapsed_ms)
 
     float t = std::min(1.f, elapsed_ms / 1000.f * FOG_FADE_SPEED);
     renderer->fog_amount += (fog_target - renderer->fog_amount) * t;
+
+    // heatwave mirage fades in and out with the weather (see distort() in water.fs.glsl)
+    float heat_target = (weather == WeatherType::HEATWAVE) ? 1.f : 0.f;
+    renderer->heat_amount += (heat_target - renderer->heat_amount) * t;
     base_overhead_colour += (overhead_colour_t - base_overhead_colour) * t;
     base_overhead_strength += (overhead_strength_t - base_overhead_strength) * t;
 

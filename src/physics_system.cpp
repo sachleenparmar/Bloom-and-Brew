@@ -211,6 +211,17 @@ void PhysicsSystem::step_weather(float elapsed_ms)
 		Motion &motion = registry.motions.get(entity);
 		motion.position += motion.velocity * step_seconds;
 	}
+	for (Entity entity : registry.snowflakes.entities) {
+		Motion &motion = registry.motions.get(entity);
+		motion.position += motion.velocity * step_seconds;
+	}
+}
+
+// weather particles move at their own speed and never collide with anything
+static bool is_weather_particle(Entity e)
+{
+	return registry.rainDrops.has(e) || registry.windStreaks.has(e) ||
+		   registry.snowflakes.has(e) || registry.lightningBolts.has(e);
 }
 
 void PhysicsSystem::step(float elapsed_ms)
@@ -223,9 +234,12 @@ void PhysicsSystem::step(float elapsed_ms)
 		Motion &motion = motion_registry.components[i];
 		Entity entity = motion_registry.entities[i];
 
+		// the weather can slow everything down, but not the weather particles themselves
+		const float step_seconds = elapsed_ms / 1000.f * (is_weather_particle(entity) ? 1.f : speed_multiplier);
+
 		if (registry.players.has(entity))
 		{
-			move_player_against_meshes(motion, entity, elapsed_ms / 1000.f);
+			move_player_against_meshes(motion, entity, step_seconds);
 			continue;
 		}
 
@@ -235,7 +249,6 @@ void PhysicsSystem::step(float elapsed_ms)
 				continue;
 		}
 
-		float step_seconds = elapsed_ms / 1000.f;
 		motion.position += motion.velocity * step_seconds;
 	}
 
@@ -252,7 +265,7 @@ void PhysicsSystem::step(float elapsed_ms)
 	for (uint i = 0; i < motion_container.components.size(); i++)
 	{
 		Entity e = motion_container.entities[i];
-		if (!registry.rainDrops.has(e) && !registry.windStreaks.has(e) && !registry.grassTiles.has(e))
+		if (!is_weather_particle(e) && !registry.grassTiles.has(e))
 			collidable.push_back(i);
 	}
 
