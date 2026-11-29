@@ -5104,25 +5104,6 @@ void WorldSystem::refresh_inventory_view()
 			 is_torch_item(slot.type), def.name, true,
 			 is_torch_item(slot.type) ? 8 : slot.type == ItemType::FENCE_GATE ? 4 : 1});
 	}
-
-	// biome materials show up once the player has picked some up
-	struct BiomeMaterialView
-	{
-		MaterialType type;
-		TEXTURE_ASSET_ID texture;
-		const char *name;
-	};
-	const BiomeMaterialView biome_materials[] = {
-		{MaterialType::STAR_FRAGMENT, TEXTURE_ASSET_ID::SPACE_SPARK, "Star Fragment"},
-		{MaterialType::CRYSTAL, TEXTURE_ASSET_ID::CRYSTAL_VIOLET, "Crystal"},
-		{MaterialType::CORAL, TEXTURE_ASSET_ID::UNDERWATER_BLUE_CORAL, "Coral"},
-		{MaterialType::FAIRY_DUST, TEXTURE_ASSET_ID::FAIRY_JAR_BLUE, "Fairy Dust"}};
-	for (const BiomeMaterialView &m : biome_materials)
-	{
-		const int count = material_counts[static_cast<size_t>(m.type)];
-		if (count > 0)
-			renderer->inventory_items.push_back({m.texture, vec3(1.f), count, NO_ITEM_EQUIPPED, false, m.name, false});
-	}
 }
 
 void WorldSystem::refresh_crafting_view()
@@ -6638,11 +6619,17 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 	}
 
 	if (crow_intro_mail_pending)
-	{
-		play_crow_visit(
-			{"CAW! That was your first evaluation letter.",
-			 "Next time, I'll have real ratings for you."},
-			true);
+	{	
+		set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+		play_crow_visit({"CAW! That was your first evaluation letter.",
+						"Next time, I'll have real ratings for you.",
+						"By the way....",
+						"Its so WAAARM",
+						"Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ",
+						"No seed bonus on plain sunny days though.",
+						"If it gets even HOTTER, that's a HEATWAVE and RED SEEDS give double",
+						"CAW! ;)"},
+                		true);
 
 		active_crow_intro = true;
 		crow_intro_mail_pending = false;

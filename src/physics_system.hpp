@@ -16,6 +16,7 @@ class PhysicsSystem
 public:
 	void step(float elapsed_ms);
 	void step_weather(float elapsed_ms);
+	float speed_multiplier = 1.f; // set by the weather each frame (snowstorm slows everything)
 
 	bool isWithinInteractionRange(Entity player_entity, Entity object_entity);
 	bool hitsMesh(const AABB &box);

@@ -17,6 +17,7 @@ public:
 	void init(RenderSystem *renderer, DayNightSystem *day_night_system, WorldSystem *world, ScoreSystem *score_system);
 	void step(float elapsed_ms);
 	void mark_nav_dirty() { nav_dirty_ = true; } // escape hatch; rock changes are auto-detected
+	float speed_multiplier = 1.f; // set by the weather each frame (heatwave slows the AI)
 
 	// For save and load
 	void capture_memory(AISaveData& out) const;

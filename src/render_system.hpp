@@ -296,6 +296,7 @@ class RenderSystem
 		textures_path("clock/weather_windy.png"),
 		textures_path("clock/weather_snow.png"),
 		textures_path("clock/weather_storm.png"),
+		textures_path("clock/weather_heatwave.png"),
 		textures_path("clock/weather_night_clear.png"),
 		textures_path("biomes/space/gemini_32px.png"),
 		textures_path("biomes/space/libra_32px.png"),
@@ -391,7 +392,8 @@ class RenderSystem
 			fog_wall_colour,
 			glow,
 			glow_colour,
-			lift;
+			lift,
+			heat_amount;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 
@@ -456,6 +458,7 @@ public:
 	bool show_fps = false;
 
 	float fog_amount = 0.f;
+	float heat_amount = 0.f; // heatwave mirage strength, 0..1
 	vec3 overhead_colour = vec3(1.);
 	float overhead_strength = 0.f;
 

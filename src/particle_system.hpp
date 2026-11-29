@@ -43,6 +43,12 @@ public:
     // rain drops fall in rain and thunderstorms (but only RAIN makes potions splatter)
     bool has_rain_particles() const { return weather == WeatherType::RAIN || weather == WeatherType::THUNDERSTORM; }
 
+    // gameplay effects of the weather (1 = normal speed)
+    float ai_speed_multiplier() const;    // heatwave: AI moves slower
+    float world_speed_multiplier() const; // snowstorm: everything moves slower
+    // lightning only breaks things during normal gameplay (not in the tutorial or while paused)
+    void set_lightning_can_break(bool can_break) { lightning_can_break = can_break; }
+
     // name used in the UI and in save files, e.g. "SNOWSTORM"
     static const char *weather_name(WeatherType type);
     // reverse of weather_name; returns false if the name is unknown
@@ -86,8 +92,11 @@ private:
     void update_lightning(float elapsed_ms);
     float lightning_timer_ms = 0.f; // time until the next flash
     float lightning_flash = 0.f;    // 1 right after a flash, fades to 0
+    bool lightning_can_break = false;
     void spawn_lightning_bolt();    // zig-zag bolt from the sky to a spot near the player
     void create_bolt_segment(vec2 a, vec2 b, float width);
+    Entity pick_lightning_target(vec2 player_pos); // a breakable item near the player, or Entity(0) for none
+    void break_item(Entity item);                  // turns it into its material, with sparks
 
     // ---- Fog and tint (follow the weather) ----
     void update_fog(float elapsed_ms);

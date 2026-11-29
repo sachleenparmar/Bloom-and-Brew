@@ -134,7 +134,8 @@ void RenderSystem::initializeGlEffects()
 			glGetUniformLocation(g, "fog_wall_colour"),
 			glGetUniformLocation(g, "glow"),
 			glGetUniformLocation(g, "glow_colour"),
-			glGetUniformLocation(g, "lift")
+			glGetUniformLocation(g, "lift"),
+			glGetUniformLocation(g, "heat_amount")
 		};
 	}
 }

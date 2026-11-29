@@ -596,6 +596,7 @@ void RenderSystem::drawToScreen()
 	glUniform1f(u.fog_radius, fog_radius);
 	glUniform3f(u.fog_wall_colour, fog_wall_colour.r, fog_wall_colour.g, fog_wall_colour.b);
 	glUniform1f(u.fog_amount, fog_amount);
+	glUniform1f(u.heat_amount, heat_amount);
 
 	bind_biome_map(water_program);
 
@@ -1362,6 +1363,11 @@ void RenderSystem::drawClockHUD()
 	{
 		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_STORM;
 		weather_frames = 6;
+	}
+	else if (current_weather == "HEATWAVE")
+	{
+		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_HEATWAVE;
+		weather_frames = 1;
 	}
 	else if (is_night)
 	{

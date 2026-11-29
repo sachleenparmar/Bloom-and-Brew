@@ -99,8 +99,15 @@ int main()
 					if (const auto crow = world.get_active_visit_crow())
 						animation_system.step(elapsed_ms, crow);
 					physics.step_weather(elapsed_ms);
+					particle_system.set_lightning_can_break(false);
 					particle_system.step(elapsed_ms);
 				} else {
+					// weather gameplay effects (the tutorial has no weather)
+					const bool weather_active = !world.is_tutorial_active();
+					ai.speed_multiplier = weather_active ? particle_system.ai_speed_multiplier() : 1.f;
+					physics.speed_multiplier = weather_active ? particle_system.world_speed_multiplier() : 1.f;
+					particle_system.set_lightning_can_break(weather_active);
+
 					if (!(world.is_tutorial_active() && world.is_cutscene_locked()))
 					{
 						flower_system.set_night(day_night.is_night);
@@ -118,7 +125,7 @@ int main()
 					vfx.step(elapsed_ms);
 					physics.step(elapsed_ms);
 					// double after_physics = glfwGetTime();
-					if (potion.step(elapsed_ms))
+					if (potion.step(elapsed_ms * physics.speed_multiplier)) // thrown potions fly slower in snow too
 						ai.mark_nav_dirty();
 					// double after_potions = glfwGetTime();
 					world.post_physics_step(elapsed_ms);
