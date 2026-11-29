@@ -319,6 +319,10 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(menu_open_sound);
 	if (menu_close_sound != nullptr)
 		Mix_FreeChunk(menu_close_sound);
+	if (inventory_open_sound != nullptr)
+		Mix_FreeChunk(inventory_open_sound);
+	if (inventory_close_sound != nullptr)
+		Mix_FreeChunk(inventory_close_sound);
 	for (Mix_Chunk *chunk : drainer_slurp_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -503,6 +507,16 @@ GLFWwindow *WorldSystem::create_window()
 		Mix_VolumeChunk(menu_open_sound, MIX_MAX_VOLUME * 0.3);
 	if (menu_close_sound != nullptr)
 		Mix_VolumeChunk(menu_close_sound, MIX_MAX_VOLUME * 0.3);
+
+	// inventory open/close sounds
+	inventory_open_sound = Mix_LoadWAV(audio_path("inventory_open.wav").c_str());
+	inventory_close_sound = Mix_LoadWAV(audio_path("inventory_close.wav").c_str());
+	if (inventory_open_sound == nullptr || inventory_close_sound == nullptr)
+		fprintf(stderr, "Failed to load inventory sound: %s\n", Mix_GetError());
+	if (inventory_open_sound != nullptr)
+		Mix_VolumeChunk(inventory_open_sound, MIX_MAX_VOLUME * 0.6);
+	if (inventory_close_sound != nullptr)
+		Mix_VolumeChunk(inventory_close_sound, MIX_MAX_VOLUME * 0.6);
 
 	crafting_fail_sound = Mix_LoadWAV(audio_path("crafting_fail.wav").c_str());
 	if (crafting_fail_sound == nullptr)
@@ -1943,7 +1957,7 @@ void WorldSystem::spawn_seeds_for_new_day()
 void WorldSystem::spawn_enemies_for_new_day()
 {
 	const int flower_count = static_cast<int>(registry.flowers.entities.size());
-	const int difficulty_steps = std::min(days_passed / 2, flower_count / FLOWERS_PER_DIFFICULTY_STEP);
+	const int difficulty_steps = std::min(days_passed / 4, flower_count / FLOWERS_PER_DIFFICULTY_STEP);
 	const int desired_eaters = std::min(MAX_PLANT_EATERS, difficulty_steps);
 	const int desired_drainers = std::min(MAX_PLANT_DRAINERS, difficulty_steps - 1);
 	const int desired_creators = std::min(MAX_OBSTACLE_CREATORS, difficulty_steps);
@@ -4553,6 +4567,7 @@ void WorldSystem::open_inventory()
 {
 	if (renderer->inventory_open || crafting_open || renderer->menu_open)
 		return;
+	Mix_PlayChannel(-1, inventory_open_sound, 0);
 	renderer->inventory_open = true;
 	renderer->menu_button_hovered = false;
 	renderer->inventory_selected = -1;
@@ -4564,6 +4579,8 @@ void WorldSystem::open_inventory()
 
 void WorldSystem::close_inventory()
 {
+	if (renderer->inventory_open)
+		Mix_PlayChannel(-1, inventory_close_sound, 0);
 	renderer->inventory_open = false;
 	renderer->inventory_selected = -1;
 	renderer->inventory_message = "";
