@@ -2793,7 +2793,11 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					// clicking toggles the item on/off the hotbar
 					renderer->inventory_selected = i;
 					if (ring_position_of(i) == NO_ITEM_EQUIPPED)
+					{
 						add_selected_to_ring();
+						if (ring_position_of(i) != NO_ITEM_EQUIPPED)
+							equip_slot(i);
+					}
 					else
 						remove_selected_from_ring();
 					return;
@@ -4942,7 +4946,21 @@ void WorldSystem::add_selected_to_ring()
 			return;
 		}
 	}
-	renderer->inventory_message = "Ring is full - remove something first";
+
+	// ring is full: replace slot 8
+	const int last = 7;
+	const int replaced = ring.loadout[last];
+
+	if (ring.held == replaced)
+	{
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
+	}
+
+	ring.loadout[last] = item;
+	renderer->inventory_message = "Replaced " + std::string(get_item_def(ring.slots[replaced].type).name) +
+								  " on key " + std::to_string(last + 1);
+	refresh_inventory_view();
 }
 
 void WorldSystem::remove_selected_from_ring()
