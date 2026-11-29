@@ -414,7 +414,7 @@ private:
 	void queue_weekly_crow_visit_if_due();
 
 	std::optional<int> active_weekly_crow_day;
-	void dispatch_crow_visits();
+	void dispatch_crow_visits(float elapsed_ms);
 
 	void complete_weekly_crow_visit();
 
@@ -435,6 +435,8 @@ private:
 	std::vector<Mix_Chunk *> crow_short_sounds;
 	std::vector<Mix_Chunk *> crow_end_sounds;
 	Mix_Chunk *crow_steal_sound = nullptr;
+	Mix_Chunk *rating_announcement_sound = nullptr; // plays before the crow brings the letter
+	float letter_announce_ms = -1.f;				// timer before crow visit start
 	int number_sounds_to_play = 0;
 	float crow_sound_timer_ms = 0.f;
 	void play_crow_voice(float elapsed_ms, const std::string &line);
