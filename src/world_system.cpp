@@ -68,6 +68,14 @@ const float HOTBAR_SPACING = 64.f;
 const vec2 HOTBAR_CENTER = {window_width_px / 2.f, window_height_px - 50.f};
 const vec2 HOTBAR_ICON_SIZE = {44.f, 52.f};
 
+static bool is_picnic_decoration_pair(DecorationType first, DecorationType second)
+{
+	return (first == DecorationType::PICNIC_BASKET &&
+			second == DecorationType::PICNIC_BLANKET) ||
+		   (first == DecorationType::PICNIC_BLANKET &&
+			second == DecorationType::PICNIC_BASKET);
+}
+
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
 {
@@ -257,7 +265,7 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 	case TEXTURE_ASSET_ID::WOOD_FENCE:
 		return "Fence: A solid, wood fence guaranteed to keep out pests.";
 	case TEXTURE_ASSET_ID::FENCE_GATE:
-		return "Fence Gate: A gate that opens and closes when clicked.";
+		return "Fence Gate: A gate that opens and closes when right clicked.";
 	case TEXTURE_ASSET_ID::WOOD_PATH:
 		return "Wood Path: A simple wood path to mark your routes.";
 	case TEXTURE_ASSET_ID::BED:
@@ -1197,9 +1205,9 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		ring.open, is_in_garden, has_valid_throwing_target,
 		player_motion.position, player_motion.scale, line_target,
 		clamped_line_target, torch_target, held_torch,
-		[this](vec2 position, vec2 size)
+		[this, selected_decoration](vec2 position, vec2 size)
 		{
-			return canPlaceObstacle(position, size, std::nullopt, 0);
+			return canPlaceObstacle(position, size, std::nullopt, 0, selected_decoration);
 		});
 
 	/* Pick Up Previews Update */
@@ -1211,8 +1219,15 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		if (findPickupTarget(target))
 		{
-			auto &preview = registry.previewPickup.emplace(target);
-			preview.can_pick_up = physics_system->isWithinInteractionRange(player, target);
+			const bool is_pair_target =
+				selected_decoration && registry.placedDecorations.has(target) &&
+				is_picnic_decoration_pair(
+					*selected_decoration, registry.placedDecorations.get(target).type);
+			if (!is_pair_target)
+			{
+				auto &preview = registry.previewPickup.emplace(target);
+				preview.can_pick_up = physics_system->isWithinInteractionRange(player, target);
+			}
 		}
 	}
 
@@ -2193,6 +2208,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		}
 		else if (crafting_open)
 			close_crafting();
+		else if (renderer->inventory_open)
+			close_inventory();
 		else
 		{
 			Mix_PlayChannel(-1, menu_open_sound, 0);
@@ -2766,6 +2783,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	// inventory popup: handle its own clicks, nothing reaches the world or the MENU button
 	if (renderer->inventory_open)
 	{
+		const std::optional<DecorationType> selected_decoration = getSelectedDecorationType();
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 		{
 			for (int i = 0; i < (int)renderer->inventory_items.size(); i++)
@@ -3178,7 +3196,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
-	// right click for ai interaction
+	// right click for ai interaction and gates
 	if (button == GLFW_MOUSE_BUTTON_RIGHT)
 	{
 		if (action == GLFW_PRESS)
@@ -3225,6 +3243,29 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	const std::optional<DecorationType> selected_decoration = getSelectedDecorationType();
+	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+	{
+		// open the crafting menu if the player is close to a crafting table
+		for (Entity table : registry.craftingTables.entities)
+		{
+			Motion &table_motion = registry.motions.get(table);
+			vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - (table_motion.position + table_motion.sprite_offset));
+			vec2 half_size = glm::abs(table_motion.scale) / 2.f;
+			if (physics_system->isWithinInteractionRange(player, table) && distance.x <= half_size.x && distance.y <= half_size.y)
+			{
+				open_crafting();
+				return; // this click is used up, don't also shoo or pick something up
+			}
+		}
+
+		if (!(selected_decoration &&
+			  isHoveringOverPicnicPair(*selected_decoration)) &&
+			pickUpObject())
+		{
+			return;
+		}
+	}
+
 	if (selected_decoration &&
 		decoration_system.isLinePlaceable(*selected_decoration))
 	{
@@ -3299,7 +3340,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		decoration_system.isSinglePlaceable(*selected_decoration) &&
 		button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
-		if (pickUpObject())
+		if (!isHoveringOverPicnicPair(*selected_decoration) && pickUpObject())
 			return;
 
 		vec2 position = mouse_aiming_pos;
@@ -3308,9 +3349,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		const bool placed = is_in_garden && slot.count > 0 &&
 							decoration_system.placeSingle(
 								renderer, *selected_decoration, position,
-								[this](vec2 obstacle_position, vec2 size)
+								[this, placing_type = *selected_decoration](vec2 obstacle_position, vec2 size)
 								{
-									return canPlaceObstacle(obstacle_position, size, std::nullopt, 0);
+									return canPlaceObstacle(obstacle_position, size, std::nullopt, 0, placing_type);
 								});
 		if (placed)
 		{
@@ -3319,27 +3360,6 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				ring.held = NO_ITEM_EQUIPPED;
 		}
 		return;
-	}
-
-	if (!is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
-	{
-		// open the crafting menu if the player is close to a crafting table
-		for (Entity table : registry.craftingTables.entities)
-		{
-			Motion &table_motion = registry.motions.get(table);
-			vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - (table_motion.position + table_motion.sprite_offset));
-			vec2 half_size = glm::abs(table_motion.scale) / 2.f;
-			if (physics_system->isWithinInteractionRange(player, table) && distance.x <= half_size.x && distance.y <= half_size.y)
-			{
-				open_crafting();
-				return; // this click is used up, don't also shoo or pick something up
-			}
-		}
-
-		if (pickUpObject())
-		{
-			return;
-		}
 	}
 
 	// Put down the held rock.
@@ -3919,11 +3939,27 @@ bool WorldSystem::canPlaceSeed(vec2 position)
 	return canPlaceObstacle(position, vec2(ground_tile_size * 0.5f), std::nullopt, 0);
 }
 
+bool WorldSystem::isHoveringOverPicnicPair(DecorationType type)
+{
+	for (Entity decoration : registry.placedDecorations.entities)
+	{
+		if (is_picnic_decoration_pair(
+				type, registry.placedDecorations.get(decoration).type) &&
+			is_mouse_over(decoration))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 bool WorldSystem::canPlaceObstacle(
 	glm::vec2 &position,
 	vec2 obstacle_size,
 	std::optional<Entity> ignored_obstacle,
-	int tile_margin)
+	int tile_margin,
+	std::optional<DecorationType> deco_type)
 {
 	vec2 half_size = obstacle_size / 2.f;
 
@@ -3996,6 +4032,22 @@ bool WorldSystem::canPlaceObstacle(
 		{
 			continue;
 		}
+		// check if the obstacle and ignored obstacle are picnic blanket and basket
+		if (deco_type && registry.placedDecorations.has(obstacle))
+		{
+			if (deco_type == DecorationType::PICNIC_BLANKET &&
+				registry.placedDecorations.get(obstacle).type == DecorationType::PICNIC_BASKET)
+			{
+				continue;
+			}
+			if (deco_type == DecorationType::PICNIC_BASKET &&
+				registry.placedDecorations.get(obstacle).type == DecorationType::PICNIC_BLANKET)
+			{
+				continue;
+			}
+		}
+
+
 		const Collider &collider = registry.colliders.get(obstacle);
 		vec2 distance = glm::abs(registry.motions.get(obstacle).position + collider.offset - position); // from its collision box
 		vec2 combined_half_size = half_size + collider.size / 2.f;
@@ -4280,7 +4332,7 @@ void WorldSystem::craft(int recipe)
 	}
 
 	InventorySlot &crafted_item = ring.slots[recipe + 4];
-	crafted_item.count += 1;
+	crafted_item.count += selected_recipe.amount;
 	renderer->material_counts = material_counts;
 	printf("Crafted %s. Inventory: %d\n", get_item_def(crafted_item.type).name, crafted_item.count);
 	Mix_PlayChannel(-1, crafting_success_sound, 0);

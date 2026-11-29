@@ -135,7 +135,8 @@ private:
 	bool canPlantAt(glm::vec2 &position);
 	bool canPlaceSeed(vec2 position);
 	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
-						  std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
+						  std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1, std::optional<DecorationType> deco_type = std::nullopt);
+	bool isHoveringOverPicnicPair(DecorationType type);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
 	std::optional<DecorationType> getSelectedDecorationType() const;
 	void update_Holding_Object_Position();
