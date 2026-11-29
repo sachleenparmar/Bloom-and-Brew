@@ -90,6 +90,7 @@ struct InventoryItemView
 	bool animated;
 	std::string name;
 	bool can_equip = true;
+	int icon_rows = 1;
 };
 
 struct CraftingItemView
@@ -100,6 +101,7 @@ struct CraftingItemView
 	bool animated;
 	std::string description;
 	bool can_craft;
+	int icon_rows = 1;
 
 	struct Ingredient
 	{
@@ -145,8 +147,8 @@ class RenderSystem
 		textures_path("potion_red.png"),
 		textures_path("potion_yellow.png"),
 		textures_path("potion_white.png"),
-		textures_path("protect.png"),	 // Placeholder for enemy repellant
-		textures_path("rock_break.png"), // Placeholder for obstacle destroying potion
+		textures_path("potion_triangle_green.png"),	 // Placeholder for enemy repellant
+		textures_path("potion_triangle_black.png"), // Placeholder for obstacle destroying potion
 		textures_path("rock.png"),
 		textures_path("smol_rock.png"),
 		textures_path("PLACEHOLDER_mushroom.png"), // Placeholder for mushroom obstacle
@@ -209,12 +211,16 @@ class RenderSystem
 		textures_path("ui/ui_9slice_btn_red.png"),
 		textures_path("ui/ui_9slice_btn_wood.png"),
 
+		textures_path("rock_item.png"),
+		textures_path("mushroom_item.png"),
+		textures_path("wood_item.png"),
+
 		textures_path("mushroom.png"),
 
-		textures_path("torch_red.png"),
-		textures_path("torch_blue.png"),
-		textures_path("torch_yellow.png"),
-		textures_path("torch_white.png"),
+		textures_path("decorations/torch_red.png"),
+		textures_path("decorations/torch_blue.png"),
+		textures_path("decorations/torch_yellow.png"),
+		textures_path("decorations/torch_white.png"),
 		textures_path("decorations/Fences.png"),
 		textures_path("decorations/Paths.png"),
 		textures_path("decorations/bed.png"),
@@ -226,6 +232,11 @@ class RenderSystem
 		textures_path("decorations/stone_bench.png"),
 		textures_path("decorations/stone_prayer_statue.png"),
 		textures_path("decorations/pond.png"),
+		textures_path("decorations/birdhouse.png"),
+		textures_path("decorations/floating crystal.png"),
+		textures_path("decorations/frog statue.png"),
+		textures_path("decorations/orb man statue.png"),
+		textures_path("decorations/fence_gate.png"),
 
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),

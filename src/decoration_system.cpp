@@ -42,6 +42,11 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 				{24.f, 24.f},
 				{ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true,
 				PlacementMode::LINE, RENDER_LAYER::WORLD};
+	case DecorationType::FENCE_GATE:
+		return {TEXTURE_ASSET_ID::FENCE_GATE, {2.f * ground_tile_size, ground_tile_size},
+				{48.f, 24.f},
+				{2.f * ground_tile_size, ground_tile_size}, {0.f, 0.f}, {0.f, 0.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
 	case DecorationType::WOOD_PATH:
 		return {TEXTURE_ASSET_ID::WOOD_PATH, {ground_tile_size, ground_tile_size},
 				{24.f, 24.f},
@@ -97,6 +102,26 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 				{36.f, 36.f},
 				{96.f, 96.f}, {0.f, 0.f}, {0.f, 0.f}, true,
 				PlacementMode::SINGLE, RENDER_LAYER::GROUND};
+	case DecorationType::BIRDHOUSE:
+		return {TEXTURE_ASSET_ID::BIRDHOUSE, {48.f, 96.f},
+				{24.f, 48.f},
+				{24.f, 24.f}, {0.f, 0.f}, {0.f, -36.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::FLOATING_CRYSTAL:
+		return {TEXTURE_ASSET_ID::FLOATING_CRYSTAL, {72.f, 96.f},
+				{48.f, 48.f},
+				{60.f, 48.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::FROG_STATUE:
+		return {TEXTURE_ASSET_ID::FROG_STATUE, {72.f, 72.f},
+				{48.f, 48.f},
+				{72.f, 36.f}, {0.f, 0.f}, {0.f, -12.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::ORB_MAN_STATUE:
+		return {TEXTURE_ASSET_ID::ORB_MAN_STATUE, {96.f, 96.f},
+				{48.f, 48.f},
+				{96.f, 48.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
 	}
 	return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 			{24.f, 24.f},
@@ -124,6 +149,17 @@ TEXTURE_ASSET_ID torchTexture(Element element)
 vec2 decorationSize(DecorationType type)
 {
 	return getDecorationDefinition(type).collider_size;
+}
+
+vec2 decorationPlacementPosition(DecorationType type, vec2 position)
+{
+	if (type != DecorationType::FENCE_GATE)
+		return position;
+
+	ivec2 tile = ivec2(glm::floor((position - world_bounds.min) / ground_tile_size));
+	tile.x = glm::clamp(tile.x, 0, garden_columns - 2);
+	tile.y = glm::clamp(tile.y, 0, garden_rows - 1);
+	return world_bounds.min + (vec2(tile) + vec2(1.f, 0.5f)) * ground_tile_size;
 }
 
 ivec2 decorationFrameForConnections(std::uint8_t connections)
@@ -216,6 +252,14 @@ Entity DecorationSystem::createDecoration(RenderSystem *renderer, DecorationType
 		registry.fences.emplace(entity);
 		Animation &animation = registry.animations.emplace(entity);
 		animation.columns = 4;
+		animation.rows = 4;
+		animation.row = 3;
+	}
+	else if (type == DecorationType::FENCE_GATE)
+	{
+		registry.fenceGates.emplace(entity);
+		Animation &animation = registry.animations.emplace(entity);
+		animation.columns = 1;
 		animation.rows = 4;
 		animation.row = 3;
 	}
@@ -446,23 +490,39 @@ void DecorationSystem::updatePlacementPreview(
 	if (definition.placement_mode == PlacementMode::SINGLE)
 	{
 		clearLinePreview();
+		const vec2 placement_position =
+			decorationPlacementPosition(*type, torch_target_position);
 		if (!single_decoration_preview.has_value() ||
 			!registry.motions.has(single_decoration_preview.value()))
 		{
 			single_decoration_preview = createSprite(
-				renderer, torch_target_position, definition.size, definition.texture,
+				renderer, placement_position, definition.size, definition.texture,
 				definition.render_layer);
 			registry.previewPlacement.emplace(single_decoration_preview.value());
 		}
 
 		const Entity preview = single_decoration_preview.value();
-		registry.motions.get(preview).position = torch_target_position;
+		if (*type == DecorationType::FENCE_GATE)
+		{
+			Animation &animation = registry.animations.has(preview)
+									   ? registry.animations.get(preview)
+									   : registry.animations.emplace(preview);
+			animation.columns = 1;
+			animation.rows = 4;
+			animation.row = 3;
+		}
+		else if (registry.animations.has(preview))
+		{
+			registry.animations.remove(preview);
+		}
+
+		registry.motions.get(preview).position = placement_position;
 		registry.motions.get(preview).scale = definition.size;
 		registry.motions.get(preview).sprite_offset = definition.sprite_offset;
 		registry.renderRequests.get(preview).used_texture = definition.texture;
 		registry.renderRequests.get(preview).layer = definition.render_layer;
 		registry.previewPlacement.get(preview).can_place =
-			can_place_obstacle(torch_target_position, definition.collider_size);
+			can_place_obstacle(placement_position, definition.collider_size);
 
 		if (!held_decoration_preview.has_value() ||
 			!registry.motions.has(held_decoration_preview.value()))
@@ -477,8 +537,19 @@ void DecorationSystem::updatePlacementPreview(
 		held_motion.scale = definition.held_size;
 		registry.renderRequests.get(held_decoration_preview.value()).used_texture =
 			definition.texture;
-		if (registry.animations.has(held_decoration_preview.value()))
+		if (*type == DecorationType::FENCE_GATE)
+		{
+			Animation &animation = registry.animations.has(held_decoration_preview.value())
+									   ? registry.animations.get(held_decoration_preview.value())
+									   : registry.animations.emplace(held_decoration_preview.value());
+			animation.columns = 1;
+			animation.rows = 4;
+			animation.row = 3;
+		}
+		else if (registry.animations.has(held_decoration_preview.value()))
+		{
 			registry.animations.remove(held_decoration_preview.value());
+		}
 		return;
 	}
 
@@ -569,6 +640,7 @@ bool DecorationSystem::placeSingle(RenderSystem *renderer, DecorationType type,
 								   vec2 position,
 								   const PlacementCheck &can_place_obstacle)
 {
+	position = decorationPlacementPosition(type, position);
 	if (!isSinglePlaceable(type) ||
 		!can_place_obstacle(position, decorationSize(type)))
 	{
@@ -576,7 +648,64 @@ bool DecorationSystem::placeSingle(RenderSystem *renderer, DecorationType type,
 	}
 
 	createDecoration(renderer, type, position);
+	if (type == DecorationType::FENCE_GATE)
+		refreshConnections();
 	return true;
+}
+
+bool DecorationSystem::toggleFenceGate(Entity gate)
+{
+	if (!registry.fenceGates.has(gate))
+		return false;
+
+	Animation &animation = registry.animations.get(gate);
+	const int start_row = animation.row;
+	const bool open = !registry.fenceGates.get(gate).open;
+	setFenceGateOpen(gate, open);
+
+	const int target_row = open ? 0 : 3;
+	animation.row = start_row;
+	if (start_row == target_row)
+		return true;
+
+	std::vector<int> frames;
+	const int step = target_row > start_row ? 1 : -1;
+	for (int row = start_row + step; ; row += step)
+	{
+		frames.push_back(row);
+		if (row == target_row)
+			break;
+	}
+
+	animation.segments.push_back({std::move(frames), 45.f, false});
+	animation.current_segment = 0;
+	animation.frame_index = 0;
+	animation.timer_ms = 0.f;
+	animation.play = true;
+	return true;
+}
+
+void DecorationSystem::setFenceGateOpen(Entity gate, bool open)
+{
+	FenceGate &fence_gate = registry.fenceGates.get(gate);
+	fence_gate.open = open;
+	Animation &animation = registry.animations.get(gate);
+	animation.row = open ? 0 : 3;
+	animation.segments.clear();
+	animation.current_segment = 0;
+	animation.frame_index = 0;
+	animation.timer_ms = 0.f;
+	animation.play = false;
+
+	Object &object = registry.objects.get(gate);
+	object.solid = !open;
+	if (open)
+	{
+		if (registry.solids.has(gate))
+			registry.solids.remove(gate);
+	}
+	else if (!registry.solids.has(gate))
+		registry.solids.emplace(gate);
 }
 
 bool DecorationSystem::placeTorch(RenderSystem *renderer, vec2 position, Element element,
@@ -593,6 +722,7 @@ bool DecorationSystem::placeTorch(RenderSystem *renderer, vec2 position, Element
 void DecorationSystem::refreshConnections()
 {
 	std::unordered_map<int, Entity> fences_by_tile;
+	std::unordered_map<int, Entity> gate_endpoints_by_tile;
 	std::unordered_map<int, Entity> paths_by_tile;
 	const auto tile_for_position = [](vec2 position)
 	{
@@ -616,6 +746,19 @@ void DecorationSystem::refreshConnections()
 			const DecorationType type = registry.placedDecorations.get(decoration).type;
 			if (type == DecorationType::FENCE)
 				fences_by_tile.emplace(key, decoration);
+			else if (type == DecorationType::FENCE_GATE)
+			{
+				const vec2 pos = registry.motions.get(decoration).position;
+				const int left_tile_x =
+					int(glm::round((pos.x - world_bounds.min.x) / ground_tile_size)) - 1;
+
+				for (int dx = 0; dx < 2; ++dx)
+				{
+					const ivec2 gate_tile(left_tile_x + dx, tile.y);
+					if (gate_tile.x >= 0 && gate_tile.x < garden_columns)
+						gate_endpoints_by_tile.emplace(tile_key(gate_tile), decoration);
+				}
+			}
 			else if (type == DecorationType::WOOD_PATH)
 				paths_by_tile.emplace(key, decoration);
 		}
@@ -656,7 +799,8 @@ void DecorationSystem::refreshConnections()
 			const ivec2 neighbor = tile + directions[i];
 			if (neighbor.x >= 0 && neighbor.x < garden_columns &&
 				neighbor.y >= 0 && neighbor.y < garden_rows &&
-				fences_by_tile.find(tile_key(neighbor)) != fences_by_tile.end())
+				(fences_by_tile.find(tile_key(neighbor)) != fences_by_tile.end() ||
+				 gate_endpoints_by_tile.find(tile_key(neighbor)) != gate_endpoints_by_tile.end()))
 			{
 				connections = static_cast<std::uint8_t>(connections | connection_bits[i]);
 			}

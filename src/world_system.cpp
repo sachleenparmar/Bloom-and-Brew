@@ -114,6 +114,16 @@ static ItemDef get_item_def(ItemType type)
 		return {"Prayer Statue", TEXTURE_ASSET_ID::PRAYER_STATUE, {1.f, 1.f, 1.f}};
 	case ItemType::POND:
 		return {"Pond", TEXTURE_ASSET_ID::POND, {1.f, 1.f, 1.f}};
+	case ItemType::BIRDHOUSE:
+		return {"Birdhouse", TEXTURE_ASSET_ID::BIRDHOUSE, {1.f, 1.f, 1.f}};
+	case ItemType::FLOATING_CRYSTAL:
+		return {"Floating Crystal", TEXTURE_ASSET_ID::FLOATING_CRYSTAL, {1.f, 1.f, 1.f}};
+	case ItemType::FROG_STATUE:
+		return {"Frog Statue", TEXTURE_ASSET_ID::FROG_STATUE, {1.f, 1.f, 1.f}};
+	case ItemType::ORB_MAN_STATUE:
+		return {"Orb Statue", TEXTURE_ASSET_ID::ORB_MAN_STATUE, {1.f, 1.f, 1.f}};
+	case ItemType::FENCE_GATE:
+		return {"Fence Gate", TEXTURE_ASSET_ID::FENCE_GATE, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -124,6 +134,8 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 	{
 	case DecorationType::FENCE:
 		return ItemType::FENCE;
+	case DecorationType::FENCE_GATE:
+		return ItemType::FENCE_GATE;
 	case DecorationType::WOOD_PATH:
 		return ItemType::WOOD_PATH;
 	case DecorationType::TORCH:
@@ -146,6 +158,14 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 		return ItemType::PRAYER_STATUE;
 	case DecorationType::POND:
 		return ItemType::POND;
+	case DecorationType::BIRDHOUSE:
+		return ItemType::BIRDHOUSE;
+	case DecorationType::FLOATING_CRYSTAL:
+		return ItemType::FLOATING_CRYSTAL;
+	case DecorationType::FROG_STATUE:
+		return ItemType::FROG_STATUE;
+	case DecorationType::ORB_MAN_STATUE:
+		return ItemType::ORB_MAN_STATUE;
 	}
 	return std::nullopt;
 }
@@ -209,7 +229,7 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 	case TEXTURE_ASSET_ID::POTION_GREEN:
 		return "Flower-clearing Potion: Destroys the flower on the targeted tile.";
 	case TEXTURE_ASSET_ID::POTION_BLACK:
-		return "Clearing 'Potion': Destroys obstacles in an area, leaving behind materials to collect.";
+		return "obstacle-clearing: Destroys obstacles in an area, leaving behind materials to collect.";
 	case TEXTURE_ASSET_ID::TORCH_RED:
 		return "Fire torch: A decorative torch that burns a firey red.";
 	case TEXTURE_ASSET_ID::TORCH_WHITE:
@@ -220,6 +240,8 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Lightning torch: A decorative torch that glows with sparks of electricity.";
 	case TEXTURE_ASSET_ID::WOOD_FENCE:
 		return "Fence: A solid, wood fence guaranteed to keep out pests.";
+	case TEXTURE_ASSET_ID::FENCE_GATE:
+		return "Fence Gate: A gate that opens and closes when clicked.";
 	case TEXTURE_ASSET_ID::WOOD_PATH:
 		return "Wood Path: A simple wood path to mark your routes.";
 	case TEXTURE_ASSET_ID::BED:
@@ -240,6 +262,14 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Prayer Statue: A statue depicting a devoted follower in prayer.";
 	case TEXTURE_ASSET_ID::POND:
 		return "Pond: A small pool of water to cool off in on warm days.";
+	case TEXTURE_ASSET_ID::BIRDHOUSE:
+		return "Birdhouse: A small birdhouse. Maybe the Crow will like it?";
+	case TEXTURE_ASSET_ID::FLOATING_CRYSTAL:
+		return "Floating Crystal: A large crystal imbued with powerful magic which lets it float.";
+	case TEXTURE_ASSET_ID::FROG_STATUE:
+		return "Frog Statue: A statue of a frog from a distant land.";
+	case TEXTURE_ASSET_ID::ORB_MAN_STATUE:
+		return "Orb Statue: The orb held by this statue is rumored to come from another galaxy.";
 	default:
 		return {};
 	}
@@ -1576,6 +1606,12 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		{
 			decoration_system.createDecoration(renderer, DecorationType::FENCE, position);
 		}
+		for (const FenceGateSaveData &gate : data.world_objects.fence_gates)
+		{
+			const Entity entity =
+				decoration_system.createDecoration(renderer, DecorationType::FENCE_GATE, gate.position);
+			decoration_system.setFenceGateOpen(entity, gate.open);
+		}
 		for (const glm::vec2 &position : data.world_objects.wood_paths)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::WOOD_PATH, position);
@@ -1615,6 +1651,22 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		for (const glm::vec2 &position : data.world_objects.ponds)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::POND, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.birdhouses)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BIRDHOUSE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.floating_crystals)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::FLOATING_CRYSTAL, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.frog_statues)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::FROG_STATUE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.orb_man_statues)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::ORB_MAN_STATUE, position);
 		}
 		decoration_system.refreshConnections();
 
@@ -3023,6 +3075,17 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		{
 			shooCreature();
 			feedCreature(button, action);
+
+			for (Entity decoration : registry.placedDecorations.entities)
+			{
+				if (registry.placedDecorations.get(decoration).type == DecorationType::FENCE_GATE &&
+					is_mouse_over(decoration) &&
+					physics_system->isWithinInteractionRange(player, decoration))
+				{
+					decoration_system.toggleFenceGate(decoration);
+					return;
+				}
+			}
 		}
 	}
 
@@ -3880,6 +3943,8 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 	{
 	case ItemType::FENCE:
 		return DecorationType::FENCE;
+	case ItemType::FENCE_GATE:
+		return DecorationType::FENCE_GATE;
 	case ItemType::WOOD_PATH:
 		return DecorationType::WOOD_PATH;
 	case ItemType::BED:
@@ -3900,6 +3965,14 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::PRAYER_STATUE;
 	case ItemType::POND:
 		return DecorationType::POND;
+	case ItemType::BIRDHOUSE:
+		return DecorationType::BIRDHOUSE;
+	case ItemType::FLOATING_CRYSTAL:
+		return DecorationType::FLOATING_CRYSTAL;
+	case ItemType::FROG_STATUE:
+		return DecorationType::FROG_STATUE;
+	case ItemType::ORB_MAN_STATUE:
+		return DecorationType::ORB_MAN_STATUE;
 	default:
 		return std::nullopt;
 	}
@@ -4211,6 +4284,13 @@ void WorldSystem::open_ring()
 			anim.columns = 4;
 			anim.rows = 4;
 			anim.row = slot.type == ItemType::FENCE ? 3 : 1;
+		}
+		else if (slot.type == ItemType::FENCE_GATE)
+		{
+			Animation &anim = registry.animations.emplace(e);
+			anim.columns = 1;
+			anim.rows = 4;
+			anim.row = 0;
 		}
 		// dim the icon when the player has none left
 		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
@@ -4579,8 +4659,10 @@ void WorldSystem::refresh_inventory_view()
 	{
 		const InventorySlot &slot = ring.slots[i];
 		ItemDef def = get_item_def(slot.type);
-		renderer->inventory_items.push_back({def.texture, def.tint, slot.count, ring_position_of(i),
-											 is_torch_item(slot.type), def.name});
+		renderer->inventory_items.push_back(
+			{def.texture, def.tint, slot.count, ring_position_of(i),
+			 is_torch_item(slot.type), def.name, true,
+			 is_torch_item(slot.type) ? 8 : slot.type == ItemType::FENCE_GATE ? 4 : 1});
 	}
 
 	// biome materials show up once the player has picked some up
@@ -4616,6 +4698,7 @@ void WorldSystem::refresh_crafting_view()
 		view.tint = r.potion_tint;
 		view.count = result.count;
 		view.animated = is_torch_item(result.type);
+		view.icon_rows = view.animated ? 8 : result.type == ItemType::FENCE_GATE ? 4 : 1;
 		view.description = crafting_item_description(r.potion_texture);
 		view.can_craft = can_craft_recipe(i);
 
@@ -5004,6 +5087,17 @@ GameSaveData WorldSystem::capture_game_state()
 			data.world_objects.prayer_statues.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::POND)
 			data.world_objects.ponds.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BIRDHOUSE)
+			data.world_objects.birdhouses.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::FLOATING_CRYSTAL)
+			data.world_objects.floating_crystals.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::FROG_STATUE)
+			data.world_objects.frog_statues.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::ORB_MAN_STATUE)
+			data.world_objects.orb_man_statues.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::FENCE_GATE)
+			data.world_objects.fence_gates.push_back(
+				{registry.motions.get(entity).position, registry.fenceGates.get(entity).open});
 	}
 
 	// Garden tile elements

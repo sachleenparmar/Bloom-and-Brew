@@ -85,6 +85,12 @@ struct SeedBagSaveData
     bool collecting = false;
 };
 
+struct FenceGateSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    bool open = false;
+};
+
 struct WorldObjectsSaveData
 {
     std::vector<RockSaveData> rocks;
@@ -104,6 +110,11 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> stone_benches;
     std::vector<glm::vec2> prayer_statues;
     std::vector<glm::vec2> ponds;
+    std::vector<glm::vec2> birdhouses;
+    std::vector<glm::vec2> floating_crystals;
+    std::vector<glm::vec2> frog_statues;
+    std::vector<glm::vec2> orb_man_statues;
+    std::vector<FenceGateSaveData> fence_gates;
 };
 
 // Grass Element
