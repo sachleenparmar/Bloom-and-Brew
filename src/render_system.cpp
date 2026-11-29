@@ -507,6 +507,7 @@ void RenderSystem::RainInstancedDraw(const mat3 &projection)
 {
 	ParticleInstancedDraw(projection, registry.rainDrops.entities, vec3(0.6f, 0.75f, 1.f));		// light blue
 	ParticleInstancedDraw(projection, registry.windStreaks.entities, vec3(0.78f, 0.78f, 0.8f)); // light grey
+	ParticleInstancedDraw(projection, registry.snowflakes.entities, vec3(1.f, 1.f, 1.f));		// white
 }
 
 void RenderSystem::ParticleInstancedDraw(const mat3 &projection, const std::vector<Entity> &entities, vec3 color)
@@ -966,16 +967,25 @@ void RenderSystem::draw()
 	}
 
 	vec3 w_color = vec3(1.);
-	std::string w_msg = " (white seed x2)";
+	std::string w_msg = ""; // sunny and wind: no bonus
 	if (current_weather == "RAIN")
 	{
 		w_color = vec3(0.216, 0.424, 0.871);
 		w_msg = " (blue seed x2)";
 	}
-	else if (current_weather == "SUNNY")
+	else if (current_weather == "THUNDERSTORM")
 	{
 		w_color = vec3(0.890, 0.812, 0.373);
 		w_msg = " (yellow seed x2)";
+	}
+	else if (current_weather == "SNOWSTORM")
+	{
+		w_msg = " (white seed x2)";
+	}
+	else if (current_weather == "HEATWAVE")
+	{
+		w_color = vec3(0.871, 0.271, 0.216);
+		w_msg = " (red seed x2)";
 	}
 
 	if (show_fps)
@@ -1342,6 +1352,16 @@ void RenderSystem::drawClockHUD()
 	{
 		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_WINDY;
 		weather_frames = 8;
+	}
+	else if (current_weather == "SNOWSTORM")
+	{
+		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_SNOW;
+		weather_frames = 6;
+	}
+	else if (current_weather == "THUNDERSTORM")
+	{
+		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_STORM;
+		weather_frames = 6;
 	}
 	else if (is_night)
 	{
