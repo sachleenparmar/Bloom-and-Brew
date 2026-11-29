@@ -86,9 +86,9 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 	case ProgressFlag::RAIN_TUTORIAL:
 		return {"CAW! WATER!", "Way to RAIN on my parade, my feathers are all wet now -_-","Anyway, BLUE SEEDS give double on rainy days.", "The ground is SLIPPERY too, try not to fall on your face too much HAHAHAHA","later loser, CAW!"};
 	case ProgressFlag::WIND_TUTORIAL:
-		return {"CAW! WIND!", "You wouldn't BELIEVE how hard it was to fly here","currently WHITE SEEDS give double on windy days","(if the developers forget to add more weather like snow)", "Good luck AIMING your potion thingies in THIS wretched gusts :P","later tater, CAW!"};
+		return {"CAW! WIND!", "You wouldn't BELIEVE how hard it was to fly here","No seed bonus on windy days, just pain","(wait for a SNOWSTORM if you want double WHITE SEEDS)", "Good luck AIMING your potion thingies in THIS wretched gusts :P","later tater, CAW!"};
 	case ProgressFlag::WEATHER_3_TUTORIAL:
-		return {"CAW! wait wasnt I just here, why did I come back?? (pls fix devs)", "oh god its so WAAARM", "Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ","Oh well, YELLOW SEEDS give double on sunny days.", "Don't get used to it, developers plan on changing this to be the norm","(hopefully)","CAW! ;)"};
+		return {"CAW! wait wasnt I just here, why did I come back?? (pls fix devs)", "oh god its so WAAARM", "Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ","No seed bonus on plain sunny days though.", "If it gets even HOTTER, that's a HEATWAVE and RED SEEDS give double","CAW! ;)"};
 	case ProgressFlag::TUTORIAL_DONE:
 	case ProgressFlag::COUNT:
 		break;

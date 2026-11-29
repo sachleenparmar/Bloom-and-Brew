@@ -1456,8 +1456,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	renderer->is_night = day_night_system->is_night;
 
 	// Restore weather so future harvests use the same bonus as before saving.
-	particle_system->set_weather(data.weather == "RAIN" ? WeatherType::RAIN : data.weather == "WIND" ? WeatherType::WIND
-																									 : WeatherType::SUNNY);
+	WeatherType loaded_weather = WeatherType::SUNNY;
+	ParticleSystem::weather_from_name(data.weather, loaded_weather);
+	particle_system->set_weather(loaded_weather);
 
 	// Grass Garden
 	createGarden();
@@ -2302,6 +2303,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		if (action == GLFW_RELEASE && key == GLFW_KEY_U)
 		{
 			particle_system->toggle_wind();
+		}
+
+		// debug: cycle through every weather
+		if (action == GLFW_RELEASE && key == GLFW_KEY_I)
+		{
+			particle_system->cycle_extra_weather();
 		}
 
 		// debug: switch between day and night, starting at the beginning of it
@@ -5312,10 +5319,7 @@ GameSaveData WorldSystem::capture_game_state()
 		days_passed,
 		day_night_system->is_night,
 		day_night_system->timer_ms};
-	const WeatherType weather = particle_system->get_weather();
-	data.weather =
-		(weather == WeatherType::RAIN ? "RAIN" : weather == WeatherType::WIND ? "WIND"
-																			  : "SUNNY");
+	data.weather = ParticleSystem::weather_name(particle_system->get_weather());
 
 	// AI
 	// Plant eaters and drainers
@@ -6711,12 +6715,12 @@ void WorldSystem::update_music_duck(float elapsed_ms)
 
 void WorldSystem::play_rain_sound()
 {
-	if (particle_system->is_raining() && !rain_sound_playing)
+	if (particle_system->has_rain_particles() && !rain_sound_playing)
 	{
 		Mix_FadeInChannel(WEATHER_CHANNEL, rain_sound, -1, WEATHER_SOUND_FADE_MS);
 		rain_sound_playing = true;
 	}
-	else if (!particle_system->is_raining() && rain_sound_playing)
+	else if (!particle_system->has_rain_particles() && rain_sound_playing)
 	{
 		Mix_FadeOutChannel(WEATHER_CHANNEL, WEATHER_SOUND_FADE_MS);
 		rain_sound_playing = false;

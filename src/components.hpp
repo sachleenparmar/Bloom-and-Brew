@@ -169,6 +169,17 @@ struct WindStreak
 {
 };
 
+// weather particle: one falling snowflake
+struct Snowflake
+{
+};
+
+// one straight piece of a zig-zag lightning bolt; removed when the timer runs out
+struct LightningBolt
+{
+	float timer_ms = 0.f;
+};
+
 struct Collider
 {
 	vec2 size = {0, 0};

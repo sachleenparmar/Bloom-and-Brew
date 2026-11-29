@@ -1,5 +1,6 @@
 #include "save_system.hpp"
 #include "potion_system.hpp"
+#include "particle_system.hpp"
 #include "world_init.hpp"
 #include <iostream>
 #include <fstream>
@@ -2225,7 +2226,8 @@ namespace SaveSystem
             return false;
         }
 
-        if (data.weather != "SUNNY" && data.weather != "RAIN" && data.weather != "WIND")
+        WeatherType parsed_weather;
+        if (!ParticleSystem::weather_from_name(data.weather, parsed_weather))
         {
             error = "Invalid weather";
             return false;

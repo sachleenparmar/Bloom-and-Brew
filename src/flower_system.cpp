@@ -170,12 +170,15 @@ void FlowerSystem::setFlowerStage(Entity entity, GrowthStage stage)
 
 void FlowerSystem::set_boost(WeatherType weather)
 {
+	// sunny and windy days give no bonus
 	if (weather == WeatherType::RAIN)
 		boosted_element = Element::WATER;
-	else if (weather == WeatherType::SUNNY)
-		boosted_element = Element::LIGHTNING;
-	else if (weather == WeatherType::WIND)
+	else if (weather == WeatherType::HEATWAVE)
+		boosted_element = Element::FIRE;
+	else if (weather == WeatherType::SNOWSTORM)
 		boosted_element = Element::ICE;
+	else if (weather == WeatherType::THUNDERSTORM)
+		boosted_element = Element::LIGHTNING;
 	else
 		boosted_element = Element::NEUTRAL;
 }

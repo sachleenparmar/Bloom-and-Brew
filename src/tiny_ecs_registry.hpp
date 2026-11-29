@@ -45,6 +45,8 @@ public:
 	ComponentContainer<Material> materials;
 	ComponentContainer<RainDrop> rainDrops;
 	ComponentContainer<WindStreak> windStreaks;
+	ComponentContainer<Snowflake> snowflakes;
+	ComponentContainer<LightningBolt> lightningBolts;
 	ComponentContainer<CraftingTable> craftingTables;
 	ComponentContainer<CraftingMenu> craftingMenus;
 	ComponentContainer<CraftingButton> craftingButtons;
@@ -117,6 +119,8 @@ public:
 		registry_list.push_back(&materials);
 		registry_list.push_back(&rainDrops);
 		registry_list.push_back(&windStreaks);
+		registry_list.push_back(&snowflakes);
+		registry_list.push_back(&lightningBolts);
 		registry_list.push_back(&craftingTables);
 		registry_list.push_back(&craftingMenus);
 		registry_list.push_back(&craftingButtons);
