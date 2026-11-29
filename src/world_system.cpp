@@ -4958,8 +4958,7 @@ void WorldSystem::add_selected_to_ring()
 	}
 
 	ring.loadout[last] = item;
-	renderer->inventory_message = "Replaced " + std::string(get_item_def(ring.slots[replaced].type).name) +
-								  " on key " + std::to_string(last + 1);
+	renderer->inventory_message = "Replaced " + std::string(get_item_def(ring.slots[item].type).name) + " on key " + std::to_string(last + 1);
 	refresh_inventory_view();
 }
 
