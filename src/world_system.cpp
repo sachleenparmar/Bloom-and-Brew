@@ -6372,11 +6372,17 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 	}
 
 	if (crow_intro_mail_pending)
-	{
-		play_crow_visit(
-			{"CAW! That was your first evaluation letter.",
-			 "Next time, I'll have real ratings for you."},
-			true);
+	{	
+		set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+		play_crow_visit({"CAW! That was your first evaluation letter.",
+						"Next time, I'll have real ratings for you.",
+						"By the way....",
+						"Its so WAAARM",
+						"Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ",
+						"No seed bonus on plain sunny days though.",
+						"If it gets even HOTTER, that's a HEATWAVE and RED SEEDS give double",
+						"CAW! ;)"},
+                		true);
 
 		active_crow_intro = true;
 		crow_intro_mail_pending = false;
