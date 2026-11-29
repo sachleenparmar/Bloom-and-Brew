@@ -248,6 +248,7 @@ Entity createPlantEater(RenderSystem *renderer, vec2 pos);
 Entity createPlantDrainer(RenderSystem *renderer, vec2 pos);
 Entity createObstacleCreator(RenderSystem *renderer, vec2 pos);
 Entity createBiomeCreator(RenderSystem *renderer, vec2 pos, int biome, vec3 tint);
+Entity createBiomeDecor(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, vec2 size, bool big);
 
 /* Tutorial */
 // Create Tutorial UI

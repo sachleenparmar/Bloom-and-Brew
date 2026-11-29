@@ -248,6 +248,167 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
 }
 
+// one texel per tile, one channel per biome (r = space, g = crystal, b = underwater, a = fairy),
+// blurred a little so the shaders can fade between biomes instead of drawing square edges
+void RenderSystem::upload_biome_map()
+{
+	std::vector<unsigned char> pixels(garden_rows * garden_columns * 4, 0);
+	for (int row = 0; row < garden_rows; row++)
+		for (int col = 0; col < garden_columns; col++)
+			for (int b = 1; b < (int)Biome::COUNT; b++)
+			{
+				int hits = 0;
+				for (int dr = -1; dr <= 1; dr++)
+					for (int dc = -1; dc <= 1; dc++)
+					{
+						const int r = std::clamp(row + dr, 0, garden_rows - 1);
+						const int c = std::clamp(col + dc, 0, garden_columns - 1);
+						hits += biome_at_tile(r, c) == (Biome)b;
+					}
+				pixels[(row * garden_columns + col) * 4 + (b - 1)] = (unsigned char)(hits * 255 / 9);
+			}
+
+	if (biome_map_texture == 0)
+		glGenTextures(1, &biome_map_texture);
+	glBindTexture(GL_TEXTURE_2D, biome_map_texture);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, garden_columns, garden_rows, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+
+void RenderSystem::bind_biome_map(GLuint program)
+{
+	// slots 0-4 hold the garden and biome ground textures
+	glActiveTexture(GL_TEXTURE5);
+	glBindTexture(GL_TEXTURE_2D, biome_map_texture);
+	glActiveTexture(GL_TEXTURE0);
+
+	vec3 ground_colours[4];
+	vec4 fog_colours[4];
+	float fog[4];
+	for (int i = 0; i < 4; i++)
+	{
+		const BiomeDef &d = get_biome_def((Biome)(i + 1));
+		ground_colours[i] = d.ground_colour;
+		fog_colours[i] = vec4(glm::mix(FOG_WALL_COLOUR, d.ground_colour, 0.5f), biome_fog[i + 1]);
+		fog[i] = biome_fog[i + 1];
+	}
+	glUniform1i(glGetUniformLocation(program, "biome_map"), 5);
+	glUniform2f(glGetUniformLocation(program, "biome_map_origin"), world_bounds.min.x, world_bounds.min.y);
+	glUniform2f(glGetUniformLocation(program, "biome_map_size"), garden_columns * ground_tile_size, garden_rows * ground_tile_size);
+	glUniform3fv(glGetUniformLocation(program, "biome_ground_colour"), 4, (float *)ground_colours);
+	glUniform1fv(glGetUniformLocation(program, "biome_fog"), 4, fog);
+	glUniform4fv(glGetUniformLocation(program, "biome_fog_colour"), 4, (float *)fog_colours);
+}
+
+float RenderSystem::text_width(FontId font_id, const std::string &text, float scale) const
+{
+	const auto font_it = m_fonts.find(font_id);
+	if (font_it == m_fonts.end())
+		return 0.f;
+	float width = 0.f;
+	for (char c : text)
+	{
+		const auto it = font_it->second.characters.find(c);
+		if (it != font_it->second.characters.end())
+			width += static_cast<float>(it->second.Advance >> 6) * scale;
+	}
+	return width;
+}
+
+void RenderSystem::biome_lock_rect(int biome, vec2 &centre, vec2 &size) const
+{
+	float s;
+	centre = worldToScreen(biome_map().lock_pos[biome], s);
+	size = BIOME_LOCK_SIZE * s * effectiveZoom();
+}
+
+bool RenderSystem::biome_lock_hit(int biome, vec2 mouse) const
+{
+	if (biome_lock_anim[biome] != 0.f)
+		return false;
+	vec2 centre, size;
+	biome_lock_rect(biome, centre, size);
+	return std::abs(mouse.x - centre.x) <= size.x * 0.7f && std::abs(mouse.y - centre.y) <= size.y * 0.6f;
+}
+
+void RenderSystem::drawBiomeLocks()
+{
+	const float now = (float)glfwGetTime();
+	for (int b = 1; b < (int)Biome::COUNT; b++)
+	{
+		const float t = biome_lock_anim[b];
+		if (t < 0.f)
+			continue;
+
+		vec2 centre, size;
+		biome_lock_rect(b, centre, size);
+		if (centre.x < -size.x || centre.x > window_width_px + size.x ||
+			centre.y < -size.y || centre.y > window_height_px + size.y)
+			continue;
+
+		const float px = size.y / BIOME_LOCK_SIZE.y; // keeps the motion the same size at any zoom
+		vec2 offset = {0.f, 0.f};
+		vec2 scale = {1.f, 1.f};
+		float alpha = 1.f;
+		TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::BIOME_LOCK_CLOSED;
+
+		const float error_ms = biome_lock_error_ms[b];
+		if (error_ms > 1600.f)
+			offset.x += std::sin(error_ms * 0.08f) * 5.f * px * (error_ms - 1600.f) / 400.f;
+
+		if (t == 0.f)
+			offset.y += std::sin(now * 2.f) * 3.f * px;
+		else if (t < 0.25f)
+		{
+			// wind up: squash and rattle
+			const float squash = glm::smoothstep(0.f, 0.25f, t);
+			scale = {1.f + 0.12f * squash, 1.f - 0.1f * squash};
+			offset.x += std::sin(t * 120.f) * 3.f * px * squash;
+		}
+		else
+		{
+			texture = TEXTURE_ASSET_ID::BIOME_LOCK_OPEN;
+			// pop back with an overshoot (ease out back)
+			const float p = glm::clamp((t - 0.25f) / 0.25f, 0.f, 1.f) - 1.f;
+			const float back = 1.f + 2.70158f * p * p * p + 1.70158f * p * p;
+			scale = {glm::mix(1.12f, 1.f, back), glm::mix(0.9f, 1.f, back)};
+			// then float up and fade (ease out cubic)
+			const float r = glm::clamp((t - 0.5f) / 0.5f, 0.f, 1.f);
+			const float rise = 1.f - (1.f - r) * (1.f - r) * (1.f - r);
+			offset.y -= 50.f * px * rise;
+			scale *= 1.f + 0.3f * rise;
+			alpha = 1.f - rise;
+		}
+
+		const vec2 draw_size = size * scale;
+		drawUIImage(centre + offset - draw_size * 0.5f, draw_size, texture, {0.f, 0.f}, {1.f, 1.f}, glm::vec4(1.f, 1.f, 1.f, alpha));
+
+		if (t > 0.f)
+			continue;
+
+		const BiomeUnlockCost cost = get_biome_unlock_cost((Biome)b);
+		const std::string amount = std::to_string(cost.amount);
+		const float text_scale = 0.4f;
+		const float text_y = window_height_px - (centre.y + size.y * 0.5f + 22.f);
+		const float amount_x = centre.x + offset.x - text_width(FontId::PressStart2PRegular, amount, text_scale) * 0.5f;
+		renderText(FontId::PressStart2PRegular, amount, amount_x + 2.f, text_y - 2.f, text_scale, glm::vec3(0.f));
+		renderText(FontId::PressStart2PRegular, amount, amount_x, text_y, text_scale, cost.colour);
+
+		if (error_ms > 0.f)
+		{
+			const std::string error = "Don't have enough seeds";
+			const float error_scale = 0.3f;
+			const float error_x = centre.x - text_width(FontId::PressStart2PRegular, error, error_scale) * 0.5f;
+			renderText(FontId::PressStart2PRegular, error, error_x + 2.f, text_y - 26.f, error_scale, glm::vec3(0.f));
+			renderText(FontId::PressStart2PRegular, error, error_x, text_y - 24.f, error_scale, glm::vec3(1.f, 0.2f, 0.2f));
+		}
+	}
+}
+
 void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 {
 	static std::vector<GrassInstance> g_instances;
@@ -303,16 +464,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	glUniform1f(m_grass_grid_alpha_loc, grid_alpha);
 	glUniform2f(m_grass_grid_centre_loc, grid_centre.x, grid_centre.y);
 	glUniform1f(m_grass_grid_radius_loc, grid_radius);
-	
-	vec4 biome_rects[4];
-	for (int i = 1; i < (int)Biome::COUNT; i++)//skip garden, same math as biome_center()
-	{
-		const BiomeDef &d = get_biome_def((Biome)i);
-		vec2 lo = world_bounds.min + vec2(d.min_tile) * ground_tile_size;
-		vec2 hi = lo + vec2(d.size_tiles) * ground_tile_size;
-		biome_rects[i - 1] = vec4(lo, hi);
-	}
-	glUniform4fv(m_grass_biome_rects_loc, 4, (float *)biome_rects);
+	bind_biome_map(effects[(int)EFFECT_ASSET_ID::GRASS]);
 
 	glBindBuffer(GL_ARRAY_BUFFER, m_grass_instance_vbo);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, g_instances.size() * sizeof(GrassInstance), g_instances.data());
@@ -418,6 +570,8 @@ void RenderSystem::drawToScreen()
 	glUniform1f(u.fog_radius, fog_radius);
 	glUniform3f(u.fog_wall_colour, fog_wall_colour.r, fog_wall_colour.g, fog_wall_colour.b);
 	glUniform1f(u.fog_amount, fog_amount);
+
+	bind_biome_map(water_program);
 
 	// Bind our texture in Texture Unit 0
 	glActiveTexture(GL_TEXTURE0);
@@ -705,6 +859,8 @@ void RenderSystem::draw()
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // drawToScreen turned blending off
 	glDisable(GL_DEPTH_TEST);
+
+	drawBiomeLocks(); // after the fog so the locks sit on top of it
 
 	for (const DrawData &data : entities_by_layer[(int)RENDER_LAYER::LIGHT])
 	{

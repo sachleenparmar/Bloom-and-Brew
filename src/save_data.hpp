@@ -258,6 +258,14 @@ struct BiomeCreatorSaveData
     bool moving = false;
 };
 
+/* ===================== Biome Save Data ===================== */
+// The seed rebuilds the biome shapes, padlock spots and decorations exactly, so only it is saved
+struct BiomeSaveData
+{
+    int seed = 0;              // 0 = older save or new game, a fresh map is generated
+    std::vector<int> unlocked; // Biome values (1-4) the player has opened
+};
+
 /* ===================== Crow Save Data ===================== */
 struct CrowSaveData
 {
@@ -328,6 +336,7 @@ struct GameSaveData
     std::vector<MaterialSaveData> materials;
 
     std::vector<BiomeCreatorSaveData> biome_creators; // empty in older saves
+    BiomeSaveData biomes;                             // missing in older saves
 
     CrowSaveData crow;
     TutorialProgressSaveData tutorial_progress;
