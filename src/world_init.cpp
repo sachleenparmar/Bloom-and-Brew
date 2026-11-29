@@ -110,13 +110,13 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 	switch (type)
 	{
 	case MaterialType::STONE:
-		texture = TEXTURE_ASSET_ID::ROCK;
+		texture = TEXTURE_ASSET_ID::STONE_ICON;
 		break;
 	case MaterialType::MUSHROOM:
-		texture = TEXTURE_ASSET_ID::MUSHROOM;
+		texture = TEXTURE_ASSET_ID::MUSHROOM_ICON;
 		break;
 	case MaterialType::WOOD:
-		texture = TEXTURE_ASSET_ID::BRANCH;
+		texture = TEXTURE_ASSET_ID::WOOD_ICON;
 		break;
 	case MaterialType::STAR_FRAGMENT:
 	{
@@ -153,7 +153,11 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 
 	// biome items fill a whole grid tile, the original materials are slightly tall
 	const bool biome_material = type >= MaterialType::STAR_FRAGMENT && type <= MaterialType::FAIRY_DUST;
-	const vec2 size = biome_material ? vec2(ground_tile_size) : vec2(36.f, 42.f);
+	// star fragments and crystals share art style with the space/crystal decorations, so keep them small to tell apart
+	const bool small_biome_material = type == MaterialType::STAR_FRAGMENT || type == MaterialType::CRYSTAL;
+	const vec2 size = small_biome_material ? vec2(ground_tile_size * 0.55f)
+					  : biome_material	   ? vec2(ground_tile_size)
+										   : vec2(36.f, 42.f);
 
 	Entity entity = createSprite(renderer, pos, size, texture, RENDER_LAYER::WORLD);
 	registry.materials.emplace(entity, Material{type});
@@ -322,6 +326,13 @@ static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID tex
 		anim.columns = 4;
 		anim.rows = 4;
 		anim.row = texture == TEXTURE_ASSET_ID::WOOD_FENCE ? 3 : 1;
+	}
+	else if (texture == TEXTURE_ASSET_ID::FENCE_GATE)
+	{
+		Animation &anim = registry.animations.emplace(e);
+		anim.columns = 1;
+		anim.rows = 4;
+		anim.row = 0;
 	}
 
 	registry.colors.insert(e, tint);
@@ -584,6 +595,22 @@ Entity createBiomeCreator(RenderSystem *renderer, vec2 pos, int biome, vec3 tint
 	anim.segments.push_back({{0, 1, 2}, 200.f, true, 0});
 	anim.play = false;
 
+	return e;
+}
+
+// pos is where the decoration touches the ground; big ones block the player like trees
+Entity createBiomeDecor(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID texture, vec2 size, bool big)
+{
+	Entity e = createSprite(renderer, pos, size, texture, RENDER_LAYER::WORLD);
+	registry.motions.get(e).sprite_offset = {0.f, -size.y / 2.f};
+	registry.biomeDecors.emplace(e, BiomeDecor{big});
+	if (size.x >= ground_tile_size)
+	{
+		registry.colliders.insert(e, {vec2(size.x * 0.5f, ground_tile_size * 0.5f), {0.f, 0.f}});
+		registry.solids.emplace(e);
+	}
+	if (big)
+		registry.occlusionFades.emplace(e);
 	return e;
 }
 

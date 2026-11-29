@@ -46,8 +46,8 @@ const float DAY_NIGHT_SWITCH_MS = 60000.f; // day length
 constexpr int AI_ZONE_SIZE = 5; // Navigation tiles per memory zone side
 
 // size of the garden
-const int garden_rows = 50;
-const int garden_columns = 50;
+const int garden_rows = 70;
+const int garden_columns = 70;
 const float ground_tile_size = 48.f;
 
 const size_t MAX_RAIN_DROPS = 1000;

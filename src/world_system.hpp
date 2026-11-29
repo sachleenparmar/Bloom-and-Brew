@@ -209,8 +209,16 @@ private:
 	std::optional<Entity> panel;
 	void show_panel(TEXTURE_ASSET_ID texture);
 	void hide_panel();
-
 	void update_biome_creators(float elapsed_ms);
+	void spawn_biome_decor();
+	std::array<bool, (int)Biome::COUNT> biome_unlocked = {true, false, false, false, false};
+	bool is_biome_locked(Biome biome) const { return !biome_unlocked[(int)biome]; }
+	bool is_biome_locked_at(vec2 pos) const { return is_biome_locked(biome_at(pos)); }
+	void try_unlock_biome(Biome biome);
+	static constexpr float BIOME_LOCK_OPEN_MS = 1400.f;
+	std::array<float, (int)Biome::COUNT> biome_lock_open_ms = {};
+	std::array<float, (int)Biome::COUNT> biome_lock_error_ms = {};
+	std::array<float, (int)Biome::COUNT> biome_fog_fade = {0.f, 1.f, 1.f, 1.f, 1.f};
 
 	void initialize_inventory();
 
@@ -311,6 +319,8 @@ private:
 		int count;
 	};
 
+	InventorySlot *find_slot(ItemType type);
+
 	// Ring hotbar stuff, for now on world system but can be moved to inventory component once made
 	struct RingState
 	{
@@ -345,10 +355,16 @@ private:
 			{ItemType::PICNIC_BLANKET, 0},
 			{ItemType::STONE_BENCH, 0},
 			{ItemType::PRAYER_STATUE, 0},
-			{ItemType::POND, 0}};
+			{ItemType::POND, 0},
+			{ItemType::BIRDHOUSE, 0},
+			{ItemType::FLOATING_CRYSTAL, 0},
+			{ItemType::FROG_STATUE, 0},
+			{ItemType::ORB_MAN_STATUE, 0},
+			{ItemType::FENCE_GATE, 0}};
 	} ring;
 	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};
+	vec2 last_player_pos = {0.f, 0.f};
 
 	void open_ring();
 	// more ring stuff
@@ -414,7 +430,7 @@ private:
 	void queue_weekly_crow_visit_if_due();
 
 	std::optional<int> active_weekly_crow_day;
-	void dispatch_crow_visits();
+	void dispatch_crow_visits(float elapsed_ms);
 
 	void complete_weekly_crow_visit();
 
@@ -435,6 +451,8 @@ private:
 	std::vector<Mix_Chunk *> crow_short_sounds;
 	std::vector<Mix_Chunk *> crow_end_sounds;
 	Mix_Chunk *crow_steal_sound = nullptr;
+	Mix_Chunk *rating_announcement_sound = nullptr; // plays before the crow brings the letter
+	float letter_announce_ms = -1.f;				// timer before crow visit start
 	int number_sounds_to_play = 0;
 	float crow_sound_timer_ms = 0.f;
 	void play_crow_voice(float elapsed_ms, const std::string &line);
@@ -467,6 +485,8 @@ private:
 	void play_ui_click();
 	Mix_Chunk *menu_open_sound = nullptr;
 	Mix_Chunk *menu_close_sound = nullptr;
+	Mix_Chunk *inventory_open_sound = nullptr;
+	Mix_Chunk *inventory_close_sound = nullptr;
 
 	// collect sounds:
 	std::vector<Mix_Chunk *> item_pickup_sounds;

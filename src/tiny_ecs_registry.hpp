@@ -28,6 +28,7 @@ public:
 	ComponentContainer<Potion> potions;
 	ComponentContainer<Torch> torches;
 	ComponentContainer<Fence> fences;
+	ComponentContainer<FenceGate> fenceGates;
 	ComponentContainer<DecoPath> decoPaths;
 	ComponentContainer<PlacedDecoration> placedDecorations;
 	ComponentContainer<Flower> flowers;
@@ -54,6 +55,7 @@ public:
 	ComponentContainer<PlantClaim> plantClaims;
 	ComponentContainer<ObstacleCreator> obstacleCreators;
 	ComponentContainer<BiomeCreator> biomeCreators;
+	ComponentContainer<BiomeDecor> biomeDecors;
 	ComponentContainer<Path> paths;
 	ComponentContainer<Shooable> shooables;
 	ComponentContainer<Feedable> feedables;
@@ -98,6 +100,7 @@ public:
 		registry_list.push_back(&potions);
 		registry_list.push_back(&torches);
 		registry_list.push_back(&fences);
+		registry_list.push_back(&fenceGates);
 		registry_list.push_back(&decoPaths);
 		registry_list.push_back(&placedDecorations);
 		registry_list.push_back(&flowers);
@@ -124,6 +127,7 @@ public:
 		registry_list.push_back(&plantClaims);
 		registry_list.push_back(&obstacleCreators);
 		registry_list.push_back(&biomeCreators);
+		registry_list.push_back(&biomeDecors);
 		registry_list.push_back(&paths);
 		registry_list.push_back(&shooables);
 		registry_list.push_back(&feedables);

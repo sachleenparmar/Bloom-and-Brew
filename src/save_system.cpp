@@ -614,6 +614,16 @@ namespace SaveSystem
             return "PRAYER_STATUE";
         case ItemType::POND:
             return "POND";
+        case ItemType::BIRDHOUSE:
+            return "BIRDHOUSE";
+        case ItemType::FLOATING_CRYSTAL:
+            return "FLOATING_CRYSTAL";
+        case ItemType::FROG_STATUE:
+            return "FROG_STATUE";
+        case ItemType::ORB_MAN_STATUE:
+            return "ORB_MAN_STATUE";
+        case ItemType::FENCE_GATE:
+            return "FENCE_GATE";
         }
 
         return "UNKNOWN_TYPE";
@@ -1113,6 +1123,7 @@ namespace SaveSystem
             {"trees", nlohmann::json::array()},
             {"branches", nlohmann::json::array()},
             {"fences", nlohmann::json::array()},
+            {"fence_gates", nlohmann::json::array()},
             {"wood_paths", nlohmann::json::array()},
             {"beds", nlohmann::json::array()},
             {"stone_pots", nlohmann::json::array()},
@@ -1122,7 +1133,11 @@ namespace SaveSystem
             {"picnic_blankets", nlohmann::json::array()},
             {"stone_benches", nlohmann::json::array()},
             {"prayer_statues", nlohmann::json::array()},
-            {"ponds", nlohmann::json::array()}};
+            {"ponds", nlohmann::json::array()},
+            {"birdhouses", nlohmann::json::array()},
+            {"floating_crystals", nlohmann::json::array()},
+            {"frog_statues", nlohmann::json::array()},
+            {"orb_man_statues", nlohmann::json::array()}};
 
         auto &world = result["world_objects"];
 
@@ -1171,6 +1186,13 @@ namespace SaveSystem
         for (const auto &position : data.world_objects.fences)
         {
             world["fences"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const FenceGateSaveData &gate : data.world_objects.fence_gates)
+        {
+            world["fence_gates"].push_back(
+                {{"position", {{"x", gate.position.x}, {"y", gate.position.y}}},
+                 {"open", gate.open}});
         }
 
         // Beds
@@ -1229,6 +1251,22 @@ namespace SaveSystem
         for (const auto &position : data.world_objects.ponds)
         {
             world["ponds"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+        for (const auto &position : data.world_objects.birdhouses)
+        {
+            world["birdhouses"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+        for (const auto &position : data.world_objects.floating_crystals)
+        {
+            world["floating_crystals"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+        for (const auto &position : data.world_objects.frog_statues)
+        {
+            world["frog_statues"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+        for (const auto &position : data.world_objects.orb_man_statues)
+        {
+            world["orb_man_statues"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Garden tile elements
@@ -1360,6 +1398,10 @@ namespace SaveSystem
                                                 {"timer_ms", creator.timer_ms},
                                                 {"moving", creator.moving}});
         }
+
+        // Biomes
+        result["biomes"] = {{"seed", data.biomes.seed},
+                            {"unlocked", data.biomes.unlocked}};
 
         // Crow Save
         const CrowSaveData &crow = data.crow;
@@ -1829,6 +1871,22 @@ namespace SaveSystem
             }
         }
 
+        // Biomes: non-negative seed, each unlocked biome 1-4 listed once
+        if (data.biomes.seed < 0)
+        {
+            error = "Invalid biome seed";
+            return false;
+        }
+        std::unordered_set<int> unlocked_biomes;
+        for (int biome : data.biomes.unlocked)
+        {
+            if (biome < 1 || biome > 4 || !unlocked_biomes.insert(biome).second)
+            {
+                error = "Invalid unlocked biome";
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -2117,6 +2175,11 @@ namespace SaveSystem
             return false;
         if (!validatePositions(data.world_objects.fences, "fences", error))
             return false;
+        for (const FenceGateSaveData &gate : data.world_objects.fence_gates)
+        {
+            if (!validatePosition(gate.position, "fence_gates", error))
+                return false;
+        }
         if (!validatePositions(data.world_objects.beds, "beds", error))
             return false;
         if (!validatePositions(data.world_objects.stone_pots, "stone_pots", error))
@@ -2134,6 +2197,14 @@ namespace SaveSystem
         if (!validatePositions(data.world_objects.prayer_statues, "prayer_statues", error))
             return false;
         if (!validatePositions(data.world_objects.ponds, "ponds", error))
+            return false;
+        if (!validatePositions(data.world_objects.birdhouses, "birdhouses", error))
+            return false;
+        if (!validatePositions(data.world_objects.floating_crystals, "floating_crystals", error))
+            return false;
+        if (!validatePositions(data.world_objects.frog_statues, "frog_statues", error))
+            return false;
+        if (!validatePositions(data.world_objects.orb_man_statues, "orb_man_statues", error))
             return false;
 
         // Garden tiles
@@ -2612,7 +2683,7 @@ namespace SaveSystem
             const auto &slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 25> expected_types = {
+            constexpr std::array<ItemType, 30> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -2637,7 +2708,12 @@ namespace SaveSystem
                 ItemType::PICNIC_BLANKET,
                 ItemType::STONE_BENCH,
                 ItemType::PRAYER_STATUE,
-                ItemType::POND};
+                ItemType::POND,
+                ItemType::BIRDHOUSE,
+                ItemType::FLOATING_CRYSTAL,
+                ItemType::FROG_STATUE,
+                ItemType::ORB_MAN_STATUE,
+                ItemType::FENCE_GATE};
 
             // Older inventories may omit Potion 6 and/or trailing decorations.
             if (!slots.is_array() || slots.size() < expected_types.size() - 2 || slots.size() > expected_types.size())
@@ -2693,7 +2769,12 @@ namespace SaveSystem
                     missing_type != ItemType::PICNIC_BLANKET &&
                     missing_type != ItemType::STONE_BENCH &&
                     missing_type != ItemType::PRAYER_STATUE &&
-                    missing_type != ItemType::POND)
+                    missing_type != ItemType::POND &&
+                    missing_type != ItemType::BIRDHOUSE &&
+                    missing_type != ItemType::FLOATING_CRYSTAL &&
+                    missing_type != ItemType::FROG_STATUE &&
+                    missing_type != ItemType::ORB_MAN_STATUE &&
+                    missing_type != ItemType::FENCE_GATE)
                 {
                     error = "Missing required inventory slot";
                     return false;
@@ -2855,6 +2936,36 @@ namespace SaveSystem
                 }
             }
 
+            if (world.contains("fence_gates"))
+            {
+                const auto &fence_gates = world.at("fence_gates");
+                if (!fence_gates.is_array())
+                {
+                    error = "Expected array: world_objects.fence_gates";
+                    return false;
+                }
+
+                for (const auto &entry : fence_gates)
+                {
+                    if (!entry.is_object() || !entry.contains("position") || !entry.contains("open"))
+                    {
+                        error = "Expected fence gate position and open state";
+                        return false;
+                    }
+
+                    FenceGateSaveData gate;
+                    if (!readJsonPosition(entry.at("position"), gate.position,
+                                          "world_objects.fence_gates.position", error) ||
+                        !readJsonBool(entry.at("open"), gate.open,
+                                      "world_objects.fence_gates.open", error))
+                    {
+                        return false;
+                    }
+
+                    loaded.world_objects.fence_gates.push_back(gate);
+                }
+            }
+
             if (world.contains("wood_paths") &&
                 !readJsonPositions(world.at("wood_paths"), loaded.world_objects.wood_paths,
                                    "world_objects.wood_paths", error))
@@ -2887,6 +2998,18 @@ namespace SaveSystem
                 return false;
 
             if (!readJsonPositions(world.at("ponds"), loaded.world_objects.ponds, "world_objects.ponds", error))
+                return false;
+            if (world.contains("birdhouses") &&
+                !readJsonPositions(world.at("birdhouses"), loaded.world_objects.birdhouses, "world_objects.birdhouses", error))
+                return false;
+            if (world.contains("floating_crystals") &&
+                !readJsonPositions(world.at("floating_crystals"), loaded.world_objects.floating_crystals, "world_objects.floating_crystals", error))
+                return false;
+            if (world.contains("frog_statues") &&
+                !readJsonPositions(world.at("frog_statues"), loaded.world_objects.frog_statues, "world_objects.frog_statues", error))
+                return false;
+            if (world.contains("orb_man_statues") &&
+                !readJsonPositions(world.at("orb_man_statues"), loaded.world_objects.orb_man_statues, "world_objects.orb_man_statues", error))
                 return false;
 
             // Grass Tiles Load
@@ -3160,6 +3283,15 @@ namespace SaveSystem
 
             if (!readJsonFloatArray(ai.at("zone_shoo_memory"), loaded.ai.zone_shoo_memory, "ai.zone_shoo_memory", error))
                 return false;
+
+            // Saves from before textures were added or the map grew: new textures go on the end, so pad
+            // preferences with 0; zones no longer line up after a map resize, so let the AI start them fresh
+            if (!loaded.ai.type_preferences.empty())
+                loaded.ai.type_preferences.resize(static_cast<std::size_t>(texture_count), 0.f);
+            const int zones_w = (garden_columns + AI_ZONE_SIZE - 1) / AI_ZONE_SIZE;
+            const int zones_h = (garden_rows + AI_ZONE_SIZE - 1) / AI_ZONE_SIZE;
+            if (loaded.ai.zone_shoo_memory.size() != static_cast<std::size_t>(zones_w * zones_h))
+                loaded.ai.zone_shoo_memory.clear();
 
             // Flowers Load
             const auto &flowers = root.at("flowers");
@@ -3537,6 +3669,28 @@ namespace SaveSystem
                         return false;
 
                     loaded.biome_creators.push_back(creator);
+                }
+            }
+
+            // Biomes Load (missing in older saves)
+            if (root.contains("biomes"))
+            {
+                const auto &biomes = root.at("biomes");
+                if (!biomes.is_object() || !biomes.contains("seed") || !biomes.contains("unlocked") ||
+                    !biomes.at("unlocked").is_array())
+                {
+                    error = "Expected object with seed and unlocked: biomes";
+                    return false;
+                }
+
+                if (!readJsonInt(biomes.at("seed"), loaded.biomes.seed, "biomes.seed", error))
+                    return false;
+                for (const auto &entry : biomes.at("unlocked"))
+                {
+                    int biome = 0;
+                    if (!readJsonInt(entry, biome, "biomes.unlocked", error))
+                        return false;
+                    loaded.biomes.unlocked.push_back(biome);
                 }
             }
 

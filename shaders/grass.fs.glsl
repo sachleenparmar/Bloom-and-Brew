@@ -26,6 +26,11 @@ uniform float grid_alpha;  // 0 = hidden, 1 = fully shown
 uniform vec2 grid_centre;   
 uniform float grid_radius;
 
+uniform sampler2D biome_map;   // one channel per biome, 1 = inside (noise shapes, blurred for a soft edge)
+uniform vec2 biome_map_origin;
+uniform vec2 biome_map_size;
+uniform float biome_fog[4];    // a biome's ground only shows once its fog clears
+
 const vec3 GRID_COLOUR = vec3(0.90, 0.90, 0.90);
 const float GRID_WIDTH = 0.03;   
 const float GRID_STRENGTH = 0.9;
@@ -37,32 +42,17 @@ uniform sampler2D space_tex;
 uniform sampler2D crystal_tex;
 uniform sampler2D underwater_tex;
 uniform sampler2D fairy_tex;
-uniform vec4 biome_rects[4]; 
-uniform float tile_size;
-
-const float BIOME_BLEND_TILES = 1.5;
-
-float rect_dist(vec2 p, vec4 r)
-{
-    vec2 centre = (r.xy + r.zw) * 0.5;
-    vec2 half_size = (r.zw - r.xy) * 0.5;
-    vec2 d = abs(p - centre) - half_size;
-    return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-}
-
-float biome_weight(int i)
-{
-    float blend = BIOME_BLEND_TILES * tile_size;
-    return 1.0 - smoothstep(-blend, blend, rect_dist(world_pos, biome_rects[i]));
-}
 
 vec4 sample_ground(vec2 p)
 {
+    vec4 w = texture(biome_map, (p - biome_map_origin) / biome_map_size);
+    w = smoothstep(0.0, 1.0, w) * (1.0 - vec4(biome_fog[0], biome_fog[1], biome_fog[2], biome_fog[3]));
+
     vec4 ground = texture(sampler0, p / GARDEN_TEX_WORLD_SIZE);// garden
-    ground = mix(ground, texture(space_tex, p / SPACE_TEX_WORLD_SIZE), biome_weight(0));
-    ground = mix(ground, texture(crystal_tex, p / CRYSTAL_TEX_WORLD_SIZE), biome_weight(1));
-    ground = mix(ground, texture(underwater_tex, p / UNDERWATER_TEX_WORLD_SIZE), biome_weight(2));
-    ground = mix(ground, texture(fairy_tex, p / FAIRY_TEX_WORLD_SIZE), biome_weight(3));
+    ground = mix(ground, texture(space_tex, p / SPACE_TEX_WORLD_SIZE), w.x);
+    ground = mix(ground, texture(crystal_tex, p / CRYSTAL_TEX_WORLD_SIZE), w.y);
+    ground = mix(ground, texture(underwater_tex, p / UNDERWATER_TEX_WORLD_SIZE), w.z);
+    ground = mix(ground, texture(fairy_tex, p / FAIRY_TEX_WORLD_SIZE), w.w);
     return ground;
 }
 

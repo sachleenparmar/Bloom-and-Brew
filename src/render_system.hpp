@@ -90,6 +90,7 @@ struct InventoryItemView
 	bool animated;
 	std::string name;
 	bool can_equip = true;
+	int icon_rows = 1;
 };
 
 struct CraftingItemView
@@ -100,6 +101,7 @@ struct CraftingItemView
 	bool animated;
 	std::string description;
 	bool can_craft;
+	int icon_rows = 1;
 
 	struct Ingredient
 	{
@@ -145,8 +147,8 @@ class RenderSystem
 		textures_path("potion_red.png"),
 		textures_path("potion_yellow.png"),
 		textures_path("potion_white.png"),
-		textures_path("protect.png"),	 // Placeholder for enemy repellant
-		textures_path("rock_break.png"), // Placeholder for obstacle destroying potion
+		textures_path("potion_triangle_green.png"),	 // Placeholder for enemy repellant
+		textures_path("potion_triangle_black.png"), // Placeholder for obstacle destroying potion
 		textures_path("rock.png"),
 		textures_path("smol_rock.png"),
 		textures_path("PLACEHOLDER_mushroom.png"), // Placeholder for mushroom obstacle
@@ -209,12 +211,16 @@ class RenderSystem
 		textures_path("ui/ui_9slice_btn_red.png"),
 		textures_path("ui/ui_9slice_btn_wood.png"),
 
+		textures_path("rock_item.png"),
+		textures_path("mushroom_item.png"),
+		textures_path("wood_item.png"),
+
 		textures_path("mushroom.png"),
 
-		textures_path("torch_red.png"),
-		textures_path("torch_blue.png"),
-		textures_path("torch_yellow.png"),
-		textures_path("torch_white.png"),
+		textures_path("decorations/torch_red.png"),
+		textures_path("decorations/torch_blue.png"),
+		textures_path("decorations/torch_yellow.png"),
+		textures_path("decorations/torch_white.png"),
 		textures_path("decorations/Fences.png"),
 		textures_path("decorations/Paths.png"),
 		textures_path("decorations/bed.png"),
@@ -226,6 +232,11 @@ class RenderSystem
 		textures_path("decorations/stone_bench.png"),
 		textures_path("decorations/stone_prayer_statue.png"),
 		textures_path("decorations/pond.png"),
+		textures_path("decorations/birdhouse.png"),
+		textures_path("decorations/floating crystal.png"),
+		textures_path("decorations/frog statue.png"),
+		textures_path("decorations/orb man statue.png"),
+		textures_path("decorations/fence_gate.png"),
 
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),
@@ -250,6 +261,7 @@ class RenderSystem
 		textures_path("ui/key_q.png"),
 		textures_path("ui/key_e.png"),
 		textures_path("ui/mouse_left.png"),
+		textures_path("ui/mouse_right.png"),
 
 		textures_path("ground_grass.png"),
 		textures_path("biomes/space/ground_space.png"),
@@ -282,6 +294,39 @@ class RenderSystem
 		textures_path("biomes/fairy/fairy_jar_blue.png"),
 		textures_path("biomes/fairy/fairy_jar_red.png"),
 		textures_path("biomes/fairy/fairy_jar_green.png"),
+
+		textures_path("biomes/locks/Shield-like Padlock - GOLD - 0001.png"),
+		textures_path("biomes/locks/Shield-like Padlock - GOLD - 0003.png"),
+
+		textures_path("biomes/decor/crystal_blue.png"),
+		textures_path("biomes/decor/crystal_dark_red.png"),
+		textures_path("biomes/decor/crystal_pink.png"),
+		textures_path("biomes/decor/crystal_violet.png"),
+		textures_path("biomes/decor/crystal_yellow_green.png"),
+		textures_path("biomes/decor/crystal_yellow.png"),
+		textures_path("biomes/decor/fairy_curved_tree.png"),
+		textures_path("biomes/decor/fairy_light_balls_tree.png"),
+		textures_path("biomes/decor/fairy_gazebo.png"),
+		textures_path("biomes/decor/fairy_tree_idol.png"),
+		textures_path("biomes/decor/underwater_anchor.png"),
+		textures_path("biomes/decor/underwater_crab.png"),
+		textures_path("biomes/decor/underwater_statue.png"),
+		textures_path("biomes/decor/underwater_broken_column.png"),
+		textures_path("biomes/decor/space_moon_purple.png"),
+		textures_path("biomes/decor/space_moon_sand.png"),
+		textures_path("biomes/decor/space_moon_red.png"),
+		textures_path("biomes/decor/space_star_red.png"),
+		textures_path("biomes/decor/space_star_cyan.png"),
+		textures_path("biomes/decor/space_star_yellow.png"),
+		textures_path("biomes/decor/space_star_pink.png"),
+		textures_path("biomes/decor/space_asteroid_a.png"),
+		textures_path("biomes/decor/space_asteroid_b.png"),
+		textures_path("biomes/decor/space_asteroid_c.png"),
+		textures_path("biomes/decor/space_sparkle_a.png"),
+		textures_path("biomes/decor/space_sparkle_b.png"),
+		textures_path("biomes/decor/space_sparkle_c.png"),
+		textures_path("biomes/decor/space_planet_blue.png"),
+		textures_path("biomes/decor/space_planet_teal.png"),
 
 	};
 
@@ -463,6 +508,18 @@ public:
 	vec3 fog_wall_colour = FOG_WALL_COLOUR;
 	bool fog_wall_locked = false;
 	float dream_ground = 0.f;
+	std::array<float, (int)Biome::COUNT> biome_fog = {}; // 0 = clear, 1 = fully fogged
+	GLuint biome_map_texture = 0;
+	void upload_biome_map();
+	void bind_biome_map(GLuint program);
+
+	// padlocks: anim < 0 hidden, 0 closed, 0..1 opening
+	std::array<float, (int)Biome::COUNT> biome_lock_anim = {-1.f, -1.f, -1.f, -1.f, -1.f};
+	std::array<float, (int)Biome::COUNT> biome_lock_error_ms = {};
+	void biome_lock_rect(int biome, vec2 &centre, vec2 &size) const;
+	bool biome_lock_hit(int biome, vec2 mouse) const;
+	void drawBiomeLocks();
+	float text_width(FontId font_id, const std::string &text, float scale) const;
 	float element_tint = 1.f;
 
 	float grid_alpha = 0.f;

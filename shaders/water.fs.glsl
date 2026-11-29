@@ -13,6 +13,11 @@ uniform vec3 fog_wall_colour;
 
 uniform float fog_amount;
 
+uniform sampler2D biome_map;      // one channel per biome, 1 = inside
+uniform vec2 biome_map_origin;
+uniform vec2 biome_map_size;
+uniform vec4 biome_fog_colour[4]; // rgb, a = amount
+
 in vec2 texcoord;
 
 const float VIGNETTE_STRENGTH = 0.35;
@@ -69,6 +74,16 @@ void main()
 
 	float mist = n * fog_amount * 0.25;
 	in_color.rgb = mix(in_color.rgb, fog_wall_colour, mist);
+
+	vec4 biome_weight = texture(biome_map, (world - biome_map_origin) / biome_map_size);
+	for (int i = 0; i < 4; i++)
+	{
+		if (biome_fog_colour[i].a <= 0.0)
+			continue;
+		float inside = smoothstep(0.1, 0.9, biome_weight[i] + (n - 0.5) * 0.5);
+		float density = inside * (0.7 + 0.3 * n) * biome_fog_colour[i].a;
+		in_color.rgb = mix(in_color.rgb, biome_fog_colour[i].rgb * (0.9 + 0.2 * n), density * 0.95);
+	}
 
     color = night_color(in_color);
 

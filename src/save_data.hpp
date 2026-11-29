@@ -85,6 +85,12 @@ struct SeedBagSaveData
     bool collecting = false;
 };
 
+struct FenceGateSaveData
+{
+    glm::vec2 position = {0.f, 0.f};
+    bool open = false;
+};
+
 struct WorldObjectsSaveData
 {
     std::vector<RockSaveData> rocks;
@@ -104,6 +110,11 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> stone_benches;
     std::vector<glm::vec2> prayer_statues;
     std::vector<glm::vec2> ponds;
+    std::vector<glm::vec2> birdhouses;
+    std::vector<glm::vec2> floating_crystals;
+    std::vector<glm::vec2> frog_statues;
+    std::vector<glm::vec2> orb_man_statues;
+    std::vector<FenceGateSaveData> fence_gates;
 };
 
 // Grass Element
@@ -247,6 +258,14 @@ struct BiomeCreatorSaveData
     bool moving = false;
 };
 
+/* ===================== Biome Save Data ===================== */
+// The seed rebuilds the biome shapes, padlock spots and decorations exactly, so only it is saved
+struct BiomeSaveData
+{
+    int seed = 0;              // 0 = older save or new game, a fresh map is generated
+    std::vector<int> unlocked; // Biome values (1-4) the player has opened
+};
+
 /* ===================== Crow Save Data ===================== */
 struct CrowSaveData
 {
@@ -317,6 +336,7 @@ struct GameSaveData
     std::vector<MaterialSaveData> materials;
 
     std::vector<BiomeCreatorSaveData> biome_creators; // empty in older saves
+    BiomeSaveData biomes;                             // missing in older saves
 
     CrowSaveData crow;
     TutorialProgressSaveData tutorial_progress;
