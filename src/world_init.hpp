@@ -166,6 +166,7 @@ struct Recipe
 
     std::vector<Ingredient> ingredients;
     TEXTURE_ASSET_ID potion_texture;
+    int amount = 1;
     vec3 potion_tint = {1.f, 1.f, 1.f};
 };
 
@@ -198,9 +199,9 @@ const Recipe RECIPES[NUM_RECIPES] = {
       {Recipe::Ingredient::Type::SEED, 2, 1, TEXTURE_ASSET_ID::SEED_BAG_YELLOW}},
      TEXTURE_ASSET_ID::TORCH_YELLOW},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::WOOD_ICON}},
-     TEXTURE_ASSET_ID::WOOD_FENCE},
+     TEXTURE_ASSET_ID::WOOD_FENCE, 3},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 1, TEXTURE_ASSET_ID::WOOD_ICON}},
-     TEXTURE_ASSET_ID::WOOD_PATH},
+     TEXTURE_ASSET_ID::WOOD_PATH, 3},
     {{{Recipe::Ingredient::Type::MATERIAL, static_cast<int>(MaterialType::WOOD), 3, TEXTURE_ASSET_ID::WOOD_ICON},
       {Recipe::Ingredient::Type::SEED, 1, 3, TEXTURE_ASSET_ID::SEED_BAG_RED}},
      TEXTURE_ASSET_ID::BED},

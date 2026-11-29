@@ -107,16 +107,19 @@ Entity createSeed(RenderSystem *renderer, vec2 pos)
 Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 {
 	TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+	int amount = 1;
 	switch (type)
 	{
 	case MaterialType::STONE:
 		texture = TEXTURE_ASSET_ID::STONE_ICON;
+		amount = 2;
 		break;
 	case MaterialType::MUSHROOM:
 		texture = TEXTURE_ASSET_ID::MUSHROOM_ICON;
 		break;
 	case MaterialType::WOOD:
 		texture = TEXTURE_ASSET_ID::WOOD_ICON;
+		amount = 2;
 		break;
 	case MaterialType::STAR_FRAGMENT:
 	{
@@ -161,6 +164,7 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 
 	Entity entity = createSprite(renderer, pos, size, texture, RENDER_LAYER::WORLD);
 	registry.materials.emplace(entity, Material{type});
+	registry.materials.get(entity).amount = amount;
 	registry.heights.emplace(entity);
 	registry.pulses.emplace(entity);
 	registry.pulses.get(entity).default_scale = size;
