@@ -90,6 +90,7 @@ struct InventoryItemView
 	bool animated;
 	std::string name;
 	bool can_equip = true;
+	int icon_rows = 1;
 };
 
 struct CraftingItemView
@@ -100,6 +101,7 @@ struct CraftingItemView
 	bool animated;
 	std::string description;
 	bool can_craft;
+	int icon_rows = 1;
 
 	struct Ingredient
 	{
@@ -234,6 +236,7 @@ class RenderSystem
 		textures_path("decorations/floating crystal.png"),
 		textures_path("decorations/frog statue.png"),
 		textures_path("decorations/orb man statue.png"),
+		textures_path("decorations/fence_gate.png"),
 
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),

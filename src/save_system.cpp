@@ -622,6 +622,8 @@ namespace SaveSystem
             return "FROG_STATUE";
         case ItemType::ORB_MAN_STATUE:
             return "ORB_MAN_STATUE";
+        case ItemType::FENCE_GATE:
+            return "FENCE_GATE";
         }
 
         return "UNKNOWN_TYPE";
@@ -1121,6 +1123,7 @@ namespace SaveSystem
             {"trees", nlohmann::json::array()},
             {"branches", nlohmann::json::array()},
             {"fences", nlohmann::json::array()},
+            {"fence_gates", nlohmann::json::array()},
             {"wood_paths", nlohmann::json::array()},
             {"beds", nlohmann::json::array()},
             {"stone_pots", nlohmann::json::array()},
@@ -1183,6 +1186,13 @@ namespace SaveSystem
         for (const auto &position : data.world_objects.fences)
         {
             world["fences"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const FenceGateSaveData &gate : data.world_objects.fence_gates)
+        {
+            world["fence_gates"].push_back(
+                {{"position", {{"x", gate.position.x}, {"y", gate.position.y}}},
+                 {"open", gate.open}});
         }
 
         // Beds
@@ -2145,6 +2155,11 @@ namespace SaveSystem
             return false;
         if (!validatePositions(data.world_objects.fences, "fences", error))
             return false;
+        for (const FenceGateSaveData &gate : data.world_objects.fence_gates)
+        {
+            if (!validatePosition(gate.position, "fence_gates", error))
+                return false;
+        }
         if (!validatePositions(data.world_objects.beds, "beds", error))
             return false;
         if (!validatePositions(data.world_objects.stone_pots, "stone_pots", error))
@@ -2648,7 +2663,7 @@ namespace SaveSystem
             const auto &slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 29> expected_types = {
+            constexpr std::array<ItemType, 30> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -2677,7 +2692,8 @@ namespace SaveSystem
                 ItemType::BIRDHOUSE,
                 ItemType::FLOATING_CRYSTAL,
                 ItemType::FROG_STATUE,
-                ItemType::ORB_MAN_STATUE};
+                ItemType::ORB_MAN_STATUE,
+                ItemType::FENCE_GATE};
 
             // Older inventories may omit Potion 6 and/or trailing decorations.
             if (!slots.is_array() || slots.size() < expected_types.size() - 2 || slots.size() > expected_types.size())
@@ -2737,7 +2753,8 @@ namespace SaveSystem
                     missing_type != ItemType::BIRDHOUSE &&
                     missing_type != ItemType::FLOATING_CRYSTAL &&
                     missing_type != ItemType::FROG_STATUE &&
-                    missing_type != ItemType::ORB_MAN_STATUE)
+                    missing_type != ItemType::ORB_MAN_STATUE &&
+                    missing_type != ItemType::FENCE_GATE)
                 {
                     error = "Missing required inventory slot";
                     return false;
@@ -2896,6 +2913,36 @@ namespace SaveSystem
                         return false;
 
                     loaded.world_objects.fences.push_back(fence_position);
+                }
+            }
+
+            if (world.contains("fence_gates"))
+            {
+                const auto &fence_gates = world.at("fence_gates");
+                if (!fence_gates.is_array())
+                {
+                    error = "Expected array: world_objects.fence_gates";
+                    return false;
+                }
+
+                for (const auto &entry : fence_gates)
+                {
+                    if (!entry.is_object() || !entry.contains("position") || !entry.contains("open"))
+                    {
+                        error = "Expected fence gate position and open state";
+                        return false;
+                    }
+
+                    FenceGateSaveData gate;
+                    if (!readJsonPosition(entry.at("position"), gate.position,
+                                          "world_objects.fence_gates.position", error) ||
+                        !readJsonBool(entry.at("open"), gate.open,
+                                      "world_objects.fence_gates.open", error))
+                    {
+                        return false;
+                    }
+
+                    loaded.world_objects.fence_gates.push_back(gate);
                 }
             }
 

@@ -366,7 +366,8 @@ enum class ItemType
 	BIRDHOUSE,
 	FLOATING_CRYSTAL,
 	FROG_STATUE,
-	ORB_MAN_STATUE
+	ORB_MAN_STATUE,
+	FENCE_GATE
 };
 
 enum class DecorationType
@@ -386,7 +387,8 @@ enum class DecorationType
 	BIRDHOUSE,
 	FLOATING_CRYSTAL,
 	FROG_STATUE,
-	ORB_MAN_STATUE
+	ORB_MAN_STATUE,
+	FENCE_GATE
 };
 
 struct PlacedDecoration
@@ -411,6 +413,11 @@ struct Fence
 	};
 
 	std::uint8_t connections = 0; // Orthogonal neighbor mask: N, E, S, W.
+};
+
+struct FenceGate
+{
+	bool open = false;
 };
 
 struct DecoPath
@@ -583,8 +590,9 @@ enum class TEXTURE_ASSET_ID
 	FLOATING_CRYSTAL = BIRDHOUSE + 1,
 	FROG_STATUE = FLOATING_CRYSTAL + 1,
 	ORB_MAN_STATUE = FROG_STATUE + 1,
+	FENCE_GATE = ORB_MAN_STATUE + 1,
 
-	TUTORIAL_BACK = ORB_MAN_STATUE + 1,
+	TUTORIAL_BACK = FENCE_GATE + 1,
 	TUTORIAL_GOAL_TICK = TUTORIAL_BACK + 1,
 	UI_BADGE = TUTORIAL_GOAL_TICK + 1,
 

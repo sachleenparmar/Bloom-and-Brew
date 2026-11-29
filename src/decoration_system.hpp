@@ -49,6 +49,8 @@ public:
 					std::optional<Entity> held_torch, bool has_valid_target,
 					const PlacementCheck &can_place_obstacle);
 
+	bool toggleFenceGate(Entity gate);
+	void setFenceGateOpen(Entity gate, bool open);
 	void refreshConnections();
 
 private:

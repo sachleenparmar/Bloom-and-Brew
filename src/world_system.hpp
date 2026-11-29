@@ -349,7 +349,8 @@ private:
 			{ItemType::BIRDHOUSE, 0},
 			{ItemType::FLOATING_CRYSTAL, 0},
 			{ItemType::FROG_STATUE, 0},
-			{ItemType::ORB_MAN_STATUE, 0}};
+			{ItemType::ORB_MAN_STATUE, 0},
+			{ItemType::FENCE_GATE, 0}};
 	} ring;
 	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};

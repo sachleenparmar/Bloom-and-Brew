@@ -323,6 +323,13 @@ static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID tex
 		anim.rows = 4;
 		anim.row = texture == TEXTURE_ASSET_ID::WOOD_FENCE ? 3 : 1;
 	}
+	else if (texture == TEXTURE_ASSET_ID::FENCE_GATE)
+	{
+		Animation &anim = registry.animations.emplace(e);
+		anim.columns = 1;
+		anim.rows = 4;
+		anim.row = 0;
+	}
 
 	registry.colors.insert(e, tint);
 	registry.craftingMenus.emplace(e).count = count;

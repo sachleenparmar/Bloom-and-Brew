@@ -106,6 +106,11 @@ void ScoreSystem::count_decorations(bool is_holding_object, Entity held_object)
 				decoration_types.insert(ItemType::FENCE);
 				break;
 
+			case DecorationType::FENCE_GATE:
+				decoration_count++;
+				decoration_types.insert(ItemType::FENCE_GATE);
+				break;
+
 			case DecorationType::WOOD_PATH:
 				decoration_count++;
 				decoration_types.insert(ItemType::WOOD_PATH);

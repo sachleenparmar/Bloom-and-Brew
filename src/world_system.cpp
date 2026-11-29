@@ -122,6 +122,8 @@ static ItemDef get_item_def(ItemType type)
 		return {"Frog Statue", TEXTURE_ASSET_ID::FROG_STATUE, {1.f, 1.f, 1.f}};
 	case ItemType::ORB_MAN_STATUE:
 		return {"Orb Statue", TEXTURE_ASSET_ID::ORB_MAN_STATUE, {1.f, 1.f, 1.f}};
+	case ItemType::FENCE_GATE:
+		return {"Fence Gate", TEXTURE_ASSET_ID::FENCE_GATE, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -132,6 +134,8 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 	{
 	case DecorationType::FENCE:
 		return ItemType::FENCE;
+	case DecorationType::FENCE_GATE:
+		return ItemType::FENCE_GATE;
 	case DecorationType::WOOD_PATH:
 		return ItemType::WOOD_PATH;
 	case DecorationType::TORCH:
@@ -236,6 +240,8 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Lightning torch: A decorative torch that glows with sparks of electricity.";
 	case TEXTURE_ASSET_ID::WOOD_FENCE:
 		return "Fence: A solid, wood fence guaranteed to keep out pests.";
+	case TEXTURE_ASSET_ID::FENCE_GATE:
+		return "Fence Gate: A gate that opens and closes when clicked.";
 	case TEXTURE_ASSET_ID::WOOD_PATH:
 		return "Wood Path: A simple wood path to mark your routes.";
 	case TEXTURE_ASSET_ID::BED:
@@ -1599,6 +1605,12 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		for (const glm::vec2 &position : data.world_objects.fences)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::FENCE, position);
+		}
+		for (const FenceGateSaveData &gate : data.world_objects.fence_gates)
+		{
+			const Entity entity =
+				decoration_system.createDecoration(renderer, DecorationType::FENCE_GATE, gate.position);
+			decoration_system.setFenceGateOpen(entity, gate.open);
 		}
 		for (const glm::vec2 &position : data.world_objects.wood_paths)
 		{
@@ -3056,6 +3068,20 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
+	if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS && is_in_garden)
+	{
+		for (Entity decoration : registry.placedDecorations.entities)
+		{
+			if (registry.placedDecorations.get(decoration).type == DecorationType::FENCE_GATE &&
+				is_mouse_over(decoration) &&
+				physics_system->isWithinInteractionRange(player, decoration))
+			{
+				decoration_system.toggleFenceGate(decoration);
+				return;
+			}
+		}
+	}
+
 	if (tutorial.altar && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
 		const bool clicked_centre = glm::distance(renderer->screenToWorld(mouse_pos), tutorial.altar_pos) <= tutorial.ALTAR_RADIUS;
@@ -3918,6 +3944,8 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 	{
 	case ItemType::FENCE:
 		return DecorationType::FENCE;
+	case ItemType::FENCE_GATE:
+		return DecorationType::FENCE_GATE;
 	case ItemType::WOOD_PATH:
 		return DecorationType::WOOD_PATH;
 	case ItemType::BED:
@@ -4257,6 +4285,13 @@ void WorldSystem::open_ring()
 			anim.columns = 4;
 			anim.rows = 4;
 			anim.row = slot.type == ItemType::FENCE ? 3 : 1;
+		}
+		else if (slot.type == ItemType::FENCE_GATE)
+		{
+			Animation &anim = registry.animations.emplace(e);
+			anim.columns = 1;
+			anim.rows = 4;
+			anim.row = 0;
 		}
 		// dim the icon when the player has none left
 		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
@@ -4625,8 +4660,10 @@ void WorldSystem::refresh_inventory_view()
 	{
 		const InventorySlot &slot = ring.slots[i];
 		ItemDef def = get_item_def(slot.type);
-		renderer->inventory_items.push_back({def.texture, def.tint, slot.count, ring_position_of(i),
-											 is_torch_item(slot.type), def.name});
+		renderer->inventory_items.push_back(
+			{def.texture, def.tint, slot.count, ring_position_of(i),
+			 is_torch_item(slot.type), def.name, true,
+			 is_torch_item(slot.type) ? 8 : slot.type == ItemType::FENCE_GATE ? 4 : 1});
 	}
 
 	// biome materials show up once the player has picked some up
@@ -4662,6 +4699,7 @@ void WorldSystem::refresh_crafting_view()
 		view.tint = r.potion_tint;
 		view.count = result.count;
 		view.animated = is_torch_item(result.type);
+		view.icon_rows = view.animated ? 8 : result.type == ItemType::FENCE_GATE ? 4 : 1;
 		view.description = crafting_item_description(r.potion_texture);
 		view.can_craft = can_craft_recipe(i);
 
@@ -5058,6 +5096,9 @@ GameSaveData WorldSystem::capture_game_state()
 			data.world_objects.frog_statues.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::ORB_MAN_STATUE)
 			data.world_objects.orb_man_statues.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::FENCE_GATE)
+			data.world_objects.fence_gates.push_back(
+				{registry.motions.get(entity).position, registry.fenceGates.get(entity).open});
 	}
 
 	// Garden tile elements
