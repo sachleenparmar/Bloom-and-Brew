@@ -41,7 +41,23 @@ const float RAIN_SKID_DISTANCE_TILES = 1.f; // how far the player slides after s
 const float WIND_POTION_DRIFT_TILES = 2.f;
 const float WIND_WALK_EFFECT = 0.35f; // walking with the wind: +35% speed, against it: -35%
 const vec2 ALTAR_SIZE = vec2(13, 13) * ground_tile_size;
-const float MUSIC_VOLUME = 0.13f; // background music volume
+
+// ---- Sound volumes  (0 - 1) ----
+const float MUSIC_VOLUME = 0.13f; // background music
+const float RAIN_VOLUME = 0.7f;
+const float WIND_VOLUME = 0.5f;
+const float ITEM_PICKUP_VOLUME = 0.15f;
+const float BUILD_VOLUME = 1.f;
+const float BOMB_VOLUME = 0.5f;
+const float SLIME_CHEW_VOLUME = 0.2f;
+const float DRAINER_SLURP_VOLUME = 0.3f;
+const float SLIME_SCREAM_VOLUME = 0.35f;
+const float CRAFTING_SUCCESS_VOLUME = 0.3f;
+const float CRAFTING_FAIL_VOLUME = 0.22f;
+const float UI_CLICK_VOLUME = 0.5f;
+const float MENU_OPEN_CLOSE_VOLUME = 0.3f;
+const float INVENTORY_OPEN_CLOSE_VOLUME = 0.6f;
+const float RATING_ANNOUNCEMENT_VOLUME = 0.5f;
 
 // always-visible ring in the bottom right corner (screen pixels, y goes down)
 // raised a bit so it stays clear of the tutorial goal bar along the bottom
@@ -493,19 +509,21 @@ GLFWwindow *WorldSystem::create_window()
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load an item pickup sound: %s\n", Mix_GetError());
 		else
-			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.15);
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * ITEM_PICKUP_VOLUME);
 
 	for (int i = 1; i <= 5; i++)
 		build_sounds.push_back(Mix_LoadWAV(audio_path("building/build_" + std::to_string(i) + ".wav").c_str()));
 	for (Mix_Chunk *chunk : build_sounds)
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a build sound: %s\n", Mix_GetError());
+		else
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * BUILD_VOLUME);
 
 	bomb_sound = Mix_LoadWAV(audio_path("bomb_explosion.wav").c_str());
 	if (bomb_sound == nullptr)
 		fprintf(stderr, "Failed to load bomb sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(bomb_sound, MIX_MAX_VOLUME * 0.5);
+		Mix_VolumeChunk(bomb_sound, MIX_MAX_VOLUME * BOMB_VOLUME);
 
 	for (int i = 1; i <= 6; i++)
 		slime_chew_sounds.push_back(Mix_LoadWAV(audio_path("slime_chew/chew_" + std::to_string(i) + ".wav").c_str()));
@@ -513,13 +531,13 @@ GLFWwindow *WorldSystem::create_window()
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a slime chew sound: %s\n", Mix_GetError());
 		else
-			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.20);
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * SLIME_CHEW_VOLUME);
 
 	crafting_success_sound = Mix_LoadWAV(audio_path("crafting_success.wav").c_str());
 	if (crafting_success_sound == nullptr)
 		fprintf(stderr, "Failed to load crafting success sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * 0.30);
+		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * CRAFTING_SUCCESS_VOLUME);
 
 	// UI click sound
 	ui_click_sound = Mix_LoadWAV(audio_path("ui_click.wav").c_str());
@@ -527,16 +545,16 @@ GLFWwindow *WorldSystem::create_window()
 	if (ui_click_sound == nullptr)
 		fprintf(stderr, "Failed to load ui click sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(ui_click_sound, MIX_MAX_VOLUME * 0.5);
+		Mix_VolumeChunk(ui_click_sound, MIX_MAX_VOLUME * UI_CLICK_VOLUME);
 
 	menu_open_sound = Mix_LoadWAV(audio_path("menu_open.wav").c_str());
 	menu_close_sound = Mix_LoadWAV(audio_path("menu_close.wav").c_str());
 	if (menu_open_sound == nullptr || menu_close_sound == nullptr)
 		fprintf(stderr, "Failed to load menu popup sound: %s\n", Mix_GetError());
 	if (menu_open_sound != nullptr)
-		Mix_VolumeChunk(menu_open_sound, MIX_MAX_VOLUME * 0.3);
+		Mix_VolumeChunk(menu_open_sound, MIX_MAX_VOLUME * MENU_OPEN_CLOSE_VOLUME);
 	if (menu_close_sound != nullptr)
-		Mix_VolumeChunk(menu_close_sound, MIX_MAX_VOLUME * 0.3);
+		Mix_VolumeChunk(menu_close_sound, MIX_MAX_VOLUME * MENU_OPEN_CLOSE_VOLUME);
 
 	// inventory open/close sounds
 	inventory_open_sound = Mix_LoadWAV(audio_path("inventory_open.wav").c_str());
@@ -544,15 +562,15 @@ GLFWwindow *WorldSystem::create_window()
 	if (inventory_open_sound == nullptr || inventory_close_sound == nullptr)
 		fprintf(stderr, "Failed to load inventory sound: %s\n", Mix_GetError());
 	if (inventory_open_sound != nullptr)
-		Mix_VolumeChunk(inventory_open_sound, MIX_MAX_VOLUME * 0.6);
+		Mix_VolumeChunk(inventory_open_sound, MIX_MAX_VOLUME * INVENTORY_OPEN_CLOSE_VOLUME);
 	if (inventory_close_sound != nullptr)
-		Mix_VolumeChunk(inventory_close_sound, MIX_MAX_VOLUME * 0.6);
+		Mix_VolumeChunk(inventory_close_sound, MIX_MAX_VOLUME * INVENTORY_OPEN_CLOSE_VOLUME);
 
 	crafting_fail_sound = Mix_LoadWAV(audio_path("crafting_fail.wav").c_str());
 	if (crafting_fail_sound == nullptr)
 		fprintf(stderr, "Failed to load crafting fail sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(crafting_fail_sound, MIX_MAX_VOLUME * 0.22);
+		Mix_VolumeChunk(crafting_fail_sound, MIX_MAX_VOLUME * CRAFTING_FAIL_VOLUME);
 
 	for (int i = 1; i <= 4; i++)
 		drainer_slurp_sounds.push_back(Mix_LoadWAV(audio_path("drainer_slurp/slurp_" + std::to_string(i) + ".wav").c_str()));
@@ -560,9 +578,9 @@ GLFWwindow *WorldSystem::create_window()
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a drainer slurp sound: %s\n", Mix_GetError());
 		else
-			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.3);
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * DRAINER_SLURP_VOLUME);
 
-	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.35);
+	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * SLIME_SCREAM_VOLUME);
 
 	crow_caw_sound = Mix_LoadWAV(audio_path("crow/caw.wav").c_str());
 	if (crow_caw_sound == nullptr)
@@ -574,7 +592,7 @@ GLFWwindow *WorldSystem::create_window()
 	if (rating_announcement_sound == nullptr)
 		fprintf(stderr, "Failed to load rating announcement sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(rating_announcement_sound, MIX_MAX_VOLUME * 0.5);
+		Mix_VolumeChunk(rating_announcement_sound, MIX_MAX_VOLUME * RATING_ANNOUNCEMENT_VOLUME);
 	for (int i = 1; i <= INTRO_LAYER_COUNT; i++)
 	{
 		Mix_Chunk *layer = Mix_LoadWAV(audio_path("music/intro_layer_" + std::to_string(i) + ".wav").c_str());
@@ -6635,8 +6653,8 @@ void WorldSystem::update_music_duck(float elapsed_ms)
 
 	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck * MUSIC_VOLUME)); // normal song
 
-	Mix_VolumeChunk(rain_sound, (int)(MIX_MAX_VOLUME * music_duck));
-	Mix_VolumeChunk(wind_sound, (int)(MIX_MAX_VOLUME * music_duck));
+	Mix_VolumeChunk(rain_sound, (int)(MIX_MAX_VOLUME * music_duck * RAIN_VOLUME));
+	Mix_VolumeChunk(wind_sound, (int)(MIX_MAX_VOLUME * music_duck * WIND_VOLUME));
 }
 
 void WorldSystem::play_rain_sound()
