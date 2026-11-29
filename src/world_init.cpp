@@ -578,8 +578,6 @@ Entity createBiomeCreator(RenderSystem *renderer, vec2 pos, int biome, vec3 tint
 	// Placeholder art: the obstacle creator sprite, tinted to match its biome
 	Entity e = createSprite(renderer, pos, {OBSTACLE_CREATOR_BB_WIDTH, OBSTACLE_CREATOR_BB_HEIGHT}, TEXTURE_ASSET_ID::MUSHROOM_ENEMY, RENDER_LAYER::WORLD);
 	registry.biomeCreators.emplace(e, BiomeCreator{biome, pos});
-	registry.colors.insert(e, tint);
-
 	Animation &anim = registry.animations.emplace(e);
 	anim.columns = 8;
 	anim.rows = 3;

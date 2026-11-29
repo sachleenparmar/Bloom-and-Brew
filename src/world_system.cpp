@@ -619,7 +619,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	play_wind_sound();
 	if (!is_crow_visit_paused())
 		play_slime_eating_sound(elapsed_ms_since_last_update);
-	renderer->dialogue_text = cutscene.current_text();
+	renderer->setCrowDialogueText(cutscene.current_text());
 	update_music_duck(elapsed_ms_since_last_update);
 	update_intro_music(elapsed_ms_since_last_update);
 
@@ -632,7 +632,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	if (renderer->inventory_open)
 		refresh_inventory_view(); // materials still flying to the player land while it's open
 
-	renderer->dialogue_text = cutscene.current_text();
+	renderer->setCrowDialogueText(cutscene.current_text());
 
 	// Queue mail
 	queue_weekly_crow_visit_if_due();
@@ -1854,6 +1854,7 @@ void WorldSystem::update_day_night(float elapsed_ms)
 		{
 			++days_passed;
 			spawn_enemies_for_new_day();
+			spawn_seeds_for_new_day();
 
 			// a full day/night cycle finished: pick the weather for the new day
 			particle_system->choose_random_weather();
@@ -1862,6 +1863,74 @@ void WorldSystem::update_day_night(float elapsed_ms)
 	}
 	renderer->is_night = day_night_system->is_night;
 	renderer->current_day = days_passed + 1;
+}
+
+void WorldSystem::spawn_seeds_for_new_day()
+{
+	constexpr int seed_limit = 3;
+	constexpr int max_spawn_attempts = 120;
+	const std::array<TEXTURE_ASSET_ID, 4> seed_textures = {
+		TEXTURE_ASSET_ID::SEED_BAG_BLUE,
+		TEXTURE_ASSET_ID::SEED_BAG_RED,
+		TEXTURE_ASSET_ID::SEED_BAG_YELLOW,
+		TEXTURE_ASSET_ID::SEED_BAG_WHITE};
+	std::array<int, 4> seed_counts = {};
+	int full_types = 0;
+
+	// Count ground bags once, including flower drops but excluding held/collecting bags
+	for (Entity seed : registry.seeds.entities)
+	{
+		if ((is_holding_object && held_object == seed) || registry.seeds.get(seed).collecting)
+			continue;
+
+		const auto texture = registry.renderRequests.get(seed).used_texture;
+		for (size_t i = 0; i < seed_textures.size(); i++) {
+			if (texture == seed_textures[i] && seed_counts[i] < seed_limit) {
+				if (++seed_counts[i] == seed_limit)
+					full_types++;
+				break;
+			}
+		}
+		if (full_types == static_cast<int>(seed_textures.size()))
+			break;
+	}
+
+	printf("[Day %d] Ground seeds before replenishment: blue=%d%s, red=%d%s, yellow=%d%s, white=%d%s\n",
+		days_passed + 1,
+		seed_counts[0], seed_counts[0] == seed_limit ? "+" : "",
+		seed_counts[1], seed_counts[1] == seed_limit ? "+" : "",
+		seed_counts[2], seed_counts[2] == seed_limit ? "+" : "",
+		seed_counts[3], seed_counts[3] == seed_limit ? "+" : "");
+
+	for (size_t i = 0; i < seed_textures.size(); i++)
+	{
+		if (seed_counts[i] >= seed_limit)
+			continue;
+
+		for (int attempt = 0; attempt < max_spawn_attempts; ++attempt){
+			const int row = 1 + rand() % (garden_rows - 2);
+			const int column = 1 + rand() % (garden_columns - 2);
+			// Match initial seed placement: outside the altar area and inside the garden
+			if (glm::distance(vec2(column, row), vec2(garden_columns / 2, garden_rows / 2)) < 12.f)
+				continue;
+
+			bool in_garden = true;
+			for (int dr = -1; dr <= 1; ++dr)
+				for (int dc = -1; dc <= 1; ++dc)
+					if (biome_at_tile(row + dr, column + dc) != Biome::GARDEN)
+						in_garden = false;
+
+			vec2 position = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+			if (!in_garden || !canPlaceSeed(position))
+				continue;
+
+			Entity seed = createSeed(renderer, position);
+			RenderRequest &request = registry.renderRequests.get(seed);
+			request.used_texture = seed_textures[i];
+			request.layer = RENDER_LAYER::WORLD;
+			break; // At most one new bag per element each day
+		}
+	}
 }
 
 void WorldSystem::spawn_enemies_for_new_day()
@@ -2194,7 +2263,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		ring.held = NO_ITEM_EQUIPPED;
 	}
 
-	// 1-8 equip ring items, 9 opens the inventory
+	// 1-8 equip ring items, E opens the inventory
 	if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_8)
 	{
 		const int position = key - GLFW_KEY_1;
@@ -2905,8 +2974,17 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 	if (cutscene.input_locked())
 	{
-		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
-			cutscene.click(); // advances say() text
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && !cutscene.current_text().empty())
+		{
+			if (getCrowDialogueSkipRect().contains(mouse_pos)){
+				cutscene.skip_dialogue();
+			}
+			else if (getCrowDialoguePanelRect().contains(mouse_pos)){
+				renderer->setCrowDialogueText(cutscene.current_text());
+				if (!renderer->advanceCrowDialoguePage())
+					cutscene.click(); // Advance SAY only after its last page
+			}
+		}
 		return;
 	}
 
@@ -4297,7 +4375,7 @@ void WorldSystem::build_ring_hud()
 			e = createSprite(renderer, pos, hud_icon_size(), TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
 			registry.colors.insert(e, {1.f, 1.f, 1.f});
 			rs.label = "INV";
-			rs.key = hud_hotbar ? "E" : "9";
+			rs.key = "E";
 		}
 		else if (ring.loadout[i] == NO_ITEM_EQUIPPED)
 		{
@@ -5431,6 +5509,7 @@ void WorldSystem::stop_cutscene()
 	}
 	cutscene.stop();
 	hide_panel();
+	renderer->setCrowDialogueText("");
 	cleanup_visit_letter();
 	cleanup_visit_crow();
 	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);

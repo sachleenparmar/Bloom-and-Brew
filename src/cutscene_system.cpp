@@ -187,6 +187,9 @@ void CutsceneSystem::play(const Cutscene &scene)
     steps = scene.steps;
 	index = 0;
 	play_count++;
+	skipping_dialogue = false;
+	clicked = false;
+	text.clear();
 }
 
 void CutsceneSystem::stop()
@@ -195,6 +198,8 @@ void CutsceneSystem::stop()
     steps.clear();
 	index = 0;
 	locked = false;
+	skipping_dialogue = false;
+	clicked = false;
 	play_count++;
     if (renderer)
 	{
@@ -203,6 +208,16 @@ void CutsceneSystem::stop()
 		renderer->camera_zoom = 1.f;
 	}//woops forgot braces before...
     text = "";
+}
+
+void CutsceneSystem::skip_dialogue()
+{
+	if (!is_playing())
+		return;
+		
+	skipping_dialogue = true;
+	clicked = false;
+	text.clear();
 }
 
 void CutsceneSystem::step(float elapsed_ms)
@@ -313,6 +328,13 @@ bool CutsceneSystem::run_step(CutsceneStep &s, float elapsed_ms)
         }
         case CutsceneStep::Type::SAY:
         {
+            if (skipping_dialogue)
+            {
+                text.clear();
+                clicked = false;
+                done = true;
+                break;
+            }
             if (!s.step_started)
             {
                 text = s.text;

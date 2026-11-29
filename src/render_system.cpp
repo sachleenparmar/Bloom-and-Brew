@@ -190,6 +190,11 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	if (render_request.used_effect == EFFECT_ASSET_ID::TORCH && registry.torches.has(entity))
 		color = element_colour(registry.torches.get(entity).element);
 
+	//biome tint
+	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED &&
+	render_request.layer < RENDER_LAYER::FLAT_START)
+	color *= biome_ambient_tint(registry.motions.get(entity).position);
+
 	/* Preview Color Change */
 	bool use_preview_tint = false;
 	bool action_allowed = false;
@@ -268,16 +273,6 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 			break;
 		}
 
-		if (display_element == Element::NEUTRAL)
-		{
-			const Biome biome = biome_at_tile(tile.row, tile.column);
-			if (biome != Biome::GARDEN)
-			{
-				element_colour = get_biome_def(biome).ground_colour;
-				tint_opacity = -1.f;
-			}
-		}
-
 		if (dream_ground > 0.f && !tile.plantable && display_element == Element::NEUTRAL)
 		{
 			element_colour = {0.85f, 0.85f, 0.9f};
@@ -290,7 +285,16 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	glUseProgram(effects[(int)EFFECT_ASSET_ID::GRASS]);
 	glActiveTexture(GL_TEXTURE0);
 	// glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GRASS]);
-	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND]);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_GRASS]);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_SPACE]);
+	glActiveTexture(GL_TEXTURE2);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_CRYSTAL]);
+	glActiveTexture(GL_TEXTURE3);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_UNDERWATER]);
+	glActiveTexture(GL_TEXTURE4);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_FAIRY]);
+	glActiveTexture(GL_TEXTURE0); 
 
 	const UniformLocs &u = uniform_locs[(int)EFFECT_ASSET_ID::GRASS];
 	glUniformMatrix3fv(u.projection, 1, GL_FALSE, (float *)&projection);
@@ -299,6 +303,16 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	glUniform1f(m_grass_grid_alpha_loc, grid_alpha);
 	glUniform2f(m_grass_grid_centre_loc, grid_centre.x, grid_centre.y);
 	glUniform1f(m_grass_grid_radius_loc, grid_radius);
+	
+	vec4 biome_rects[4];
+	for (int i = 1; i < (int)Biome::COUNT; i++)//skip garden, same math as biome_center()
+	{
+		const BiomeDef &d = get_biome_def((Biome)i);
+		vec2 lo = world_bounds.min + vec2(d.min_tile) * ground_tile_size;
+		vec2 hi = lo + vec2(d.size_tiles) * ground_tile_size;
+		biome_rects[i - 1] = vec4(lo, hi);
+	}
+	glUniform4fv(m_grass_biome_rects_loc, 4, (float *)biome_rects);
 
 	glBindBuffer(GL_ARRAY_BUFFER, m_grass_instance_vbo);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, g_instances.size() * sizeof(GrassInstance), g_instances.data());
@@ -809,12 +823,7 @@ void RenderSystem::draw()
 		drawUIRect({0.f, window_height_px - bar_h}, {window_width_px, bar_h}, black); // bottom
 	}
 
-	// PLACEHOLDER cutscene dialogue in bottom left rn
-	if (!dialogue_text.empty())
-	{
-		renderText(FontId::PixelifyRegular, dialogue_text, 140.f, 140.f, 0.6f, glm::vec3(1.f, 1.f, 1.f));
-		renderText(FontId::PixelifyRegular, "(click)", 140.f, 105.f, 0.4f, glm::vec3(0.8f, 0.8f, 0.8f));
-	}
+	drawCrowDialogue();
 
 	// countdown top right like fps counter
 	/*if (show_game_hud)
@@ -1893,7 +1902,7 @@ void RenderSystem::drawCountLabels()
 		if (slot.label)
 			drawBadgeNumber(m.position, slot.label, 0.7f, vec3(1.f), false);
 
-		// key hint (1-9), top right
+		// key hint (1-8 or E), top right
 		vec2 key_pos = m.position + vec2(0.5f, -0.5f) * glm::abs(m.scale);
 		const std::string key = slot.key ? slot.key : std::to_string(slot.index + 1);
 		drawBadgeNumber(key_pos, key, 0.7f, vec3(1.f), false);
@@ -2196,4 +2205,86 @@ void RenderSystem::drawEvaluationLetter()
 		FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_PAPER,
 		NineSliceBorder{24.f, 24.f, 24.f, 32.f},
 		NineSliceBorder{12.f * scale, 12.f * scale, 12.f * scale, 16.f * scale});
+}
+
+/* Crow */
+void RenderSystem::setCrowDialogueText(const std::string &text)
+{
+	if (text != dialogue_text || text.empty())
+		crow_dialogue.reset();
+	dialogue_text = text;
+}
+
+void RenderSystem::updateCrowDialogue()
+{
+	std::array<float, 256> advances = {};
+	const auto font = m_fonts.find(FontId::PixelifyRegular);
+	if (font == m_fonts.end())
+		return;
+	for (const auto &entry : font->second.characters)
+		advances[static_cast<unsigned char>(entry.first)] = (entry.second.Advance >> 6) * 0.6f;
+	crow_dialogue.update(dialogue_text, getCrowDialogueBodyRect().size.x, advances);
+}
+
+bool RenderSystem::advanceCrowDialoguePage()
+{
+	updateCrowDialogue();
+	return crow_dialogue.advance();
+}
+
+void RenderSystem::drawCrowDialogue()
+{
+	updateCrowDialogue();
+	if (dialogue_text.empty())
+		return;
+
+	const UIRect panel = getCrowDialoguePanelRect();
+	const UIRect name = getCrowDialogueNameRect();
+	const UIRect body = getCrowDialogueBodyRect();
+	const UIRect skip = getCrowDialogueSkipRect();
+	const UIRect arrow = getCrowDialogueArrowRect();
+	const glm::vec3 brown(0.3f, 0.2f, 0.1f);
+	const NineSliceBorder button_source{24.f, 24.f, 24.f, 32.f};
+	const NineSliceBorder button_display{16.f, 16.f, 16.f, 20.f};
+
+	// Panel
+	drawNineSliceUI(panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+					NineSliceBorder{56.f, 56.f, 56.f, 56.f},
+					NineSliceBorder{28.f, 28.f, 28.f, 28.f});
+
+	// Nametag
+	drawUIButton(name.position, name.size, "Crow", 0.6f, glm::vec3(1.f),
+				 FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_WOOD, button_source, button_display);
+
+	// Skip Button
+	drawUIButton(skip.position, skip.size, "Skip", 0.6f, brown,
+				 FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_PAPER, button_source, button_display);
+
+	// Dialogue
+	const auto font = m_fonts.find(FontId::PixelifyRegular);
+	if (font != m_fonts.end())
+	{
+		float ascent = 0.f;
+		float descent = 0.f;
+		for (const auto &entry : font->second.characters)
+		{
+			ascent = std::max(ascent, entry.second.Bearing.y * 0.6f);
+			descent = std::max(descent, (entry.second.Size.y - entry.second.Bearing.y) * 0.6f);
+		}
+		const float line_height = body.size.y / CrowDialogue::LINES_PER_PAGE;
+		const float first_baseline = body.position.y + (line_height - ascent - descent) * 0.5f + ascent;
+		const auto &lines = crow_dialogue.lines();
+		for (size_t row = 0; row < CrowDialogue::LINES_PER_PAGE; ++row)
+		{
+			const size_t line = crow_dialogue.firstLine() + row;
+			if (line >= lines.size())
+				break;
+			renderText(FontId::PixelifyRegular, lines[line], body.position.x,
+					   window_height_px - (first_baseline + row * line_height), 0.6f, brown);
+		}
+	}
+
+	// Click
+	renderText(FontId::PixelifyRegular, "Click", arrow.position.x,
+			   window_height_px - (arrow.position.y + arrow.size.y), 0.6f, brown);
 }

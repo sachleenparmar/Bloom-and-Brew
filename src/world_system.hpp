@@ -169,6 +169,7 @@ private:
 	DayNightSystem *day_night_system;
 	void update_day_night(float elapsed_ms);
 	void spawn_enemies_for_new_day();
+	void spawn_seeds_for_new_day();
 	int days_passed = 0;
 
 	// score system
@@ -320,10 +321,10 @@ private:
 		std::array<int, RING_ITEM_SLOTS> loadout = {0, 1, 2, 3, 4, 5, 6, 7};
 		// slots 0-3 seeds, 4-9 potions, 10-13 torches, 14+ decorations
 		std::vector<InventorySlot> slots = {
-			{ItemType::SEED_1, 5},
-			{ItemType::SEED_2, 5},
-			{ItemType::SEED_3, 5},
-			{ItemType::SEED_4, 5},
+			{ItemType::SEED_1, 0},
+			{ItemType::SEED_2, 0},
+			{ItemType::SEED_3, 0},
+			{ItemType::SEED_4, 0},
 			{ItemType::POTION_1, 2},
 			{ItemType::POTION_2, 2},
 			{ItemType::POTION_3, 2},
@@ -365,7 +366,7 @@ private:
 	// what loadout the ring HUD was last built with, so it rebuilds when it changes
 	std::array<int, RING_ITEM_SLOTS> built_loadout = {};
 
-	int inventory_key() const { return hud_hotbar ? GLFW_KEY_E : GLFW_KEY_9; }
+	int inventory_key() const { return GLFW_KEY_E; }
 
 	bool hud_hotbar = false;
 	vec2 hud_center() const;
