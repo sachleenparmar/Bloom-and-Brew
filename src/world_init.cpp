@@ -99,8 +99,6 @@ Entity createSeed(RenderSystem *renderer, vec2 pos)
 	Entity entity = createSprite(renderer, pos, {36.f, 42.f}, TEXTURE_ASSET_ID::SEED_BAG_BLUE, RENDER_LAYER::WORLD);
 	registry.seeds.emplace(entity);
 	registry.heights.emplace(entity);
-	registry.pulses.emplace(entity);
-	registry.pulses.get(entity).default_scale = {36.f, 42.f};
 	return entity;
 }
 

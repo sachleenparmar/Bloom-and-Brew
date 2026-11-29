@@ -10,9 +10,9 @@ in vec2 world_pos;
 const vec3 FOG_COLOUR = vec3(0.54, 0.82, 0.78); 
 const float GRASS_AVG_LUMA = 0.5;
 const float FOG_STRENGTH = 0.8;   
-const float GARDEN_TEX_WORLD_SIZE = 48.0;
+const float GARDEN_TEX_WORLD_SIZE = 55.0;
 const float SPACE_TEX_WORLD_SIZE = 700.0;
-const float CRYSTAL_TEX_WORLD_SIZE = 700.0;
+const float CRYSTAL_TEX_WORLD_SIZE = 50.0;
 const float UNDERWATER_TEX_WORLD_SIZE = 900.0;
 const float FAIRY_TEX_WORLD_SIZE = 200.0;
 

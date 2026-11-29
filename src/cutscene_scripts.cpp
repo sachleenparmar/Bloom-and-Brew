@@ -236,7 +236,8 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		})
 		.lock_input(true)
 		.say("HAHA! YES! I LOVE that.")
-		.say("Oh, grab the rubble. You can build stuff out of that junk later.")
+		.say("Destroy the other one now")
+		.say("Oh, and grab the rubble. You can build stuff out of that junk later.")
 		.lock_input(false)
 		//all rocks gone and the rubble picked up
 		.wait_until([&tutorial] {
@@ -248,8 +249,8 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.call([set_layers] { set_layers(3); })
 		.lock_input(true)
 		.say("Fine. FINE. Blue and white. Take them.");
-	crow_toss(s, seeds[0], tutorial.altar_pos + vec2(-5.f * ground_tile_size, -4.f * ground_tile_size));
-	crow_toss(s, seeds[3], tutorial.altar_pos + vec2(5.f * ground_tile_size, -4.f * ground_tile_size));
+	crow_toss(s, seeds[3], tutorial.altar_pos + vec2(-5.f * ground_tile_size, -4.f * ground_tile_size));
+	crow_toss(s, seeds[0], tutorial.altar_pos + vec2(5.f * ground_tile_size, -4.f * ground_tile_size));
 	const std::vector<Entity> rest = {seeds[0], seeds[3]};
 	s.lock_input(false)
 		.wait_until([rest] {
