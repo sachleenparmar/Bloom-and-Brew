@@ -122,6 +122,101 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 				{48.f, 48.f},
 				{96.f, 48.f}, {0.f, 0.f}, {0.f, -24.f}, true,
 				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::BANNER_CROW:
+		return {TEXTURE_ASSET_ID::BANNER_CROW, {72.f, 72.f}, 
+				{36.f, 36.f},
+				{36.f, 24.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::BANNER_CRYSTAL:
+		return {TEXTURE_ASSET_ID::BANNER_CRYSTAL, {72.f, 72.f}, 
+				{36.f, 36.f},
+				{36.f, 24.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::BANNER_HEART:
+		return {TEXTURE_ASSET_ID::BANNER_HEART, {72.f, 72.f}, 
+				{36.f, 36.f},
+				{36.f, 24.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::BANNER_MUSHROOM:
+		return {TEXTURE_ASSET_ID::BANNER_MUSHROOM, {72.f, 72.f}, 
+				{36.f, 36.f},
+				{36.f, 24.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::BANNER_SPACE:
+		return {TEXTURE_ASSET_ID::BANNER_SPACE, {72.f, 72.f}, 
+				{36.f, 36.f},
+				{36.f, 24.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::BANNER_SQUID:
+		return {TEXTURE_ASSET_ID::BANNER_SQUID, {72.f, 72.f}, 
+				{36.f, 36.f},
+				{36.f, 24.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::CRYSTAL_BALL:
+		return {TEXTURE_ASSET_ID::CRYSTAL_BALL, {60.f, 60.f}, 
+				{36.f, 36.f},
+				{36.f, 18.f}, {0.f, 0.f}, {0.f, -18.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::CRYSTAL_SHELF:
+		return {TEXTURE_ASSET_ID::CRYSTAL_SHELF, {72.f, 72.f}, 
+				{36.f, 36.f},
+				{60.f, 24.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::RUNE_STONE:
+		return {TEXTURE_ASSET_ID::RUNE_STONE, {60.f, 96.f}, 
+				{36.f, 36.f},
+				{36.f, 36.f}, {0.f, 0.f}, {0.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::THRONE:
+		return {TEXTURE_ASSET_ID::THRONE, {72.f, 108.f}, 
+				{36.f, 36.f},
+				{60.f, 36.f}, {0.f, 0.f}, {0.f, -36.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::WELL:
+		return {TEXTURE_ASSET_ID::WELL, {108.f, 108.f}, 
+				{36.f, 36.f},
+				{84.f, 48.f}, {0.f, 0.f}, {8.f, -24.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::SILVER_FIRE_TROPHY:
+		return {TEXTURE_ASSET_ID::SILVER_FIRE_TROPHY, {48.f, 48.f}, 
+				{36.f, 36.f},
+				{42.f, 36.f}, {0.f, 0.f}, {0.f, -6.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::SILVER_ICE_TROPHY:
+		return {TEXTURE_ASSET_ID::SILVER_ICE_TROPHY, {48.f, 48.f}, 
+				{36.f, 36.f},
+				{42.f, 36.f}, {0.f, 0.f}, {0.f, -6.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::SILVER_LIGHTNING_TROPHY:
+		return {TEXTURE_ASSET_ID::SILVER_LIGHTNING_TROPHY, {48.f, 48.f}, 
+				{36.f, 36.f},
+				{42.f, 36.f}, {0.f, 0.f}, {0.f, -6.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::SILVER_WATER_TROPHY:
+		return {TEXTURE_ASSET_ID::SILVER_WATER_TROPHY, {48.f, 48.f}, 
+				{36.f, 36.f},
+				{42.f, 36.f}, {0.f, 0.f}, {0.f, -6.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::GOLD_FIRE_TROPHY:
+		return {TEXTURE_ASSET_ID::GOLD_FIRE_TROPHY, {48.f, 48.f}, 
+				{36.f, 36.f},
+				{42.f, 36.f}, {0.f, 0.f}, {0.f, -6.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::GOLD_ICE_TROPHY:
+		return {TEXTURE_ASSET_ID::GOLD_ICE_TROPHY, {48.f, 48.f}, 
+				{36.f, 36.f},
+				{42.f, 36.f}, {0.f, 0.f}, {0.f, -6.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::GOLD_LIGHTNING_TROPHY:
+		return {TEXTURE_ASSET_ID::GOLD_LIGHTNING_TROPHY, {48.f, 48.f}, 
+				{36.f, 36.f},
+				{42.f, 36.f}, {0.f, 0.f}, {0.f, -6.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::GOLD_WATER_TROPHY:
+		return {TEXTURE_ASSET_ID::GOLD_WATER_TROPHY, {48.f, 48.f}, 
+				{36.f, 36.f},
+				{42.f, 36.f}, {0.f, 0.f}, {0.f, -6.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
 	}
 	return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 			{24.f, 24.f},

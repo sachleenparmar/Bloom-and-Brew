@@ -148,6 +148,44 @@ static ItemDef get_item_def(ItemType type)
 		return {"Orb Statue", TEXTURE_ASSET_ID::ORB_MAN_STATUE, {1.f, 1.f, 1.f}};
 	case ItemType::FENCE_GATE:
 		return {"Fence Gate", TEXTURE_ASSET_ID::FENCE_GATE, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_CROW:
+		return {"Crow Banner", TEXTURE_ASSET_ID::BANNER_CROW, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_CRYSTAL:
+		return {"Crystal Banner", TEXTURE_ASSET_ID::BANNER_CRYSTAL, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_HEART:
+		return {"Heart Banner", TEXTURE_ASSET_ID::BANNER_HEART, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_MUSHROOM:
+		return {"Mushroom Banner", TEXTURE_ASSET_ID::BANNER_MUSHROOM, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_SPACE:
+		return {"Space Banner", TEXTURE_ASSET_ID::BANNER_SPACE, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_SQUID:
+		return {"Squid Banner", TEXTURE_ASSET_ID::BANNER_SQUID, {1.f, 1.f, 1.f}};
+	case ItemType::CRYSTAL_BALL:
+		return {"Crystal Ball", TEXTURE_ASSET_ID::CRYSTAL_BALL, {1.f, 1.f, 1.f}};
+	case ItemType::CRYSTAL_SHELF:
+		return {"Crystal Shelf", TEXTURE_ASSET_ID::CRYSTAL_SHELF, {1.f, 1.f, 1.f}};
+	case ItemType::RUNE_STONE:
+		return {"Rune Stone", TEXTURE_ASSET_ID::RUNE_STONE, {1.f, 1.f, 1.f}};
+	case ItemType::THRONE:
+		return {"Throne", TEXTURE_ASSET_ID::THRONE, {1.f, 1.f, 1.f}};
+	case ItemType::WELL:
+		return {"Well", TEXTURE_ASSET_ID::WELL, {1.f, 1.f, 1.f}};
+	case ItemType::SILVER_FIRE_TROPHY:
+		return {"Silver Fire Trophy", TEXTURE_ASSET_ID::SILVER_FIRE_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::SILVER_ICE_TROPHY:
+		return {"Silver Ice Trophy", TEXTURE_ASSET_ID::SILVER_ICE_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::SILVER_LIGHTNING_TROPHY:
+		return {"Silver Lightning Trophy", TEXTURE_ASSET_ID::SILVER_LIGHTNING_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::SILVER_WATER_TROPHY:
+		return {"Silver Water Trophy", TEXTURE_ASSET_ID::SILVER_WATER_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::GOLD_FIRE_TROPHY:
+		return {"Gold Fire Trophy", TEXTURE_ASSET_ID::GOLD_FIRE_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::GOLD_ICE_TROPHY:
+		return {"Gold Ice Trophy", TEXTURE_ASSET_ID::GOLD_ICE_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::GOLD_LIGHTNING_TROPHY:
+		return {"Gold Lightning Trophy", TEXTURE_ASSET_ID::GOLD_LIGHTNING_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::GOLD_WATER_TROPHY:
+		return {"Gold Water Trophy", TEXTURE_ASSET_ID::GOLD_WATER_TROPHY, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -190,6 +228,44 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 		return ItemType::FROG_STATUE;
 	case DecorationType::ORB_MAN_STATUE:
 		return ItemType::ORB_MAN_STATUE;
+	case DecorationType::BANNER_CROW:
+		return ItemType::BANNER_CROW;
+	case DecorationType::BANNER_CRYSTAL:
+		return ItemType::BANNER_CRYSTAL;
+	case DecorationType::BANNER_HEART:
+		return ItemType::BANNER_HEART;
+	case DecorationType::BANNER_MUSHROOM:
+		return ItemType::BANNER_MUSHROOM;
+	case DecorationType::BANNER_SPACE:
+		return ItemType::BANNER_SPACE;
+	case DecorationType::BANNER_SQUID:
+		return ItemType::BANNER_SQUID;
+	case DecorationType::CRYSTAL_BALL:
+		return ItemType::CRYSTAL_BALL;
+	case DecorationType::CRYSTAL_SHELF:
+		return ItemType::CRYSTAL_SHELF;
+	case DecorationType::RUNE_STONE:
+		return ItemType::RUNE_STONE;
+	case DecorationType::THRONE:
+		return ItemType::THRONE;
+	case DecorationType::WELL:
+		return ItemType::WELL;
+	case DecorationType::SILVER_FIRE_TROPHY:
+		return ItemType::SILVER_FIRE_TROPHY;
+	case DecorationType::SILVER_ICE_TROPHY:
+		return ItemType::SILVER_ICE_TROPHY;
+	case DecorationType::SILVER_LIGHTNING_TROPHY:
+		return ItemType::SILVER_LIGHTNING_TROPHY;
+	case DecorationType::SILVER_WATER_TROPHY:
+		return ItemType::SILVER_WATER_TROPHY;
+	case DecorationType::GOLD_FIRE_TROPHY:
+		return ItemType::GOLD_FIRE_TROPHY;
+	case DecorationType::GOLD_ICE_TROPHY:
+		return ItemType::GOLD_ICE_TROPHY;
+	case DecorationType::GOLD_LIGHTNING_TROPHY:
+		return ItemType::GOLD_LIGHTNING_TROPHY;
+	case DecorationType::GOLD_WATER_TROPHY:
+		return ItemType::GOLD_WATER_TROPHY;
 	}
 	return std::nullopt;
 }
@@ -294,6 +370,44 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Frog Statue: A statue of a frog from a distant land.";
 	case TEXTURE_ASSET_ID::ORB_MAN_STATUE:
 		return "Orb Statue: The orb held by this statue is rumored to come from another galaxy.";
+	case TEXTURE_ASSET_ID::BANNER_CROW:
+		return "Crow Banner: A banner depicting the Crow.";
+	case TEXTURE_ASSET_ID::BANNER_CRYSTAL:
+		return "Crystal Banner: A banner depicting a brilliant crystal.";
+	case TEXTURE_ASSET_ID::BANNER_HEART:
+		return "Heart Banner: A banner depicting a love heart.";
+	case TEXTURE_ASSET_ID::BANNER_MUSHROOM:
+		return "Mushroom Banner: A banner depicting some mushrooms.";
+	case TEXTURE_ASSET_ID::BANNER_SPACE:
+		return "Space Banner: A banner depicting some stars.";
+	case TEXTURE_ASSET_ID::BANNER_SQUID:
+		return "Squid Banner: A banner depicting a squid.";
+	case TEXTURE_ASSET_ID::CRYSTAL_BALL:
+		return "Crystal Ball: A foggy crystal said to reveal the future.";
+	case TEXTURE_ASSET_ID::CRYSTAL_SHELF:
+		return "Crystal Shelf: A crystalline shelf to store one's books.";
+	case TEXTURE_ASSET_ID::RUNE_STONE:
+		return "Rune Stone: An old looking rock with writing you can't decipher";
+	case TEXTURE_ASSET_ID::THRONE:
+		return "Throne: A chair fit for a ruler.";
+	case TEXTURE_ASSET_ID::WELL:
+		return "Well: A hole full of water. Maybe you can make a wish.";
+	case TEXTURE_ASSET_ID::SILVER_FIRE_TROPHY:
+		return "Silver Fire Trophy: A trophy to denote a moderate feat.";
+	case TEXTURE_ASSET_ID::SILVER_ICE_TROPHY:
+		return "Silver Ice Trophy: A trophy to denote a moderate feat.";
+	case TEXTURE_ASSET_ID::SILVER_LIGHTNING_TROPHY:
+		return "Silver Lightning Trophy: A trophy to denote a moderate feat.";
+	case TEXTURE_ASSET_ID::SILVER_WATER_TROPHY:
+		return "Silver Water Trophy: A trophy to denote a moderate feat.";
+	case TEXTURE_ASSET_ID::GOLD_FIRE_TROPHY:
+		return "Gold Fire Trophy: Only the truly worthy can call this their own.";
+	case TEXTURE_ASSET_ID::GOLD_ICE_TROPHY:
+		return "Gold Ice Trophy: Only the truly worthy can call this their own.";
+	case TEXTURE_ASSET_ID::GOLD_LIGHTNING_TROPHY:
+		return "Gold Lightning Trophy: Only the truly worthy can call this their own.";
+	case TEXTURE_ASSET_ID::GOLD_WATER_TROPHY:
+		return "Gold Water Trophy: Only the truly worthy can call this their own.";
 	default:
 		return {};
 	}
@@ -1785,6 +1899,82 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		for (const glm::vec2 &position : data.world_objects.orb_man_statues)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::ORB_MAN_STATUE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_crows)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_CROW, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_crystals)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_CRYSTAL, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_hearts)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_HEART, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_mushrooms)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_MUSHROOM, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_spaces)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_SPACE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_squids)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_SQUID, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.crystal_balls)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::CRYSTAL_BALL, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.crystal_shelves)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::CRYSTAL_SHELF, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.rune_stones)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::RUNE_STONE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.thrones)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::THRONE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.wells)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::WELL, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.silver_fire_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::SILVER_FIRE_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.silver_ice_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::SILVER_ICE_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.silver_lightning_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::SILVER_LIGHTNING_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.silver_water_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::SILVER_WATER_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.gold_fire_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::GOLD_FIRE_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.gold_ice_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::GOLD_ICE_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.gold_lightning_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::GOLD_LIGHTNING_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.gold_water_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::GOLD_WATER_TROPHY, position);
 		}
 		decoration_system.refreshConnections();
 
@@ -4169,6 +4359,44 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::FROG_STATUE;
 	case ItemType::ORB_MAN_STATUE:
 		return DecorationType::ORB_MAN_STATUE;
+	case ItemType::BANNER_CROW:
+		return DecorationType::BANNER_CROW;
+	case ItemType::BANNER_CRYSTAL:
+		return DecorationType::BANNER_CRYSTAL;
+	case ItemType::BANNER_HEART:
+		return DecorationType::BANNER_HEART;
+	case ItemType::BANNER_MUSHROOM:
+		return DecorationType::BANNER_MUSHROOM;
+	case ItemType::BANNER_SPACE:
+		return DecorationType::BANNER_SPACE;
+	case ItemType::BANNER_SQUID:
+		return DecorationType::BANNER_SQUID;
+	case ItemType::CRYSTAL_BALL:
+		return DecorationType::CRYSTAL_BALL;
+	case ItemType::CRYSTAL_SHELF:
+		return DecorationType::CRYSTAL_SHELF;
+	case ItemType::RUNE_STONE:
+		return DecorationType::RUNE_STONE;
+	case ItemType::THRONE:
+		return DecorationType::THRONE;
+	case ItemType::WELL:
+		return DecorationType::WELL;
+	case ItemType::SILVER_FIRE_TROPHY:
+		return DecorationType::SILVER_FIRE_TROPHY;
+	case ItemType::SILVER_ICE_TROPHY:
+		return DecorationType::SILVER_ICE_TROPHY;
+	case ItemType::SILVER_LIGHTNING_TROPHY:
+		return DecorationType::SILVER_LIGHTNING_TROPHY;
+	case ItemType::SILVER_WATER_TROPHY:
+		return DecorationType::SILVER_WATER_TROPHY;
+	case ItemType::GOLD_FIRE_TROPHY:
+		return DecorationType::GOLD_FIRE_TROPHY;
+	case ItemType::GOLD_ICE_TROPHY:
+		return DecorationType::GOLD_ICE_TROPHY;
+	case ItemType::GOLD_LIGHTNING_TROPHY:
+		return DecorationType::GOLD_LIGHTNING_TROPHY;
+	case ItemType::GOLD_WATER_TROPHY:
+		return DecorationType::GOLD_WATER_TROPHY;
 	default:
 		return std::nullopt;
 	}
@@ -5323,6 +5551,44 @@ GameSaveData WorldSystem::capture_game_state()
 		else if (type == DecorationType::FENCE_GATE)
 			data.world_objects.fence_gates.push_back(
 				{registry.motions.get(entity).position, registry.fenceGates.get(entity).open});
+		else if (type == DecorationType::BANNER_CROW)
+			data.world_objects.banner_crows.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BANNER_CRYSTAL)
+			data.world_objects.banner_crystals.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BANNER_HEART)
+			data.world_objects.banner_hearts.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BANNER_MUSHROOM)
+			data.world_objects.banner_mushrooms.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BANNER_SPACE)
+			data.world_objects.banner_spaces.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BANNER_SQUID)
+			data.world_objects.banner_squids.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::CRYSTAL_BALL)
+			data.world_objects.crystal_balls.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::CRYSTAL_SHELF)
+			data.world_objects.crystal_shelves.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::RUNE_STONE)
+			data.world_objects.rune_stones.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::THRONE)
+			data.world_objects.thrones.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::WELL)
+			data.world_objects.wells.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::SILVER_FIRE_TROPHY)
+			data.world_objects.silver_fire_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::SILVER_ICE_TROPHY)
+			data.world_objects.silver_ice_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::SILVER_LIGHTNING_TROPHY)
+			data.world_objects.silver_lightning_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::SILVER_WATER_TROPHY)
+			data.world_objects.silver_water_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::GOLD_FIRE_TROPHY)
+			data.world_objects.gold_fire_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::GOLD_ICE_TROPHY)
+			data.world_objects.gold_ice_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::GOLD_LIGHTNING_TROPHY)
+			data.world_objects.gold_lightning_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::GOLD_WATER_TROPHY)
+			data.world_objects.gold_water_trophies.push_back(registry.motions.get(entity).position);
 	}
 
 	// Garden tile elements
