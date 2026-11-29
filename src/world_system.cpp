@@ -2499,6 +2499,7 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 	// Menu button hover check
 	renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_position);
+	renderer->mouse_position = mouse_position;
 
 	// Find menu item that is hovered
 	if (renderer->menu_open)

@@ -1352,6 +1352,15 @@ void RenderSystem::drawClockHUD()
 	const vec2 weather_pos = CLOCK_POS + vec2(CLOCK_FRAME.x * SCALE + 6.f, 0.f);
 	drawUIImage(weather_pos, WEATHER_FRAME * SCALE, weather_texture,
 				{(float)current_weather_frame / weather_frames, 0.f}, {(float)(current_weather_frame + 1) / weather_frames, 1.f});
+
+	const vec2 weather_size = WEATHER_FRAME * SCALE;
+	// check mouse hovered over weather icon
+	const bool weather_hovered =
+		mouse_position.x >= weather_pos.x && mouse_position.x < weather_pos.x + weather_size.x &&
+		mouse_position.y >= weather_pos.y && mouse_position.y < weather_pos.y + weather_size.y;
+
+	if (weather_hovered)
+		drawUIRect({500,500}, weather_size, glm::vec4(1.f, 0.f, 0.f, 1.f));
 }
 
 void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)

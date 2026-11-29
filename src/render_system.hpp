@@ -457,6 +457,7 @@ public:
 	/* UI */
 	bool show_game_hud = false;
 	bool menu_button_hovered = false;
+	vec2 mouse_position = {0.f, 0.f}; 
 	bool inventory_open = false; // inventory popup (ring slot 9)
 	std::vector<InventoryItemView> inventory_items;
 	int inventory_selected = -1;   // index into inventory_items, -1 = nothing selected
