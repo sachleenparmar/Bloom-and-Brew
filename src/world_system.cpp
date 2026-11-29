@@ -315,6 +315,8 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(crow_caw_sound);
 	if (crow_steal_sound != nullptr)
 		Mix_FreeChunk(crow_steal_sound);
+	if (rating_announcement_sound != nullptr)
+		Mix_FreeChunk(rating_announcement_sound);
 	for (Mix_Chunk *chunk : item_pickup_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -347,6 +349,10 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(menu_open_sound);
 	if (menu_close_sound != nullptr)
 		Mix_FreeChunk(menu_close_sound);
+	if (inventory_open_sound != nullptr)
+		Mix_FreeChunk(inventory_open_sound);
+	if (inventory_close_sound != nullptr)
+		Mix_FreeChunk(inventory_close_sound);
 	for (Mix_Chunk *chunk : drainer_slurp_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -532,6 +538,16 @@ GLFWwindow *WorldSystem::create_window()
 	if (menu_close_sound != nullptr)
 		Mix_VolumeChunk(menu_close_sound, MIX_MAX_VOLUME * 0.3);
 
+	// inventory open/close sounds
+	inventory_open_sound = Mix_LoadWAV(audio_path("inventory_open.wav").c_str());
+	inventory_close_sound = Mix_LoadWAV(audio_path("inventory_close.wav").c_str());
+	if (inventory_open_sound == nullptr || inventory_close_sound == nullptr)
+		fprintf(stderr, "Failed to load inventory sound: %s\n", Mix_GetError());
+	if (inventory_open_sound != nullptr)
+		Mix_VolumeChunk(inventory_open_sound, MIX_MAX_VOLUME * 0.6);
+	if (inventory_close_sound != nullptr)
+		Mix_VolumeChunk(inventory_close_sound, MIX_MAX_VOLUME * 0.6);
+
 	crafting_fail_sound = Mix_LoadWAV(audio_path("crafting_fail.wav").c_str());
 	if (crafting_fail_sound == nullptr)
 		fprintf(stderr, "Failed to load crafting fail sound: %s\n", Mix_GetError());
@@ -554,6 +570,11 @@ GLFWwindow *WorldSystem::create_window()
 	crow_steal_sound = Mix_LoadWAV(audio_path("crow/steal.wav").c_str());
 	if (crow_steal_sound == nullptr)
 		fprintf(stderr, "Failed to load crow steal sound: %s\n", Mix_GetError());
+	rating_announcement_sound = Mix_LoadWAV(audio_path("rating_announcement.wav").c_str());
+	if (rating_announcement_sound == nullptr)
+		fprintf(stderr, "Failed to load rating announcement sound: %s\n", Mix_GetError());
+	else
+		Mix_VolumeChunk(rating_announcement_sound, MIX_MAX_VOLUME * 0.5);
 	for (int i = 1; i <= INTRO_LAYER_COUNT; i++)
 	{
 		Mix_Chunk *layer = Mix_LoadWAV(audio_path("music/intro_layer_" + std::to_string(i) + ".wav").c_str());
@@ -666,7 +687,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	// Queue mail
 	queue_weekly_crow_visit_if_due();
-	dispatch_crow_visits(); // Combine weather information queue to this function
+	dispatch_crow_visits(elapsed_ms_since_last_update); // Combine weather information queue to this function
 	// Recheck after dispatch: a visit can begin in this frame. Dialogue/camera,
 	// Crow motion, and letter delivery above keep running while gameplay waits.
 	if (is_crow_visit_paused()) {
@@ -1988,7 +2009,7 @@ void WorldSystem::spawn_seeds_for_new_day()
 void WorldSystem::spawn_enemies_for_new_day()
 {
 	const int flower_count = static_cast<int>(registry.flowers.entities.size());
-	const int difficulty_steps = std::min(days_passed / 2, flower_count / FLOWERS_PER_DIFFICULTY_STEP);
+	const int difficulty_steps = std::min(days_passed / 4, flower_count / FLOWERS_PER_DIFFICULTY_STEP);
 	const int desired_eaters = std::min(MAX_PLANT_EATERS, difficulty_steps);
 	const int desired_drainers = std::min(MAX_PLANT_DRAINERS, difficulty_steps - 1);
 	const int desired_creators = std::min(MAX_OBSTACLE_CREATORS, difficulty_steps);
@@ -4626,6 +4647,7 @@ void WorldSystem::open_inventory()
 {
 	if (renderer->inventory_open || crafting_open || renderer->menu_open)
 		return;
+	Mix_PlayChannel(-1, inventory_open_sound, 0);
 	renderer->inventory_open = true;
 	renderer->menu_button_hovered = false;
 	renderer->inventory_selected = -1;
@@ -4637,6 +4659,8 @@ void WorldSystem::open_inventory()
 
 void WorldSystem::close_inventory()
 {
+	if (renderer->inventory_open)
+		Mix_PlayChannel(-1, inventory_close_sound, 0);
 	renderer->inventory_open = false;
 	renderer->inventory_selected = -1;
 	renderer->inventory_message = "";
@@ -6107,7 +6131,7 @@ void WorldSystem::queue_weekly_crow_visit_if_due()
 	}
 }
 
-void WorldSystem::dispatch_crow_visits()
+void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 {
 	// Wait until a visit can start safely
 	if (world_mode != WorldMode::GAME ||
@@ -6116,6 +6140,26 @@ void WorldSystem::dispatch_crow_visits()
 		!registry.motions.has(player))
 	{
 		return;
+	}
+
+	const bool letter_coming = crow_intro_mail_pending || (pending_weekly_crow_day && !active_weekly_crow_day && days_passed >= weekly_crow_retry_day);
+	if (letter_coming)
+	{
+		// play announcement and starts timer
+		if (letter_announce_ms < 0.f)
+		{
+			Mix_PlayChannel(-1, rating_announcement_sound, 0);
+			letter_announce_ms = 2500.f;
+			return;
+		}
+
+		letter_announce_ms = std::max(0.f, letter_announce_ms - elapsed_ms);
+		// still waiting, crow dont visit yet
+		if (letter_announce_ms > 0.f)
+			return;
+
+		// wait is over: reset for the next letter, crow visit
+		letter_announce_ms = -1.f;
 	}
 
 	if (crow_intro_mail_pending)
