@@ -643,7 +643,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 
 	// Queue mail
 	queue_weekly_crow_visit_if_due();
-	dispatch_crow_visits(); // Combine weather information queue to this function
+	dispatch_crow_visits(elapsed_ms_since_last_update); // Combine weather information queue to this function
 	// Recheck after dispatch: a visit can begin in this frame. Dialogue/camera,
 	// Crow motion, and letter delivery above keep running while gameplay waits.
 	if (is_crow_visit_paused()) {
@@ -6020,7 +6020,7 @@ void WorldSystem::queue_weekly_crow_visit_if_due()
 	}
 }
 
-void WorldSystem::dispatch_crow_visits()
+void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 {
 	// Wait until a visit can start safely
 	if (world_mode != WorldMode::GAME ||
@@ -6033,7 +6033,23 @@ void WorldSystem::dispatch_crow_visits()
 
 	const bool letter_coming = crow_intro_mail_pending || (pending_weekly_crow_day && !active_weekly_crow_day && days_passed >= weekly_crow_retry_day);
 	if (letter_coming)
-		Mix_PlayChannel(-1, rating_announcement_sound, 0);
+	{
+		// play announcement and starts timer
+		if (letter_announce_ms < 0.f)
+		{
+			Mix_PlayChannel(-1, rating_announcement_sound, 0);
+			letter_announce_ms = 2500.f;
+			return;
+		}
+
+		letter_announce_ms = std::max(0.f, letter_announce_ms - elapsed_ms);
+		// still waiting, crow dont visit yet
+		if (letter_announce_ms > 0.f)
+			return;
+
+		// wait is over: reset for the next letter, crow visit
+		letter_announce_ms = -1.f;
+	}
 
 	if (crow_intro_mail_pending)
 	{
