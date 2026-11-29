@@ -5702,6 +5702,8 @@ void WorldSystem::handle_save_dialog_button(int index)
 	if (index == 0)
 	{
 		close_save_dialog();
+		if (state == SaveDialogState::ConfirmSaveAndReturnHome)
+			renderer->home_open = true;
 		return;
 	}
 
