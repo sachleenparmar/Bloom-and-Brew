@@ -1352,6 +1352,44 @@ void RenderSystem::drawClockHUD()
 	const vec2 weather_pos = CLOCK_POS + vec2(CLOCK_FRAME.x * SCALE + 6.f, 0.f);
 	drawUIImage(weather_pos, WEATHER_FRAME * SCALE, weather_texture,
 				{(float)current_weather_frame / weather_frames, 0.f}, {(float)(current_weather_frame + 1) / weather_frames, 1.f});
+
+	const vec2 weather_size = WEATHER_FRAME * SCALE;
+	// check mouse hovered over weather icon
+	const bool weather_hovered =
+		mouse_position.x >= weather_pos.x && mouse_position.x < weather_pos.x + weather_size.x &&
+		mouse_position.y >= weather_pos.y && mouse_position.y < weather_pos.y + weather_size.y;
+
+	if (weather_hovered)
+		drawWeatherExplanation(weather_pos, weather_size);
+}
+
+void RenderSystem::drawWeatherExplanation(vec2 pos, vec2 size)
+{
+	const std::vector<std::string> &lines = current_weather_effects;
+
+	const float text_size = 0.25f;  
+	const float line_height = 42.f * text_size;
+	const float line_gap = 8.f;
+	const float padding = 10.f;
+
+	size_t longest = 0;
+	for (const std::string &line : lines)
+		longest = std::max(longest, line.size()); // longest line size
+
+	const vec2 box_pos = pos + vec2(0.f, size.y + 6.f);
+	const vec2 box_size = vec2(longest * 48.f * text_size + padding * 2.f,
+							   lines.size() * (line_height + line_gap) - line_gap + padding * 2.f);
+	drawUIRect(box_pos, box_size, glm::vec4(0.f, 0.f, 0.f, 0.7f));
+
+	for (size_t i = 0; i < lines.size(); i++)
+	{
+		const float line_top = box_pos.y + padding + i * (line_height + line_gap);
+
+		vec3 colour = i == 0? vec3(1.f, 0.9f, 0.5f) : vec3(1.f);
+		renderText(FontId::PressStart2PRegular, lines[i],
+				   box_pos.x + padding, window_height_px - (line_top + line_height),
+				   text_size, colour);
+	}
 }
 
 void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)

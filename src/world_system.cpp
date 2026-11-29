@@ -1333,7 +1333,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 	else
 	{
 		anim.play = false;
-		anim.row = 1;		  // row of idle pose
+		anim.row = is_aiming ? 2 : 1;		  // row of idle pose
 		anim.frame_index = 0; // reset animation index
 		anim.timer_ms = 0.f;
 	}
@@ -2516,6 +2516,7 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 	// Menu button hover check
 	renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_position);
+	renderer->mouse_position = mouse_position;
 
 	// Find menu item that is hovered
 	if (renderer->menu_open)
@@ -3752,7 +3753,12 @@ void WorldSystem::holdObject(Entity object)
 	held_object = object;
 	is_holding_object = true;
 	registry.solids.remove(object);
-	registry.heights.get(held_object).h = HELD_ITEM_HEIGHT;
+	float h = HELD_ITEM_HEIGHT;
+	if (registry.seeds.has(object))
+		h -= (POTION_BB_HEIGHT - std::abs(registry.motions.get(object).scale.y)) / 2.f;
+	registry.heights.get(held_object).h = h;
+	registry.heights.get(held_object).h = h;
+	held_item_base_h = h;
 	registry.sortFollows.remove(object);
 	registry.sortFollows.emplace(object, SortFollow{player, 0.1f});
 
@@ -4200,6 +4206,19 @@ void WorldSystem::update_Holding_Object_Position()
 	if (is_holding_object)
 	{
 		registry.motions.get(held_object).position = registry.motions.get(player).position;
+
+		const float WALK_BOB = 4.f;			
+		const float THROW_POSE_RAISE = 4.f; 
+		const Animation &anim = registry.animations.get(player);
+		const bool bobbing = anim.play && (anim.row == 0 || anim.row == 2); 
+		const bool throw_pose = !anim.play && is_aiming;					
+
+		float h = held_item_base_h;
+		if (bobbing)
+			h += WALK_BOB;
+		if (throw_pose)
+			h += THROW_POSE_RAISE;
+		registry.heights.get(held_object).h = h;
 	}
 }
 

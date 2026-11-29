@@ -457,6 +457,7 @@ public:
 	/* UI */
 	bool show_game_hud = false;
 	bool menu_button_hovered = false;
+	vec2 mouse_position = {0.f, 0.f}; 
 	bool inventory_open = false; // inventory popup (ring slot 9)
 	std::vector<InventoryItemView> inventory_items;
 	int inventory_selected = -1;   // index into inventory_items, -1 = nothing selected
@@ -499,6 +500,7 @@ public:
 
 	int current_day = 1;
 	std::string current_weather = "SUNNY";
+	std::vector<std::string> current_weather_effects; // current weather effect explanation
 
 	vec3 fade_color = {1.f, 1.f, 1.f};
 	float fade_alpha = 0.f;
@@ -615,6 +617,7 @@ private:
 	void drawClockHUD();
 	void drawCrowDialogue();
 	void updateCrowDialogue();
+	void drawWeatherExplanation(vec2 pos, vec2 size);
 	CrowDialogue crow_dialogue;
 
 	mat3 inverse_projection = mat3(1.f);

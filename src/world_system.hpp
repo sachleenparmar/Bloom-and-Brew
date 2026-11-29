@@ -128,6 +128,7 @@ private:
 	PhysicsSystem *physics_system;
 	bool is_holding_object = false;
 	Entity held_object;
+	float held_item_base_h = 0.f;
 
 	void holdObject(Entity object);
 	void placeHoldingObject(vec2 position);

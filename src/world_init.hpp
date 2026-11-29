@@ -7,8 +7,8 @@
 
 // These are hardcoded to the dimensions of the entity texture
 // BB = bounding box
-const float PLAYER_BB_WIDTH = 60.f;
-const float PLAYER_BB_HEIGHT = 75.f;
+const float PLAYER_BB_WIDTH = 52.f;
+const float PLAYER_BB_HEIGHT = 63.f;
 
 const float CROW_BB_WIDTH = 40.f;
 const float CROW_BB_HEIGHT = 34.f;
@@ -26,8 +26,8 @@ const int SEED_CYCLE = 2;
 const int NUM_SEED_SPAWN = 1; // changed due to current spawn single
 const int MAX_UNCOLLECTED_SEEDS = 3;
 
-const float POTION_BB_WIDTH = 64.f;
-const float POTION_BB_HEIGHT = 64.f;
+const float POTION_BB_WIDTH = 60.f;
+const float POTION_BB_HEIGHT = 60.f;
 
 const float ROCK_BB_WIDTH = 2.f * ground_tile_size;
 const float ROCK_BB_HEIGHT = 2.f * ground_tile_size;
