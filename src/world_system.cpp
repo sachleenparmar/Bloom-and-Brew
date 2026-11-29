@@ -3293,6 +3293,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						return canPlaceObstacle(position, size, std::nullopt, 0);
 					});
 				slot.count -= placed;
+				if (placed > 0)
+					play_build_sound();
 				if (slot.count == 0)
 					ring.held = NO_ITEM_EQUIPPED;
 			}
@@ -3359,6 +3361,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 								});
 		if (placed)
 		{
+			if (*selected_decoration == DecorationType::FENCE_GATE)
+				play_build_sound();
 			--slot.count;
 			if (slot.count == 0)
 				ring.held = NO_ITEM_EQUIPPED;
