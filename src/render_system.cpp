@@ -1363,6 +1363,11 @@ void RenderSystem::drawClockHUD()
 		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_STORM;
 		weather_frames = 6;
 	}
+	else if (current_weather == "HEATWAVE")
+	{
+		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_HEATWAVE;
+		weather_frames = 1;
+	}
 	else if (is_night)
 	{
 		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_NIGHT;

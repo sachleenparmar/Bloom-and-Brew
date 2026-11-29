@@ -276,6 +276,7 @@ class RenderSystem
 		textures_path("clock/weather_windy.png"),
 		textures_path("clock/weather_snow.png"),
 		textures_path("clock/weather_storm.png"),
+		textures_path("clock/weather_heatwave.png"),
 		textures_path("clock/weather_night_clear.png"),
 		textures_path("biomes/space/gemini_32px.png"),
 		textures_path("biomes/space/libra_32px.png"),
