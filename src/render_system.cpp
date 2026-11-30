@@ -1518,10 +1518,11 @@ void RenderSystem::drawInventoryPopup()
 			drawUIRect(cell.position + vec2(4.f), cell.size - vec2(8.f), glm::vec4(1.f, 1.f, 1.f, 0.25f));
 
 		const vec2 icon_size = {48.f, 56.f};
-		const vec2 uv_max = vec2(1.f, 1.f / item.icon_rows);
+		const vec2 uv_min = vec2(item.icon_cell) / vec2(item.icon_grid);
+		const vec2 uv_max = uv_min + vec2(1.f / item.icon_grid.x, 1.f / item.icon_grid.y);
 		const float shade = item.count > 0 ? 1.f : 0.35f;
 		drawUIImage(cell.position + (cell.size - icon_size) * 0.5f - vec2(0.f, 2.f), icon_size, item.texture,
-					vec2(0.f), uv_max, glm::vec4(item.tint * shade, 1.f));
+					uv_min, uv_max, glm::vec4(item.tint * shade, 1.f));
 
 		drawCountTag(cell.position + vec2(5.f, cell.size.y - 5.f), item.count, 0.75f);
 		if (item.ring_position >= 0)
@@ -1631,10 +1632,11 @@ void RenderSystem::drawCraftingPopup()
 			drawUIRect(cell.position + vec2(4.f), cell.size - vec2(8.f), glm::vec4(1.f, 1.f, 1.f, 0.25f));
 
 		const vec2 icon_size = {48.f, 56.f};
-		const vec2 uv_max = vec2(1.f, 1.f / item.icon_rows);
+		const vec2 uv_min = vec2(item.icon_cell) / vec2(item.icon_grid);
+		const vec2 uv_max = uv_min + vec2(1.f / item.icon_grid.x, 1.f / item.icon_grid.y);
 		const float shade = item.can_craft ? 1.f : 0.35f; // dim recipes you can't afford yet
 		drawUIImage(cell.position + (cell.size - icon_size) * 0.5f - vec2(0.f, 2.f), icon_size, item.texture,
-					vec2(0.f), uv_max, glm::vec4(item.tint * shade, 1.f));
+					uv_min, uv_max, glm::vec4(item.tint * shade, 1.f));
 
 		// same as inventory
 		drawCountTag(cell.position + vec2(5.f, cell.size.y - 5.f), item.count, 0.75f);
