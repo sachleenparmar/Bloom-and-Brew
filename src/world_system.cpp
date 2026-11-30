@@ -2587,6 +2587,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	{
 		debugging.in_debug_mode = !debugging.in_debug_mode;
 		printf("Debug mode %s\n", debugging.in_debug_mode ? "on" : "off");
+		load_cursors();
 	}
 	if (debugging.in_debug_mode)
 	{
@@ -3696,9 +3697,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				InventorySlot &slot = ring.slots[ring.held];
 				const int placed = decoration_system.placeLine(
 					renderer, *selected_decoration, positions, slot.count,
-					[this](vec2 position, vec2 size)
+					[this, placing_type = *selected_decoration](vec2 position, vec2 size)
 					{
-						return canPlaceObstacle(position, size, std::nullopt, 0);
+						return canPlaceObstacle(position, size, std::nullopt, 0, placing_type);
 					});
 				slot.count -= placed;
 				if (placed > 0)
@@ -4391,15 +4392,21 @@ bool WorldSystem::canPlaceObstacle(
 		return false;
 	}
 
-	// Should not be placed where player is at
-	const Motion &player_motion = registry.motions.get(player);
-	const vec2 player_half_size = glm::abs(player_motion.scale) / 2.f;
-	const vec2 player_distance = glm::abs(player_motion.position - position);
-	const vec2 combined_half_size = half_size + player_half_size;
+	// Wood paths and picnic blankets can go under the player
+	const bool ignores_player = (deco_type == DecorationType::WOOD_PATH || deco_type == DecorationType::PICNIC_BLANKET);
 
-	if (player_distance.x < combined_half_size.x && player_distance.y < combined_half_size.y)
+	// Should not be placed where player is at
+	if (!ignores_player)
 	{
-		return false;
+		const Motion &player_motion = registry.motions.get(player);
+		const vec2 player_half_size = glm::abs(player_motion.scale) / 2.f;
+		const vec2 player_distance = glm::abs(player_motion.position - position);
+		const vec2 combined_half_size = half_size + player_half_size;
+
+		if (player_distance.x < combined_half_size.x && player_distance.y < combined_half_size.y)
+		{
+			return false;
+		}
 	}
 
 	const vec2 local = position;
@@ -7816,11 +7823,25 @@ void WorldSystem::load_cursors()
 	const ivec2 HOTSPOT = {0, 0}; 
 
 	int sheet_w, h;
-	stbi_uc *data = stbi_load(textures_path("ui/cursor.png").c_str(), &sheet_w, &h, NULL, 4);
-	if (!data)
+
+	stbi_uc *data;
+	if (debugging.in_debug_mode)
 	{
-		fprintf(stderr, "Could not load ui/cursor.png, keeping the normal cursor\n");
-		return;
+		data = stbi_load(textures_path("ui/cursor.png").c_str(), &sheet_w, &h, NULL, 4);
+		if (!data)
+		{
+			fprintf(stderr, "Could not load ui/cursor.png, keeping the normal cursor\n");
+			return;
+		}
+	}
+	else
+	{
+		data = stbi_load(textures_path("ui/mouse_2.png").c_str(), &sheet_w, &h, NULL, 4);
+		if (!data)
+		{
+			fprintf(stderr, "Could not load ui/mouse_2.png, keeping the normal cursor\n");
+			return;
+		}
 	}
 
 	const int w = sheet_w / CURSOR_FRAMES; 

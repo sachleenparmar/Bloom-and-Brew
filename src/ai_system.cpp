@@ -24,7 +24,7 @@ namespace
 	constexpr int DX[8] = {1, -1, 0, 0, 1, 1, -1, -1};
 	constexpr int DY[8] = {0, 0, 1, -1, 1, -1, 1, -1};
 	// Max distance plant eaters can see plants
-	constexpr float EATER_MAX_WALKING_COST = 30.f;
+	constexpr float EATER_MAX_WALKING_COST = 55.f;
 	// Max distance obstacle creators will wander
 	constexpr float WANDER_MAX_COST = 5.f;
 
