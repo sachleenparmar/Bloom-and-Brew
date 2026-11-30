@@ -4,6 +4,7 @@
 #include "cutscene_system.hpp"
 #include "progress_flags.hpp"
 #include "tutorial_system.hpp"
+#include "biome_system.hpp"
 
 Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h,
                             const std::vector<std::string> &lines,
@@ -19,6 +20,10 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 
 Cutscene tutorial_finale_script(Entity crow, vec2 player_pos, vec2 flee_to,
                                 std::function<void()> steal_seeds, Mix_Chunk *steal_sound);
+
+void altar_burst_script(Cutscene &s, RenderSystem *renderer, TutorialSystem &tutorial, Mix_Chunk *shake_sound);
+Cutscene biome_tour_script(RenderSystem *renderer, std::array<float, (int)Biome::COUNT> &biome_fog,
+                           std::array<float, (int)Biome::COUNT> &lock_closing);
 
 std::vector<std::string> crow_lines(ProgressFlag which);
 

@@ -220,6 +220,7 @@ private:
 	std::array<float, (int)Biome::COUNT> biome_lock_open_ms = {};
 	std::array<float, (int)Biome::COUNT> biome_lock_error_ms = {};
 	std::array<float, (int)Biome::COUNT> biome_fog_fade = {0.f, 1.f, 1.f, 1.f, 1.f};
+	std::array<float, (int)Biome::COUNT> biome_lock_closing = {-1.f, -1.f, -1.f, -1.f, -1.f};
 
 	void initialize_inventory();
 
@@ -452,6 +453,7 @@ private:
 	std::vector<Mix_Chunk *> crow_short_sounds;
 	std::vector<Mix_Chunk *> crow_end_sounds;
 	Mix_Chunk *crow_steal_sound = nullptr;
+	Mix_Chunk *shake_sound = nullptr;
 	Mix_Chunk *rating_announcement_sound = nullptr; // plays before the crow brings the letter
 	float letter_announce_ms = -1.f;				// timer before crow visit start
 	int number_sounds_to_play = 0;

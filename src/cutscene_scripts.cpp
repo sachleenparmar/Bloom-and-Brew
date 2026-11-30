@@ -1,6 +1,8 @@
 #include "cutscene_scripts.hpp"
 #include "tiny_ecs_registry.hpp"
 #include "world_init.hpp"
+#include "vfx_system.hpp"
+#include "render_system.hpp"
 
 Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h,
                            const std::vector<std::string> &lines,
@@ -136,17 +138,17 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 
 	//1st seed: red
 	s.lock_input(true)
-		.say("Here, take this RED seed.")
-		.say("Why? ...for reasons. Totally normal reasons. CAW.")
 		.camera_to(red_plot, 800.f).with()
 		.call([&tutorial] { tutorial.drips_on = true; })//the sky starts throwing
 		.wait(4000.f)
-		.say("See that? The sky throws potions on those spots. (don't question it) Plant it on the red one.")
-		.say("Press 2 to hold it. Go on.")
-		.camera_to_player(800.f);
+		.say("See that? The sky throws potions on those spots. (don't question it)")
+		.camera_to_player(800.f)
+		.say("Here, take this RED seed.")
+		.say("Why? ...for reasons. Totally normal reasons. CAW.");
 	crow_toss(s, seeds[1], drop);
 	const Entity red = seeds[1];
-	s.lock_input(false)
+	s.say("Plant it on the red one. Press 2 to hold it. Go on.")
+		.lock_input(false)
 		.wait_until([red] { return !registry.seeds.has(red); })
 		.lock_input(true)
 		.call([&tutorial] { tutorial.seed_plant = false; })
@@ -239,12 +241,12 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.say("Destroy the other one now")
 		.say("Oh, and grab the rubble. You can build stuff out of that junk later.")
 		.lock_input(false)
-		//all rocks gone and the rubble picked up
+		//all rocks gone (rubble is optional now)
 		.wait_until([&tutorial] {
 			for (Entity rock : tutorial.blockers)
 				if (registry.rocks.has(rock))
 					return false;
-			return registry.materials.entities.empty();
+			return true;
 		})
 		.call([set_layers] { set_layers(3); })
 		.lock_input(true)
@@ -297,6 +299,88 @@ Cutscene tutorial_finale_script(Entity crow, vec2 player_pos, vec2 flee_to,
 	//bye bye crow :(
 	crow_leave(s, crow, flee_to);
 	s.with().camera_to_player(800.f);
+	return s;
+}
+
+void altar_burst_script(Cutscene &s, RenderSystem *renderer, TutorialSystem &tutorial, Mix_Chunk *shake_sound)
+{
+	const float TRAVEL = 15.f * ground_tile_size;
+	const float TRAVEL_MS = 1500.f;			
+	const float TILE_DIAGONAL = std::sqrt(2.f) * ground_tile_size;
+	const vec2 LIGHT_SIZE = {1.2f * ground_tile_size, 2.f * TILE_DIAGONAL};
+	const float FOG_PUSH = 16.f * ground_tile_size;
+	const float ZOOM_OUT = 0.6f;
+
+	std::vector<Entity> lights;
+	std::vector<vec2> ends;
+	for (const TutorialSystem::TutorialPlot &plot : tutorial.tutorial_plots)
+	{
+		if (!plot.drips)
+			continue;
+		const vec2 dir = glm::normalize(plot.position - tutorial.altar_pos); // same diagonal, outwards
+		Entity light = createSprite(renderer, tutorial.altar_pos, LIGHT_SIZE, TEXTURE_ASSET_ID::RUNE_STRIP, RENDER_LAYER::GROUND);
+		UVScroll &scroll = registry.uvScrolls.emplace(light);
+		scroll.repeat = {1.f, 2.f};							 
+		scroll.speed = {0.f, 0.6f};
+		registry.motions.get(light).angle = std::atan2(dir.x, -dir.y);	
+		registry.colors.insert(light, element_colour(plot.element));
+		registry.fades.emplace(light, Fade{0.f, 0.f, false});			
+		registry.heights.emplace(light);								
+		registry.sortFollows.emplace(light, SortFollow{light, 10000.f}); // above the altars
+		tutorial.rune_strips.push_back(light);							
+		lights.push_back(light);
+		ends.push_back(plot.position + dir * TRAVEL);
+	}
+
+	s.camera_to(tutorial.altar_pos, 600.f)
+		.call([lights] {
+			for (Entity l : lights)
+				if (registry.fades.has(l))
+					registry.fades.get(l).alpha = 1.f;
+		})
+		.with()
+		.sound(shake_sound).with()//rumble starts with the shake
+		.tween(&renderer->camera_shake, 6.f, 150.f);
+
+	s.zoom_to(ZOOM_OUT, TRAVEL_MS).with();
+	for (size_t i = 0; i < lights.size(); i++)
+		s.move(lights[i], ends[i], 0.f, TRAVEL_MS).with();
+	s.tween(&renderer->fog_radius, FOG_PUSH, TRAVEL_MS).with()
+		.tween(&renderer->dream_ground, 0.f, TRAVEL_MS)//dream grey washes out as the fog goes
+		.call([lights] {
+			for (Entity l : lights)
+				fade_out(l, 800.f);
+		});
+}
+
+Cutscene biome_tour_script(RenderSystem *renderer, std::array<float, (int)Biome::COUNT> &biome_fog,
+                           std::array<float, (int)Biome::COUNT> &lock_closing)
+{
+	const float PAN_MS = 450.f;	  //to biomes
+	const float RETURN_MS = 900.f; //to player
+	const float FOG_MS = 1500.f;
+	const float LOCK_MS = 700.f;
+	const Biome order[] = {Biome::CRYSTAL, Biome::UNDERWATER, Biome::SPACE, Biome::FAIRY};
+	Cutscene s;
+	s.call([renderer, &lock_closing] {
+		renderer->fog_radius = 100000.f; 
+		for (int b = 1; b < (int)Biome::COUNT; b++)
+			lock_closing[b] = 1.f; 
+	});
+
+	for (Biome b : order)
+	{
+		const vec2 lock = biome_map().lock_pos[(int)b];
+		const vec2 view = glm::mix(biome_center(b), lock, 0.5f); 
+		s.camera_to(view, PAN_MS)
+			.tween(&biome_fog[(int)b], 1.f, FOG_MS)		 
+			.tween(&lock_closing[(int)b], 0.f, LOCK_MS)	 
+			.wait(200.f);
+	}
+
+	s.camera_to_player(RETURN_MS).with()
+		.zoom_to(1.f, RETURN_MS)
+		.call([&lock_closing] { lock_closing.fill(-1.f); });
 	return s;
 }
 

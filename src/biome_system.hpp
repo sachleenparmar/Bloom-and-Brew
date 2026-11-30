@@ -30,10 +30,10 @@ inline const BiomeDef &get_biome_def(Biome biome)
 {
     static const BiomeDef defs[(int)Biome::COUNT] = {
         {"Garden", {0, 0}, {1.f, 1.f, 1.f}, {1.f, 1.f, 1.f}},
-        {"Space", {0, 0}, {17 / 255.f, 12 / 255.f, 69 / 255.f}, {0.75f, 0.75f, 1.f}},
-        {"Crystal Caves", {1, 0}, {222 / 255.f, 194 / 255.0f, 1.f}, {0.9f, 0.8f, 1.f}},
-        {"Underwater", {0, 1}, {92 / 255.f, 191 / 255.f, 237 / 255.f}, {0.55f, 0.85f, 1.f}},
-        {"Fairy Grove", {1, 1}, {252 / 255.f, 172 / 255.f, 238 / 255.f}, {1.f, 0.8f, 0.95f}},
+        {"Space", {1, 1}, {17 / 255.f, 12 / 255.f, 69 / 255.f}, {0.75f, 0.75f, 1.f}},//yellow light
+        {"Crystal Caves", {0, 0}, {222 / 255.f, 194 / 255.0f, 1.f}, {0.9f, 0.8f, 1.f}},//white light
+        {"Underwater", {1, 0}, {92 / 255.f, 191 / 255.f, 237 / 255.f}, {0.55f, 0.85f, 1.f}},//blue light
+        {"Fairy Grove", {0, 1}, {252 / 255.f, 172 / 255.f, 238 / 255.f}, {1.f, 0.8f, 0.95f}},//red light
     };
     return defs[(int)biome];
 }
