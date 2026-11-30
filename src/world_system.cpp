@@ -285,6 +285,30 @@ static bool is_torch_item(ItemType type)
 	return type >= ItemType::TORCH_FIRE && type <= ItemType::TORCH_LIGHTNING;
 }
 
+struct ItemIconFrame
+{
+	ivec2 grid = {1, 1};
+	ivec2 cell = {0, 0};
+};
+
+static ItemIconFrame get_item_icon_frame(ItemType type)
+{
+	if (is_torch_item(type))
+		return {{1, 8}, {0, 0}};
+
+	switch (type)
+	{
+	case ItemType::FENCE:
+		return {{4, 4}, {0, 3}};
+	case ItemType::WOOD_PATH:
+		return {{4, 4}, {0, 1}};
+	case ItemType::FENCE_GATE:
+		return {{1, 4}, {0, 3}};
+	default:
+		return {};
+	}
+}
+
 static Element get_torch_element(ItemType type)
 {
 	switch (type)
@@ -4868,7 +4892,7 @@ void WorldSystem::open_ring()
 			Animation &anim = registry.animations.emplace(e);
 			anim.columns = 1;
 			anim.rows = 4;
-			anim.row = 0;
+			anim.row = 3;
 		}
 		// dim the icon when the player has none left
 		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
@@ -5257,10 +5281,10 @@ void WorldSystem::refresh_inventory_view()
 	{
 		const InventorySlot &slot = ring.slots[i];
 		ItemDef def = get_item_def(slot.type);
+		const ItemIconFrame icon = get_item_icon_frame(slot.type);
 		renderer->inventory_items.push_back(
 			{def.texture, def.tint, slot.count, ring_position_of(i),
-			 is_torch_item(slot.type), def.name, true,
-			 is_torch_item(slot.type) ? 8 : slot.type == ItemType::FENCE_GATE ? 4 : 1});
+			 is_torch_item(slot.type), def.name, true, icon.grid, icon.cell});
 	}
 	renderer->inventory_scroll = glm::clamp(renderer->inventory_scroll, 0.f, getInventoryMaxScroll((int)renderer->inventory_items.size()));
 }
@@ -5274,11 +5298,13 @@ void WorldSystem::refresh_crafting_view()
 		const InventorySlot &result = ring.slots[i + 4];
 
 		CraftingItemView view;
+		const ItemIconFrame icon = get_item_icon_frame(result.type);
 		view.texture = r.potion_texture;
 		view.tint = r.potion_tint;
 		view.count = result.count;
 		view.animated = is_torch_item(result.type);
-		view.icon_rows = view.animated ? 8 : result.type == ItemType::FENCE_GATE ? 4 : 1;
+		view.icon_grid = icon.grid;
+		view.icon_cell = icon.cell;
 		view.description = crafting_item_description(r.potion_texture);
 		view.can_craft = can_craft_recipe(i);
 

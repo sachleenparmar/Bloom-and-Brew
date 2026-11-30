@@ -93,7 +93,8 @@ struct InventoryItemView
 	bool animated;
 	std::string name;
 	bool can_equip = true;
-	int icon_rows = 1;
+	ivec2 icon_grid = {1, 1};
+	ivec2 icon_cell = {0, 0};
 };
 
 struct CraftingItemView
@@ -104,7 +105,8 @@ struct CraftingItemView
 	bool animated;
 	std::string description;
 	bool can_craft;
-	int icon_rows = 1;
+	ivec2 icon_grid = {1, 1};
+	ivec2 icon_cell = {0, 0};
 
 	struct Ingredient
 	{
