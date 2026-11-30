@@ -226,9 +226,28 @@ Players build and maintain an elemental garden by collecting seeds, growing flow
 
 ### [1] Simple rendering effects - [Basic]
 
-- **Implemented by:** Joaquin
-- **Overview:**
+- **Implemented by:** All
+- **Overview:** Shader uniforms change how the game looks based on time, player input and game events. Sprites glow and pulse, the world is tinted by the weather, lightning flashes the screen, heatwaves make the screen shimmer, night turns everything blue, and placement previews turn green or red depending on whether the spot is valid.
 - **Implementation:**
+  - **Glow:** The textured shader adds a glow colour on top of the sprite, controlled by `glow` and `glow_colour` uniforms. Each frame, the VFX system either pulses the glow up and down over time or fades it to a target value. The tutorial uses this to point out important objects.
+  - **Weather tint and lightning:** Every sprite is blended toward an overhead colour (`OVERHEAD_COLOUR` / `OVERHEAD_STRENGTH`), which eases to a different colour for each weather. When lightning strikes, the tint jumps to white and quickly fades back.
+  - **Fog:** A `fog_amount` uniform fades fog in and out with the weather. The post-processing shader also draws a fog wall around the player with a noisy edge. The tutorial ending opens it up by growing its radius.
+  - **Heatwave shimmer:** During a heatwave, the screen texture coordinates are offset by small sine waves driven by a `time` uniform. The shimmer is stronger near the bottom of the screen, like heat rising off the ground.
+  - **Day/night:** A `night_darkness` value is calculated from the time of day, smoothly fading at dawn and dusk. It blends the whole screen toward a dark blue at night.
+  - **Placement preview:** When holding something to place, the preview under the mouse is tinted green if the spot is valid and red if not, updating as the mouse moves.
+  - **Fades and scrolling:** An `alpha_mul` uniform fades trees out when the player walks behind them and fades objects in or out during cutscenes. The tutorial's rune strips scroll their texture by moving a `uv_offset` uniform over time.
+
+### [27] Story elements - [Basic]
+
+- **Implemented by:** Joaquin
+- **Overview:** The story is told through cutscenes and dialogue with the Crow. The game starts at a fogged-in altar where the Crow guides the player through growing one flower of each element. When they bloom, the altar bursts, the fog clears, the camera tours the biomes, and the Crow steals the player's seeds and flies off, starting the main game. Later, the Crow returns with weekly evaluation letters and explains new weather when it first appears.
+- **Implementation:**
+  - **Cutscene system:** A cutscene is a list of steps such as saying a line, waiting, moving a character (in a straight line or along a Bézier curve), moving or zooming the camera, fading the screen, or animating any value. Steps run one after another, or at the same time when grouped with `with()`, and movements ease in and out so they look smooth.
+  - **Story scripts:** The intro, the tutorial and the finale are all written as cutscenes. The finale takes the player's seeds, attaches them to the Crow, plays the altar burst with screen shake, opens the fog and runs the biome tour before giving control back.
+  - **Dialogue box:** Lines show in a panel with the Crow's nametag. Text wraps to fit the box and splits into pages, and the player clicks to continue. There's an optional Skip button. Black bars slide in at the top and bottom whenever a cutscene takes control.
+  - **Crow voice:** Each line plays short babble sounds, about one for every two words, picked at random from 40 clips and ending on a special end sound.
+  - **Recurring visits:** Crow visits are queued and play when the player is free. They include the intro letter, weekly evaluation letters (the letter floats down along a Bézier curve and opens a rating screen), and a one-time tip the first time rain, wind or sun appears. Progress flags make sure each tip only plays once, and they're kept in the save file.
+  - **Text rendering:** Fonts (PixelifySans and PressStart2P) are loaded with FreeType, and text is drawn one character at a time using each character's size and spacing.
 
 ### [9] Complex prescribed motion - [Basic]
 
