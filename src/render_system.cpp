@@ -215,10 +215,10 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	if (render_request.used_effect == EFFECT_ASSET_ID::TORCH && registry.torches.has(entity))
 		color = element_colour(registry.torches.get(entity).element);
 
-	//biome tint
+	// biome tint
 	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED &&
-	render_request.layer < RENDER_LAYER::FLAT_START)
-	color *= biome_ambient_tint(registry.motions.get(entity).position);
+		render_request.layer < RENDER_LAYER::FLAT_START)
+		color *= biome_ambient_tint(registry.motions.get(entity).position);
 
 	/* Preview Color Change */
 	bool use_preview_tint = false;
@@ -428,10 +428,10 @@ void RenderSystem::drawBiomeLocks()
 		const BiomeUnlockCost cost = get_biome_unlock_cost((Biome)b);
 		const std::string amount = std::to_string(cost.amount);
 		const float text_scale = 0.4f;
-		const float text_height = 48.f * text_scale;		   // PressStart2P glyphs are 48px at scale 1
+		const float text_height = 48.f * text_scale;			// PressStart2P glyphs are 48px at scale 1
 		const float baseline = centre.y + size.y * 0.5f + 22.f; // screen pixels, y down
 		const float text_y = window_height_px - baseline;
-		const vec2 seed_icon = {22.f, 26.f};				   // seed bag art is 36x42
+		const vec2 seed_icon = {22.f, 26.f}; // seed bag art is 36x42
 		const float gap = 6.f;
 		const float total_width = seed_icon.x + gap + text_width(FontId::PressStart2PRegular, amount, text_scale);
 		const float left = centre.x + offset.x - total_width * 0.5f;
@@ -503,7 +503,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_UNDERWATER]);
 	glActiveTexture(GL_TEXTURE4);
 	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND_FAIRY]);
-	glActiveTexture(GL_TEXTURE0); 
+	glActiveTexture(GL_TEXTURE0);
 
 	const UniformLocs &u = uniform_locs[(int)EFFECT_ASSET_ID::GRASS];
 	glUniformMatrix3fv(u.projection, 1, GL_FALSE, (float *)&projection);
@@ -620,8 +620,29 @@ void RenderSystem::drawToScreen()
 	glUniform3f(u.fog_wall_colour, fog_wall_colour.r, fog_wall_colour.g, fog_wall_colour.b);
 	glUniform1f(u.fog_amount, fog_amount);
 	glUniform1f(u.heat_amount, heat_amount);
+	glUniform2f(glGetUniformLocation(water_program, "world_min"), world_bounds.min.x, world_bounds.min.y);
+	glUniform2f(glGetUniformLocation(water_program, "world_max"), world_bounds.max.x, world_bounds.max.y);
 
 	bind_biome_map(water_program);
+
+	// the garden and biome ground textures + weather tint, so the ground drawn past the map's edges matches
+	// the real ground (same blending as grass.fs.glsl). Slot 0 is the screen image and slot 5 the biome map.
+	const std::pair<TEXTURE_ASSET_ID, const char *> ground_textures[] = {
+		{TEXTURE_ASSET_ID::GROUND_GRASS, "ground_texture"},
+		{TEXTURE_ASSET_ID::GROUND_SPACE, "space_tex"},
+		{TEXTURE_ASSET_ID::GROUND_CRYSTAL, "crystal_tex"},
+		{TEXTURE_ASSET_ID::GROUND_UNDERWATER, "underwater_tex"},
+		{TEXTURE_ASSET_ID::GROUND_FAIRY, "fairy_tex"}};
+	const int ground_slots[] = {1, 2, 3, 4, 6};
+	for (int i = 0; i < 5; i++)
+	{
+		glActiveTexture(GL_TEXTURE0 + ground_slots[i]);
+		glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)ground_textures[i].first]);
+		glUniform1i(glGetUniformLocation(water_program, ground_textures[i].second), ground_slots[i]);
+	}
+	glActiveTexture(GL_TEXTURE0);
+	glUniform3f(glGetUniformLocation(water_program, "OVERHEAD_COLOUR"), overhead_colour.r, overhead_colour.g, overhead_colour.b);
+	glUniform1f(glGetUniformLocation(water_program, "OVERHEAD_STRENGTH"), overhead_strength);
 
 	// Bind our texture in Texture Unit 0
 	glActiveTexture(GL_TEXTURE0);
@@ -793,11 +814,14 @@ void RenderSystem::draw()
 	// Clearing backbuffer
 	glViewport(0, 0, w, h);
 	glDepthRange(0.00001, 10);
-	glClearColor(0.09f, 0.16f, 0.10f, 1.f);
+	// clear to fully transparent: anything the world draws is opaque, so pixels still transparent afterwards
+	// are past the map's edge, and drawToScreen fills them with water / fog (see water.fs.glsl)
+	glClearColor(0.f, 0.f, 0.f, 0.f);
 	glClearDepth(10.f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	// colour blends as usual; alpha only adds up, so a shadow drawn on the ground keeps it fully opaque
+	glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 	glDisable(GL_DEPTH_TEST); // native OpenGL does not work with a depth buffer
 							  // and alpha blending, one would have to sort
 							  // sprites back to front
@@ -1071,6 +1095,8 @@ void RenderSystem::draw()
 	{
 		drawButtonPrompts();
 	}
+	if (!crafting_menu_visible && dialogue_text.empty())
+		drawEdgeWarning();
 
 	/*if (crafting_menu_visible)
 	{
@@ -1136,7 +1162,7 @@ mat3 RenderSystem::createProjectionMatrix()
 	const vec2 camera_min = world_bounds.min + camera_inset - vec2(0.f, 50.f / zoom);
 	const vec2 camera_max = world_bounds.max - camera_inset;
 	camera_position = clamp(camera_position, camera_min, camera_max);
-	if (camera_shake > 0.f) //screen shakke
+	if (camera_shake > 0.f) // screen shakke
 		camera_position += vec2(rand() % 2001 - 1000, rand() % 2001 - 1000) / 1000.f * camera_shake / zoom;
 
 	float left = camera_position.x - window_width_px / (2.f * zoom);
@@ -1433,7 +1459,7 @@ void RenderSystem::drawWeatherExplanation(vec2 pos, vec2 size)
 {
 	const std::vector<std::string> &lines = current_weather_effects;
 
-	const float text_size = 0.25f;  
+	const float text_size = 0.25f;
 	const float line_height = 42.f * text_size;
 	const float line_gap = 8.f;
 	const float padding = 10.f;
@@ -1451,7 +1477,7 @@ void RenderSystem::drawWeatherExplanation(vec2 pos, vec2 size)
 	{
 		const float line_top = box_pos.y + padding + i * (line_height + line_gap);
 
-		vec3 colour = i == 0? vec3(1.f, 0.9f, 0.5f) : vec3(1.f);
+		vec3 colour = i == 0 ? vec3(1.f, 0.9f, 0.5f) : vec3(1.f);
 		renderText(FontId::PressStart2PRegular, lines[i],
 				   box_pos.x + padding, window_height_px - (line_top + line_height),
 				   text_size, colour);
@@ -1981,36 +2007,39 @@ void RenderSystem::drawScoreHistoryPanel()
 
 	// Title
 	renderText(FontId::PressStart2PRegular, "Latest Evaluation",
-		panel.position.x + 40.f * scale,
-		window_height_px - (panel.position.y + 70.f * scale), 0.55f * scale, ink);
+			   panel.position.x + 40.f * scale,
+			   window_height_px - (panel.position.y + 70.f * scale), 0.55f * scale, ink);
 
-	if (!score_history_grade.empty()) {
-		const char* labels[] = {"Flower Count:", "Element Diversity:", "Decoration:", "Decoration Diversity:"};
-		for (std::size_t i = 0; i < score_history_ratings.size(); ++i) {
+	if (!score_history_grade.empty())
+	{
+		const char *labels[] = {"Flower Count:", "Element Diversity:", "Decoration:", "Decoration Diversity:"};
+		for (std::size_t i = 0; i < score_history_ratings.size(); ++i)
+		{
 			const float top = 125.f + static_cast<float>(i) * 44.f;
 
 			// Rating Text
 			renderText(FontId::PixelifyRegular, labels[i], panel.position.x + 40.f * scale,
-				window_height_px - (panel.position.y + top * scale), 0.6f * scale, ink);
+					   window_height_px - (panel.position.y + top * scale), 0.6f * scale, ink);
 
 			// Rating Star
 			drawRatingStars(score_history_ratings[i],
-				panel.position + vec2(360.f * scale, (top - 25.6f + 4.f) * scale), scale);
+							panel.position + vec2(360.f * scale, (top - 25.6f + 4.f) * scale), scale);
 		}
 
 		// Grade
 		renderText(FontId::PressStart2PRegular, score_history_grade,
-			panel.position.x + 540.f * scale,
-			window_height_px - (panel.position.y + 320.f * scale),
-			1.5f * scale, {0.8f, 0.12f, 0.12f});
+				   panel.position.x + 540.f * scale,
+				   window_height_px - (panel.position.y + 320.f * scale),
+				   1.5f * scale, {0.8f, 0.12f, 0.12f});
 	}
 
 	// History Empty Text
-	if (!score_history_text.empty()) {
+	if (!score_history_text.empty())
+	{
 		const float top = score_history_grade.empty() ? 200.f : 350.f;
 		renderText(FontId::PixelifyRegular, score_history_text,
-			panel.position.x + 40.f * scale,
-			window_height_px - (panel.position.y + top * scale), 0.4f * scale, ink);
+				   panel.position.x + 40.f * scale,
+				   window_height_px - (panel.position.y + top * scale), 0.4f * scale, ink);
 	}
 
 	// Back
@@ -2030,12 +2059,15 @@ void RenderSystem::drawRatingStars(int rating, glm::vec2 position, float scale)
 	const int half = value % 2;
 	const float size = 25.6f * scale;
 	const float gap = 6.f * scale;
-	for (int i = 0; i < 5; ++i) {
+	for (int i = 0; i < 5; ++i)
+	{
 		TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::RATING_STAR_EMPTY;
-		if (i < filled) texture = TEXTURE_ASSET_ID::RATING_STAR_FILLED;
-		else if (half != 0 && i == filled) texture = TEXTURE_ASSET_ID::RATING_STAR_HALF;
+		if (i < filled)
+			texture = TEXTURE_ASSET_ID::RATING_STAR_FILLED;
+		else if (half != 0 && i == filled)
+			texture = TEXTURE_ASSET_ID::RATING_STAR_HALF;
 		drawUIImage(position + vec2(static_cast<float>(i) * (size + gap), 0.f),
-			{size, size}, texture, {0.f, 0.f}, {1.f, 1.f});
+					{size, size}, texture, {0.f, 0.f}, {1.f, 1.f});
 	}
 }
 
@@ -2261,6 +2293,37 @@ void RenderSystem::drawCountLabels()
 		vec2 p = c + vec2(0.5f, 0.5f) * glm::abs(m.scale);
 		drawBadgeNumber(p, "x" + std::to_string(count), 1.f, vec3(0.2f), false);
 	}
+}
+
+// The ground past the map's edge is drawn but can't be walked on (see water.fs.glsl), so tell the
+// player when they walk up to it
+void RenderSystem::drawEdgeWarning()
+{
+	if (registry.players.entities.empty())
+		return;
+	// same box the physics keeps inside the map (collider if it has one, else its size)
+	const Entity player = registry.players.entities[0];
+	const Motion &m = registry.motions.get(player);
+	vec2 size = glm::abs(m.scale), offset = {0.f, 0.f};
+	if (registry.colliders.has(player))
+	{
+		size = registry.colliders.get(player).size;
+		offset = registry.colliders.get(player).offset;
+	}
+	const vec2 box_min = m.position + offset - size * 0.5f;
+	const vec2 box_max = m.position + offset + size * 0.5f;
+	const float NEAR_EDGE = 12.f; // px; the player is held inside the map, so this means "pushing against it"
+	const bool at_edge = box_min.x < world_bounds.min.x + NEAR_EDGE || box_max.x > world_bounds.max.x - NEAR_EDGE ||
+						 box_min.y < world_bounds.min.y + NEAR_EDGE || box_max.y > world_bounds.max.y - NEAR_EDGE;
+	if (!at_edge)
+		return;
+
+	const std::string text = "Can not explore this area";
+	const float scale = 0.4f;
+	const float x = (window_width_px - text_width(FontId::PressStart2PRegular, text, scale)) * 0.5f;
+	const float y = window_height_px - 150.f;										   // renderText measures y from the bottom
+	renderText(FontId::PressStart2PRegular, text, x + 2.f, y - 2.f, scale, vec3(0.f)); // shadow
+	renderText(FontId::PressStart2PRegular, text, x, y, scale, vec3(1.f, 0.2f, 0.2f)); // red, same as the biome lock warning
 }
 
 void RenderSystem::drawButtonPrompts()
@@ -2524,9 +2587,10 @@ void RenderSystem::drawEvaluationLetter()
 			0.6f * scale, ink);
 	};
 
-	const auto draw_star = [&](const int rate, float top) {
+	const auto draw_star = [&](const int rate, float top)
+	{
 		drawRatingStars(rate,
-			panel.position + vec2(360.f * scale, (top - 25.6f + 4.f) * scale), scale);
+						panel.position + vec2(360.f * scale, (top - 25.6f + 4.f) * scale), scale);
 	};
 
 	// draw_line("Farm Evaluation", 60.f);
