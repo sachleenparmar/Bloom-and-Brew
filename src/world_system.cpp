@@ -3182,6 +3182,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						load_cursors();
 						Mix_Volume(-1, renderer->options[3] ? 0 : MIX_MAX_VOLUME);
 						Mix_Volume(CROW_CHANNEL, renderer->options[3] ? 0 : CROW_VOICE_VOLUME);
+						Mix_VolumeMusic(renderer->options[2] ? 0 : (int)(MIX_MAX_VOLUME * MUSIC_VOLUME));
 					}
 					play_ui_click();
 				}
