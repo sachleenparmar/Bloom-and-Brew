@@ -196,6 +196,8 @@ static ItemDef get_item_def(ItemType type)
 		return {"Gold Lightning Trophy", TEXTURE_ASSET_ID::GOLD_LIGHTNING_TROPHY, {1.f, 1.f, 1.f}};
 	case ItemType::GOLD_WATER_TROPHY:
 		return {"Gold Water Trophy", TEXTURE_ASSET_ID::GOLD_WATER_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::FINAL_TROPHY:
+		return {"Final Trophy", TEXTURE_ASSET_ID::FINAL_TROPHY, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -276,6 +278,8 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 		return ItemType::GOLD_LIGHTNING_TROPHY;
 	case DecorationType::GOLD_WATER_TROPHY:
 		return ItemType::GOLD_WATER_TROPHY;
+	case DecorationType::FINAL_TROPHY:
+		return ItemType::FINAL_TROPHY;
 	}
 	return std::nullopt;
 }
@@ -442,6 +446,8 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Gold Lightning Trophy: Only the truly worthy can call this their own.";
 	case TEXTURE_ASSET_ID::GOLD_WATER_TROPHY:
 		return "Gold Water Trophy: Only the truly worthy can call this their own.";
+	case TEXTURE_ASSET_ID::FINAL_TROPHY:
+		return "Final Trophy: Grow the plants. Embrace the plants. Become the plant.";
 	default:
 		return {};
 	}
@@ -2039,6 +2045,10 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		for (const glm::vec2 &position : data.world_objects.gold_water_trophies)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::GOLD_WATER_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.final_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::FINAL_TROPHY, position);
 		}
 		decoration_system.refreshConnections();
 
@@ -4562,6 +4572,8 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::GOLD_LIGHTNING_TROPHY;
 	case ItemType::GOLD_WATER_TROPHY:
 		return DecorationType::GOLD_WATER_TROPHY;
+	case ItemType::FINAL_TROPHY:
+		return DecorationType::FINAL_TROPHY;
 	default:
 		return std::nullopt;
 	}
@@ -5761,6 +5773,8 @@ GameSaveData WorldSystem::capture_game_state()
 			data.world_objects.gold_lightning_trophies.push_back(registry.motions.get(entity).position);
 		else if (type == DecorationType::GOLD_WATER_TROPHY)
 			data.world_objects.gold_water_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::FINAL_TROPHY)
+			data.world_objects.final_trophies.push_back(registry.motions.get(entity).position);
 	}
 
 	// Garden tile elements

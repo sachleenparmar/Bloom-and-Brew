@@ -135,6 +135,7 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> gold_ice_trophies;
     std::vector<glm::vec2> gold_lightning_trophies;
     std::vector<glm::vec2> gold_water_trophies;
+    std::vector<glm::vec2> final_trophies;
 };
 
 // Grass Element

@@ -663,6 +663,8 @@ namespace SaveSystem
             return "GOLD_LIGHTNING_TROPHY";
         case ItemType::GOLD_WATER_TROPHY:
             return "GOLD_WATER_TROPHY";
+        case ItemType::FINAL_TROPHY:
+            return "FINAL_TROPHY";
         }
 
         return "UNKNOWN_TYPE";
@@ -1202,7 +1204,8 @@ namespace SaveSystem
             {"gold_fire_trophies", nlohmann::json::array()},
             {"gold_ice_trophies", nlohmann::json::array()},
             {"gold_lightning_trophies", nlohmann::json::array()},
-            {"gold_water_trophies", nlohmann::json::array()}};
+            {"gold_water_trophies", nlohmann::json::array()},
+            {"final_trophies", nlohmann::json::array()}};
 
         auto &world = result["world_objects"];
 
@@ -1442,6 +1445,11 @@ namespace SaveSystem
         for (const auto &position : data.world_objects.gold_water_trophies)
         {
             world["gold_water_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.final_trophies)
+        {
+            world["final_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Garden tile elements
@@ -2419,6 +2427,8 @@ namespace SaveSystem
             return false;
         if (!validatePositions(data.world_objects.gold_water_trophies, "gold_water_trophies", error))
             return false;
+        if (!validatePositions(data.world_objects.final_trophies, "final_trophies", error))
+            return false;
 
         // Garden tiles
         if (!validateGrassTiles(data.grass_tiles, error))
@@ -2897,7 +2907,7 @@ namespace SaveSystem
             const auto &slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 49> expected_types = {
+            constexpr std::array<ItemType, 50> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -2946,7 +2956,8 @@ namespace SaveSystem
 	            ItemType::GOLD_FIRE_TROPHY,
 	            ItemType::GOLD_ICE_TROPHY,
 	            ItemType::GOLD_LIGHTNING_TROPHY,
-	            ItemType::GOLD_WATER_TROPHY};
+	            ItemType::GOLD_WATER_TROPHY,
+                ItemType::FINAL_TROPHY};
 
             // Older inventories may omit Potion 6 and/or trailing decorations.
             if (!slots.is_array() || slots.size() < expected_types.size() - 2 || slots.size() > expected_types.size())
@@ -3026,7 +3037,8 @@ namespace SaveSystem
 	                missing_type != ItemType::GOLD_FIRE_TROPHY &&
 	                missing_type != ItemType::GOLD_ICE_TROPHY &&
 	                missing_type != ItemType::GOLD_LIGHTNING_TROPHY &&
-	                missing_type != ItemType::GOLD_WATER_TROPHY)
+	                missing_type != ItemType::GOLD_WATER_TROPHY &&
+                    missing_type != ItemType::FINAL_TROPHY)
                 {
                     error = "Missing required inventory slot";
                     return false;
@@ -3299,6 +3311,8 @@ namespace SaveSystem
             if (!readJsonPositions(world.at("gold_lightning_trophies"), loaded.world_objects.gold_lightning_trophies, "gold_lightning_trophies", error))
                 return false;
             if (!readJsonPositions(world.at("gold_water_trophies"), loaded.world_objects.gold_water_trophies, "gold_water_trophies", error))
+                return false;
+            if (!readJsonPositions(world.at("final_trophies"), loaded.world_objects.final_trophies, "final_trophies", error))
                 return false;
 
             // Grass Tiles Load

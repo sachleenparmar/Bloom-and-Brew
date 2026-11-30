@@ -387,7 +387,8 @@ private:
 			{ItemType::GOLD_FIRE_TROPHY, 0},
 			{ItemType::GOLD_ICE_TROPHY, 0},
 			{ItemType::GOLD_LIGHTNING_TROPHY, 0},
-			{ItemType::GOLD_WATER_TROPHY, 0}};
+			{ItemType::GOLD_WATER_TROPHY, 0},
+			{ItemType::FINAL_TROPHY, 0}};
 	} ring;
 	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};

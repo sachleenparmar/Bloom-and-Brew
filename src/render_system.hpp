@@ -261,6 +261,7 @@ class RenderSystem
     	textures_path("decorations/gold_ice_trophy.png"),
     	textures_path("decorations/gold_lightning_trophy.png"),
     	textures_path("decorations/gold_water_trophy.png"),
+		textures_path("decorations/FINAL_TROPHY.png"),
 
 
 		textures_path("tutorials/tutorial_btn_back.png"),

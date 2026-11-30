@@ -54,7 +54,7 @@ const float OBSTACLE_CREATOR_BB_HEIGHT = 1.5f * ground_tile_size;
 const int OBSTACLE_CREATOR_ANIM_WALK = 0;
 const int OBSTACLE_CREATOR_ANIM_SLEEP = 1;
 
-const int NUM_RECIPES = 45;
+const int NUM_RECIPES = 46;
 
 const int CRAFTING_VISIBLE_RECIPES = 5;
 const float CRAFTING_ROW_SPACING = 88.f;
@@ -298,7 +298,12 @@ const Recipe RECIPES[NUM_RECIPES] = {
     {{{Recipe::Ingredient::Type::SEED, 2, 3000, TEXTURE_ASSET_ID::SEED_BAG_YELLOW}},
      TEXTURE_ASSET_ID::GOLD_LIGHTNING_TROPHY},
     {{{Recipe::Ingredient::Type::SEED, 3, 3000, TEXTURE_ASSET_ID::SEED_BAG_WHITE}},
-     TEXTURE_ASSET_ID::GOLD_ICE_TROPHY}};
+     TEXTURE_ASSET_ID::GOLD_ICE_TROPHY},
+    {{{Recipe::Ingredient::Type::SEED, 0, 9999, TEXTURE_ASSET_ID::SEED_BAG_BLUE},
+      {Recipe::Ingredient::Type::SEED, 1, 9999, TEXTURE_ASSET_ID::SEED_BAG_RED},
+      {Recipe::Ingredient::Type::SEED, 2, 9999, TEXTURE_ASSET_ID::SEED_BAG_YELLOW},
+      {Recipe::Ingredient::Type::SEED, 3, 9999, TEXTURE_ASSET_ID::SEED_BAG_WHITE}},
+     TEXTURE_ASSET_ID::FINAL_TROPHY}};
 Entity createCraftingMenu(RenderSystem *renderer, vec2 center, const bool can_craft[NUM_RECIPES], int first_recipe_index);
 
 /* AI System */
