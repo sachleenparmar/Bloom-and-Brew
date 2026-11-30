@@ -8,7 +8,9 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
                            const std::vector<std::string> &lines,
 							std::function<void()> release_letter, std::function<bool()> is_letter_landed,
 							std::function<void()> open_letter, std::function<bool()> is_letter_closed,
-							const std::vector<std::string> &before_letter)
+							const std::vector<std::string> &before_letter,
+							bool first_visit,
+							bool robbed)
 {
 	const vec2 away = registry.motions.get(crow).position;
 	const vec2 leave_to = vec2(perch.x + (perch.x - away.x), away.y);
@@ -36,6 +38,9 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
 	else
 		crow_arrive(s, crow, perch, perch_h);
 	s.player_face(crow);
+	if (first_visit)
+		for (const std::string &line : crow_first_visit_lines(robbed))
+			s.say(line);
 	if (is_letter_landed){
 		s.wait_until(is_letter_landed);
 
@@ -137,7 +142,7 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 		return {"CAW! See that mushroom guy?", "He DIGS. Rocks, branches, mushrooms, all over your nice garden.", "Hold a seed and [icon:right_click] him to feed it when it bothers you. Puts it right to sleep.", "It naps at night too. Lazy. I respect it.", "Oh, and the junk it digs up? Blow it up for materials. You're welcome. CAW!"};
 	case ProgressFlag::NIGHT_TUTORIAL:
 		return {"CAW! It's NIGHT. Finally, some peace and quiet.",
-				"The slimes and the mushroom guy are all asleep. Nobody's munching your garden tonight.",
+				"The slimes and the mushroom guys are all asleep. Nobody's munching your garden tonight.",
 				"Bad news though: your flowers are asleep too. No growing. No seeds. Nada.",
 				"...",
 				"Now, IF someone happened to have a TORCH...",
@@ -149,6 +154,17 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 		break;
 	}
 	return {};
+}
+
+std::vector<std::string> crow_first_visit_lines(bool robbed)
+{
+	return {robbed ? "CAW! Oh, it's you. The one I robbed."
+	               : "CAW! Oh, it's you. The one who skipped my whole tutorial.",
+			"...",
+			"Look, I've been watching you flail around out here, and it's honestly painful.",
+			"So. Against my better judgment, I'm going to take PITY on you.",
+			"I'll tell you how things work around here. You'll probably need it.",
+			"Don't get used to it. And don't thank me. CAW!"};
 }
 
 static int mature_flowers()
@@ -271,7 +287,7 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.wait_until([&tutorial] { return tutorial.guide == TutorialSystem::Guide::NONE; })
 		//throwing
 		.lock_input(true)
-		.say("Now throw it on that bud. Press [key:6] to grab the potion [icon:potion_red]")
+		.say("Now throw it on that bud. Press [key:6] to grab the potion [icon:potion_red]. Or you can [icon:left_click] the item. I don't care.")
 		.call(guide_use(tutorial, 5, red_primed)) // red potion = recipe 1 + 4
 		.lock_input(false)
 		.wait_until([] { return mature_flowers() >= 2; })

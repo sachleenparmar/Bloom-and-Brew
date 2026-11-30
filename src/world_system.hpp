@@ -466,6 +466,9 @@ private:
 	int next_weekly_crow_day = -1;
 	// void reset_weekly_crow_schedule();
 
+	bool first_visit = false;
+	bool robbed = false;
+
 	std::optional<int> pending_weekly_crow_day;
 	void queue_weekly_crow_visit_if_due();
 

@@ -1584,6 +1584,8 @@ void WorldSystem::skip_tutorial()
 	cutscene.stop();
 	restart_game();
 	spawn_starting_enemies();
+	first_visit = true;
+	robbed = false;
 }
 
 // Reset the world state to its initial state
@@ -1628,6 +1630,7 @@ static vec3 biome_creator_tint(int biome)
 void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data)
 {
 	run_id = data.run_id;
+	first_visit = false;
 
 	// saved seed rebuilds the same biomes; new games and older saves get a fresh one (kept in int range for the save file)
 	const int biome_seed = data.biomes.seed > 0 ? data.biomes.seed : 1 + (int)(std::random_device{}() % 2147483646u);
@@ -1830,17 +1833,17 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			i++;
 		}
 
-		/* Initiate map with random mushroom positions*/
-		int mushroom_num = (int)(10 * map_density);
-		for (int attempt = 0, placed = 0; attempt < mushroom_num * 10 && placed < mushroom_num; attempt++)
+				/* Initiate map with random branch positions*/
+		int branch_num = (int)(20 * map_density);
+		for (int attempt = 0, placed = 0; attempt < branch_num * 10 && placed < branch_num; attempt++)
 		{
 			int row = 1 + rand() % (garden_rows - 2);
 			int column = 1 + rand() % (garden_columns - 2);
 			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT)))
+			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT)))
 				continue;
-			createMushroom(renderer, pos);
+			createBranch(renderer, pos);
 			spawned_tiles.push_back({column, row});
 			placed++;
 		}
@@ -1860,17 +1863,17 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			placed++;
 		}
 
-		/* Initiate map with random branch positions*/
-		int branch_num = (int)(16 * map_density);
-		for (int attempt = 0, placed = 0; attempt < branch_num * 10 && placed < branch_num; attempt++)
+		/* Initiate map with random mushroom positions*/
+		int mushroom_num = (int)(5 * map_density);
+		for (int attempt = 0, placed = 0; attempt < mushroom_num * 10 && placed < mushroom_num; attempt++)
 		{
 			int row = 1 + rand() % (garden_rows - 2);
 			int column = 1 + rand() % (garden_columns - 2);
 			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT)))
+			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT)))
 				continue;
-			createBranch(renderer, pos);
+			createMushroom(renderer, pos);
 			spawned_tiles.push_back({column, row});
 			placed++;
 		}
@@ -6537,11 +6540,12 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 		s.sound(rating_announcement_sound).wait(2500.f);
 
 	Cutscene visit = crow_visit_script(crow, player_pos, perch, perch_h, lines,
-									   release_letter, is_letter_landed, open_letter, is_letter_closed, before_letter);
+									   release_letter, is_letter_landed, open_letter, is_letter_closed, before_letter, first_visit);
 	s.steps.insert(s.steps.end(), visit.steps.begin(), visit.steps.end());
 
 	s.call([this]
 		   {
+		first_visit = false;
 		cleanup_visit_letter(); 
 		active_visit_crow.reset();
 
@@ -6566,6 +6570,11 @@ void WorldSystem::play_enemy_tip(ProgressFlag which, std::optional<vec2> look_at
 
 	std::vector<std::string> lines = crow_lines(which);
 	add_weather_tip(lines);
+	if (first_visit)
+	{
+		const std::vector<std::string> intro = crow_first_visit_lines(robbed);
+		lines.insert(lines.begin(), intro.begin(), intro.end());
+	}
 	Cutscene s;
 	s.lock_input(true)
 		.sound(crow_caw_sound, 30).wait(700.f);
@@ -6574,7 +6583,7 @@ void WorldSystem::play_enemy_tip(ProgressFlag which, std::optional<vec2> look_at
 		ring.held = NO_ITEM_EQUIPPED;
 	});
 	s.steps.insert(s.steps.end(), tip.steps.begin(), tip.steps.end());
-	s.call([this] { cleanup_visit_crow(); });
+	s.call([this] { first_visit = false; cleanup_visit_crow(); });
 	cutscene.play(s);
 }
 
@@ -6683,7 +6692,7 @@ void WorldSystem::spawn_starting_enemies()
 	// two garden creators near the middle of the map (the old fixed spots ended up inside the Space biome
 	// once the map grew). Biomes each have their own creator, so these must start on garden tiles
 	const vec2 centre = (world_bounds.min + world_bounds.max) * 0.5f;
-	const vec2 spots[] = {centre + vec2(-10.f, -6.f) * ground_tile_size, centre + vec2(10.f, 6.f) * ground_tile_size};
+	const vec2 spots[] = {centre + vec2(-30.f, -6.f) * ground_tile_size, centre + vec2(30.f, 6.f) * ground_tile_size};
 	for (vec2 spot : spots)
 		if (biome_at(spot) == Biome::GARDEN)
 			createObstacleCreator(renderer, spot);
@@ -6816,6 +6825,9 @@ void WorldSystem::enter_game_from_tutorial()
 	spawn_starting_enemies();
 	renderer->fog_wall_locked = false;
 	biome_lock_closing.fill(-1.f);
+
+	first_visit = true;
+	robbed = true;
 }
 
 void WorldSystem::show_panel(TEXTURE_ASSET_ID texture)
