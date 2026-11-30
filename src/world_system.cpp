@@ -61,9 +61,19 @@ const float RATING_ANNOUNCEMENT_VOLUME = 0.5f;
 
 // always-visible ring in the bottom right corner (screen pixels, y goes down)
 // raised a bit so it stays clear of the tutorial goal bar along the bottom
-const float RING_HUD_RADIUS = 100.f;
-const vec2 RING_HUD_CENTER = {window_width_px - RING_HUD_RADIUS - 50.f, window_height_px - RING_HUD_RADIUS - 160.f};
-const vec2 RING_HUD_ICON_SIZE = {30.f, 35.f};
+// styled like the inventory: a paper cell behind each item (no panel, so the game stays visible)
+const float RING_HUD_RADIUS = 118.f; // big enough that the cells don't overlap
+const float RING_HUD_CELL = 56.f;    // paper cell size (inventory cells are 72)
+// same ~14px gap to the right and bottom edges of the screen
+const vec2 RING_HUD_CENTER = {window_width_px - RING_HUD_RADIUS - 40.f, window_height_px - RING_HUD_RADIUS - 35.f};
+// during the tutorial the goal bar runs along the bottom, so the ring sits a bit higher to stay clear of it
+const vec2 RING_HUD_CENTER_TUTORIAL = {window_width_px - RING_HUD_RADIUS - 40.f, window_height_px - RING_HUD_RADIUS - 76.f};
+// greyed out unless the player just used it
+const float RING_HUD_FADE_SPEED = 6.f;    // higher = greys out / brightens faster
+const float RING_HUD_IDLE_BRIGHTNESS = 0.65f;
+const float RING_HUD_IDLE_ALPHA = 0.6f;
+const float RING_HUD_HELD_CELL_SCALE = 1.15f; // the held item's cell is drawn a bit bigger
+const vec2 RING_HUD_ICON_SIZE = {36.f, 42.f};
 const float HOTBAR_SPACING = 64.f;
 const vec2 HOTBAR_CENTER = {window_width_px / 2.f, window_height_px - 50.f};
 const vec2 HOTBAR_ICON_SIZE = {44.f, 52.f};
@@ -1134,6 +1144,8 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		}
 	}
 
+	unequip_if_empty();
+	update_ring_hud_dim(elapsed_ms_since_last_update);
 	sync_ring_hud();
 
 	if (show_preview)
@@ -2433,10 +2445,14 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	}
 
 	if (action == GLFW_PRESS && key == inventory_key())
+	{
+		wake_ring_hud();
 		open_inventory();
+	}
 
 	if (action == GLFW_PRESS && key == GLFW_KEY_Q && !ring.open)
 	{
+		wake_ring_hud();
 		empty_hands();
 		ring.held = NO_ITEM_EQUIPPED;
 	}
@@ -2445,6 +2461,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_8)
 	{
 		const int position = key - GLFW_KEY_1;
+		wake_ring_hud();
 		if (ring.loadout[position] != NO_ITEM_EQUIPPED)
 			equip_slot(ring.loadout[position]);
 	}
@@ -3204,6 +3221,24 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	if (ring.open)
 	{
 		return;
+	}
+
+	// clicking a ring slot equips that item (the INV slot opens the inventory), same as pressing its key
+	if (button == GLFW_MOUSE_BUTTON_LEFT)
+	{
+		const int position = get_hud_slot(mouse_pos);
+		if (position != NO_ITEM_EQUIPPED)
+		{
+			if (action == GLFW_PRESS)
+			{
+				wake_ring_hud();
+				if (position == RING_INVENTORY_SLOT)
+					open_inventory();
+				else if (ring.loadout[position] != NO_ITEM_EQUIPPED)
+					equip_slot(ring.loadout[position]);
+			}
+			return; // the click was on the ring, so it doesn't also throw or place something
+		}
 	}
 
 	// right click for ai interaction and gates
@@ -4605,9 +4640,16 @@ vec2 WorldSystem::hud_icon_size() const
 	return hud_hotbar ? HOTBAR_ICON_SIZE : RING_HUD_ICON_SIZE;
 }
 
+vec2 WorldSystem::hud_cell_size() const
+{
+	return hud_hotbar ? vec2(HOTBAR_SPACING - 6.f) : vec2(RING_HUD_CELL);
+}
+
 vec2 WorldSystem::hud_center() const
 {
-	return hud_hotbar ? HOTBAR_CENTER : RING_HUD_CENTER;
+	if (hud_hotbar)
+		return HOTBAR_CENTER;
+	return world_mode == WorldMode::TUTORIAL ? RING_HUD_CENTER_TUTORIAL : RING_HUD_CENTER;
 }
 
 // offset of HUD position i from hud_center()
@@ -4624,61 +4666,34 @@ vec2 WorldSystem::hud_slot_offset(int i) const
 
 void WorldSystem::build_ring_hud()
 {
-	if (!hud_hotbar)
-	{
-		// faint outline
-		const int RING_DOTS = 64;
-		for (int i = 0; i < RING_DOTS; i++)
-		{
-			float a = i * 2.f * M_PI / RING_DOTS;
-			vec2 offset = RING_HUD_RADIUS * vec2(cos(a), sin(a));
-			Entity dot = Entity();
-			Motion &m = registry.motions.emplace(dot);
-			m.position = RING_HUD_CENTER + offset;
-			m.scale = {4.f, 4.f};
-			registry.colors.insert(dot, {1.f, 1.f, 1.f});
-			registry.renderRequests.insert(dot, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
-												 EFFECT_ASSET_ID::EGG,
-												 GEOMETRY_BUFFER_ID::RAIN_DROP,
-												 RENDER_LAYER::HUD});
-			registry.ringDots.emplace(dot, RingDot{offset});
-		}
-	}
 	// 9 positions, slot 0 at the top, going clockwise
 	for (int i = 0; i < RING_HUD_SLOTS; i++)
 	{
 		vec2 offset = hud_slot_offset(i);
 		vec2 pos = hud_center() + offset;
-		if (hud_hotbar)
-		{
-			Entity bg = createSprite(renderer, pos, vec2(HOTBAR_SPACING - 6.f), TEXTURE_ASSET_ID::UI_BTN_PAPER, RENDER_LAYER::HUD);
-			registry.colors.insert(bg, {1.f, 1.f, 1.f});
-			registry.ringDots.emplace(bg, RingDot{offset});
-		}
+
+		// paper cell behind the icon, like an inventory cell (wood for the inventory button,
+		// green for the held item, see sync_ring_hud)
+		const TEXTURE_ASSET_ID cell_texture = (i == RING_INVENTORY_SLOT) ? TEXTURE_ASSET_ID::UI_BTN_WOOD : TEXTURE_ASSET_ID::UI_BTN_PAPER;
+		Entity bg = createSprite(renderer, pos, hud_cell_size(), cell_texture, RENDER_LAYER::HUD);
+		registry.colors.insert(bg, {1.f, 1.f, 1.f});
+		registry.ringDots.emplace(bg, RingDot{offset, i});
+
 		RadialSlot rs{i, offset, -1};
+		rs.cell_size = hud_cell_size();
 		Entity e;
 
-		if (i == RING_INVENTORY_SLOT)
+		if (i == RING_INVENTORY_SLOT || ring.loadout[i] == NO_ITEM_EQUIPPED)
 		{
-			// placeholder art: small wood button with INV
-			e = createSprite(renderer, pos, hud_icon_size(), TEXTURE_ASSET_ID::UI_BTN_WOOD, RENDER_LAYER::HUD);
-			registry.colors.insert(e, {1.f, 1.f, 1.f});
-			rs.label = "INV";
-			rs.key = "E";
-		}
-		else if (ring.loadout[i] == NO_ITEM_EQUIPPED)
-		{
-			if (hud_hotbar)
+			// no icon: the inventory slot just shows its INV label, an empty slot shows the bare cell
+			e = Entity();
+			Motion &m = registry.motions.emplace(e);
+			m.position = pos;
+			m.scale = hud_icon_size();
+			if (i == RING_INVENTORY_SLOT)
 			{
-				e = Entity();
-				Motion &m = registry.motions.emplace(e);
-				m.position = pos;
-				m.scale = hud_icon_size();
-			}
-			else
-			{
-				e = createSprite(renderer, pos, vec2(20.f), TEXTURE_ASSET_ID::UI_BADGE, RENDER_LAYER::HUD);
-				registry.colors.insert(e, vec3(0.35f));
+				rs.label = "INV";
+				rs.key = "E";
 			}
 		}
 		else
@@ -4725,6 +4740,20 @@ void WorldSystem::sync_ring_hud()
 		build_ring_hud();
 	}
 
+	// cells follow the ring's position, and the held item's cell is drawn bigger
+	for (Entity bg : registry.ringDots.entities)
+	{
+		const RingDot &dot = registry.ringDots.get(bg);
+		Motion &m = registry.motions.get(bg);
+		m.position = hud_center() + dot.offset;
+		const bool held = dot.slot >= 0 && dot.slot < RING_ITEM_SLOTS &&
+						  ring.loadout[dot.slot] != NO_ITEM_EQUIPPED && ring.loadout[dot.slot] == ring.held;
+		m.scale = hud_cell_size() * (held ? RING_HUD_HELD_CELL_SCALE : 1.f);
+	}
+
+	const float icon_brightness = glm::mix(1.f, RING_HUD_IDLE_BRIGHTNESS, ring_dim);
+	const float icon_alpha = glm::mix(1.f, RING_HUD_IDLE_ALPHA, ring_dim);
+
 	for (Entity e : registry.radialSlots.entities)
 	{
 		RadialSlot &rs = registry.radialSlots.get(e);
@@ -4733,27 +4762,47 @@ void WorldSystem::sync_ring_hud()
 		if (rs.index < RING_ITEM_SLOTS)
 		{
 			const int item = ring.loadout[rs.index];
-			if (item == NO_ITEM_EQUIPPED)
-			{
-				if (!hud_hotbar)
-					size = vec2(20.f);
-			}
-			else
+			if (item != NO_ITEM_EQUIPPED)
 			{
 				const InventorySlot &slot = ring.slots[item];
 				ItemDef def = get_item_def(slot.type);
 				rs.count = slot.count;
-				registry.colors.get(e) = slot.count > 0 ? def.tint : def.tint * 0.35f;
+				registry.colors.get(e) = (slot.count > 0 ? def.tint : def.tint * 0.35f) * icon_brightness;
 				if (item == ring.held)
 					size *= 1.3f; // equipped item is drawn bigger
 			}
 		}
+
+		// follow the ring's position and grey out with it
+		registry.motions.get(e).position = hud_center() + rs.offset;
+		if (!registry.fades.has(e))
+			registry.fades.emplace(e, Fade{1.f, 0.f, false});
+		registry.fades.get(e).alpha = icon_alpha;
 
 		// the pulse system sets the icon's size from default_scale every frame
 		Pulse &p = registry.pulses.get(e);
 		p.default_scale = size;
 		p.active = false;
 	}
+}
+
+// fade the ring towards grey while idle and back to full brightness while it's being used
+void WorldSystem::update_ring_hud_dim(float elapsed_ms)
+{
+	ring_awake_ms = std::max(0.f, ring_awake_ms - elapsed_ms);
+	const float target = ring_awake_ms > 0.f ? 0.f : 1.f;
+	ring_dim += (target - ring_dim) * std::min(1.f, elapsed_ms / 1000.f * RING_HUD_FADE_SPEED);
+	renderer->ring_hud_tint = glm::mix(vec4(1.f), vec4(vec3(RING_HUD_IDLE_BRIGHTNESS), RING_HUD_IDLE_ALPHA), ring_dim);
+}
+
+// once the held item runs out (used up, crafted with, stolen...), put it away so the hands are empty
+void WorldSystem::unequip_if_empty()
+{
+	if (ring.held == NO_ITEM_EQUIPPED || ring.slots[ring.held].count > 0)
+		return;
+	decoration_system.clearPlacementPreview();
+	empty_hands();
+	ring.held = NO_ITEM_EQUIPPED;
 }
 
 void WorldSystem::clear_ring_hud()
@@ -4770,8 +4819,8 @@ int WorldSystem::get_hud_slot(vec2 mouse)
 	for (Entity e : registry.radialSlots.entities)
 	{
 		const RadialSlot &rs = registry.radialSlots.get(e);
-		vec2 c = RING_HUD_CENTER + rs.offset;
-		vec2 half = hud_icon_size() * 0.65f;
+		vec2 c = hud_center() + rs.offset;
+		vec2 half = hud_cell_size() * 0.5f;
 		if (abs(mouse.x - c.x) <= half.x && abs(mouse.y - c.y) <= half.y)
 			return rs.index;
 	}

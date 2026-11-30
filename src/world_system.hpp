@@ -35,6 +35,7 @@ const int NO_ITEM_EQUIPPED = -1;
 const int RING_ITEM_SLOTS = InventorySaveData::LOADOUT_SIZE;
 const int RING_INVENTORY_SLOT = 8;
 const int RING_HUD_SLOTS = 9;
+const float RING_HUD_AWAKE_TIME_MS = 2000.f; // how long the ring stays bright after it's used
 
 // Container for all our entities and game logic. Individual rendering / update is
 // deferred to the relative update() methods
@@ -389,6 +390,12 @@ private:
 	bool hud_hotbar = false;
 	vec2 hud_center() const;
 	vec2 hud_icon_size() const;
+	vec2 hud_cell_size() const; // paper cell behind each icon
+	void unequip_if_empty();     // empty the hands when the held item's count hits 0
+	void wake_ring_hud() { ring_awake_ms = RING_HUD_AWAKE_TIME_MS; } // brighten the ring after the player uses it
+	void update_ring_hud_dim(float elapsed_ms);
+	float ring_awake_ms = 0.f; // counts down; the ring is bright while this is above 0
+	float ring_dim = 1.f;      // 0 = bright, 1 = fully greyed out
 	vec2 hud_slot_offset(int i) const;
 
 	void use_held_item();
