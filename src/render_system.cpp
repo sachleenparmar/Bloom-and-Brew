@@ -384,11 +384,25 @@ void RenderSystem::drawBiomeLocks()
 		if (t > 0.f)
 			continue;
 
+		// cost under the lock: the seed bag you need, then how many (e.g. [yellow bag] 50)
 		const BiomeUnlockCost cost = get_biome_unlock_cost((Biome)b);
 		const std::string amount = std::to_string(cost.amount);
 		const float text_scale = 0.4f;
-		const float text_y = window_height_px - (centre.y + size.y * 0.5f + 22.f);
-		const float amount_x = centre.x + offset.x - text_width(FontId::PressStart2PRegular, amount, text_scale) * 0.5f;
+		const float text_height = 48.f * text_scale;		   // PressStart2P glyphs are 48px at scale 1
+		const float baseline = centre.y + size.y * 0.5f + 22.f; // screen pixels, y down
+		const float text_y = window_height_px - baseline;
+		const vec2 seed_icon = {22.f, 26.f};				   // seed bag art is 36x42
+		const float gap = 6.f;
+		const float total_width = seed_icon.x + gap + text_width(FontId::PressStart2PRegular, amount, text_scale);
+		const float left = centre.x + offset.x - total_width * 0.5f;
+
+		const TEXTURE_ASSET_ID seed_textures[] = {TEXTURE_ASSET_ID::SEED_BAG_BLUE, TEXTURE_ASSET_ID::SEED_BAG_RED,
+												  TEXTURE_ASSET_ID::SEED_BAG_YELLOW, TEXTURE_ASSET_ID::SEED_BAG_WHITE};
+		const int seed_index = glm::clamp((int)cost.seed - (int)ItemType::SEED_1, 0, 3);
+		drawUIImage(vec2(left, baseline - text_height * 0.5f - seed_icon.y * 0.5f), seed_icon,
+					seed_textures[seed_index], {0.f, 0.f}, {1.f, 1.f});
+
+		const float amount_x = left + seed_icon.x + gap;
 		renderText(FontId::PressStart2PRegular, amount, amount_x + 2.f, text_y - 2.f, text_scale, glm::vec3(0.f));
 		renderText(FontId::PressStart2PRegular, amount, amount_x, text_y, text_scale, cost.colour);
 

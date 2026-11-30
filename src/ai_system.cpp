@@ -245,6 +245,7 @@ vec2 AISystem::tile_center(ivec2 t) const
 size_t AISystem::compute_nav_signature() const
 {
 	size_t h = 1469598103934665603ull;
+	h = (h ^ biome_map().seed) * 1099511628211ull; // a new game or load has different biome shapes
 	for (Entity e : registry.objects.entities)
 	{
 		if (!registry.solids.has(e) || !registry.motions.has(e))
@@ -306,6 +307,13 @@ void AISystem::rebuild_nav()
 		block_tiles_under(e);
 	for (Entity e : registry.craftingTables.entities)
 		block_tiles_under(e);
+
+	// biomes have their own creator, so the garden's creatures (obstacle creators, plant eaters) stay out:
+	// they can't spawn, wander or path into a biome
+	for (int ty = 0; ty < h; ty++)
+		for (int tx = 0; tx < w; tx++)
+			if (biome_at(nav_origin_ + (vec2(tx, ty) + 0.5f) * ts) != Biome::GARDEN)
+				nav_.cost[ty * w + tx] = 0.f;
 	/*for (Entity e : registry.grassTiles.entities) WHAT WAS THIS FOR AGAIN? it makes all grass tiles not accessible
 	{
 		if (!registry.motions.has(e))

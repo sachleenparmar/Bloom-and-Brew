@@ -74,6 +74,12 @@ struct ObstacleCreator
 };
 
 // One per biome: wanders inside its biome and drops that biome's material
+// breakable object inside a biome (bomb potion or lightning breaks it into the biome's material)
+struct BiomeObject
+{
+	int biome = 0; // Biome enum value
+};
+
 struct BiomeDecor
 {
 	bool big = false; // big pieces cover the tiles around them too
@@ -654,10 +660,7 @@ enum class TEXTURE_ASSET_ID
 	DECOR_SPACE_ASTEROID_A = DECOR_SPACE_STAR_PINK + 1,
 	DECOR_SPACE_ASTEROID_B = DECOR_SPACE_ASTEROID_A + 1,
 	DECOR_SPACE_ASTEROID_C = DECOR_SPACE_ASTEROID_B + 1,
-	DECOR_SPACE_SPARKLE_A = DECOR_SPACE_ASTEROID_C + 1,
-	DECOR_SPACE_SPARKLE_B = DECOR_SPACE_SPARKLE_A + 1,
-	DECOR_SPACE_SPARKLE_C = DECOR_SPACE_SPARKLE_B + 1,
-	DECOR_SPACE_PLANET_BLUE = DECOR_SPACE_SPARKLE_C + 1,
+	DECOR_SPACE_PLANET_BLUE = DECOR_SPACE_ASTEROID_C + 1,
 	DECOR_SPACE_PLANET_TEAL = DECOR_SPACE_PLANET_BLUE + 1,
 
 	TEXTURE_COUNT = DECOR_SPACE_PLANET_TEAL + 1,

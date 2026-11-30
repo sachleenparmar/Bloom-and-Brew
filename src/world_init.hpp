@@ -83,7 +83,8 @@ enum class ObjectType
 	MUSHROOM,
 	BRANCH,
 	TREE,
-	CRAFTING_TABLE
+	CRAFTING_TABLE,
+	BIOME_OBJECT // star, crystal, coral or fairy jar; texture and drop are set by createBiomeObject
 };
 
 // Object type
@@ -129,6 +130,10 @@ Entity createSeed(RenderSystem *renderer, vec2 pos);
 
 // the materials
 Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type);
+// the material a biome's objects break into (biome 1-4: star fragment, crystal, coral, fairy dust)
+MaterialType biome_material(int biome);
+// breakable biome object: bigger version of the biome's material art, breaks into that material
+Entity createBiomeObject(RenderSystem *renderer, vec2 pos, int biome);
 
 Entity createSprite(RenderSystem *renderer, vec2 pos, vec2 size, TEXTURE_ASSET_ID texture, RENDER_LAYER layer);
 
