@@ -59,7 +59,7 @@ Team 10 - co-C
 | --- | --- |
 | Move the player | WASD |
 | Select a hotbar item | Number keys 1–8 |
-| Open / close the inventory | E |
+| Open / close the inventory / crafting | E |
 | Unequip the held item | Q |
 | Add an item to the hotbar | Left-click the item in the inventory |
 | Remove an item from the hotbar | Left-click the assigned item again in the inventory |
@@ -220,6 +220,27 @@ Players build and maintain an elemental garden by collecting seeds, growing flow
 - **Movement Handling:** Movement is recalculated from currently held keys each update instead of accumulating velocity through key events. Opposing directions cancel, and diagonal input is normalized. Movement is stopped while crafting or during input-locked cutscenes.
 
 ### Memory Management
+
+- **Tools used:**
+  - **Entity logger:** an in-game logger prints the entity, render-request, raindrop and snowflake counts every 5 s.
+  - **Leak detection:** the MSVC debug heap (`_CrtSetDbgFlag` with `_CRTDBG_LEAK_CHECK_DF` in `main.cpp`) lists any allocation still unfreed when the game exits.
+  - **Code review:** we read through every resource load and free.
+- **Test:** two play sessions of about 10 minutes each (Windows, Debug build), covering:
+  - every weather type, cycled twice;
+  - day/night skips with enemies spawning and digging;
+  - planting, crafting and potion throwing;
+  - opening and closing menus, debug mode, and save, load and restart.
+- **Results:**
+  - **No growth:** the entity count stays flat at about 10,340 (10,000 of those are the fixed grass tiles).
+  - **Temporary increases go back down:** weather particles (capped at 1000 raindrops and 900 snowflakes), the crafting menu (about +70 UI entities) and debug collider lines (about +190) all raise the count briefly. Every one returns to the same baseline once it ends, including after two full weather cycles.
+  - **Leak check:** exiting the game normally reported no memory leaks.
+- **Issue found and fixed:** `rain_sound` and `wind_sound` were loaded twice in `WorldSystem::create_window()`. The second load overwrote the pointers, so the first two sounds were never freed. We removed the duplicate loads. This happens inside SDL_mixer, so the MSVC leak check couldn't see it; we found it by reading the code.
+- **Other measures added since M3:**
+  - **Snow:** snowflakes are capped (`MAX_SNOWFLAKES`), recycled like rain, and cleared immediately when the weather changes.
+  - **Lightning:** lightning bolts and sparks remove themselves when their timer runs out.
+  - **Bézier animations:** finished animations are pruned whenever a new one is added, so the list doesn't keep growing.
+  - **Biome texture:** the biome map texture is only created once and updated on later games, not recreated.
+  - **Restart/load:** restarting or loading removes every entity before the new world is built, so nothing carries over or doubles up.
 
 ### Realtime Performance
 
@@ -507,27 +528,6 @@ Remaining known limits: text remains to be instanced
 - **Known remaining issues:** held item shadow offset and rain spawn after moving game window
 
 ### Memory Management
-
-- **Tools used:**
-  - **Entity logger:** an in-game logger prints the entity, render-request, raindrop and snowflake counts every 5 s.
-  - **Leak detection:** the MSVC debug heap (`_CrtSetDbgFlag` with `_CRTDBG_LEAK_CHECK_DF` in `main.cpp`) lists any allocation still unfreed when the game exits.
-  - **Code review:** we read through every resource load and free.
-- **Test:** two play sessions of about 10 minutes each (Windows, Debug build), covering:
-  - every weather type, cycled twice;
-  - day/night skips with enemies spawning and digging;
-  - planting, crafting and potion throwing;
-  - opening and closing menus, debug mode, and save, load and restart.
-- **Results:**
-  - **No growth:** the entity count stays flat at about 10,340 (10,000 of those are the fixed grass tiles).
-  - **Temporary increases go back down:** weather particles (capped at 1000 raindrops and 900 snowflakes), the crafting menu (about +70 UI entities) and debug collider lines (about +190) all raise the count briefly. Every one returns to the same baseline once it ends, including after two full weather cycles.
-  - **Leak check:** exiting the game normally reported no memory leaks.
-- **Issue found and fixed:** `rain_sound` and `wind_sound` were loaded twice in `WorldSystem::create_window()`. The second load overwrote the pointers, so the first two sounds were never freed. We removed the duplicate loads. This happens inside SDL_mixer, so the MSVC leak check couldn't see it; we found it by reading the code.
-- **Other measures added since M3:**
-  - **Snow:** snowflakes are capped (`MAX_SNOWFLAKES`), recycled like rain, and cleared immediately when the weather changes.
-  - **Lightning:** lightning bolts and sparks remove themselves when their timer runs out.
-  - **Bézier animations:** finished animations are pruned whenever a new one is added, so the list doesn't keep growing.
-  - **Biome texture:** the biome map texture is only created once and updated on later games, not recreated.
-  - **Restart/load:** restarting or loading removes every entity before the new world is built, so nothing carries over or doubles up.
 
 - **Particles are recycled:** Raindrops and wind streaks that leave the map are moved back to their starting edge (`update_rain()` and `update_wind()` in `particle_system.cpp`) instead of being destroyed and recreated. The same entities are reused for the whole weather period, so there is no constant allocation and freeing.
 - **Particles are cleaned up when the weather changes:** When rain or wind stops (or the wind turns the other way), the particles already on screen finish their path and are then removed with `registry.remove_all_components_of`, so nothing is left behind and there are no leftover entities in the registry.
