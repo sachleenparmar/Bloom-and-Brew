@@ -516,6 +516,7 @@ void RenderSystem::RainInstancedDraw(const mat3 &projection)
 {
 	ParticleInstancedDraw(projection, registry.rainDrops.entities, vec3(0.6f, 0.75f, 1.f));		// light blue
 	ParticleInstancedDraw(projection, registry.windStreaks.entities, vec3(0.78f, 0.78f, 0.8f)); // light grey
+	ParticleInstancedDraw(projection, registry.snowflakes.entities, vec3(1.f, 1.f, 1.f));		// white
 }
 
 void RenderSystem::ParticleInstancedDraw(const mat3 &projection, const std::vector<Entity> &entities, vec3 color)
@@ -604,6 +605,7 @@ void RenderSystem::drawToScreen()
 	glUniform1f(u.fog_radius, fog_radius);
 	glUniform3f(u.fog_wall_colour, fog_wall_colour.r, fog_wall_colour.g, fog_wall_colour.b);
 	glUniform1f(u.fog_amount, fog_amount);
+	glUniform1f(u.heat_amount, heat_amount);
 
 	bind_biome_map(water_program);
 
@@ -976,16 +978,25 @@ void RenderSystem::draw()
 	}
 
 	vec3 w_color = vec3(1.);
-	std::string w_msg = " (white seed x2)";
+	std::string w_msg = ""; // sunny and wind: no bonus
 	if (current_weather == "RAIN")
 	{
 		w_color = vec3(0.216, 0.424, 0.871);
 		w_msg = " (blue seed x2)";
 	}
-	else if (current_weather == "SUNNY")
+	else if (current_weather == "THUNDERSTORM")
 	{
 		w_color = vec3(0.890, 0.812, 0.373);
 		w_msg = " (yellow seed x2)";
+	}
+	else if (current_weather == "SNOWSTORM")
+	{
+		w_msg = " (white seed x2)";
+	}
+	else if (current_weather == "HEATWAVE")
+	{
+		w_color = vec3(0.871, 0.271, 0.216);
+		w_msg = " (red seed x2)";
 	}
 
 	if (show_fps)
@@ -1355,6 +1366,21 @@ void RenderSystem::drawClockHUD()
 		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_WINDY;
 		weather_frames = 8;
 	}
+	else if (current_weather == "SNOWSTORM")
+	{
+		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_SNOW;
+		weather_frames = 6;
+	}
+	else if (current_weather == "THUNDERSTORM")
+	{
+		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_STORM;
+		weather_frames = 6;
+	}
+	else if (current_weather == "HEATWAVE")
+	{
+		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_HEATWAVE;
+		weather_frames = 1;
+	}
 	else if (is_night)
 	{
 		weather_texture = TEXTURE_ASSET_ID::CLOCK_WEATHER_NIGHT;
@@ -1364,6 +1390,44 @@ void RenderSystem::drawClockHUD()
 	const vec2 weather_pos = CLOCK_POS + vec2(CLOCK_FRAME.x * SCALE + 6.f, 0.f);
 	drawUIImage(weather_pos, WEATHER_FRAME * SCALE, weather_texture,
 				{(float)current_weather_frame / weather_frames, 0.f}, {(float)(current_weather_frame + 1) / weather_frames, 1.f});
+
+	const vec2 weather_size = WEATHER_FRAME * SCALE;
+	// check mouse hovered over weather icon
+	const bool weather_hovered =
+		mouse_position.x >= weather_pos.x && mouse_position.x < weather_pos.x + weather_size.x &&
+		mouse_position.y >= weather_pos.y && mouse_position.y < weather_pos.y + weather_size.y;
+
+	if (weather_hovered)
+		drawWeatherExplanation(weather_pos, weather_size);
+}
+
+void RenderSystem::drawWeatherExplanation(vec2 pos, vec2 size)
+{
+	const std::vector<std::string> &lines = current_weather_effects;
+
+	const float text_size = 0.25f;  
+	const float line_height = 42.f * text_size;
+	const float line_gap = 8.f;
+	const float padding = 10.f;
+
+	size_t longest = 0;
+	for (const std::string &line : lines)
+		longest = std::max(longest, line.size()); // longest line size
+
+	const vec2 box_pos = pos + vec2(0.f, size.y + 6.f);
+	const vec2 box_size = vec2(longest * 48.f * text_size + padding * 2.f,
+							   lines.size() * (line_height + line_gap) - line_gap + padding * 2.f);
+	drawUIRect(box_pos, box_size, glm::vec4(0.f, 0.f, 0.f, 0.7f));
+
+	for (size_t i = 0; i < lines.size(); i++)
+	{
+		const float line_top = box_pos.y + padding + i * (line_height + line_gap);
+
+		vec3 colour = i == 0? vec3(1.f, 0.9f, 0.5f) : vec3(1.f);
+		renderText(FontId::PressStart2PRegular, lines[i],
+				   box_pos.x + padding, window_height_px - (line_top + line_height),
+				   text_size, colour);
+	}
 }
 
 void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color)
@@ -2181,8 +2245,10 @@ void RenderSystem::drawSaveDialog()
 	std::string message;
 	std::string second_line;
 	std::string confirm_label;
+	std::string cancel_label = "Cancel";
 
 	const bool confirmation =
+		save_dialog == SaveDialogState::ChooseTutorial ||
 		save_dialog == SaveDialogState::ConfirmLoad ||
 		save_dialog == SaveDialogState::ConfirmOverwrite ||
 		save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
@@ -2190,6 +2256,14 @@ void RenderSystem::drawSaveDialog()
 
 	switch (save_dialog)
 	{
+	case SaveDialogState::ChooseTutorial:
+		title = "Play Tutorial?";
+		message = "Learn the basics before you begin,";
+		second_line = "or skip straight to a new game.";
+		cancel_label = "Skip";
+		confirm_label = "Tutorial";
+		break;
+
 	case SaveDialogState::ConfirmLoad:
 		title = "Load Game?";
 		message = "Any unsaved progress will be lost.";
@@ -2306,7 +2380,7 @@ void RenderSystem::drawSaveDialog()
 
 		std::string label;
 		if (cancel_button)
-			label = "Cancel";
+			label = cancel_label;
 		else if (confirmation)
 			label = confirm_label;
 		else
@@ -2460,8 +2534,9 @@ void RenderSystem::drawCrowDialogue()
 				 FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_WOOD, button_source, button_display);
 
 	// Skip Button
-	drawUIButton(skip.position, skip.size, "Skip", 0.6f, brown,
-				 FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_PAPER, button_source, button_display);
+	if (show_crow_dialogue_skip)
+		drawUIButton(skip.position, skip.size, "Skip", 0.6f, brown,
+					 FontId::PixelifyRegular, TEXTURE_ASSET_ID::UI_BTN_PAPER, button_source, button_display);
 
 	// Dialogue
 	const auto font = m_fonts.find(FontId::PixelifyRegular);

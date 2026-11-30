@@ -41,7 +41,23 @@ const float RAIN_SKID_DISTANCE_TILES = 1.f; // how far the player slides after s
 const float WIND_POTION_DRIFT_TILES = 2.f;
 const float WIND_WALK_EFFECT = 0.35f; // walking with the wind: +35% speed, against it: -35%
 const vec2 ALTAR_SIZE = vec2(13, 13) * ground_tile_size;
-const float MUSIC_VOLUME = 0.13f; // background music volume
+
+// ---- Sound volumes  (0 - 1) ----
+const float MUSIC_VOLUME = 0.13f; // background music
+const float RAIN_VOLUME = 0.7f;
+const float WIND_VOLUME = 0.5f;
+const float ITEM_PICKUP_VOLUME = 0.15f;
+const float BUILD_VOLUME = 1.f;
+const float BOMB_VOLUME = 0.5f;
+const float SLIME_CHEW_VOLUME = 0.2f;
+const float DRAINER_SLURP_VOLUME = 0.3f;
+const float SLIME_SCREAM_VOLUME = 0.35f;
+const float CRAFTING_SUCCESS_VOLUME = 0.3f;
+const float CRAFTING_FAIL_VOLUME = 0.22f;
+const float UI_CLICK_VOLUME = 0.5f;
+const float MENU_OPEN_CLOSE_VOLUME = 0.3f;
+const float INVENTORY_OPEN_CLOSE_VOLUME = 0.6f;
+const float RATING_ANNOUNCEMENT_VOLUME = 0.5f;
 
 // always-visible ring in the bottom right corner (screen pixels, y goes down)
 // raised a bit so it stays clear of the tutorial goal bar along the bottom
@@ -51,6 +67,14 @@ const vec2 RING_HUD_ICON_SIZE = {30.f, 35.f};
 const float HOTBAR_SPACING = 64.f;
 const vec2 HOTBAR_CENTER = {window_width_px / 2.f, window_height_px - 50.f};
 const vec2 HOTBAR_ICON_SIZE = {44.f, 52.f};
+
+static bool is_picnic_decoration_pair(DecorationType first, DecorationType second)
+{
+	return (first == DecorationType::PICNIC_BASKET &&
+			second == DecorationType::PICNIC_BLANKET) ||
+		   (first == DecorationType::PICNIC_BLANKET &&
+			second == DecorationType::PICNIC_BASKET);
+}
 
 // what each item looks like (placeholder textures, tinted to tell them apart)
 struct ItemDef
@@ -124,6 +148,44 @@ static ItemDef get_item_def(ItemType type)
 		return {"Orb Statue", TEXTURE_ASSET_ID::ORB_MAN_STATUE, {1.f, 1.f, 1.f}};
 	case ItemType::FENCE_GATE:
 		return {"Fence Gate", TEXTURE_ASSET_ID::FENCE_GATE, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_CROW:
+		return {"Crow Banner", TEXTURE_ASSET_ID::BANNER_CROW, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_CRYSTAL:
+		return {"Crystal Banner", TEXTURE_ASSET_ID::BANNER_CRYSTAL, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_HEART:
+		return {"Heart Banner", TEXTURE_ASSET_ID::BANNER_HEART, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_MUSHROOM:
+		return {"Mushroom Banner", TEXTURE_ASSET_ID::BANNER_MUSHROOM, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_SPACE:
+		return {"Space Banner", TEXTURE_ASSET_ID::BANNER_SPACE, {1.f, 1.f, 1.f}};
+	case ItemType::BANNER_SQUID:
+		return {"Squid Banner", TEXTURE_ASSET_ID::BANNER_SQUID, {1.f, 1.f, 1.f}};
+	case ItemType::CRYSTAL_BALL:
+		return {"Crystal Ball", TEXTURE_ASSET_ID::CRYSTAL_BALL, {1.f, 1.f, 1.f}};
+	case ItemType::CRYSTAL_SHELF:
+		return {"Crystal Shelf", TEXTURE_ASSET_ID::CRYSTAL_SHELF, {1.f, 1.f, 1.f}};
+	case ItemType::RUNE_STONE:
+		return {"Rune Stone", TEXTURE_ASSET_ID::RUNE_STONE, {1.f, 1.f, 1.f}};
+	case ItemType::THRONE:
+		return {"Throne", TEXTURE_ASSET_ID::THRONE, {1.f, 1.f, 1.f}};
+	case ItemType::WELL:
+		return {"Well", TEXTURE_ASSET_ID::WELL, {1.f, 1.f, 1.f}};
+	case ItemType::SILVER_FIRE_TROPHY:
+		return {"Silver Fire Trophy", TEXTURE_ASSET_ID::SILVER_FIRE_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::SILVER_ICE_TROPHY:
+		return {"Silver Ice Trophy", TEXTURE_ASSET_ID::SILVER_ICE_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::SILVER_LIGHTNING_TROPHY:
+		return {"Silver Lightning Trophy", TEXTURE_ASSET_ID::SILVER_LIGHTNING_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::SILVER_WATER_TROPHY:
+		return {"Silver Water Trophy", TEXTURE_ASSET_ID::SILVER_WATER_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::GOLD_FIRE_TROPHY:
+		return {"Gold Fire Trophy", TEXTURE_ASSET_ID::GOLD_FIRE_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::GOLD_ICE_TROPHY:
+		return {"Gold Ice Trophy", TEXTURE_ASSET_ID::GOLD_ICE_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::GOLD_LIGHTNING_TROPHY:
+		return {"Gold Lightning Trophy", TEXTURE_ASSET_ID::GOLD_LIGHTNING_TROPHY, {1.f, 1.f, 1.f}};
+	case ItemType::GOLD_WATER_TROPHY:
+		return {"Gold Water Trophy", TEXTURE_ASSET_ID::GOLD_WATER_TROPHY, {1.f, 1.f, 1.f}};
 	}
 	return {"Unknown", TEXTURE_ASSET_ID::SEED_BAG_BLUE, {1.f, 1.f, 1.f}};
 }
@@ -166,6 +228,44 @@ static std::optional<ItemType> item_type_for_decoration(DecorationType type)
 		return ItemType::FROG_STATUE;
 	case DecorationType::ORB_MAN_STATUE:
 		return ItemType::ORB_MAN_STATUE;
+	case DecorationType::BANNER_CROW:
+		return ItemType::BANNER_CROW;
+	case DecorationType::BANNER_CRYSTAL:
+		return ItemType::BANNER_CRYSTAL;
+	case DecorationType::BANNER_HEART:
+		return ItemType::BANNER_HEART;
+	case DecorationType::BANNER_MUSHROOM:
+		return ItemType::BANNER_MUSHROOM;
+	case DecorationType::BANNER_SPACE:
+		return ItemType::BANNER_SPACE;
+	case DecorationType::BANNER_SQUID:
+		return ItemType::BANNER_SQUID;
+	case DecorationType::CRYSTAL_BALL:
+		return ItemType::CRYSTAL_BALL;
+	case DecorationType::CRYSTAL_SHELF:
+		return ItemType::CRYSTAL_SHELF;
+	case DecorationType::RUNE_STONE:
+		return ItemType::RUNE_STONE;
+	case DecorationType::THRONE:
+		return ItemType::THRONE;
+	case DecorationType::WELL:
+		return ItemType::WELL;
+	case DecorationType::SILVER_FIRE_TROPHY:
+		return ItemType::SILVER_FIRE_TROPHY;
+	case DecorationType::SILVER_ICE_TROPHY:
+		return ItemType::SILVER_ICE_TROPHY;
+	case DecorationType::SILVER_LIGHTNING_TROPHY:
+		return ItemType::SILVER_LIGHTNING_TROPHY;
+	case DecorationType::SILVER_WATER_TROPHY:
+		return ItemType::SILVER_WATER_TROPHY;
+	case DecorationType::GOLD_FIRE_TROPHY:
+		return ItemType::GOLD_FIRE_TROPHY;
+	case DecorationType::GOLD_ICE_TROPHY:
+		return ItemType::GOLD_ICE_TROPHY;
+	case DecorationType::GOLD_LIGHTNING_TROPHY:
+		return ItemType::GOLD_LIGHTNING_TROPHY;
+	case DecorationType::GOLD_WATER_TROPHY:
+		return ItemType::GOLD_WATER_TROPHY;
 	}
 	return std::nullopt;
 }
@@ -241,7 +341,7 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 	case TEXTURE_ASSET_ID::WOOD_FENCE:
 		return "Fence: A solid, wood fence guaranteed to keep out pests.";
 	case TEXTURE_ASSET_ID::FENCE_GATE:
-		return "Fence Gate: A gate that opens and closes when clicked.";
+		return "Fence Gate: A gate that opens and closes when right clicked.";
 	case TEXTURE_ASSET_ID::WOOD_PATH:
 		return "Wood Path: A simple wood path to mark your routes.";
 	case TEXTURE_ASSET_ID::BED:
@@ -270,6 +370,44 @@ static std::string crafting_item_description(TEXTURE_ASSET_ID texture)
 		return "Frog Statue: A statue of a frog from a distant land.";
 	case TEXTURE_ASSET_ID::ORB_MAN_STATUE:
 		return "Orb Statue: The orb held by this statue is rumored to come from another galaxy.";
+	case TEXTURE_ASSET_ID::BANNER_CROW:
+		return "Crow Banner: A banner depicting the Crow.";
+	case TEXTURE_ASSET_ID::BANNER_CRYSTAL:
+		return "Crystal Banner: A banner depicting a brilliant crystal.";
+	case TEXTURE_ASSET_ID::BANNER_HEART:
+		return "Heart Banner: A banner depicting a love heart.";
+	case TEXTURE_ASSET_ID::BANNER_MUSHROOM:
+		return "Mushroom Banner: A banner depicting some mushrooms.";
+	case TEXTURE_ASSET_ID::BANNER_SPACE:
+		return "Space Banner: A banner depicting some stars.";
+	case TEXTURE_ASSET_ID::BANNER_SQUID:
+		return "Squid Banner: A banner depicting a squid.";
+	case TEXTURE_ASSET_ID::CRYSTAL_BALL:
+		return "Crystal Ball: A foggy crystal said to reveal the future.";
+	case TEXTURE_ASSET_ID::CRYSTAL_SHELF:
+		return "Crystal Shelf: A crystalline shelf to store one's books.";
+	case TEXTURE_ASSET_ID::RUNE_STONE:
+		return "Rune Stone: An old looking rock with writing you can't decipher";
+	case TEXTURE_ASSET_ID::THRONE:
+		return "Throne: A chair fit for a ruler.";
+	case TEXTURE_ASSET_ID::WELL:
+		return "Well: A hole full of water. Maybe you can make a wish.";
+	case TEXTURE_ASSET_ID::SILVER_FIRE_TROPHY:
+		return "Silver Fire Trophy: A trophy to denote a moderate feat.";
+	case TEXTURE_ASSET_ID::SILVER_ICE_TROPHY:
+		return "Silver Ice Trophy: A trophy to denote a moderate feat.";
+	case TEXTURE_ASSET_ID::SILVER_LIGHTNING_TROPHY:
+		return "Silver Lightning Trophy: A trophy to denote a moderate feat.";
+	case TEXTURE_ASSET_ID::SILVER_WATER_TROPHY:
+		return "Silver Water Trophy: A trophy to denote a moderate feat.";
+	case TEXTURE_ASSET_ID::GOLD_FIRE_TROPHY:
+		return "Gold Fire Trophy: Only the truly worthy can call this their own.";
+	case TEXTURE_ASSET_ID::GOLD_ICE_TROPHY:
+		return "Gold Ice Trophy: Only the truly worthy can call this their own.";
+	case TEXTURE_ASSET_ID::GOLD_LIGHTNING_TROPHY:
+		return "Gold Lightning Trophy: Only the truly worthy can call this their own.";
+	case TEXTURE_ASSET_ID::GOLD_WATER_TROPHY:
+		return "Gold Water Trophy: Only the truly worthy can call this their own.";
 	default:
 		return {};
 	}
@@ -495,19 +633,21 @@ GLFWwindow *WorldSystem::create_window()
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load an item pickup sound: %s\n", Mix_GetError());
 		else
-			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.15);
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * ITEM_PICKUP_VOLUME);
 
 	for (int i = 1; i <= 5; i++)
 		build_sounds.push_back(Mix_LoadWAV(audio_path("building/build_" + std::to_string(i) + ".wav").c_str()));
 	for (Mix_Chunk *chunk : build_sounds)
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a build sound: %s\n", Mix_GetError());
+		else
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * BUILD_VOLUME);
 
 	bomb_sound = Mix_LoadWAV(audio_path("bomb_explosion.wav").c_str());
 	if (bomb_sound == nullptr)
 		fprintf(stderr, "Failed to load bomb sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(bomb_sound, MIX_MAX_VOLUME * 0.5);
+		Mix_VolumeChunk(bomb_sound, MIX_MAX_VOLUME * BOMB_VOLUME);
 
 	for (int i = 1; i <= 6; i++)
 		slime_chew_sounds.push_back(Mix_LoadWAV(audio_path("slime_chew/chew_" + std::to_string(i) + ".wav").c_str()));
@@ -515,13 +655,13 @@ GLFWwindow *WorldSystem::create_window()
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a slime chew sound: %s\n", Mix_GetError());
 		else
-			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.20);
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * SLIME_CHEW_VOLUME);
 
 	crafting_success_sound = Mix_LoadWAV(audio_path("crafting_success.wav").c_str());
 	if (crafting_success_sound == nullptr)
 		fprintf(stderr, "Failed to load crafting success sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * 0.30);
+		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * CRAFTING_SUCCESS_VOLUME);
 
 	// UI click sound
 	ui_click_sound = Mix_LoadWAV(audio_path("ui_click.wav").c_str());
@@ -529,16 +669,16 @@ GLFWwindow *WorldSystem::create_window()
 	if (ui_click_sound == nullptr)
 		fprintf(stderr, "Failed to load ui click sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(ui_click_sound, MIX_MAX_VOLUME * 0.5);
+		Mix_VolumeChunk(ui_click_sound, MIX_MAX_VOLUME * UI_CLICK_VOLUME);
 
 	menu_open_sound = Mix_LoadWAV(audio_path("menu_open.wav").c_str());
 	menu_close_sound = Mix_LoadWAV(audio_path("menu_close.wav").c_str());
 	if (menu_open_sound == nullptr || menu_close_sound == nullptr)
 		fprintf(stderr, "Failed to load menu popup sound: %s\n", Mix_GetError());
 	if (menu_open_sound != nullptr)
-		Mix_VolumeChunk(menu_open_sound, MIX_MAX_VOLUME * 0.3);
+		Mix_VolumeChunk(menu_open_sound, MIX_MAX_VOLUME * MENU_OPEN_CLOSE_VOLUME);
 	if (menu_close_sound != nullptr)
-		Mix_VolumeChunk(menu_close_sound, MIX_MAX_VOLUME * 0.3);
+		Mix_VolumeChunk(menu_close_sound, MIX_MAX_VOLUME * MENU_OPEN_CLOSE_VOLUME);
 
 	// inventory open/close sounds
 	inventory_open_sound = Mix_LoadWAV(audio_path("inventory_open.wav").c_str());
@@ -546,15 +686,15 @@ GLFWwindow *WorldSystem::create_window()
 	if (inventory_open_sound == nullptr || inventory_close_sound == nullptr)
 		fprintf(stderr, "Failed to load inventory sound: %s\n", Mix_GetError());
 	if (inventory_open_sound != nullptr)
-		Mix_VolumeChunk(inventory_open_sound, MIX_MAX_VOLUME * 0.6);
+		Mix_VolumeChunk(inventory_open_sound, MIX_MAX_VOLUME * INVENTORY_OPEN_CLOSE_VOLUME);
 	if (inventory_close_sound != nullptr)
-		Mix_VolumeChunk(inventory_close_sound, MIX_MAX_VOLUME * 0.6);
+		Mix_VolumeChunk(inventory_close_sound, MIX_MAX_VOLUME * INVENTORY_OPEN_CLOSE_VOLUME);
 
 	crafting_fail_sound = Mix_LoadWAV(audio_path("crafting_fail.wav").c_str());
 	if (crafting_fail_sound == nullptr)
 		fprintf(stderr, "Failed to load crafting fail sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(crafting_fail_sound, MIX_MAX_VOLUME * 0.22);
+		Mix_VolumeChunk(crafting_fail_sound, MIX_MAX_VOLUME * CRAFTING_FAIL_VOLUME);
 
 	for (int i = 1; i <= 4; i++)
 		drainer_slurp_sounds.push_back(Mix_LoadWAV(audio_path("drainer_slurp/slurp_" + std::to_string(i) + ".wav").c_str()));
@@ -562,9 +702,9 @@ GLFWwindow *WorldSystem::create_window()
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a drainer slurp sound: %s\n", Mix_GetError());
 		else
-			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * 0.3);
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * DRAINER_SLURP_VOLUME);
 
-	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * 0.35);
+	Mix_VolumeChunk(slime_scream_sound, MIX_MAX_VOLUME * SLIME_SCREAM_VOLUME);
 
 	crow_caw_sound = Mix_LoadWAV(audio_path("crow/caw.wav").c_str());
 	if (crow_caw_sound == nullptr)
@@ -579,7 +719,7 @@ GLFWwindow *WorldSystem::create_window()
 	if (rating_announcement_sound == nullptr)
 		fprintf(stderr, "Failed to load rating announcement sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(rating_announcement_sound, MIX_MAX_VOLUME * 0.5);
+		Mix_VolumeChunk(rating_announcement_sound, MIX_MAX_VOLUME * RATING_ANNOUNCEMENT_VOLUME);
 	for (int i = 1; i <= INTRO_LAYER_COUNT; i++)
 	{
 		Mix_Chunk *layer = Mix_LoadWAV(audio_path("music/intro_layer_" + std::to_string(i) + ".wav").c_str());
@@ -1186,9 +1326,9 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		ring.open, is_in_garden, has_valid_throwing_target,
 		player_motion.position, player_motion.scale, line_target,
 		clamped_line_target, torch_target, held_torch,
-		[this](vec2 position, vec2 size)
+		[this, selected_decoration](vec2 position, vec2 size)
 		{
-			return canPlaceObstacle(position, size, std::nullopt, 0);
+			return canPlaceObstacle(position, size, std::nullopt, 0, selected_decoration);
 		});
 
 	/* Pick Up Previews Update */
@@ -1200,8 +1340,15 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 
 		if (findPickupTarget(target))
 		{
-			auto &preview = registry.previewPickup.emplace(target);
-			preview.can_pick_up = physics_system->isWithinInteractionRange(player, target);
+			const bool is_pair_target =
+				selected_decoration && registry.placedDecorations.has(target) &&
+				is_picnic_decoration_pair(
+					*selected_decoration, registry.placedDecorations.get(target).type);
+			if (!is_pair_target)
+			{
+				auto &preview = registry.previewPickup.emplace(target);
+				preview.can_pick_up = physics_system->isWithinInteractionRange(player, target);
+			}
 		}
 	}
 
@@ -1430,8 +1577,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	renderer->is_night = day_night_system->is_night;
 
 	// Restore weather so future harvests use the same bonus as before saving.
-	particle_system->set_weather(data.weather == "RAIN" ? WeatherType::RAIN : data.weather == "WIND" ? WeatherType::WIND
-																									 : WeatherType::SUNNY);
+	WeatherType loaded_weather = WeatherType::SUNNY;
+	ParticleSystem::weather_from_name(data.weather, loaded_weather);
+	particle_system->set_weather(loaded_weather);
 
 	// Grass Garden
 	createGarden();
@@ -1615,7 +1763,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		}
 
 		int seed_num = (int)(12 * map_density);
-		for (int attempt = 0, placed = 0; attempt < seed_num * 10 && placed < seed_num; attempt++)
+		for (int attempt = 0, placed = 0; attempt < seed_num * 20 && placed < seed_num; attempt++)
 		{
 			int row = 1 + rand() % (garden_rows - 2);
 			int column = 1 + rand() % (garden_columns - 2);
@@ -1629,15 +1777,15 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			RenderRequest &request = registry.renderRequests.get(seed);
 			request.layer = RENDER_LAYER::WORLD;
 
-			if (placed < 3)
+			if (placed < 3 * map_density)
 			{
 				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
 			}
-			else if (placed < 6)
+			else if (placed < 6 * map_density)
 			{
 				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
 			}
-			else if (placed < 9)
+			else if (placed < 9 * map_density)
 			{
 				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
 			}
@@ -1758,6 +1906,82 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		for (const glm::vec2 &position : data.world_objects.orb_man_statues)
 		{
 			decoration_system.createDecoration(renderer, DecorationType::ORB_MAN_STATUE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_crows)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_CROW, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_crystals)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_CRYSTAL, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_hearts)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_HEART, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_mushrooms)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_MUSHROOM, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_spaces)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_SPACE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.banner_squids)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::BANNER_SQUID, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.crystal_balls)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::CRYSTAL_BALL, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.crystal_shelves)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::CRYSTAL_SHELF, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.rune_stones)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::RUNE_STONE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.thrones)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::THRONE, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.wells)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::WELL, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.silver_fire_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::SILVER_FIRE_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.silver_ice_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::SILVER_ICE_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.silver_lightning_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::SILVER_LIGHTNING_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.silver_water_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::SILVER_WATER_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.gold_fire_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::GOLD_FIRE_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.gold_ice_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::GOLD_ICE_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.gold_lightning_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::GOLD_LIGHTNING_TROPHY, position);
+		}
+		for (const glm::vec2 &position : data.world_objects.gold_water_trophies)
+		{
+			decoration_system.createDecoration(renderer, DecorationType::GOLD_WATER_TROPHY, position);
 		}
 		decoration_system.refreshConnections();
 
@@ -2182,6 +2406,8 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		}
 		else if (crafting_open)
 			close_crafting();
+		else if (renderer->inventory_open)
+			close_inventory();
 		else
 		{
 			Mix_PlayChannel(-1, menu_open_sound, 0);
@@ -2274,6 +2500,12 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		if (action == GLFW_RELEASE && key == GLFW_KEY_U)
 		{
 			particle_system->toggle_wind();
+		}
+
+		// debug: cycle through every weather
+		if (action == GLFW_RELEASE && key == GLFW_KEY_I)
+		{
+			particle_system->cycle_extra_weather();
 		}
 
 		// debug: switch between day and night, starting at the beginning of it
@@ -2485,6 +2717,7 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 		renderer->save_dialog_hovered = -1;
 
 		const bool confirmation =
+			renderer->save_dialog == SaveDialogState::ChooseTutorial ||
 			renderer->save_dialog == SaveDialogState::ConfirmLoad ||
 			renderer->save_dialog == SaveDialogState::ConfirmOverwrite ||
 			renderer->save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
@@ -2506,6 +2739,7 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 	// Menu button hover check
 	renderer->menu_button_hovered = getMenuButtonRect().contains(mouse_position);
+	renderer->mouse_position = mouse_position;
 
 	// Find menu item that is hovered
 	if (renderer->menu_open)
@@ -2764,6 +2998,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	// inventory popup: handle its own clicks, nothing reaches the world or the MENU button
 	if (renderer->inventory_open)
 	{
+		const std::optional<DecorationType> selected_decoration = getSelectedDecorationType();
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 		{
 			for (int i = 0; i < (int)renderer->inventory_items.size(); i++)
@@ -2773,7 +3008,11 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 					// clicking toggles the item on/off the hotbar
 					renderer->inventory_selected = i;
 					if (ring_position_of(i) == NO_ITEM_EQUIPPED)
+					{
 						add_selected_to_ring();
+						if (ring_position_of(i) != NO_ITEM_EQUIPPED)
+							equip_slot(i);
+					}
 					else
 						remove_selected_from_ring();
 					return;
@@ -2842,6 +3081,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		if (button == GLFW_MOUSE_BUTTON_LEFT)
 		{
 			const bool confirmation =
+				renderer->save_dialog == SaveDialogState::ChooseTutorial ||
 				renderer->save_dialog == SaveDialogState::ConfirmLoad ||
 				renderer->save_dialog == SaveDialogState::ConfirmOverwrite ||
 				renderer->save_dialog == SaveDialogState::ConfirmSaveAndReturnHome ||
@@ -2909,11 +3149,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						play_ui_click();
 					if (hit_item == 0)
 					{
-						stop_cutscene();
-						if (world_mode == WorldMode::TUTORIAL)
-							start_new_game();
-						else
-							restart_game();
+						open_save_dialog(SaveDialogState::ChooseTutorial);
 					}
 					else if (hit_item == 1)
 					{
@@ -3137,7 +3373,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && !cutscene.current_text().empty())
 		{
 			if (getCrowDialogueSkipRect().contains(mouse_pos)){
-				cutscene.skip_dialogue();
+				if (renderer->show_crow_dialogue_skip)
+					cutscene.skip_dialogue();
 			}
 			else if (getCrowDialoguePanelRect().contains(mouse_pos)){
 				renderer->setCrowDialogueText(cutscene.current_text());
@@ -3194,7 +3431,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
-	// right click for ai interaction
+	// right click for ai interaction and gates
 	if (button == GLFW_MOUSE_BUTTON_RIGHT)
 	{
 		if (action == GLFW_PRESS)
@@ -3241,6 +3478,29 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	const std::optional<DecorationType> selected_decoration = getSelectedDecorationType();
+	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+	{
+		// open the crafting menu if the player is close to a crafting table
+		for (Entity table : registry.craftingTables.entities)
+		{
+			Motion &table_motion = registry.motions.get(table);
+			vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - (table_motion.position + table_motion.sprite_offset));
+			vec2 half_size = glm::abs(table_motion.scale) / 2.f;
+			if (physics_system->isWithinInteractionRange(player, table) && distance.x <= half_size.x && distance.y <= half_size.y)
+			{
+				open_crafting();
+				return; // this click is used up, don't also shoo or pick something up
+			}
+		}
+
+		if (!(selected_decoration &&
+			  isHoveringOverPicnicPair(*selected_decoration)) &&
+			pickUpObject())
+		{
+			return;
+		}
+	}
+
 	if (selected_decoration &&
 		decoration_system.isLinePlaceable(*selected_decoration))
 	{
@@ -3264,6 +3524,8 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						return canPlaceObstacle(position, size, std::nullopt, 0);
 					});
 				slot.count -= placed;
+				if (placed > 0)
+					play_build_sound();
 				if (slot.count == 0)
 					ring.held = NO_ITEM_EQUIPPED;
 			}
@@ -3315,7 +3577,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		decoration_system.isSinglePlaceable(*selected_decoration) &&
 		button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
-		if (pickUpObject())
+		if (!isHoveringOverPicnicPair(*selected_decoration) && pickUpObject())
 			return;
 
 		vec2 position = mouse_aiming_pos;
@@ -3324,38 +3586,19 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		const bool placed = is_in_garden && slot.count > 0 &&
 							decoration_system.placeSingle(
 								renderer, *selected_decoration, position,
-								[this](vec2 obstacle_position, vec2 size)
+								[this, placing_type = *selected_decoration](vec2 obstacle_position, vec2 size)
 								{
-									return canPlaceObstacle(obstacle_position, size, std::nullopt, 0);
+									return canPlaceObstacle(obstacle_position, size, std::nullopt, 0, placing_type);
 								});
 		if (placed)
 		{
+			if (*selected_decoration == DecorationType::FENCE_GATE)
+				play_build_sound();
 			--slot.count;
 			if (slot.count == 0)
 				ring.held = NO_ITEM_EQUIPPED;
 		}
 		return;
-	}
-
-	if (!is_holding_object && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
-	{
-		// open the crafting menu if the player is close to a crafting table
-		for (Entity table : registry.craftingTables.entities)
-		{
-			Motion &table_motion = registry.motions.get(table);
-			vec2 distance = glm::abs(renderer->screenToWorld(mouse_pos) - (table_motion.position + table_motion.sprite_offset));
-			vec2 half_size = glm::abs(table_motion.scale) / 2.f;
-			if (physics_system->isWithinInteractionRange(player, table) && distance.x <= half_size.x && distance.y <= half_size.y)
-			{
-				open_crafting();
-				return; // this click is used up, don't also shoo or pick something up
-			}
-		}
-
-		if (pickUpObject())
-		{
-			return;
-		}
 	}
 
 	// Put down the held rock.
@@ -3935,11 +4178,27 @@ bool WorldSystem::canPlaceSeed(vec2 position)
 	return canPlaceObstacle(position, vec2(ground_tile_size * 0.5f), std::nullopt, 0);
 }
 
+bool WorldSystem::isHoveringOverPicnicPair(DecorationType type)
+{
+	for (Entity decoration : registry.placedDecorations.entities)
+	{
+		if (is_picnic_decoration_pair(
+				type, registry.placedDecorations.get(decoration).type) &&
+			is_mouse_over(decoration))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 bool WorldSystem::canPlaceObstacle(
 	glm::vec2 &position,
 	vec2 obstacle_size,
 	std::optional<Entity> ignored_obstacle,
-	int tile_margin)
+	int tile_margin,
+	std::optional<DecorationType> deco_type)
 {
 	vec2 half_size = obstacle_size / 2.f;
 
@@ -4012,6 +4271,22 @@ bool WorldSystem::canPlaceObstacle(
 		{
 			continue;
 		}
+		// check if the obstacle and ignored obstacle are picnic blanket and basket
+		if (deco_type && registry.placedDecorations.has(obstacle))
+		{
+			if (deco_type == DecorationType::PICNIC_BLANKET &&
+				registry.placedDecorations.get(obstacle).type == DecorationType::PICNIC_BASKET)
+			{
+				continue;
+			}
+			if (deco_type == DecorationType::PICNIC_BASKET &&
+				registry.placedDecorations.get(obstacle).type == DecorationType::PICNIC_BLANKET)
+			{
+				continue;
+			}
+		}
+
+
 		const Collider &collider = registry.colliders.get(obstacle);
 		vec2 distance = glm::abs(registry.motions.get(obstacle).position + collider.offset - position); // from its collision box
 		vec2 combined_half_size = half_size + collider.size / 2.f;
@@ -4119,6 +4394,44 @@ std::optional<DecorationType> WorldSystem::getSelectedDecorationType() const
 		return DecorationType::FROG_STATUE;
 	case ItemType::ORB_MAN_STATUE:
 		return DecorationType::ORB_MAN_STATUE;
+	case ItemType::BANNER_CROW:
+		return DecorationType::BANNER_CROW;
+	case ItemType::BANNER_CRYSTAL:
+		return DecorationType::BANNER_CRYSTAL;
+	case ItemType::BANNER_HEART:
+		return DecorationType::BANNER_HEART;
+	case ItemType::BANNER_MUSHROOM:
+		return DecorationType::BANNER_MUSHROOM;
+	case ItemType::BANNER_SPACE:
+		return DecorationType::BANNER_SPACE;
+	case ItemType::BANNER_SQUID:
+		return DecorationType::BANNER_SQUID;
+	case ItemType::CRYSTAL_BALL:
+		return DecorationType::CRYSTAL_BALL;
+	case ItemType::CRYSTAL_SHELF:
+		return DecorationType::CRYSTAL_SHELF;
+	case ItemType::RUNE_STONE:
+		return DecorationType::RUNE_STONE;
+	case ItemType::THRONE:
+		return DecorationType::THRONE;
+	case ItemType::WELL:
+		return DecorationType::WELL;
+	case ItemType::SILVER_FIRE_TROPHY:
+		return DecorationType::SILVER_FIRE_TROPHY;
+	case ItemType::SILVER_ICE_TROPHY:
+		return DecorationType::SILVER_ICE_TROPHY;
+	case ItemType::SILVER_LIGHTNING_TROPHY:
+		return DecorationType::SILVER_LIGHTNING_TROPHY;
+	case ItemType::SILVER_WATER_TROPHY:
+		return DecorationType::SILVER_WATER_TROPHY;
+	case ItemType::GOLD_FIRE_TROPHY:
+		return DecorationType::GOLD_FIRE_TROPHY;
+	case ItemType::GOLD_ICE_TROPHY:
+		return DecorationType::GOLD_ICE_TROPHY;
+	case ItemType::GOLD_LIGHTNING_TROPHY:
+		return DecorationType::GOLD_LIGHTNING_TROPHY;
+	case ItemType::GOLD_WATER_TROPHY:
+		return DecorationType::GOLD_WATER_TROPHY;
 	default:
 		return std::nullopt;
 	}
@@ -4296,7 +4609,7 @@ void WorldSystem::craft(int recipe)
 	}
 
 	InventorySlot &crafted_item = ring.slots[recipe + 4];
-	crafted_item.count += 1;
+	crafted_item.count += selected_recipe.amount;
 	renderer->material_counts = material_counts;
 	printf("Crafted %s. Inventory: %d\n", get_item_def(crafted_item.type).name, crafted_item.count);
 	Mix_PlayChannel(-1, crafting_success_sound, 0);
@@ -4826,25 +5139,6 @@ void WorldSystem::refresh_inventory_view()
 			 is_torch_item(slot.type), def.name, true,
 			 is_torch_item(slot.type) ? 8 : slot.type == ItemType::FENCE_GATE ? 4 : 1});
 	}
-
-	// biome materials show up once the player has picked some up
-	struct BiomeMaterialView
-	{
-		MaterialType type;
-		TEXTURE_ASSET_ID texture;
-		const char *name;
-	};
-	const BiomeMaterialView biome_materials[] = {
-		{MaterialType::STAR_FRAGMENT, TEXTURE_ASSET_ID::SPACE_SPARK, "Star Fragment"},
-		{MaterialType::CRYSTAL, TEXTURE_ASSET_ID::CRYSTAL_VIOLET, "Crystal"},
-		{MaterialType::CORAL, TEXTURE_ASSET_ID::UNDERWATER_BLUE_CORAL, "Coral"},
-		{MaterialType::FAIRY_DUST, TEXTURE_ASSET_ID::FAIRY_JAR_BLUE, "Fairy Dust"}};
-	for (const BiomeMaterialView &m : biome_materials)
-	{
-		const int count = material_counts[static_cast<size_t>(m.type)];
-		if (count > 0)
-			renderer->inventory_items.push_back({m.texture, vec3(1.f), count, NO_ITEM_EQUIPPED, false, m.name, false});
-	}
 }
 
 void WorldSystem::refresh_crafting_view()
@@ -4906,7 +5200,20 @@ void WorldSystem::add_selected_to_ring()
 			return;
 		}
 	}
-	renderer->inventory_message = "Ring is full - remove something first";
+
+	// ring is full: replace slot 8
+	const int last = 7;
+	const int replaced = ring.loadout[last];
+
+	if (ring.held == replaced)
+	{
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
+	}
+
+	ring.loadout[last] = item;
+	renderer->inventory_message = "Replaced " + std::string(get_item_def(ring.slots[item].type).name) + " on key " + std::to_string(last + 1);
+	refresh_inventory_view();
 }
 
 void WorldSystem::remove_selected_from_ring()
@@ -5260,6 +5567,44 @@ GameSaveData WorldSystem::capture_game_state()
 		else if (type == DecorationType::FENCE_GATE)
 			data.world_objects.fence_gates.push_back(
 				{registry.motions.get(entity).position, registry.fenceGates.get(entity).open});
+		else if (type == DecorationType::BANNER_CROW)
+			data.world_objects.banner_crows.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BANNER_CRYSTAL)
+			data.world_objects.banner_crystals.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BANNER_HEART)
+			data.world_objects.banner_hearts.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BANNER_MUSHROOM)
+			data.world_objects.banner_mushrooms.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BANNER_SPACE)
+			data.world_objects.banner_spaces.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::BANNER_SQUID)
+			data.world_objects.banner_squids.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::CRYSTAL_BALL)
+			data.world_objects.crystal_balls.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::CRYSTAL_SHELF)
+			data.world_objects.crystal_shelves.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::RUNE_STONE)
+			data.world_objects.rune_stones.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::THRONE)
+			data.world_objects.thrones.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::WELL)
+			data.world_objects.wells.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::SILVER_FIRE_TROPHY)
+			data.world_objects.silver_fire_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::SILVER_ICE_TROPHY)
+			data.world_objects.silver_ice_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::SILVER_LIGHTNING_TROPHY)
+			data.world_objects.silver_lightning_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::SILVER_WATER_TROPHY)
+			data.world_objects.silver_water_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::GOLD_FIRE_TROPHY)
+			data.world_objects.gold_fire_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::GOLD_ICE_TROPHY)
+			data.world_objects.gold_ice_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::GOLD_LIGHTNING_TROPHY)
+			data.world_objects.gold_lightning_trophies.push_back(registry.motions.get(entity).position);
+		else if (type == DecorationType::GOLD_WATER_TROPHY)
+			data.world_objects.gold_water_trophies.push_back(registry.motions.get(entity).position);
 	}
 
 	// Garden tile elements
@@ -5276,10 +5621,7 @@ GameSaveData WorldSystem::capture_game_state()
 		days_passed,
 		day_night_system->is_night,
 		day_night_system->timer_ms};
-	const WeatherType weather = particle_system->get_weather();
-	data.weather =
-		(weather == WeatherType::RAIN ? "RAIN" : weather == WeatherType::WIND ? "WIND"
-																			  : "SUNNY");
+	data.weather = ParticleSystem::weather_name(particle_system->get_weather());
 
 	// AI
 	// Plant eaters and drainers
@@ -5641,10 +5983,21 @@ void WorldSystem::handle_save_dialog_button(int index)
 	if (state == SaveDialogState::None)
 		return;
 
+	if (state == SaveDialogState::ChooseTutorial)
+	{
+		if (index == 0)
+			skip_tutorial();
+		else if (index == 1)
+			start_new_game();
+		return;
+	}
+
 	// Cancel or OK
 	if (index == 0)
 	{
 		close_save_dialog();
+		if (state == SaveDialogState::ConfirmSaveAndReturnHome)
+			renderer->home_open = true;
 		return;
 	}
 
@@ -5908,6 +6261,7 @@ void WorldSystem::start_tutorial()
 	const vec2 drop = tutorial.altar_pos + vec2(0.f, tutorial.ALTAR_RADIUS + ground_tile_size);
 
 	Cutscene s = tutorial_intro_script(crow, player_spawn, perch, perch_h, crow_caw_sound);
+	s.allow_dialogue_skip = false;
 	tutorial_main_script(s, crow, tutorial, toss_seeds, drop, set_layers);
 	s.call([this]
 		   { play_tutorial_finale(); });
@@ -5938,6 +6292,8 @@ void WorldSystem::play_tutorial_finale()
 				stolen_seeds.push_back(seed);
 			} }, crow_steal_sound);
 
+	// Keep dialogue skipping disabled through the final line, even after entering GAME mode
+	s.allow_dialogue_skip = false;
 	altar_burst_script(s, renderer, tutorial, shake_sound); // lights fly out, zoom out
 
 	//energy clears the fog, the rumble settles
@@ -6316,11 +6672,17 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 	}
 
 	if (crow_intro_mail_pending)
-	{
-		play_crow_visit(
-			{"CAW! That was your first evaluation letter.",
-			 "Next time, I'll have real ratings for you."},
-			true);
+	{	
+		set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+		play_crow_visit({"CAW! That was your first evaluation letter.",
+						"Next time, I'll have real ratings for you.",
+						"By the way....",
+						"Its so WAAARM",
+						"Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ",
+						"No seed bonus on plain sunny days though.",
+						"If it gets even HOTTER, that's a HEATWAVE and RED SEEDS give double",
+						"CAW! ;)"},
+                		true);
 
 		active_crow_intro = true;
 		crow_intro_mail_pending = false;
@@ -6687,18 +7049,18 @@ void WorldSystem::update_music_duck(float elapsed_ms)
 
 	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck * MUSIC_VOLUME)); // normal song
 
-	Mix_VolumeChunk(rain_sound, (int)(MIX_MAX_VOLUME * music_duck));
-	Mix_VolumeChunk(wind_sound, (int)(MIX_MAX_VOLUME * music_duck));
+	Mix_VolumeChunk(rain_sound, (int)(MIX_MAX_VOLUME * music_duck * RAIN_VOLUME));
+	Mix_VolumeChunk(wind_sound, (int)(MIX_MAX_VOLUME * music_duck * WIND_VOLUME));
 }
 
 void WorldSystem::play_rain_sound()
 {
-	if (particle_system->is_raining() && !rain_sound_playing)
+	if (particle_system->has_rain_particles() && !rain_sound_playing)
 	{
 		Mix_FadeInChannel(WEATHER_CHANNEL, rain_sound, -1, WEATHER_SOUND_FADE_MS);
 		rain_sound_playing = true;
 	}
-	else if (!particle_system->is_raining() && rain_sound_playing)
+	else if (!particle_system->has_rain_particles() && rain_sound_playing)
 	{
 		Mix_FadeOutChannel(WEATHER_CHANNEL, WEATHER_SOUND_FADE_MS);
 		rain_sound_playing = false;

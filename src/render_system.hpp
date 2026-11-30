@@ -54,7 +54,8 @@ enum class SaveDialogState
 	SaveUnavailableInTutorial,
 	LoadUnavailableInTutorial,
 	ConfirmSaveAndReturnHome,
-	ConfirmReturnHomeWithoutSave
+	ConfirmReturnHomeWithoutSave,
+	ChooseTutorial
 };
 
 enum class ManualPage
@@ -237,6 +238,26 @@ class RenderSystem
 		textures_path("decorations/frog statue.png"),
 		textures_path("decorations/orb man statue.png"),
 		textures_path("decorations/fence_gate.png"),
+		textures_path("decorations/banner_crow.png"),
+    	textures_path("decorations/banner_crystal.png"),
+    	textures_path("decorations/banner_heart.png"),
+    	textures_path("decorations/banner_mushroom.png"),
+    	textures_path("decorations/banner_space.png"),
+    	textures_path("decorations/banner_squid.png"),
+    	textures_path("decorations/Crystal_Ball.png"),
+    	textures_path("decorations/crystal_shelf.png"),
+    	textures_path("decorations/Rune_Stone.png"),
+    	textures_path("decorations/throne.png"),
+		textures_path("decorations/Wishing_Well.png"),
+		textures_path("decorations/silver_fire_trophy.png"),
+    	textures_path("decorations/silver_ice_trophy.png"),
+    	textures_path("decorations/silver_lightning_trophy.png"),
+    	textures_path("decorations/silver_water_trophy.png"),
+		textures_path("decorations/gold_fire_trophy.png"),
+    	textures_path("decorations/gold_ice_trophy.png"),
+    	textures_path("decorations/gold_lightning_trophy.png"),
+    	textures_path("decorations/gold_water_trophy.png"),
+
 
 		textures_path("tutorials/tutorial_btn_back.png"),
 		textures_path("tutorials/tutorial_goal_tick.png"),
@@ -275,6 +296,7 @@ class RenderSystem
 		textures_path("clock/weather_windy.png"),
 		textures_path("clock/weather_snow.png"),
 		textures_path("clock/weather_storm.png"),
+		textures_path("clock/weather_heatwave.png"),
 		textures_path("clock/weather_night_clear.png"),
 		textures_path("biomes/space/gemini_32px.png"),
 		textures_path("biomes/space/libra_32px.png"),
@@ -370,7 +392,8 @@ class RenderSystem
 			fog_wall_colour,
 			glow,
 			glow_colour,
-			lift;
+			lift,
+			heat_amount;
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 
@@ -435,11 +458,13 @@ public:
 	bool show_fps = false;
 
 	float fog_amount = 0.f;
+	float heat_amount = 0.f; // heatwave mirage strength, 0..1
 	vec3 overhead_colour = vec3(1.);
 	float overhead_strength = 0.f;
 
 	// std::string timer_text;
 	std::string dialogue_text; // cutscene text, empty = hidden
+	bool show_crow_dialogue_skip = true;
 	void setCrowDialogueText(const std::string &text);
 	bool advanceCrowDialoguePage();
 	float letterbox = 0.f;
@@ -457,6 +482,7 @@ public:
 	/* UI */
 	bool show_game_hud = false;
 	bool menu_button_hovered = false;
+	vec2 mouse_position = {0.f, 0.f}; 
 	bool inventory_open = false; // inventory popup (ring slot 9)
 	std::vector<InventoryItemView> inventory_items;
 	int inventory_selected = -1;   // index into inventory_items, -1 = nothing selected
@@ -499,6 +525,7 @@ public:
 
 	int current_day = 1;
 	std::string current_weather = "SUNNY";
+	std::vector<std::string> current_weather_effects; // current weather effect explanation
 
 	vec3 fade_color = {1.f, 1.f, 1.f};
 	float fade_alpha = 0.f;
@@ -616,6 +643,7 @@ private:
 	void drawClockHUD();
 	void drawCrowDialogue();
 	void updateCrowDialogue();
+	void drawWeatherExplanation(vec2 pos, vec2 size);
 	CrowDialogue crow_dialogue;
 
 	mat3 inverse_projection = mat3(1.f);

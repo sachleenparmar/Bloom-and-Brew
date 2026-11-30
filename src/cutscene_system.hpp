@@ -78,6 +78,7 @@ public:
 	Cutscene &tween(float *value, float to, float ms);
 	Cutscene &player_face(Entity target);
 
+	bool allow_dialogue_skip = true;
 	std::vector<CutsceneStep> steps;
 };
 

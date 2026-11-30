@@ -115,6 +115,25 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> frog_statues;
     std::vector<glm::vec2> orb_man_statues;
     std::vector<FenceGateSaveData> fence_gates;
+    std::vector<glm::vec2> banner_crows;
+    std::vector<glm::vec2> banner_crystals;
+    std::vector<glm::vec2> banner_hearts;
+    std::vector<glm::vec2> banner_mushrooms;
+    std::vector<glm::vec2> banner_spaces;
+    std::vector<glm::vec2> banner_squids;
+    std::vector<glm::vec2> crystal_balls;
+    std::vector<glm::vec2> crystal_shelves;
+    std::vector<glm::vec2> rune_stones;
+    std::vector<glm::vec2> thrones;
+    std::vector<glm::vec2> wells;
+    std::vector<glm::vec2> silver_fire_trophies;
+    std::vector<glm::vec2> silver_ice_trophies;
+    std::vector<glm::vec2> silver_lightning_trophies;
+    std::vector<glm::vec2> silver_water_trophies;
+    std::vector<glm::vec2> gold_fire_trophies;
+    std::vector<glm::vec2> gold_ice_trophies;
+    std::vector<glm::vec2> gold_lightning_trophies;
+    std::vector<glm::vec2> gold_water_trophies;
 };
 
 // Grass Element

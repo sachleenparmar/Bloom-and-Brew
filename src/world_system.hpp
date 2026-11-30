@@ -135,7 +135,8 @@ private:
 	bool canPlantAt(glm::vec2 &position);
 	bool canPlaceSeed(vec2 position);
 	bool canPlaceObstacle(glm::vec2 &position, vec2 obstacle_size,
-						  std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1);
+						  std::optional<Entity> ignored_obstacle = std::nullopt, int tile_margin = 1, std::optional<DecorationType> deco_type = std::nullopt);
+	bool isHoveringOverPicnicPair(DecorationType type);
 	void calculatePlacementPosition(glm::vec2 &position, int range_tiles);
 	std::optional<DecorationType> getSelectedDecorationType() const;
 	void update_Holding_Object_Position();
@@ -362,7 +363,26 @@ private:
 			{ItemType::FLOATING_CRYSTAL, 0},
 			{ItemType::FROG_STATUE, 0},
 			{ItemType::ORB_MAN_STATUE, 0},
-			{ItemType::FENCE_GATE, 0}};
+			{ItemType::FENCE_GATE, 0},
+			{ItemType::BANNER_CROW, 0},
+			{ItemType::BANNER_CRYSTAL, 0},
+			{ItemType::BANNER_HEART, 0},
+			{ItemType::BANNER_MUSHROOM, 0},
+			{ItemType::BANNER_SPACE, 0},
+			{ItemType::BANNER_SQUID, 0},
+			{ItemType::CRYSTAL_BALL, 0},
+			{ItemType::CRYSTAL_SHELF, 0},
+			{ItemType::RUNE_STONE, 0},
+			{ItemType::THRONE, 0},
+			{ItemType::WELL, 0},
+			{ItemType::SILVER_FIRE_TROPHY, 0},
+			{ItemType::SILVER_ICE_TROPHY, 0},
+			{ItemType::SILVER_LIGHTNING_TROPHY, 0},
+			{ItemType::SILVER_WATER_TROPHY, 0},
+			{ItemType::GOLD_FIRE_TROPHY, 0},
+			{ItemType::GOLD_ICE_TROPHY, 0},
+			{ItemType::GOLD_LIGHTNING_TROPHY, 0},
+			{ItemType::GOLD_WATER_TROPHY, 0}};
 	} ring;
 	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};

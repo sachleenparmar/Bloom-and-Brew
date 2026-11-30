@@ -1,5 +1,6 @@
 #include "save_system.hpp"
 #include "potion_system.hpp"
+#include "particle_system.hpp"
 #include "world_init.hpp"
 #include <iostream>
 #include <fstream>
@@ -624,6 +625,44 @@ namespace SaveSystem
             return "ORB_MAN_STATUE";
         case ItemType::FENCE_GATE:
             return "FENCE_GATE";
+        case ItemType::BANNER_CROW:
+            return "BANNER_CROW";
+        case ItemType::BANNER_CRYSTAL:
+            return "BANNER_CRYSTAL";
+        case ItemType::BANNER_HEART:
+            return "BANNER_HEART";
+        case ItemType::BANNER_MUSHROOM:
+            return "BANNER_MUSHROOM";
+        case ItemType::BANNER_SPACE:
+            return "BANNER_SPACE";
+        case ItemType::BANNER_SQUID:
+            return "BANNER_SQUID";
+        case ItemType::CRYSTAL_BALL:
+            return "CRYSTAL_BALL";
+        case ItemType::CRYSTAL_SHELF:
+            return "CRYSTAL_SHELF";
+        case ItemType::RUNE_STONE:
+            return "RUNE_STONE";
+        case ItemType::THRONE:
+            return "THRONE";
+        case ItemType::WELL:
+            return "WELL";
+        case ItemType::SILVER_FIRE_TROPHY:
+            return "SILVER_FIRE_TROPHY";
+        case ItemType::SILVER_ICE_TROPHY:
+            return "SILVER_ICE_TROPHY";
+        case ItemType::SILVER_LIGHTNING_TROPHY:
+            return "SILVER_LIGHTNING_TROPHY";
+        case ItemType::SILVER_WATER_TROPHY:
+            return "SILVER_WATER_TROPHY";
+        case ItemType::GOLD_FIRE_TROPHY:
+            return "GOLD_FIRE_TROPHY";
+        case ItemType::GOLD_ICE_TROPHY:
+            return "GOLD_ICE_TROPHY";
+        case ItemType::GOLD_LIGHTNING_TROPHY:
+            return "GOLD_LIGHTNING_TROPHY";
+        case ItemType::GOLD_WATER_TROPHY:
+            return "GOLD_WATER_TROPHY";
         }
 
         return "UNKNOWN_TYPE";
@@ -1137,7 +1176,26 @@ namespace SaveSystem
             {"birdhouses", nlohmann::json::array()},
             {"floating_crystals", nlohmann::json::array()},
             {"frog_statues", nlohmann::json::array()},
-            {"orb_man_statues", nlohmann::json::array()}};
+            {"orb_man_statues", nlohmann::json::array()},
+            {"banner_crows", nlohmann::json::array()},
+            {"banner_crystals", nlohmann::json::array()},
+            {"banner_hearts", nlohmann::json::array()},
+            {"banner_mushrooms", nlohmann::json::array()},
+            {"banner_spaces", nlohmann::json::array()},
+            {"banner_squids", nlohmann::json::array()},
+            {"crystal_balls", nlohmann::json::array()},
+            {"crystal_shelves", nlohmann::json::array()},
+            {"rune_stones", nlohmann::json::array()},
+            {"thrones", nlohmann::json::array()},
+            {"wells", nlohmann::json::array()},
+            {"silver_fire_trophies", nlohmann::json::array()},
+            {"silver_ice_trophies", nlohmann::json::array()},
+            {"silver_lightning_trophies", nlohmann::json::array()},
+            {"silver_water_trophies", nlohmann::json::array()},
+            {"gold_fire_trophies", nlohmann::json::array()},
+            {"gold_ice_trophies", nlohmann::json::array()},
+            {"gold_lightning_trophies", nlohmann::json::array()},
+            {"gold_water_trophies", nlohmann::json::array()}};
 
         auto &world = result["world_objects"];
 
@@ -1252,21 +1310,125 @@ namespace SaveSystem
         {
             world["ponds"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
+
+        // birdhouses
         for (const auto &position : data.world_objects.birdhouses)
         {
             world["birdhouses"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
+
+        // floating crystals
         for (const auto &position : data.world_objects.floating_crystals)
         {
             world["floating_crystals"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
+
+        // frog statues
         for (const auto &position : data.world_objects.frog_statues)
         {
             world["frog_statues"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
+
+        // orb man statues
         for (const auto &position : data.world_objects.orb_man_statues)
         {
             world["orb_man_statues"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        // banners
+        for (const auto &position : data.world_objects.banner_crows)
+        {
+            world["banner_crows"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.banner_crystals)
+        {
+            world["banner_crystals"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.banner_hearts)
+        {
+            world["banner_hearts"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.banner_mushrooms)
+        {
+            world["banner_mushrooms"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.banner_spaces)
+        {
+            world["banner_spaces"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.banner_squids)
+        {
+            world["banner_squids"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        // crystal balls
+        for (const auto &position : data.world_objects.crystal_balls)
+        {
+            world["crystal_balls"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        // crystal shelves
+        for (const auto &position : data.world_objects.crystal_shelves)
+        {
+            world["crystal_shelves"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        // rune stones
+        for (const auto &position : data.world_objects.rune_stones)
+        {
+            world["rune_stones"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        // thrones
+        for (const auto &position : data.world_objects.thrones)
+        {
+            world["thrones"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        // trophies
+        for (const auto &position : data.world_objects.silver_fire_trophies)
+        {
+            world["silver_fire_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.silver_ice_trophies)
+        {
+            world["silver_ice_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.silver_lightning_trophies)
+        {
+            world["silver_lightning_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.silver_water_trophies)
+        {
+            world["silver_water_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.gold_fire_trophies)
+        {
+            world["gold_fire_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.gold_ice_trophies)
+        {
+            world["gold_ice_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.gold_lightning_trophies)
+        {
+            world["gold_lightning_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.gold_water_trophies)
+        {
+            world["gold_water_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Garden tile elements
@@ -2206,6 +2368,42 @@ namespace SaveSystem
             return false;
         if (!validatePositions(data.world_objects.orb_man_statues, "orb_man_statues", error))
             return false;
+        if (!validatePositions(data.world_objects.banner_crows, "banner_crows", error))
+            return false;
+        if (!validatePositions(data.world_objects.banner_crystals, "banner_crystals", error))
+            return false;
+        if (!validatePositions(data.world_objects.banner_hearts, "banner_hearts", error))
+            return false;
+        if (!validatePositions(data.world_objects.banner_mushrooms, "banner_mushrooms", error))
+            return false;
+        if (!validatePositions(data.world_objects.banner_spaces, "banner_spaces", error))
+            return false;
+        if (!validatePositions(data.world_objects.banner_squids, "banner_squids", error))
+            return false;
+        if (!validatePositions(data.world_objects.crystal_balls, "crystal_balls", error))
+            return false;
+        if (!validatePositions(data.world_objects.crystal_shelves, "crystal_shelves", error))
+            return false;
+        if (!validatePositions(data.world_objects.rune_stones, "rune_stones", error))
+            return false;
+        if (!validatePositions(data.world_objects.thrones, "thrones", error))
+            return false;
+        if (!validatePositions(data.world_objects.silver_fire_trophies, "silver_fire_trophies", error))
+            return false;
+        if (!validatePositions(data.world_objects.silver_ice_trophies, "silver_ice_trophies", error))
+            return false;
+        if (!validatePositions(data.world_objects.silver_lightning_trophies, "silver_lightning_trophies", error))
+            return false;
+        if (!validatePositions(data.world_objects.silver_water_trophies, "silver_water_trophies", error))
+            return false;
+        if (!validatePositions(data.world_objects.gold_fire_trophies, "gold_fire_trophies", error))
+            return false;
+        if (!validatePositions(data.world_objects.gold_ice_trophies, "gold_ice_trophies", error))
+            return false;
+        if (!validatePositions(data.world_objects.gold_lightning_trophies, "gold_lightning_trophies", error))
+            return false;
+        if (!validatePositions(data.world_objects.gold_water_trophies, "gold_water_trophies", error))
+            return false;
 
         // Garden tiles
         if (!validateGrassTiles(data.grass_tiles, error))
@@ -2225,7 +2423,8 @@ namespace SaveSystem
             return false;
         }
 
-        if (data.weather != "SUNNY" && data.weather != "RAIN" && data.weather != "WIND")
+        WeatherType parsed_weather;
+        if (!ParticleSystem::weather_from_name(data.weather, parsed_weather))
         {
             error = "Invalid weather";
             return false;
@@ -2683,7 +2882,7 @@ namespace SaveSystem
             const auto &slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 30> expected_types = {
+            constexpr std::array<ItemType, 49> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -2713,7 +2912,26 @@ namespace SaveSystem
                 ItemType::FLOATING_CRYSTAL,
                 ItemType::FROG_STATUE,
                 ItemType::ORB_MAN_STATUE,
-                ItemType::FENCE_GATE};
+                ItemType::FENCE_GATE,
+                ItemType::BANNER_CROW,
+                ItemType::BANNER_CRYSTAL,
+	            ItemType::BANNER_HEART,
+	            ItemType::BANNER_MUSHROOM,
+	            ItemType::BANNER_SPACE,
+	            ItemType::BANNER_SQUID,
+	            ItemType::CRYSTAL_BALL,
+	            ItemType::CRYSTAL_SHELF,
+	            ItemType::RUNE_STONE,
+	            ItemType::THRONE,
+	            ItemType::WELL,
+	            ItemType::SILVER_FIRE_TROPHY,
+	            ItemType::SILVER_ICE_TROPHY,
+	            ItemType::SILVER_LIGHTNING_TROPHY,
+	            ItemType::SILVER_WATER_TROPHY,
+	            ItemType::GOLD_FIRE_TROPHY,
+	            ItemType::GOLD_ICE_TROPHY,
+	            ItemType::GOLD_LIGHTNING_TROPHY,
+	            ItemType::GOLD_WATER_TROPHY};
 
             // Older inventories may omit Potion 6 and/or trailing decorations.
             if (!slots.is_array() || slots.size() < expected_types.size() - 2 || slots.size() > expected_types.size())
@@ -2774,7 +2992,26 @@ namespace SaveSystem
                     missing_type != ItemType::FLOATING_CRYSTAL &&
                     missing_type != ItemType::FROG_STATUE &&
                     missing_type != ItemType::ORB_MAN_STATUE &&
-                    missing_type != ItemType::FENCE_GATE)
+                    missing_type != ItemType::FENCE_GATE &&
+                    missing_type != ItemType::BANNER_CROW &&
+                    missing_type != ItemType::BANNER_CRYSTAL &&
+	                missing_type != ItemType::BANNER_HEART &&
+	                missing_type != ItemType::BANNER_MUSHROOM &&
+	                missing_type != ItemType::BANNER_SPACE &&
+	                missing_type != ItemType::BANNER_SQUID &&
+	                missing_type != ItemType::CRYSTAL_BALL &&
+	                missing_type != ItemType::CRYSTAL_SHELF &&
+	                missing_type != ItemType::RUNE_STONE &&
+	                missing_type != ItemType::THRONE &&
+	                missing_type != ItemType::WELL &&
+	                missing_type != ItemType::SILVER_FIRE_TROPHY &&
+	                missing_type != ItemType::SILVER_ICE_TROPHY &&
+	                missing_type != ItemType::SILVER_LIGHTNING_TROPHY &&
+	                missing_type != ItemType::SILVER_WATER_TROPHY &&
+	                missing_type != ItemType::GOLD_FIRE_TROPHY &&
+	                missing_type != ItemType::GOLD_ICE_TROPHY &&
+	                missing_type != ItemType::GOLD_LIGHTNING_TROPHY &&
+	                missing_type != ItemType::GOLD_WATER_TROPHY)
                 {
                     error = "Missing required inventory slot";
                     return false;
@@ -2999,17 +3236,49 @@ namespace SaveSystem
 
             if (!readJsonPositions(world.at("ponds"), loaded.world_objects.ponds, "world_objects.ponds", error))
                 return false;
-            if (world.contains("birdhouses") &&
-                !readJsonPositions(world.at("birdhouses"), loaded.world_objects.birdhouses, "world_objects.birdhouses", error))
+            if (readJsonPositions(world.at("birdhouses"), loaded.world_objects.birdhouses, "world_objects.birdhouses", error))
                 return false;
-            if (world.contains("floating_crystals") &&
-                !readJsonPositions(world.at("floating_crystals"), loaded.world_objects.floating_crystals, "world_objects.floating_crystals", error))
+            if (readJsonPositions(world.at("floating_crystals"), loaded.world_objects.floating_crystals, "world_objects.floating_crystals", error))
                 return false;
-            if (world.contains("frog_statues") &&
-                !readJsonPositions(world.at("frog_statues"), loaded.world_objects.frog_statues, "world_objects.frog_statues", error))
+            if (readJsonPositions(world.at("frog_statues"), loaded.world_objects.frog_statues, "world_objects.frog_statues", error))
                 return false;
-            if (world.contains("orb_man_statues") &&
-                !readJsonPositions(world.at("orb_man_statues"), loaded.world_objects.orb_man_statues, "world_objects.orb_man_statues", error))
+            if (readJsonPositions(world.at("orb_man_statues"), loaded.world_objects.orb_man_statues, "world_objects.orb_man_statues", error))
+                return false;
+            if (readJsonPositions(world.at("banner_crows"), loaded.world_objects.banner_crows, "banner_crows", error))
+                return false;
+            if (readJsonPositions(world.at("banner_crystals"), loaded.world_objects.banner_crystals, "banner_crystals", error))
+                return false;
+            if (readJsonPositions(world.at("banner_hearts"), loaded.world_objects.banner_hearts, "banner_hearts", error))
+                return false;
+            if (readJsonPositions(world.at("banner_mushrooms"), loaded.world_objects.banner_mushrooms, "banner_mushrooms", error))
+                return false;
+            if (readJsonPositions(world.at("banner_spaces"), loaded.world_objects.banner_spaces, "banner_spaces", error))
+                return false;
+            if (readJsonPositions(world.at("banner_squids"), loaded.world_objects.banner_squids, "banner_squids", error))
+                return false;
+            if (readJsonPositions(world.at("crystal_balls"), loaded.world_objects.crystal_balls, "crystal_balls", error))
+                return false;
+            if (readJsonPositions(world.at("crystal_shelves"), loaded.world_objects.crystal_shelves, "crystal_shelves", error))
+                return false;
+            if (readJsonPositions(world.at("rune_stones"), loaded.world_objects.rune_stones, "rune_stones", error))
+                return false;
+            if (readJsonPositions(world.at("thrones"), loaded.world_objects.thrones, "thrones", error))
+                return false;
+            if (readJsonPositions(world.at("silver_fire_trophies"), loaded.world_objects.silver_fire_trophies, "silver_fire_trophies", error))
+                return false;
+            if (readJsonPositions(world.at("silver_ice_trophies"), loaded.world_objects.silver_ice_trophies, "silver_ice_trophies", error))
+                return false;
+            if (readJsonPositions(world.at("silver_lightning_trophies"), loaded.world_objects.silver_lightning_trophies, "silver_lightning_trophies", error))
+                return false;
+            if (readJsonPositions(world.at("silver_water_trophies"), loaded.world_objects.silver_water_trophies, "silver_water_trophies", error))
+                return false;
+            if (readJsonPositions(world.at("gold_fire_trophies"), loaded.world_objects.gold_fire_trophies, "gold_fire_trophies", error))
+                return false;
+            if (readJsonPositions(world.at("gold_ice_trophies"), loaded.world_objects.gold_ice_trophies, "gold_ice_trophies", error))
+                return false;
+            if (readJsonPositions(world.at("gold_lightning_trophies"), loaded.world_objects.gold_lightning_trophies, "gold_lightning_trophies", error))
+                return false;
+            if (readJsonPositions(world.at("gold_water_trophies"), loaded.world_objects.gold_water_trophies, "gold_water_trophies", error))
                 return false;
 
             // Grass Tiles Load

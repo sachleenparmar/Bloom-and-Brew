@@ -587,6 +587,7 @@ bool AISystem::path_clear(const Path &path) const
 // Snaps to the waypoint when a full step would reach it. Returns true on arrival at the end.
 bool AISystem::follow_path(Motion &motion, Path &path, float speed, float dt_ms)
 {
+	speed *= speed_multiplier;
 	if (path.index >= path.tiles.size())
 	{
 		motion.velocity = {0.f, 0.f};

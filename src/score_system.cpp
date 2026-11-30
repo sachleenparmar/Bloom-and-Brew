@@ -16,11 +16,11 @@ namespace
     };
 
 	constexpr int DECORATION_QUANTITY_THRESHOLDS[] = {
-		1, 2, 4, 5, 8, 10, 13, 15, 18, 20
+		1, 3, 6, 11, 16, 22, 29, 36, 43, 50
 	};
 
 	constexpr int DECORATION_VARIETY_THRESHOLDS[] = {
-		1, 1, 2, 2, 3, 3, 4, 4, 5, 5
+		1, 3, 5, 8, 11, 15, 19, 24, 30, 35
 	};
 
 	// Total Grade
@@ -114,6 +114,166 @@ void ScoreSystem::count_decorations(bool is_holding_object, Entity held_object)
 			case DecorationType::WOOD_PATH:
 				decoration_count++;
 				decoration_types.insert(ItemType::WOOD_PATH);
+				break;
+
+			case DecorationType::BED:
+				decoration_count++;
+				decoration_types.insert(ItemType::BED);
+				break;
+
+			case DecorationType::STONE_POT:
+				decoration_count++;
+				decoration_types.insert(ItemType::STONE_POT);
+				break;
+
+			case DecorationType::CHRISTMAS_TREE:
+				decoration_count++;
+				decoration_types.insert(ItemType::CHRISTMAS_TREE);
+				break;
+
+			case DecorationType::WOOD_BENCH:
+				decoration_count++;
+				decoration_types.insert(ItemType::WOOD_BENCH);
+				break;
+
+			case DecorationType::PICNIC_BASKET:
+				decoration_count++;
+				decoration_types.insert(ItemType::PICNIC_BASKET);
+				break;
+
+			case DecorationType::PICNIC_BLANKET:
+				decoration_count++;
+				decoration_types.insert(ItemType::PICNIC_BLANKET);
+				break;
+
+			case DecorationType::STONE_BENCH:
+				decoration_count++;
+				decoration_types.insert(ItemType::STONE_BENCH);
+				break;
+
+			case DecorationType::PRAYER_STATUE:
+				decoration_count++;
+				decoration_types.insert(ItemType::PRAYER_STATUE);
+				break;
+
+			case DecorationType::POND:
+				decoration_count++;
+				decoration_types.insert(ItemType::POND);
+				break;
+
+			case DecorationType::BIRDHOUSE:
+				decoration_count++;
+				decoration_types.insert(ItemType::BIRDHOUSE);
+				break;
+
+			case DecorationType::FLOATING_CRYSTAL:
+				decoration_count++;
+				decoration_types.insert(ItemType::FLOATING_CRYSTAL);
+				break;
+
+			case DecorationType::FROG_STATUE:
+				decoration_count++;
+				decoration_types.insert(ItemType::FROG_STATUE);
+				break;
+
+			case DecorationType::ORB_MAN_STATUE:
+				decoration_count++;
+				decoration_types.insert(ItemType::ORB_MAN_STATUE);
+				break;
+
+			case DecorationType::BANNER_CROW:
+				decoration_count++;
+				decoration_types.insert(ItemType::BANNER_CROW);
+				break;
+
+			case DecorationType::BANNER_CRYSTAL:
+				decoration_count++;
+				decoration_types.insert(ItemType::BANNER_CRYSTAL);
+				break;
+
+			case DecorationType::BANNER_HEART:
+				decoration_count++;
+				decoration_types.insert(ItemType::BANNER_HEART);
+				break;
+
+			case DecorationType::BANNER_MUSHROOM:
+				decoration_count++;
+				decoration_types.insert(ItemType::BANNER_MUSHROOM);
+				break;
+
+			case DecorationType::BANNER_SPACE:
+				decoration_count++;
+				decoration_types.insert(ItemType::BANNER_SPACE);
+				break;
+
+			case DecorationType::BANNER_SQUID:
+				decoration_count++;
+				decoration_types.insert(ItemType::BANNER_SQUID);
+				break;
+
+			case DecorationType::CRYSTAL_BALL:
+				decoration_count++;
+				decoration_types.insert(ItemType::CRYSTAL_BALL);
+				break;
+
+			case DecorationType::CRYSTAL_SHELF:
+				decoration_count++;
+				decoration_types.insert(ItemType::CRYSTAL_SHELF);
+				break;
+
+			case DecorationType::RUNE_STONE:
+				decoration_count++;
+				decoration_types.insert(ItemType::RUNE_STONE);
+				break;
+
+			case DecorationType::THRONE:
+				decoration_count++;
+				decoration_types.insert(ItemType::THRONE);
+				break;
+
+			case DecorationType::WELL:
+				decoration_count++;
+				decoration_types.insert(ItemType::WELL);
+				break;
+
+			case DecorationType::SILVER_FIRE_TROPHY:
+				decoration_count++;
+				decoration_types.insert(ItemType::SILVER_FIRE_TROPHY);
+				break;
+
+			case DecorationType::SILVER_ICE_TROPHY:
+				decoration_count++;
+				decoration_types.insert(ItemType::SILVER_ICE_TROPHY);
+				break;
+
+			case DecorationType::SILVER_LIGHTNING_TROPHY:
+				decoration_count++;
+				decoration_types.insert(ItemType::SILVER_LIGHTNING_TROPHY);
+				break;
+
+			case DecorationType::SILVER_WATER_TROPHY:
+				decoration_count++;
+				decoration_types.insert(ItemType::SILVER_WATER_TROPHY);
+				break;
+
+			case DecorationType::GOLD_FIRE_TROPHY:
+				decoration_count++;
+				decoration_types.insert(ItemType::GOLD_FIRE_TROPHY);
+				break;
+
+			case DecorationType::GOLD_ICE_TROPHY:
+				decoration_count++;
+				decoration_types.insert(ItemType::GOLD_ICE_TROPHY);
+				break;
+
+			case DecorationType::GOLD_LIGHTNING_TROPHY:
+				decoration_count++;
+				decoration_types.insert(ItemType::GOLD_LIGHTNING_TROPHY);
+				break;
+
+			case DecorationType::GOLD_WATER_TROPHY:
+				decoration_count++;
+				decoration_types.insert(ItemType::GOLD_WATER_TROPHY);
 				break;
 
 			default:

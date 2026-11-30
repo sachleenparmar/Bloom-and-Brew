@@ -241,7 +241,7 @@ inline vec3 biome_ambient_tint(vec2 p)
     return tint;
 }
 
-const int BIOME_UNLOCK_SEEDS = 50;
+const int BIOME_UNLOCK_SEEDS = 150;
 
 struct BiomeUnlockCost
 {

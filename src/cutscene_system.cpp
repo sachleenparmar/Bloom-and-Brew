@@ -183,6 +183,8 @@ void CutsceneSystem::init(RenderSystem *renderer_arg)
 }
 void CutsceneSystem::play(const Cutscene &scene)
 {
+	if (renderer)
+		renderer->show_crow_dialogue_skip = scene.allow_dialogue_skip;
 	bezier_preview_segments.clear();
     steps = scene.steps;
 	index = 0;
@@ -203,6 +205,7 @@ void CutsceneSystem::stop()
 	play_count++;
     if (renderer)
 	{
+		renderer->show_crow_dialogue_skip = true;
 		renderer->camera_override = false;
 		renderer->fade_alpha = 0.f;
 		renderer->camera_zoom = 1.f;
@@ -212,7 +215,7 @@ void CutsceneSystem::stop()
 
 void CutsceneSystem::skip_dialogue()
 {
-	if (!is_playing())
+	if (!is_playing() || (renderer && !renderer->show_crow_dialogue_skip))
 		return;
 		
 	skipping_dialogue = true;
@@ -253,6 +256,9 @@ void CutsceneSystem::step(float elapsed_ms)
 	}
 
 	locked = false;//guarantees unlock once end forplayer
+	
+	if (renderer)
+		renderer->show_crow_dialogue_skip = true;
 }
 
 bool CutsceneSystem::run_step(CutsceneStep &s, float elapsed_ms)
