@@ -556,8 +556,9 @@ public:
 	// padlocks: anim < 0 hidden, 0 closed, 0..1 opening
 	std::array<float, (int)Biome::COUNT> biome_lock_anim = {-1.f, -1.f, -1.f, -1.f, -1.f};
 	std::array<float, (int)Biome::COUNT> biome_lock_error_ms = {};
-	void biome_lock_rect(int biome, vec2 &centre, vec2 &size) const;
+	void biome_lock_rect(int biome, vec2 &centre, vec2 &size, bool *pinned = nullptr) const;
 	bool biome_lock_hit(int biome, vec2 mouse) const;
+	bool player_beside_biome(int biome) const; // within a few tiles of that biome's fog
 	void drawBiomeLocks();
 	float text_width(FontId font_id, const std::string &text, float scale) const;
 	float element_tint = 1.f;

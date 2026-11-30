@@ -59,7 +59,7 @@ Team 10 - co-C
 | --- | --- |
 | Move the player | WASD |
 | Select a hotbar item | Number keys 1–8 |
-| Open / close the inventory | E |
+| Open / close the inventory / crafting | E |
 | Unequip the held item | Q |
 | Add an item to the hotbar | Left-click the item in the inventory |
 | Remove an item from the hotbar | Left-click the assigned item again in the inventory |

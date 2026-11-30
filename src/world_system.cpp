@@ -48,7 +48,7 @@ const vec2 ALTAR_SIZE = vec2(13, 13) * ground_tile_size;
 const float MUSIC_VOLUME = 0.13f; // background music
 const float RAIN_VOLUME = 0.7f;
 const float WIND_VOLUME = 0.5f;
-const float ITEM_PICKUP_VOLUME = 0.15f;
+const float ITEM_PICKUP_VOLUME = 0.1f;
 const float BUILD_VOLUME = 1.f;
 const float BOMB_VOLUME = 0.5f;
 const float SLIME_CHEW_VOLUME = 0.2f;
@@ -2529,7 +2529,11 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		return;
 
 	if (crafting_open)
+	{
+		if (action == GLFW_PRESS && key == inventory_key())
+			close_crafting();
 		return;
+	}
 
 	if (renderer->inventory_open)
 	{
