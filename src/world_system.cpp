@@ -3696,9 +3696,9 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				InventorySlot &slot = ring.slots[ring.held];
 				const int placed = decoration_system.placeLine(
 					renderer, *selected_decoration, positions, slot.count,
-					[this](vec2 position, vec2 size)
+					[this, placing_type = *selected_decoration](vec2 position, vec2 size)
 					{
-						return canPlaceObstacle(position, size, std::nullopt, 0);
+						return canPlaceObstacle(position, size, std::nullopt, 0, placing_type);
 					});
 				slot.count -= placed;
 				if (placed > 0)
@@ -4391,15 +4391,21 @@ bool WorldSystem::canPlaceObstacle(
 		return false;
 	}
 
-	// Should not be placed where player is at
-	const Motion &player_motion = registry.motions.get(player);
-	const vec2 player_half_size = glm::abs(player_motion.scale) / 2.f;
-	const vec2 player_distance = glm::abs(player_motion.position - position);
-	const vec2 combined_half_size = half_size + player_half_size;
+	// Wood paths can go under the player
+	const bool ignores_player = deco_type == DecorationType::WOOD_PATH;
 
-	if (player_distance.x < combined_half_size.x && player_distance.y < combined_half_size.y)
+	// Should not be placed where player is at
+	if (!ignores_player)
 	{
-		return false;
+		const Motion &player_motion = registry.motions.get(player);
+		const vec2 player_half_size = glm::abs(player_motion.scale) / 2.f;
+		const vec2 player_distance = glm::abs(player_motion.position - position);
+		const vec2 combined_half_size = half_size + player_half_size;
+
+		if (player_distance.x < combined_half_size.x && player_distance.y < combined_half_size.y)
+		{
+			return false;
+		}
 	}
 
 	const vec2 local = position;
