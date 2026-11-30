@@ -234,14 +234,19 @@ void PhysicsSystem::step(float elapsed_ms)
 		Motion &motion = motion_registry.components[i];
 		Entity entity = motion_registry.entities[i];
 
-		// the weather can slow everything down, but not the weather particles themselves
-		const float step_seconds = elapsed_ms / 1000.f * (is_weather_particle(entity) ? 1.f : speed_multiplier);
-
+		// the player is never a weather particle, so it always uses the weather speed
 		if (registry.players.has(entity))
 		{
-			move_player_against_meshes(motion, entity, step_seconds);
+			move_player_against_meshes(motion, entity, elapsed_ms / 1000.f * speed_multiplier);
 			continue;
 		}
+
+		// most entities (all 10,000 grass tiles) stand still: skip them before the lookups below
+		if (motion.velocity == vec2(0.f))
+			continue;
+
+		// the weather can slow everything down, but not the weather particles themselves
+		const float step_seconds = elapsed_ms / 1000.f * (is_weather_particle(entity) ? 1.f : speed_multiplier);
 
 		if (registry.potions.has(entity))
 		{
