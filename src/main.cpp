@@ -1,3 +1,6 @@
+#ifdef _MSC_VER
+#include <crtdbg.h>
+#endif
 
 #define GL3W_IMPLEMENTATION
 #include <gl3w.h>
@@ -27,6 +30,13 @@ using Clock = std::chrono::high_resolution_clock;
 // Entry point
 int main()
 {
+#ifdef _MSC_VER
+	// report anything still allocated when the program exits
+	_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
+	// print the report in the terminal instead of only in a debugger window
+	_CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_FILE);
+	_CrtSetReportFile(_CRT_WARN, _CRTDBG_FILE_STDERR);
+#endif
 	// New Seed
 	std::srand(std::random_device{}());
 

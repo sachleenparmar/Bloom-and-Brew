@@ -166,12 +166,6 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 				uv_scale *= scroll.repeat;
 				uv_offset += scroll.offset;
 			}
-			if (registry.uvScrolls.has(entity))
-			{
-				const UVScroll &scroll = registry.uvScrolls.get(entity);
-				uv_scale *= scroll.repeat;
-				uv_offset += scroll.offset;
-			}
 			glUniform2f(u_loc.uv_scale, uv_scale.x, uv_scale.y);
 			glUniform2f(u_loc.uv_offset, uv_offset.x, uv_offset.y);
 		}

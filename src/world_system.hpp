@@ -593,4 +593,13 @@ private:
 	static const int CURSOR_FRAMES = 3;
 	GLFWcursor *cursors[CURSOR_FRAMES] = {};
 	void load_cursors();
+
+	struct HiddenSpawn
+	{
+		vec2 position;
+		std::function<Entity()> create; // makes it again, returns the new entity
+	};
+	std::vector<HiddenSpawn> hidden_spawns;
+	void hide_tutorial_area();
+	void reveal_tutorial_area(float fade_ms);
 };

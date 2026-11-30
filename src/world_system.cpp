@@ -659,13 +659,6 @@ GLFWwindow *WorldSystem::create_window()
 	Mix_AllocateChannels(16);									  // default is only 8 lol
 	Mix_ReserveChannels(INTRO_FIRST_CHANNEL + INTRO_LAYER_COUNT); // crow, cutscene sfx, then the layers
 	Mix_Volume(CROW_CHANNEL, CROW_VOICE_VOLUME);
-	rain_sound = Mix_LoadWAV(audio_path("rain_sound.wav").c_str());
-	if (rain_sound == nullptr)
-		fprintf(stderr, "Failed to load rain sound: %s\n", Mix_GetError());
-
-	wind_sound = Mix_LoadWAV(audio_path("wind_sound.wav").c_str());
-	if (wind_sound == nullptr)
-		fprintf(stderr, "Failed to load wind sound: %s\n", Mix_GetError());
 
 	// const std::string CROW_VOICE = "Birdy";
 	const std::string CROW_VOICE = "Chicky";
@@ -819,17 +812,25 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update)
 {
-	/* USE FOR ENTITY COUNTS.
 	static float log_timer_ms = 0.f;
-	log_timer_ms += elapsed_ms_since_last_update;
-	if (log_timer_ms > 5000.f) {
-		log_timer_ms = 0.f;
-		printf("[mem] entities=%zu renderRequests=%zu rain=%zu\n",
-			registry.motions.entities.size(),
-			registry.renderRequests.entities.size(),
-			registry.rainDrops.size());
-	}
-	*/
+static float worst_frame_ms = 0.f;
+static int frames = 0;
+log_timer_ms += elapsed_ms_since_last_update;
+worst_frame_ms = std::max(worst_frame_ms, elapsed_ms_since_last_update);
+frames++;
+if (log_timer_ms > 5000.f)
+{
+	printf("[mem] entities=%zu renderRequests=%zu rain=%zu snow=%zu | avg %.1f ms, worst %.1f ms\n",
+		   registry.motions.entities.size(), registry.renderRequests.entities.size(),
+		   registry.rainDrops.size(), registry.snowflakes.size(),
+		   log_timer_ms / frames, worst_frame_ms);
+	log_timer_ms = 0.f;
+	worst_frame_ms = 0.f;
+	frames = 0;
+}
+if (elapsed_ms_since_last_update > 50.f)
+	printf("[hitch] %.1f ms\n", elapsed_ms_since_last_update);
+	
 	const bool holding = !registry.rangeDots.entities.empty();
 	const float GRID_FADE_MS = 150.f;
 	const float target = holding ? 1.f : 0.f;
@@ -1763,15 +1764,16 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		auto spaced = [&](int row, int col, int spacing)
 		{
 			const vec2 ALTAR_TILE = vec2(garden_columns / 2, garden_rows / 2);
-			const float TUTORIAL_CLEAR_RADIUS = 12.f;
-			if (glm::distance(vec2(col, row), ALTAR_TILE) < TUTORIAL_CLEAR_RADIUS)
+			if (glm::distance(vec2(col, row), ALTAR_TILE) < 5.f)
 				return false;
+			for (vec2 plot : {vec2(-5.f, -5.f), vec2(5.f, -5.f), vec2(-5.f, 5.f), vec2(5.f, 5.f)})
+				if (glm::distance(vec2(col, row), ALTAR_TILE + plot) < 2.f)
+					return false;
 
 			for (const TileRect &z : clear_zones) // CHECKS TO PREVENT SPAWNING IN UNWANTED AREAS
 				if (col >= z.col_min && col <= z.col_max && row >= z.row_min && row <= z.row_max)
 					return false;
 
-			// nothing spawns in or right next to a biome (bigger objects would poke into it)
 			for (int dr = -1; dr <= 1; dr++)
 				for (int dc = -1; dc <= 1; dc++)
 					if (biome_at_tile(row + dr, col + dc) != Biome::GARDEN)
@@ -6043,6 +6045,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 	tutorial.skip();
 	world_mode = WorldMode::GAME;
 	tutorial.cleanup();
+	hidden_spawns.clear();
 
 	// Reset transient gameplay state
 	is_holding_object = false;
@@ -6481,7 +6484,7 @@ void WorldSystem::spawn_starting_enemies()
 void WorldSystem::start_tutorial()
 {
 	stop_cutscene();
-
+	hide_tutorial_area(); 
 	tutorial.start();
 	biome_fog_fade.fill(0.f);
 	const vec2 player_spawn = tutorial.altar_pos + vec2(0.f, 4.f * ground_tile_size);
@@ -6570,7 +6573,8 @@ void WorldSystem::play_tutorial_finale()
 	// back on the player
 	s.call([this] {
 		set_intro_layers(0);
-		tutorial.begin_world_reveal(); })
+		tutorial.begin_world_reveal();
+		reveal_tutorial_area(2500.f);  })
 		.with()
 		.tween(&renderer->element_tint, 0.f, REVEAL_MS)
 		.call([this] { enter_game_from_tutorial(); })
@@ -7912,4 +7916,71 @@ void WorldSystem::update_guide()
 	renderer->guide_visible = true;
 	renderer->guide_centre = target.position + target.size * 0.5f;
 	renderer->guide_radius = std::min(target.size.x, target.size.y) * 0.5f;
+}
+
+void WorldSystem::hide_tutorial_area()
+{
+	const vec2 centre = (vec2(garden_columns / 2, garden_rows / 2) + 0.5f) * ground_tile_size; //altar
+	const float AREA_RADIUS = 9.f * ground_tile_size; // fog circle so trees dont poke
+	RenderSystem *r = renderer;
+	hidden_spawns.clear();
+
+	auto inside = [&](Entity e)
+	{ return glm::distance(registry.motions.get(e).position, centre) < AREA_RADIUS; };
+	auto hide = [&](Entity e, std::function<Entity()> create)
+	{
+		hidden_spawns.push_back({registry.motions.get(e).position, create});
+		registry.remove_all_components_of(e);
+	};
+
+	for (Entity e : std::vector<Entity>(registry.rocks.entities))
+		if (inside(e))
+		{
+			const vec2 pos = registry.motions.get(e).position;
+			const bool small = registry.rocks.get(e).small;
+			hide(e, [r, pos, small] { return createRock(r, pos, small); });
+		}
+	for (Entity e : std::vector<Entity>(registry.mushrooms.entities))
+		if (inside(e))
+		{
+			const vec2 pos = registry.motions.get(e).position;
+			hide(e, [r, pos] { return createMushroom(r, pos); });
+		}
+	for (Entity e : std::vector<Entity>(registry.trees.entities))
+		if (inside(e))
+		{
+			const vec2 pos = registry.motions.get(e).position;
+			hide(e, [r, pos] { return createTree(r, pos); });
+		}
+	for (Entity e : std::vector<Entity>(registry.branches.entities))
+		if (inside(e))
+		{
+			const vec2 pos = registry.motions.get(e).position;
+			hide(e, [r, pos] { return createBranch(r, pos); });
+		}
+	for (Entity e : std::vector<Entity>(registry.seeds.entities))
+		if (inside(e) && !registry.seeds.get(e).is_harvested)
+		{
+			const vec2 pos = registry.motions.get(e).position;
+			const TEXTURE_ASSET_ID texture = registry.renderRequests.get(e).used_texture;
+			hide(e, [r, pos, texture] {
+				Entity seed = createSeed(r, pos);
+				registry.renderRequests.get(seed).used_texture = texture;
+				registry.renderRequests.get(seed).layer = RENDER_LAYER::WORLD;
+				return seed;
+			});
+		}
+}
+
+
+void WorldSystem::reveal_tutorial_area(float fade_ms)
+{
+	const vec2 player_pos = registry.motions.get(player).position;
+	for (const HiddenSpawn &h : hidden_spawns)
+	{
+		if (glm::distance(h.position, player_pos) < 1.5f * ground_tile_size)
+			continue; 
+		fade_in(h.create(), fade_ms);
+	}
+	hidden_spawns.clear();
 }
