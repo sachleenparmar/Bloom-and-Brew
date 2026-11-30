@@ -354,6 +354,7 @@ class RenderSystem
 		textures_path("biomes/decor/space_planet_blue.png"),
 		textures_path("biomes/decor/space_planet_teal.png"),
 		textures_path("ui/cursor.png"),
+		textures_path("ui/arrow.png"),
 
 	};
 
@@ -661,6 +662,7 @@ private:
 	void drawCrowDialogue();
 	void updateCrowDialogue();
 	void drawWeatherExplanation(vec2 pos, vec2 size);
+	void drawEaterArrows();
 	CrowDialogue crow_dialogue;
 
 	mat3 inverse_projection = mat3(1.f);
