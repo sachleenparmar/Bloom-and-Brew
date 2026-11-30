@@ -1637,8 +1637,8 @@ namespace SaveSystem
             {"lightning_tutorial", data.tutorial_progress.lightning_tutorial},
              {"eater_tutorial", data.tutorial_progress.eater_tutorial},
             {"drainer_tutorial", data.tutorial_progress.drainer_tutorial},
-            {"creator_tutorial", data.tutorial_progress.creator_tutorial}};
-
+            {"creator_tutorial", data.tutorial_progress.creator_tutorial},
+            {"night_tutorial", data.tutorial_progress.night_tutorial}};
         return result;
     }
 
@@ -4113,6 +4113,9 @@ namespace SaveSystem
                 if (!readJsonBool(tutorial_progress.at("lightning_tutorial"), loaded.tutorial_progress.lightning_tutorial,
                                   "tutorial_progress.lightning_tutorial", error))
                     return false;
+                if (tutorial_progress.contains("night_tutorial") && !readJsonBool(tutorial_progress.at("night_tutorial"), loaded.tutorial_progress.night_tutorial,
+                            "tutorial_progress.night_tutorial", error))
+                return false;
             }
 
             // Potion In-Flight Load

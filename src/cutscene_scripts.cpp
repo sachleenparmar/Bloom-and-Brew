@@ -130,6 +130,15 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 		return {"Oh great, a WHITE one.", "Those don't eat the flower, they SLURP the potion out of the dirt under it.", "No juice in the ground, no growing. Rude, honestly.", "Same deal: get close and RIGHT CLICK to shoo it.", "Hmph. Later, CAW!"};
 	case ProgressFlag::CREATOR_TUTORIAL:
 		return {"CAW! See that mushroom guy?", "He DIGS. Rocks, branches, mushrooms, all over your nice garden.", "Hold a seed and RIGHT CLICK him to feed him. Puts him right to sleep.", "He naps at night too. Lazy. I respect it.", "Oh, and the junk he digs up? Blow it up for materials. You're welcome. CAW!"};
+	case ProgressFlag::NIGHT_TUTORIAL:
+		return {"CAW! It's NIGHT. Finally, some peace and quiet.",
+				"The slimes and the mushroom guy are all asleep. Nobody's munching your garden tonight.",
+				"Bad news though: your flowers are asleep too. No growing. No seeds. Nada.",
+				"...",
+				"Now, IF someone happened to have a TORCH...",
+				"Flowers within 2 tiles of one think it's still daytime. Dumb little things. I love them.",
+				"Brew one at the pot and stick it by your garden. Night shift, baby.",
+				"Anyway, I'm going to bed. Nighty night, loser. CAW!"};
 		case ProgressFlag::TUTORIAL_DONE:
 	case ProgressFlag::COUNT:
 		break;

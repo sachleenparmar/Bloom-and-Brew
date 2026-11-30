@@ -312,6 +312,7 @@ struct TutorialProgressSaveData
     bool eater_tutorial = false;
     bool drainer_tutorial = false;
     bool creator_tutorial = false;
+    bool night_tutorial = false;
 };
 
 /* ===================== In-flight Potion Save Data ===================== */

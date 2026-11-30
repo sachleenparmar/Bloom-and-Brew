@@ -1636,6 +1636,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		set_flag(ProgressFlag::DRAINER_TUTORIAL);
 	if (data.tutorial_progress.creator_tutorial)
 		set_flag(ProgressFlag::CREATOR_TUTORIAL);
+	if (data.tutorial_progress.night_tutorial)
+		set_flag(ProgressFlag::NIGHT_TUTORIAL);
 
 	// Remaining session time
 	// time_left_ms = data.time_left_ms;
@@ -6002,6 +6004,7 @@ GameSaveData WorldSystem::capture_game_state()
 	data.tutorial_progress.eater_tutorial = has_flag(ProgressFlag::EATER_TUTORIAL);
 	data.tutorial_progress.drainer_tutorial = has_flag(ProgressFlag::DRAINER_TUTORIAL);
 	data.tutorial_progress.creator_tutorial = has_flag(ProgressFlag::CREATOR_TUTORIAL);
+	data.tutorial_progress.night_tutorial = has_flag(ProgressFlag::NIGHT_TUTORIAL);
 
 	// Potion In-Flight
 	if (registry.potions.has(throwing_potion) && registry.potions.get(throwing_potion).is_flying)
@@ -7011,7 +7014,14 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 
 	if (check_enemy_tips())
 		return;
-		
+	
+	if (!has_flag(ProgressFlag::NIGHT_TUTORIAL) && day_night_system->is_night)
+	{
+		set_flag(ProgressFlag::NIGHT_TUTORIAL);
+		play_crow_visit(crow_lines(ProgressFlag::NIGHT_TUTORIAL));
+		return;
+	}
+
 	// Informational weather visits
 	if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining())
 	{
