@@ -1756,7 +1756,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		}
 
 		int seed_num = (int)(12 * map_density);
-		for (int attempt = 0, placed = 0; attempt < seed_num * 10 && placed < seed_num; attempt++)
+		for (int attempt = 0, placed = 0; attempt < seed_num * 20 && placed < seed_num; attempt++)
 		{
 			int row = 1 + rand() % (garden_rows - 2);
 			int column = 1 + rand() % (garden_columns - 2);
@@ -1770,15 +1770,15 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			RenderRequest &request = registry.renderRequests.get(seed);
 			request.layer = RENDER_LAYER::WORLD;
 
-			if (placed < 3)
+			if (placed < 3 * map_density)
 			{
 				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
 			}
-			else if (placed < 6)
+			else if (placed < 6 * map_density)
 			{
 				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_RED;
 			}
-			else if (placed < 9)
+			else if (placed < 9 * map_density)
 			{
 				request.used_texture = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
 			}
