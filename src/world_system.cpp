@@ -1845,7 +1845,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 	
 		/* Initaite map with random rock position */
 		const float map_density = garden_rows * garden_columns / (50.f * 50.f); // counts were tuned for a 50x50 map
-		int rock_num = (int)(16 * map_density);
+		int rock_num = (int)(13 * map_density);
 		const int max_spawn_attempts = rock_num * 10;
 		int i = 0;
 
@@ -1883,6 +1883,36 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			return true;
 		};
 
+		/* Initiate map with random tree positions*/
+		int tree_num = (int)(10 * map_density);
+		for (int attempt = 0, placed = 0; attempt < tree_num * 10 && placed < tree_num; attempt++)
+		{
+			int row = 1 + rand() % (garden_rows - 2);
+			int column = 1 + rand() % (garden_columns - 2);
+			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+			if (!spaced(row, column, 4) || !canPlaceObstacle(pos, vec2(TREE_BB_WIDTH, TREE_BB_HEIGHT))) // trees spaced 2 away
+				continue;
+			createTree(renderer, pos);
+			spawned_tiles.push_back({column, row});
+			placed++;
+		}
+
+		/* Initiate map with random branch positions*/
+		int branch_num = (int)(8 * map_density);
+		for (int attempt = 0, placed = 0; attempt < branch_num * 10 && placed < branch_num; attempt++)
+		{
+			int row = 1 + rand() % (garden_rows - 2);
+			int column = 1 + rand() % (garden_columns - 2);
+			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
+
+			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT)))
+				continue;
+			createBranch(renderer, pos);
+			spawned_tiles.push_back({column, row});
+			placed++;
+		}
+
 		for (int attempt = 0; attempt < max_spawn_attempts && i < rock_num; attempt++)
 		{
 			int row = 1 + rand() % (garden_rows - 2);
@@ -1899,35 +1929,9 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			i++;
 		}
 
-				/* Initiate map with random branch positions*/
-		int branch_num = (int)(20 * map_density);
-		for (int attempt = 0, placed = 0; attempt < branch_num * 10 && placed < branch_num; attempt++)
-		{
-			int row = 1 + rand() % (garden_rows - 2);
-			int column = 1 + rand() % (garden_columns - 2);
-			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
 
-			if (!spaced(row, column, 3) || !canPlaceObstacle(pos, vec2(BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT)))
-				continue;
-			createBranch(renderer, pos);
-			spawned_tiles.push_back({column, row});
-			placed++;
-		}
 
-		/* Initiate map with random tree positions*/
-		int tree_num = (int)(20 * map_density);
-		for (int attempt = 0, placed = 0; attempt < tree_num * 10 && placed < tree_num; attempt++)
-		{
-			int row = 1 + rand() % (garden_rows - 2);
-			int column = 1 + rand() % (garden_columns - 2);
-			vec2 pos = vec2(column + 0.5f, row + 0.5f) * ground_tile_size;
-
-			if (!spaced(row, column, 4) || !canPlaceObstacle(pos, vec2(TREE_BB_WIDTH, TREE_BB_HEIGHT))) // trees spaced 2 away
-				continue;
-			createTree(renderer, pos);
-			spawned_tiles.push_back({column, row});
-			placed++;
-		}
+		
 
 		/* Initiate map with random mushroom positions*/
 		int mushroom_num = (int)(5 * map_density);
@@ -3229,6 +3233,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						load_cursors();
 						Mix_Volume(-1, renderer->options[3] ? 0 : MIX_MAX_VOLUME);
 						Mix_Volume(CROW_CHANNEL, renderer->options[3] ? 0 : CROW_VOICE_VOLUME);
+						Mix_VolumeMusic(renderer->options[2] ? 0 : (int)(MIX_MAX_VOLUME * MUSIC_VOLUME));
 					}
 					play_ui_click();
 				}
