@@ -2529,7 +2529,11 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		return;
 
 	if (crafting_open)
+	{
+		if (action == GLFW_PRESS && key == inventory_key())
+			close_crafting();
 		return;
+	}
 
 	if (renderer->inventory_open)
 	{
