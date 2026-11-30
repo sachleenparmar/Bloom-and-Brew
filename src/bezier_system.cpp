@@ -31,10 +31,6 @@ uint64_t BezierSystem::add_bezier_animation(Entity e, const BezierAnimationSetti
         }
     }
 
-    bezier_animations.erase(//stops from growing on and on and on
-        std::remove_if(bezier_animations.begin(), bezier_animations.end(),
-            [](const BezierAnimationState &a) { return a.status != BezierAnimationStatus::PLAYING; }),bezier_animations.end());
-
     uint64_t id = next_bezier_animation_id;
     BezierAnimationState state;
     state.id = id;
@@ -95,6 +91,11 @@ std::vector<bezier::CubicBezierSegment> BezierSystem::get_bezier_preview_segment
 void BezierSystem::update_bezier_animations(float elapsed_ms, std::optional<Entity> only_entity)
 {
     if (elapsed_ms < 0 || !std::isfinite(elapsed_ms)) return;
+    
+    bezier_animations.erase(
+        std::remove_if(bezier_animations.begin(), bezier_animations.end(),
+            [](const BezierAnimationState &a) { return a.status != BezierAnimationStatus::PLAYING; }),
+        bezier_animations.end());
 
     for (BezierAnimationState& animation: bezier_animations){
         if (only_entity && animation.entity != *only_entity) continue;

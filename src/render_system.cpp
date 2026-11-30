@@ -22,6 +22,46 @@ static void carried_ground_fix(Entity e, vec2 &position, float &h)
 	h += drop;
 }
 
+static void sprite_uv(Entity entity, vec2 &uv_scale, vec2 &uv_offset)
+{
+	uv_scale = {1.f, 1.f}; // default
+	uv_offset = {0.f, 0.f};
+	if (registry.animations.has(entity))
+	{
+		const Animation &anim = registry.animations.get(entity);
+
+		uv_scale = vec2(
+			1.f / anim.columns, // size of frame
+			1.f / anim.rows);
+
+		int column = 0;
+
+		if (registry.players.has(entity))
+		{
+			column = registry.players.get(entity).facing;
+		}
+		else if (!anim.segments.empty())
+		{
+			const AnimationSegment &seg = anim.segments[anim.current_segment];
+			column = seg.column_offset + anim.direction;
+		}
+		else
+		{
+			column = anim.direction;
+		}
+
+		uv_offset = vec2(
+			column * uv_scale.x,
+			anim.row * uv_scale.y);
+	}
+	if (registry.uvScrolls.has(entity))
+	{
+		const UVScroll &scroll = registry.uvScrolls.get(entity);
+		uv_scale *= scroll.repeat;
+		uv_offset += scroll.offset;
+	}
+}
+
 void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 									Motion &motion, const mat3 &projection)
 {
@@ -107,8 +147,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		render_request.used_effect == EFFECT_ASSET_ID::TORCH ||
 		render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 	{
-		GLint in_position_loc = glGetAttribLocation(program, "in_position");
-		GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
+		const GLint in_position_loc = attr_position[used_effect_enum]; // looked up once in initializeGlEffects
+		const GLint in_texcoord_loc = attr_texcoord[used_effect_enum];
 		assert(in_texcoord_loc >= 0);
 
 		glEnableVertexAttribArray(in_position_loc);
@@ -130,50 +170,16 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED ||
 			render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 		{
-			vec2 uv_scale = {1.f, 1.f}; // default
-			vec2 uv_offset = {0.f, 0.f};
-			if (registry.animations.has(entity))
-			{
-				const Animation &anim = registry.animations.get(entity);
-
-				uv_scale = vec2(
-					1.f / anim.columns, // size of frame
-					1.f / anim.rows);
-
-				int column = 0;
-
-				if (registry.players.has(entity))
-				{
-					column = registry.players.get(entity).facing;
-				}
-				else if (!anim.segments.empty())
-				{
-					const AnimationSegment &seg = anim.segments[anim.current_segment];
-					column = seg.column_offset + anim.direction;
-				}
-				else
-				{
-					column = anim.direction;
-				}
-
-				uv_offset = vec2(
-					column * uv_scale.x,
-					anim.row * uv_scale.y);
-			}
-			if (registry.uvScrolls.has(entity))
-			{
-				const UVScroll &scroll = registry.uvScrolls.get(entity);
-				uv_scale *= scroll.repeat;
-				uv_offset += scroll.offset;
-			}
+			vec2 uv_scale, uv_offset;
+			sprite_uv(entity, uv_scale, uv_offset);
 			glUniform2f(u_loc.uv_scale, uv_scale.x, uv_scale.y);
 			glUniform2f(u_loc.uv_offset, uv_offset.x, uv_offset.y);
 		}
 	}
 	else if (render_request.used_effect == EFFECT_ASSET_ID::PLAYER || render_request.used_effect == EFFECT_ASSET_ID::EGG)
 	{
-		GLint in_position_loc = glGetAttribLocation(program, "in_position");
-		GLint in_color_loc = glGetAttribLocation(program, "in_color");
+		const GLint in_position_loc = attr_position[used_effect_enum];
+		const GLint in_color_loc = attr_color[used_effect_enum];
 
 		glEnableVertexAttribArray(in_position_loc);
 		glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
@@ -211,9 +217,14 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 
 	// biome tint
 	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED &&
-		render_request.layer < RENDER_LAYER::FLAT_START)
-		color *= biome_ambient_tint(registry.motions.get(entity).position);
-
+		render_request.layer < RENDER_LAYER::FLAT_START &&
+		!biome_tint_table.empty())
+	{
+		const vec2 pos = registry.motions.get(entity).position;
+		ivec2 tile = ivec2(glm::floor((pos - world_bounds.min) / ground_tile_size));
+		tile = glm::clamp(tile, ivec2(0), ivec2(garden_columns - 1, garden_rows - 1));
+		color *= biome_tint_table[tile.y * garden_columns + tile.x];
+	}
 	/* Preview Color Change */
 	bool use_preview_tint = false;
 	bool action_allowed = false;
@@ -245,6 +256,8 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 		color = vec3(1.f, 0.2f, 0.2f);
 	}
 
+	if (drawing_outline)
+		color = vec3(2.f);
 	glUniform3fv(color_uloc, 1, (float *)&color);
 	glUniform1i(u_loc.use_preview_tint, use_preview_tint ? 1 : 0);
 
@@ -261,10 +274,28 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	GLsizei num_indices = cached;
 	// Setting uniform values to the currently bound program
 	glUniformMatrix3fv(u_loc.transform, 1, GL_FALSE, (float *)&transform.mat);
-	glUniformMatrix3fv(u_loc.projection, 1, GL_FALSE, (float *)&projection);
+	if (last_projection[used_effect_enum] != projection)
+	{
+		glUniformMatrix3fv(u_loc.projection, 1, GL_FALSE, (float *)&projection);
+		last_projection[used_effect_enum] = projection;
+	}
 	// Drawing of num_indices/3 triangles specified in the index buffer
 	draw_calls_this_frame++;
 	glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
+}
+
+void RenderSystem::drawOutline(Entity entity, const RenderRequest &render_request, const mat3 &projection)
+{
+	const float OUTLINE = 0.9f; //thickness
+	const vec2 nudges[8] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}};
+	drawing_outline = true;
+	for (vec2 n : nudges)
+	{
+		Motion nudged = registry.motions.get(entity);
+		nudged.position += n * OUTLINE;
+		drawTexturedMesh(entity, render_request, nudged, projection);
+	}
+	drawing_outline = false;
 }
 
 // one texel per tile, one channel per biome (r = space, g = crystal, b = underwater, a = fairy),
@@ -296,6 +327,14 @@ void RenderSystem::upload_biome_map()
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+	biome_tint_table.resize(garden_rows * garden_columns);
+	for (int row = 0; row < garden_rows; row++)
+		for (int col = 0; col < garden_columns; col++)
+		{
+			const vec2 centre = world_bounds.min + (vec2(col, row) + 0.5f) * ground_tile_size;
+			biome_tint_table[row * garden_columns + col] = biome_ambient_tint(centre);
+		}
 }
 
 void RenderSystem::bind_biome_map(GLuint program)
@@ -510,7 +549,7 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 		float tint_opacity = 0.7f;
 		tint_opacity *= 0.3f + 0.7f * clamp(tile.charge / TILE_CHARGE_MAX, 0.f, 1.f);
 		tint_opacity *= element_tint;
-		if (registry.previewThrowing.has(entity))
+		if (!registry.previewThrowing.entities.empty() && registry.previewThrowing.has(entity))
 		{
 			display_element = registry.previewThrowing.get(entity).element;
 			tint_opacity = 0.35f;
@@ -718,34 +757,27 @@ void RenderSystem::drawShadow(const mat3 &projection)
 
 	day_light_pos = glm::mix(sunrise_pos, sunset_pos, day_time);
 
-	float low_sun = glm::abs(day_time - 0.5f) * 2.f; // 1 - 0 - 1
+	float low_sun = glm::abs(day_time - 0.5f) * 2.f;  // 1 - 0 - 1
 	shadow_length = 0.7f + 0.6f * low_sun * low_sun; // shadow length change according to time
 
 	// fade in after sunrise and out before sunset
 	float shadow_alpha = intensity * 0.4f * (is_night ? 1.f : 1.f - glm::smoothstep(0.75f, 1.f, day_time));
 
-	GLuint shadow_program = effects[static_cast<int>(EFFECT_ASSET_ID::SHADOW)];
-	glUseProgram(shadow_program);
+	// these are the same for every shadow this frame, so they stay uniforms
+	glUseProgram(m_shadow_program);
+	glUniform1f(glGetUniformLocation(m_shadow_program, "shadow_alpha"), shadow_alpha);
+	glUniform1f(glGetUniformLocation(m_shadow_program, "shadow_length"), shadow_length);
+	glUniform2f(glGetUniformLocation(m_shadow_program, "light_position"), day_light_pos.x, day_light_pos.y);
+	glUniform2f(glGetUniformLocation(m_shadow_program, "world_min"), world_bounds.min.x, world_bounds.min.y);
+	glUniform2f(glGetUniformLocation(m_shadow_program, "world_max"), world_bounds.max.x, world_bounds.max.y);
+	glUniformMatrix3fv(glGetUniformLocation(m_shadow_program, "projection"), 1, GL_FALSE, (float *)&projection);
+	glUniform1f(glGetUniformLocation(m_shadow_program, "persp"), PERSPECTIVE);
 
-	GLint alpha_loc = glGetUniformLocation(shadow_program, "shadow_alpha");
-	glUniform1f(alpha_loc, shadow_alpha);
+	// one list of shadows per texture: every shadow that shares a texture is drawn in ONE call
+	static std::array<std::vector<ShadowInstance>, texture_count> buckets;
+	for (auto &bucket : buckets)
+		bucket.clear();
 
-	GLint length_loc = glGetUniformLocation(shadow_program, "shadow_length");
-	glUniform1f(length_loc, shadow_length);
-
-	GLint light_loc = glGetUniformLocation(shadow_program, "light_position");
-	glUniform2f(light_loc, day_light_pos.x, day_light_pos.y);
-
-	GLint bounds_min_loc = glGetUniformLocation(shadow_program, "world_min");
-	GLint bounds_max_loc = glGetUniformLocation(shadow_program, "world_max");
-	glUniform2f(bounds_min_loc, world_bounds.min.x, world_bounds.min.y);
-	glUniform2f(bounds_max_loc, world_bounds.max.x, world_bounds.max.y);
-
-	GLint lift_loc = glGetUniformLocation(shadow_program, "shadow_lift");
-
-	glEnable(GL_DEPTH_TEST); // so shadows dont overlap
-	glDepthFunc(GL_LESS);
-	glDepthMask(GL_TRUE);
 	auto &requests = registry.renderRequests;
 	for (size_t i = 0; i < requests.entities.size(); ++i)
 	{
@@ -756,29 +788,21 @@ void RenderSystem::drawShadow(const mat3 &projection)
 			request.layer >= RENDER_LAYER::FLAT_START ||
 			request.layer == RENDER_LAYER::GROUND)
 			continue;
+		if ((int)request.used_texture >= (int)texture_count)
+			continue;
 
 		Entity entity = requests.entities[i];
 		if (!registry.motions.has(entity))
 			continue;
 
 		if (registry.previewPlacement.has(entity))
-		{
 			continue;
-		}
 
-		if (registry.potions.has(entity))
-		{
-			const Potion &potion = registry.potions.get(entity);
-			if (!potion.is_visible)
-			{
-				continue;
-			}
-		}
+		if (registry.potions.has(entity) && !registry.potions.get(entity).is_visible)
+			continue;
 
 		if (registry.flowers.has(entity) && registry.flowers.get(entity).stage == GrowthStage::SPROUT)
-		{
 			continue; // no shadow for sprouts
-		}
 
 		Motion &motion = registry.motions.get(entity);
 		vec2 distance = glm::abs(motion.position - camera_position); // exclude drawing shadow for objects far outside the screen
@@ -786,22 +810,56 @@ void RenderSystem::drawShadow(const mat3 &projection)
 
 		const vec2 half_view = vec2(window_width_px, window_height_px) / (2.f * effectiveZoom());
 		if (distance.x > half_view.x + scale.x + scale.y || distance.y > half_view.y + scale.y * 2.f)
-		{
 			continue;
-		}
 
 		Motion shadow_motion = motion;
 		float lift = registry.heights.has(entity) ? registry.heights.get(entity).h : 0.f;
 		carried_ground_fix(entity, shadow_motion.position, lift);
-		glUniform1f(lift_loc, lift);
-
-		RenderRequest shadow = request;
-		shadow.used_effect = EFFECT_ASSET_ID::SHADOW;
 		if (registry.fences.has(entity))
 			shadow_motion.position.y -= glm::abs(motion.scale.y) * 1 / 4;
 
-		drawTexturedMesh(entity, shadow, shadow_motion, projection);
+		// the same centre drawTexturedMesh used for a shadow (flowers sit up by sprite_offset_y)
+		vec2 centre = shadow_motion.position + shadow_motion.sprite_offset;
+		if (!registry.heights.has(entity) && !registry.sortFollows.has(entity) && registry.flowers.has(entity))
+			centre.y -= registry.flowers.get(entity).sprite_offset_y;
+
+		ShadowInstance s;
+		s.position = centre;
+		s.scale = shadow_motion.scale;
+		s.angle = shadow_motion.angle;
+		s.lift = lift;
+		s.alpha = registry.fades.has(entity) ? registry.fades.get(entity).alpha : 1.f;
+		vec2 uv_scale, uv_offset;
+		sprite_uv(entity, uv_scale, uv_offset);
+		s.uv = vec4(uv_scale, uv_offset);
+
+		buckets[(int)request.used_texture].push_back(s);
 	}
+
+	glEnable(GL_DEPTH_TEST); // so shadows dont overlap
+	glDepthFunc(GL_LESS);
+	glDepthMask(GL_TRUE);
+
+	glBindVertexArray(m_shadow_vao);
+	glActiveTexture(GL_TEXTURE0);
+	for (int t = 0; t < (int)texture_count; t++)
+	{
+		const std::vector<ShadowInstance> &bucket = buckets[t];
+		if (bucket.empty())
+			continue;
+
+		// the instance buffer only holds MAX_SHADOWS; writing past it is a GL error
+		const size_t count = std::min(bucket.size(), MAX_SHADOWS);
+
+		glBindTexture(GL_TEXTURE_2D, texture_gl_handles[t]);
+		glBindBuffer(GL_ARRAY_BUFFER, m_shadow_instance_vbo);
+		glBufferSubData(GL_ARRAY_BUFFER, 0, count * sizeof(ShadowInstance), bucket.data());
+
+		glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr, (GLsizei)count);
+		draw_calls_this_frame++;
+	}
+	glBindVertexArray(default_vao);
+
 	glDisable(GL_DEPTH_TEST); // stops everything from breaking (looked so crazy)
 }
 
@@ -942,6 +1000,8 @@ void RenderSystem::draw()
 		for (const DrawData &data : layer_entities)
 		{
 			Entity entity = requests.entities[data.index];
+			//if (registry.flowers.has(entity) && ((registry.flowers.get(entity).stage == GrowthStage::SPROUT) ||(registry.flowers.get(entity).stage == GrowthStage::BUD))) //outline for sprouts
+			//	drawOutline(entity, requests.components[data.index], projection_2D); TESTED OUTLINE BUT IDK IF IMPACTS PERF
 			drawTexturedMesh(entity, requests.components[data.index], registry.motions.get(entity), projection_2D);
 		}
 		if (layer == static_cast<int>(RENDER_LAYER::RAIN))
@@ -1226,38 +1286,18 @@ vec2 RenderSystem::screenToWorldFlat(vec2 screen_position) const
 void RenderSystem::renderText(FontId font_id, const std::string &text, float x, float y, float scale, const glm::vec3 &color)
 {
 	const auto font_it = m_fonts.find(font_id);
-	if (font_it == m_fonts.end())
+	if (font_it == m_fonts.end() || text.empty())
 		return;
 
 	const auto &characters = font_it->second.characters;
 
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	// build every letter's quad into one list first, then draw the whole string at once
+	static std::vector<float> vertices; // static: the memory is reused every call instead of reallocated
+	vertices.clear();
 
-	// TODO: use program
-	glUseProgram(m_font_shaderProgram);
-
-	// TODO: load shader variables
-	GLint textColor_location = glGetUniformLocation(m_font_shaderProgram, "textColor");
-	assert(textColor_location > -1);
-	// std::cout << "textColor_location: " << textColor_location << std::endl;
-	glUniform3f(textColor_location, color.x, color.y, color.z);
-
-	glm::mat4 trans(1.0f);
-
-	auto transformLoc = glGetUniformLocation(m_font_shaderProgram, "transform");
-	// std::cout << "transformLoc: " << transformLoc << std::endl;
-	assert(transformLoc > -1);
-	glUniformMatrix4fv(transformLoc, 1, GL_FALSE, glm::value_ptr(trans));
-
-	// TODO: bind to VAO
-	glBindVertexArray(m_font_VAO);
-
-	// iterate through characters of the text string
-	std::string::const_iterator c;
-	for (c = text.begin(); c != text.end(); c++)
+	for (char c : text)
 	{
-		const auto glyph_it = characters.find(*c);
+		const auto glyph_it = characters.find(c);
 		if (glyph_it == characters.end())
 			continue;
 
@@ -1265,38 +1305,47 @@ void RenderSystem::renderText(FontId font_id, const std::string &text, float x, 
 
 		float xpos = x + ch.Bearing.x * scale;
 		float ypos = y - (ch.Size.y - ch.Bearing.y) * scale;
-
 		float w = ch.Size.x * scale;
 		float h = ch.Size.y * scale;
+		const glm::vec2 a = ch.uv_min; // where this letter sits in the atlas
+		const glm::vec2 b = ch.uv_max;
 
-		// update VBO for each character
-		float vertices[6][4] = {
-			{xpos, ypos + h, 0.0f, 0.0f},
-			{xpos, ypos, 0.0f, 1.0f},
-			{xpos + w, ypos, 1.0f, 1.0f},
+		// same quad as before, but the texture coords point into the atlas instead of 0..1
+		const float quad[6][4] = {
+			{xpos, ypos + h, a.x, a.y},
+			{xpos, ypos, a.x, b.y},
+			{xpos + w, ypos, b.x, b.y},
 
-			{xpos, ypos + h, 0.0f, 0.0f},
-			{xpos + w, ypos, 1.0f, 1.0f},
-			{xpos + w, ypos + h, 1.0f, 0.0f}};
-
-		// render glyph texture over quad
-
-		// bind current char texture
-		glBindTexture(GL_TEXTURE_2D, ch.TextureID);
-		// std::cout << "binding texture: " << ch.character << " = " << ch.TextureID << std::endl;
-
-		// update content of VBO memory
-		glBindBuffer(GL_ARRAY_BUFFER, m_font_VBO);
-		glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
-		glBindBuffer(GL_ARRAY_BUFFER, 0);
-
-		// render quad
-		glDrawArrays(GL_TRIANGLES, 0, 6);
-		draw_calls_this_frame++;
+			{xpos, ypos + h, a.x, a.y},
+			{xpos + w, ypos, b.x, b.y},
+			{xpos + w, ypos + h, b.x, a.y}};
+		vertices.insert(vertices.end(), &quad[0][0], &quad[0][0] + 24);
 
 		// advance position for next glyph (note that advance is number of 1/64 pixels)
-		x += (ch.Advance >> 6) * scale; // bitshift by 6 to get value in pixels (2^6 = 64)
+		x += (ch.Advance >> 6) * scale;
 	}
+	if (vertices.empty())
+		return;
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	glUseProgram(m_font_shaderProgram);
+	glUniform3f(m_font_color_loc, color.x, color.y, color.z);
+
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, font_it->second.atlas);
+
+	glBindVertexArray(m_font_VAO);
+	glBindBuffer(GL_ARRAY_BUFFER, m_font_VBO);
+	// glBufferData (not SubData) hands the driver a fresh buffer, so it never waits on the previous draw
+	glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_DYNAMIC_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+	// ONE draw for the whole string
+	glDrawArrays(GL_TRIANGLES, 0, (GLsizei)(vertices.size() / 4));
+	draw_calls_this_frame++;
+
 	glBindVertexArray(default_vao);
 	glBindTexture(GL_TEXTURE_2D, 0);
 }
@@ -1540,19 +1589,10 @@ void RenderSystem::drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 colo
 {
 	glUseProgram(m_ui_shaderProgram);
 
-	glm::mat4 projection = glm::ortho(0.f, static_cast<float>(window_width_px), static_cast<float>(window_height_px), 0.f);
-
-	GLint projection_loc = glGetUniformLocation(m_ui_shaderProgram, "projection");
-	GLint position_loc = glGetUniformLocation(m_ui_shaderProgram, "position");
-	GLint size_loc = glGetUniformLocation(m_ui_shaderProgram, "size");
-	GLint color_loc = glGetUniformLocation(m_ui_shaderProgram, "fcolor");
-	GLint use_texture_loc = glGetUniformLocation(m_ui_shaderProgram, "use_texture");
-
-	glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
-	glUniform2f(position_loc, position.x, position.y);
-	glUniform2f(size_loc, size.x, size.y);
-	glUniform4f(color_loc, color.r, color.g, color.b, color.a);
-	glUniform1i(use_texture_loc, 0);
+	glUniform2f(m_ui_locs.position, position.x, position.y);
+	glUniform2f(m_ui_locs.size, size.x, size.y);
+	glUniform4f(m_ui_locs.fcolor, color.r, color.g, color.b, color.a);
+	glUniform1i(m_ui_locs.use_texture, 0);
 
 	glBindVertexArray(m_ui_vao);
 	glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -1862,39 +1902,24 @@ void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET
 {
 	glUseProgram(m_ui_shaderProgram);
 
-	// Basic Projection, Position, Size and Color
-	GLint projection_loc = glGetUniformLocation(m_ui_shaderProgram, "projection");
-	GLint position_loc = glGetUniformLocation(m_ui_shaderProgram, "position");
-	GLint size_loc = glGetUniformLocation(m_ui_shaderProgram, "size");
-	GLint color_loc = glGetUniformLocation(m_ui_shaderProgram, "fcolor");
-
-	glm::mat4 projection = glm::ortho(0.f, static_cast<float>(window_width_px), static_cast<float>(window_height_px), 0.f);
-
-	glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
-	glUniform2f(position_loc, position.x, position.y);
-	glUniform2f(size_loc, size.x, size.y);
-	glUniform4f(color_loc, tint.r, tint.g, tint.b, tint.a);
+	glUniform2f(m_ui_locs.position, position.x, position.y);
+	glUniform2f(m_ui_locs.size, size.x, size.y);
+	glUniform4f(m_ui_locs.fcolor, tint.r, tint.g, tint.b, tint.a);
 
 	// Texture
-	GLint use_texture_loc = glGetUniformLocation(m_ui_shaderProgram, "use_texture");
-	GLint texture_loc = glGetUniformLocation(m_ui_shaderProgram, "ui_texture");
-	glUniform1i(use_texture_loc, 1);
+	glUniform1i(m_ui_locs.use_texture, 1);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[static_cast<size_t>(texture)]);
-	glUniform1i(texture_loc, 0);
 
 	// UV Range Select
-	GLint uv_min_loc = glGetUniformLocation(m_ui_shaderProgram, "uv_min");
-	GLint uv_max_loc = glGetUniformLocation(m_ui_shaderProgram, "uv_max");
-	glUniform2f(uv_min_loc, uv_min.x, uv_min.y);
-	glUniform2f(uv_max_loc, uv_max.x, uv_max.y);
+	glUniform2f(m_ui_locs.uv_min, uv_min.x, uv_min.y);
+	glUniform2f(m_ui_locs.uv_max, uv_max.x, uv_max.y);
 
-	GLint angle_loc = glGetUniformLocation(m_ui_shaderProgram, "angle");
-	glUniform1f(angle_loc, angle);
+	glUniform1f(m_ui_locs.angle, angle);
 
 	glBindVertexArray(m_ui_vao);
 	glDrawArrays(GL_TRIANGLES, 0, 6);
-	glUniform1f(angle_loc, 0.f);
+	glUniform1f(m_ui_locs.angle, 0.f);
 	draw_calls_this_frame++;
 	glBindVertexArray(default_vao);
 	glBindTexture(GL_TEXTURE_2D, 0);
@@ -2299,8 +2324,7 @@ void RenderSystem::drawBadgeNumber(vec2 centre, const std::string &text, float s
 void RenderSystem::drawKeyBadge(vec2 centre, const std::string &key, float size, glm::vec4 tint)
 {
 	const vec2 box = vec2(size);
-	drawNineSliceUI(centre - box * 0.5f, box, TEXTURE_ASSET_ID::UI_BTN_WOOD,
-					NineSliceBorder{24.f, 24.f, 24.f, 32.f}, NineSliceBorder{6.f, 6.f, 6.f, 8.f}, tint);
+	drawUIImage(centre - box * 0.5f, box, TEXTURE_ASSET_ID::UI_BTN_WOOD, {0.f, 0.f}, {1.f, 1.f}, tint); // tiny, 9-slice not needed
 	drawBadgeNumber(centre - vec2(0.f, 1.f), key, size / 26.f, vec3(1.f, 0.95f, 0.85f) * vec3(tint), false);
 }
 

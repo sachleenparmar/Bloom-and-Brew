@@ -15,11 +15,13 @@
 // font character structure
 struct Character
 {
-	unsigned int TextureID; // ID handle of the glyph texture
+	unsigned int TextureID; // the font's atlas texture (shared by every glyph)
 	glm::ivec2 Size;		// Size of glyph
 	glm::ivec2 Bearing;		// Offset from baseline to left/top of glyph
 	unsigned int Advance;	// Offset to advance to next glyph
 	char character;
+	glm::vec2 uv_min = {0.f, 0.f}; // this glyph's top-left corner in the atlas (0..1)
+	glm::vec2 uv_max = {0.f, 0.f}; // this glyph's bottom-right corner in the atlas (0..1)
 };
 
 // Nine Slice UI Drawing
@@ -41,6 +43,7 @@ enum class FontId
 struct FontData
 {
 	std::map<char, Character> characters;
+	GLuint atlas = 0; // one texture holding every glyph of this font
 };
 
 enum class SaveDialogState
@@ -82,6 +85,18 @@ struct RainInstance
 	vec2 position;
 	vec2 size;
 };
+
+// everything shadow_instanced.vs.glsl needs to know about ONE shadow
+struct ShadowInstance
+{
+	vec2 position; // where the sprite's centre is drawn
+	vec2 scale;
+	float angle;
+	float lift;	 // height above the ground (pushes the shadow away)
+	float alpha; // fading sprites fade their shadow too
+	vec4 uv;	 // xy = uv_scale, zw = uv_offset (sprite sheet frame)
+};
+const size_t MAX_SHADOWS = 4096;
 
 // what the inventory popup needs to know about one item (filled in by the world system)
 struct InventoryItemView
@@ -403,6 +418,14 @@ class RenderSystem
 	};
 	std::array<UniformLocs, effect_count> uniform_locs;
 
+	// vertex attribute locations per shader, looked up once (glGetAttribLocation is a slow string lookup)
+	std::array<GLint, effect_count> attr_position;
+	std::array<GLint, effect_count> attr_texcoord; 
+	std::array<GLint, effect_count> attr_color;	   
+
+	// the last projection sent to each shader, so it's only sent again when it actually changes
+	std::array<mat3, effect_count> last_projection;
+
 	std::array<GLuint, geometry_count> vertex_buffers;
 	std::array<GLuint, geometry_count> index_buffers;
 	std::array<Mesh, geometry_count> meshes;
@@ -552,6 +575,7 @@ public:
 	float dream_ground = 0.f;
 	std::array<float, (int)Biome::COUNT> biome_fog = {}; // 0 = clear, 1 = fully fogged
 	GLuint biome_map_texture = 0;
+	std::vector<vec3> biome_tint_table; // one tint per tile
 	void upload_biome_map();
 	void bind_biome_map(GLuint program);
 
@@ -578,6 +602,8 @@ private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
 						  Motion &motion, const mat3 &projection);
+	bool drawing_outline = false;
+	void drawOutline(Entity entity, const RenderRequest &render_request, const mat3 &projection);
 	void drawToScreen();
 	void drawShadow(const mat3 &projection);
 
@@ -609,6 +635,12 @@ private:
 	GLuint m_rain_fcolor_loc;
 	void RainInstancedInit();
 	void RainInstancedDraw(const mat3 &projection);
+
+	GLuint m_shadow_program = 0;
+	GLuint m_shadow_vao = 0;
+	GLuint m_shadow_instance_vbo = 0;
+	void ShadowInstancedInit();
+
 	void ParticleInstancedDraw(const mat3 &projection, const std::vector<Entity> &entities, vec3 color);
 
 	bool initFontRendering();
@@ -635,6 +667,9 @@ private:
 
 	// ui members
 	GLuint m_ui_shaderProgram = 0;
+	struct UILocs { GLint position, size, fcolor, use_texture, uv_min, uv_max, angle; };//same as others for performance
+	UILocs m_ui_locs;
+	GLint m_font_color_loc = -1;
 	GLuint m_ui_vao = 0;
 	GLuint m_ui_vbo = 0;
 	void drawUI();

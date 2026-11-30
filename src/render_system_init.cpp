@@ -62,6 +62,7 @@ bool RenderSystem::init(GLFWwindow *window_arg)
 	uiInit();
 	GrassInstancedInit();
 	RainInstancedInit();
+	ShadowInstancedInit();
 
 	return true;
 }
@@ -137,6 +138,11 @@ void RenderSystem::initializeGlEffects()
 			glGetUniformLocation(g, "lift"),
 			glGetUniformLocation(g, "heat_amount")
 		};
+
+		attr_position[i] = glGetAttribLocation(g, "in_position");
+		attr_texcoord[i] = glGetAttribLocation(g, "in_texcoord");
+		attr_color[i] = glGetAttribLocation(g, "in_color");
+		last_projection[i] = mat3(0.f); // means "nothing sent yet"
 	}
 }
 
@@ -185,6 +191,18 @@ void RenderSystem::uiInit()
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(default_vao);
+
+	m_ui_locs = {
+    glGetUniformLocation(m_ui_shaderProgram, "position"),
+    glGetUniformLocation(m_ui_shaderProgram, "size"),
+    glGetUniformLocation(m_ui_shaderProgram, "fcolor"),
+    glGetUniformLocation(m_ui_shaderProgram, "use_texture"),
+    glGetUniformLocation(m_ui_shaderProgram, "uv_min"),
+    glGetUniformLocation(m_ui_shaderProgram, "uv_max"),
+    glGetUniformLocation(m_ui_shaderProgram, "angle")};
+	mat4 projection = ortho(0.f, (float)window_width_px, (float)window_height_px, 0.f);
+	glUniformMatrix4fv(glGetUniformLocation(m_ui_shaderProgram, "projection"), 1, GL_FALSE, value_ptr(projection));
+	glUniform1i(glGetUniformLocation(m_ui_shaderProgram, "ui_texture"), 0);
 }
 
 void RenderSystem::GrassInstancedInit()
@@ -277,6 +295,55 @@ void RenderSystem::RainInstancedInit()
 	glVertexAttribDivisor(1, 1);
 	glVertexAttribDivisor(2, 1);
 	
+	glBindVertexArray(default_vao);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	gl_has_errors();
+}
+
+void RenderSystem::ShadowInstancedInit()
+{
+	bool ok = loadEffectFromFile(shader_path("shadow_instanced.vs.glsl"), shader_path("shadow_instanced.fs.glsl"), m_shadow_program);
+	assert(ok);
+
+	glGenVertexArrays(1, &m_shadow_vao);
+	glGenBuffers(1, &m_shadow_instance_vbo);
+
+	glBindVertexArray(m_shadow_vao);
+
+	//buffer 1, borrow current sprite data
+	glBindBuffer(GL_ARRAY_BUFFER, vertex_buffers[(int)GEOMETRY_BUFFER_ID::SPRITE]);
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(TexturedVertex), (void *)0);
+	glEnableVertexAttribArray(1);
+	glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(TexturedVertex), (void *)12);
+
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffers[(int)GEOMETRY_BUFFER_ID::SPRITE]);
+
+	//buffer 2, new per-instance buffer (one ShadowInstance per shadow)
+	glBindBuffer(GL_ARRAY_BUFFER, m_shadow_instance_vbo);
+	glBufferData(GL_ARRAY_BUFFER, MAX_SHADOWS * sizeof(ShadowInstance), nullptr, GL_DYNAMIC_DRAW);
+
+	glEnableVertexAttribArray(2); // position
+	glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(ShadowInstance), (void *)0);
+	glEnableVertexAttribArray(3); // scale
+	glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(ShadowInstance), (void *)8);
+	glEnableVertexAttribArray(4); // angle
+	glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, sizeof(ShadowInstance), (void *)16);
+	glEnableVertexAttribArray(5); // lift
+	glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, sizeof(ShadowInstance), (void *)20);
+	glEnableVertexAttribArray(6); // alpha
+	glVertexAttribPointer(6, 1, GL_FLOAT, GL_FALSE, sizeof(ShadowInstance), (void *)24);
+	glEnableVertexAttribArray(7); // uv (scale + offset)
+	glVertexAttribPointer(7, 4, GL_FLOAT, GL_FALSE, sizeof(ShadowInstance), (void *)28);
+
+	//divisor is the key to instance based in this case, setting "1" moves to the next shadow per instance
+	glVertexAttribDivisor(2, 1);
+	glVertexAttribDivisor(3, 1);
+	glVertexAttribDivisor(4, 1);
+	glVertexAttribDivisor(5, 1);
+	glVertexAttribDivisor(6, 1);
+	glVertexAttribDivisor(7, 1);
+
 	glBindVertexArray(default_vao);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	gl_has_errors();
@@ -615,6 +682,11 @@ bool RenderSystem::initFontRendering()
 	assert(project_location > -1);
 	// std::cout << "project_location: " << project_location << std::endl;
 	glUniformMatrix4fv(project_location, 1, GL_FALSE, glm::value_ptr(projection));
+	m_font_color_loc = glGetUniformLocation(m_font_shaderProgram, "textColor");
+	assert(m_font_color_loc > -1);
+
+	mat4 identity(1.0f);
+	glUniformMatrix4fv(glGetUniformLocation(m_font_shaderProgram, "transform"), 1, GL_FALSE, glm::value_ptr(identity));
 
 	// font buffer setup
 	glGenVertexArrays(1, &m_font_VAO);
@@ -668,62 +740,59 @@ bool RenderSystem::loadFont(FontId id, const std::string &filename, unsigned int
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &previous_alignment);
 
 	// disable byte-alignment restriction in OpenGL
+	// disable byte-alignment restriction in OpenGL
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+	// one big texture (atlas) for all 128 glyphs in a 16 x 8 grid of equal cells,
+	// so a whole string uses one texture and one draw call (like an old console's font tileset)
+	const int PAD = 2; // empty pixels around each glyph so linear filtering doesn't bleed into its neighbours
+	const int cell_w = (int)(face->size->metrics.max_advance >> 6) + PAD * 2;
+	const int cell_h = (int)((face->size->metrics.ascender - face->size->metrics.descender) >> 6) + PAD * 2;
+	const int COLS = 16, ROWS = 8;
+	const int atlas_w = COLS * cell_w, atlas_h = ROWS * cell_h;
+
+	glGenTextures(1, &font.atlas);
+	glBindTexture(GL_TEXTURE_2D, font.atlas);
+	std::vector<unsigned char> blank(atlas_w * atlas_h, 0); // start fully transparent
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, atlas_w, atlas_h, 0, GL_RED, GL_UNSIGNED_BYTE, blank.data());
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
 	// load each of the chars - note only first 128 ASCII chars
 	for (unsigned int c = 0; c < 128; c++)
 	{
-		// load character glyph 
 		if (FT_Load_Char(face, c, FT_LOAD_RENDER))
 		{
 			std::cerr << "ERROR::FREETYTPE: Failed to load Glyph" << std::endl;
 			continue;
 		}
 
-		// generate texture
-		unsigned int texture;
-		glGenTextures(1, &texture);
-		glBindTexture(GL_TEXTURE_2D, texture);
+		const int w = face->glyph->bitmap.width;
+		const int h = face->glyph->bitmap.rows;
+		const int x = (c % COLS) * cell_w + PAD; // this glyph's cell in the grid
+		const int y = (c / COLS) * cell_h + PAD;
 
-		// std::cout << "texture: " << c << " = " << texture << std::endl;
+		if (w > cell_w - PAD * 2 || h > cell_h - PAD * 2)
+		{
+			std::cerr << "glyph " << c << " is too big for its atlas cell" << std::endl;
+			continue;
+		}
 
-		glTexImage2D(
-			GL_TEXTURE_2D,
-			0,
-			GL_RED,
-			face->glyph->bitmap.width,
-			face->glyph->bitmap.rows,
-			0,
-			GL_RED,
-			GL_UNSIGNED_BYTE,
-			face->glyph->bitmap.buffer
-		);
+		// copy the glyph's pixels into its cell
+		if (w > 0 && h > 0) // space has no pixels
+			glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RED, GL_UNSIGNED_BYTE, face->glyph->bitmap.buffer);
 
-		// set texture options
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-		// now store character for later use
-		const char code = static_cast<char>(c);
-
-        font.characters.emplace(c, Character{
-            texture,
-            glm::ivec2(face->glyph->bitmap.width, face->glyph->bitmap.rows),
-            glm::ivec2(face->glyph->bitmap_left, face->glyph->bitmap_top),
-            static_cast<unsigned int>(face->glyph->advance.x),
-            code
-        });
-
-		// Character character = {
-		// 	texture,
-		// 	glm::ivec2(face->glyph->bitmap.width, face->glyph->bitmap.rows),
-		// 	glm::ivec2(face->glyph->bitmap_left, face->glyph->bitmap_top),
-		// 	static_cast<unsigned int>(face->glyph->advance.x),
-		// 	(char)c
-		// };
-		// m_ftCharacters.insert(std::pair<char, Character>(c, character));
+		Character ch = {
+			font.atlas,
+			glm::ivec2(w, h),
+			glm::ivec2(face->glyph->bitmap_left, face->glyph->bitmap_top),
+			static_cast<unsigned int>(face->glyph->advance.x),
+			static_cast<char>(c)};
+		ch.uv_min = glm::vec2(x, y) / glm::vec2(atlas_w, atlas_h);
+		ch.uv_max = glm::vec2(x + w, y + h) / glm::vec2(atlas_w, atlas_h);
+		font.characters.emplace(c, ch);
 	}
 
 	glBindTexture(GL_TEXTURE_2D, 0);

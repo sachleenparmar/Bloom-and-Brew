@@ -74,6 +74,20 @@ int main()
 	// variable timestep loop
 	auto t = Clock::now();
 
+	// per-system timing: adds up how long each system takes, prints the average once a second
+	double ms_world = 0, ms_flowers = 0, ms_ai = 0, ms_anim = 0, ms_physics = 0,
+		   ms_potions = 0, ms_post = 0, ms_particles = 0, ms_collisions = 0, ms_render = 0;
+	int frames_timed = 0;
+	double last_print_time = glfwGetTime();
+
+	// runs fn() and adds how long it took (in ms) to total
+	auto timed = [](double &total, auto &&fn)
+	{
+		const double start = glfwGetTime();
+		fn();
+		total += (glfwGetTime() - start) * 1000.0;
+	};
+
 	// Debug: print 1 per second
 	// double last_print_time = glfwGetTime();
 
@@ -88,30 +102,24 @@ int main()
 			(float)(std::chrono::duration_cast<std::chrono::microseconds>(now - t)).count() / 1000;
 		t = now;
 
-		// double start = 0.f;
-		// double after_world = 0.f;
-		// double after_flowers = 0.f;
-		// double after_ai = 0.f;
-		// double after_physics = 0.f;
-		// double after_potions = 0.f;
-		// double after_collisions = 0.f;
-
 		world.update_pause_music();
 		if (!renderer.menu_open && !renderer.evaluation_letter_open)
 		{
-			// double start = glfwGetTime();
-			world.step(elapsed_ms);
-			// double after_world = glfwGetTime();
+			timed(ms_world, [&] { world.step(elapsed_ms); });
 
-			if (!renderer.menu_open && !renderer.evaluation_letter_open){
-				if (world.is_crow_visit_paused()) {
+			if (!renderer.menu_open && !renderer.evaluation_letter_open)
+			{
+				if (world.is_crow_visit_paused())
+				{
 					// Keep Crow and weather moving while the rest of gameplay waits.
 					if (const auto crow = world.get_active_visit_crow())
 						animation_system.step(elapsed_ms, crow);
 					physics.step_weather(elapsed_ms);
 					particle_system.set_lightning_can_break(false);
 					particle_system.step(elapsed_ms);
-				} else {
+				}
+				else
+				{
 					// weather gameplay effects (the tutorial has no weather)
 					const bool weather_active = !world.is_tutorial_active();
 					ai.speed_multiplier = weather_active ? particle_system.ai_speed_multiplier() : 1.f;
@@ -122,48 +130,40 @@ int main()
 					{
 						flower_system.set_night(day_night.is_night);
 						if (world.is_tutorial_active())
-							flower_system.clear_boost();//tutorial has no weather
+							flower_system.clear_boost(); // tutorial has no weather
 						else
 							flower_system.set_boost(particle_system.get_weather());
-						flower_system.step(elapsed_ms);
-						// double after_flowers = glfwGetTime();
-						ai.step(elapsed_ms);
-						// double after_ai = glfwGetTime();
+						timed(ms_flowers, [&] { flower_system.step(elapsed_ms); });
+						timed(ms_ai, [&] { ai.step(elapsed_ms); });
 					}
-					animation_system.step(elapsed_ms);
-					// double after_animation = glfwGetTime();
-					vfx.step(elapsed_ms);
-					physics.step(elapsed_ms);
-					// double after_physics = glfwGetTime();
-					if (potion.step(elapsed_ms * physics.speed_multiplier)) // thrown potions fly slower in snow too
-						ai.mark_nav_dirty();
-					// double after_potions = glfwGetTime();
-					world.post_physics_step(elapsed_ms);
-					particle_system.step(elapsed_ms);
-
-					world.handle_collisions();
-					// double after_collisions = glfwGetTime();
+					timed(ms_anim, [&] { animation_system.step(elapsed_ms); vfx.step(elapsed_ms); });
+					timed(ms_physics, [&] { physics.step(elapsed_ms); });
+					timed(ms_potions, [&] {
+						if (potion.step(elapsed_ms * physics.speed_multiplier)) // thrown potions fly slower in snow too
+							ai.mark_nav_dirty();
+					});
+					timed(ms_post, [&] { world.post_physics_step(elapsed_ms); });
+					timed(ms_particles, [&] { particle_system.step(elapsed_ms); });
+					timed(ms_collisions, [&] { world.handle_collisions(); });
 				}
 			}
 		}
 
-		renderer.draw();
-		// double after_render = glfwGetTime();
+		timed(ms_render, [&] { renderer.draw(); });
 
-		// // Print one frame's timings each second, in milliseconds.
-		// if (after_render - last_print_time >= 1.0) {
-		// 	printf("ms | World %.2f | Flowers %.2f | AI %.2f | Physics %.2f | Potions %.2f | Collisions %.2f | Render %.2f | FPS %.2f\n",
-		// 		(after_world - start) * 1000.0,
-		// 		(after_flowers - after_world) * 1000.0,
-		// 		(after_ai - after_flowers) * 1000.0,
-		// 		(after_animation - after_ai) * 1000.0,
-		//		(after_physics - after_animation) * 1000.0,
-		// 		(after_potions - after_physics) * 1000.0,
-		// 		(after_collisions - after_potions) * 1000.0,
-		// 		(after_render - after_collisions) * 1000.0,
-		// 		1000.0 / elapsed_ms);
-		// 	last_print_time = after_render;
-		// }
+		// once a second: print each system's average ms per frame, then start counting again
+		frames_timed++;
+		if (glfwGetTime() - last_print_time >= 1.0)
+		{
+			const double n = frames_timed;
+			printf("[ms] world %.1f | flowers %.1f | ai %.1f | anim %.1f | physics %.1f | potions %.1f | post %.1f | particles %.1f | collisions %.1f | render %.1f | fps %d\n",
+				   ms_world / n, ms_flowers / n, ms_ai / n, ms_anim / n, ms_physics / n,
+				   ms_potions / n, ms_post / n, ms_particles / n, ms_collisions / n, ms_render / n, frames_timed);
+			ms_world = ms_flowers = ms_ai = ms_anim = ms_physics = 0;
+			ms_potions = ms_post = ms_particles = ms_collisions = ms_render = 0;
+			frames_timed = 0;
+			last_print_time = glfwGetTime();
+		}
 	}
 
 	return EXIT_SUCCESS;

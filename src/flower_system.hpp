@@ -23,6 +23,9 @@ public:
 private:
 	RenderSystem *renderer;
 	WorldSystem *world;
+	std::unordered_map<unsigned int, std::vector<vec2>> seed_spots;
+	bool seed_spots_built = false;
+	void build_seed_spots();
 	bool is_night = false;
 	Element boosted_element = Element::NEUTRAL;
 };

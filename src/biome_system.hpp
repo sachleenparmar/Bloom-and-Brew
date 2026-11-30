@@ -40,9 +40,8 @@ inline const BiomeDef &get_biome_def(Biome biome)
 
 // Shapes follow https://www.redblobgames.com/maps/terrain-from-noise/ :
 // layered value noise (octaves) pushes the edge of a distance-from-corner shape in and out.
-const float BIOME_RADIUS_TILES = 42.f;
-                                       // while the four together are only ~36% of the map (the garden stays the biggest part)
-const float BIOME_EDGE_NOISE = 0.6f; // how far the noise can move the edge (fraction of the radius)
+const float BIOME_RADIUS_TILES = 41.f;
+const float BIOME_EDGE_NOISE = 0.4f; // how far the noise can move the edge (fraction of the radius)
 const float BIOME_CORE = 0.6f;       // always part of the biome, so the creator always has somewhere to stand
 
 struct BiomeMap
@@ -96,7 +95,7 @@ inline float biome_value_noise(float x, float y, uint32_t seed)
 inline float biome_fbm(float x, float y, uint32_t seed)
 {
     float sum = 0.f, amp = 1.f, freq = 1.f, total = 0.f;
-    for (int o = 0; o < 2; o++)
+    for (int o = 0; o < 3; o++)
     {
         sum += amp * biome_value_noise(x * freq + o * 17.37f, y * freq + o * 31.71f, seed + o * 1013u);
         total += amp;

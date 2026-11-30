@@ -11,29 +11,32 @@ void FlowerSystem::init(RenderSystem *renderer_arg, WorldSystem *world_arg)
 
 void FlowerSystem::step(float elapsed_ms)
 {
+	seed_spots_built = false; // seeds may have moved or been collected since last frame
 	std::vector<Entity> flowers_to_remove;
 	const auto &grass_tile_lookup = world->getGrassTileLookup();
 
-	// Advance flower to next stage
-	for (Entity flower : registry.flowers.entities)
-	{
+	const vec3 glow = vec3(1.25f, 1.15f, 0.95f);
+	const vec3 normal = vec3(1.f);
 
-		Flower &current_flower = registry.flowers.get(flower);
+	// Advance flower to next stage
+	// by index: the flower and its entity come straight from the arrays (no hash lookup per flower)
+	for (size_t i = 0; i < registry.flowers.size(); i++)
+	{
+		const Entity flower = registry.flowers.entities[i];
+		Flower &current_flower = registry.flowers.components[i];
 
 		if (current_flower.growth_paused)
 		{
 			continue;
 		}
 
+		// a copy, not a reference: produceSeed creates new motions, which can move the motions array
 		const vec2 flower_pos = registry.motions.get(flower).position;
-		const bool torch_lit = is_night && isNearTorch(flower_pos);
+		const bool torch_lit = is_night && isNearTorch(flower_pos); // worked out once, reused below
 		const bool can_work = !is_night || torch_lit;
 
-		if ((can_work) && registry.pulses.has(flower))
+		if (can_work && registry.pulses.has(flower))
 			registry.pulses.get(flower).active = true;
-
-		const vec3 glow = vec3(1.25f, 1.15f, 0.95f); 
-		const vec3 normal = vec3(1.f);
 
 		if (torch_lit)
 		{
@@ -47,7 +50,7 @@ void FlowerSystem::step(float elapsed_ms)
 			registry.colors.get(flower) = normal;
 		}
 
-		vec2 local = registry.motions.get(flower).position - world_bounds.min;
+		vec2 local = flower_pos - world_bounds.min;
 		if (local.x < 0.f || local.y < 0.f || local.x >= garden_columns * ground_tile_size || local.y >= garden_rows * ground_tile_size)
 		{
 			continue;
@@ -73,7 +76,8 @@ void FlowerSystem::step(float elapsed_ms)
 			}
 
 			// plants don't grow at night: hold the timer where it is
-			if (is_night && !isNearTorch(registry.motions.get(flower).position)) { continue; }
+			if (is_night && !torch_lit)
+				continue;
 
 			current_flower.growth_timer_ms -= elapsed_ms;
 			if (current_flower.growth_timer_ms <= 0.f)
@@ -93,14 +97,14 @@ void FlowerSystem::step(float elapsed_ms)
 		}
 		else // MATURE
 		{
-		if (tile.element != current_flower.required_element || tile.charge <= 0.f)
-			continue;
+			if (tile.element != current_flower.required_element || tile.charge <= 0.f)
+				continue;
 
-		//no seed production at night if not near torch. 
-		if (is_night && !isNearTorch(registry.motions.get(flower).position)) continue;
+			// no seed production at night if not near torch
+			if (is_night && !torch_lit)
+				continue;
 
-
-		current_flower.seed_spawn_timer_ms -= elapsed_ms;
+			current_flower.seed_spawn_timer_ms -= elapsed_ms;
 			if (current_flower.seed_spawn_timer_ms <= 0.f && produceSeed(flower))
 			{
 				tile.charge -= 1.f;
@@ -186,6 +190,25 @@ void FlowerSystem::set_boost(WeatherType weather)
 static const vec2 SEED_SLOTS[MAX_UNCOLLECTED_SEEDS] = {
 	{-0.30f, 0.05f}, {0.30f, 0.05f}, {0.f, 0.30f}}; // for seed spawn places
 
+void FlowerSystem::build_seed_spots()
+{
+	seed_spots.clear();
+	for (size_t i = 0; i < registry.seeds.size(); i++)
+	{
+		const Seed &seed = registry.seeds.components[i]; // straight from the array, no hash lookup
+		const Entity s = registry.seeds.entities[i];
+
+		vec2 spot = registry.motions.get(s).position;
+		// still flying out of the flower: use where it WILL land (pickup delay = flight time)
+		if (!seed.collecting && seed.pickup_delay_ms > 0.f)
+			if (const auto endpoint = world->getBezierSystem().get_active_endpoint(s))
+				spot = vec2(endpoint->x, endpoint->y);
+
+		seed_spots[(unsigned int)seed.source_flower].push_back(spot);
+	}
+	seed_spots_built = true;
+}
+
 bool FlowerSystem::produceSeed(Entity entity)
 {
 	Flower &flower = registry.flowers.get(entity);
@@ -199,6 +222,10 @@ bool FlowerSystem::produceSeed(Entity entity)
 	int made = 0;  // how many seeds this spawn actually made
 	bool slot_used[MAX_UNCOLLECTED_SEEDS] = {};
 
+	if (!seed_spots_built)
+		build_seed_spots();
+	const auto my_spots = seed_spots.find((unsigned int)entity);
+
 	for (int i = 0; i < seed_count; i++)
 	{
 		int free_slot = -1;
@@ -206,22 +233,14 @@ bool FlowerSystem::produceSeed(Entity entity)
 		{
 			int i = (flower.next_seed_slot + k) % MAX_UNCOLLECTED_SEEDS;  // wraps around
 			vec2 p = base + SEED_SLOTS[i] * ground_tile_size;
-			bool taken = slot_used[i];
-			for (Entity s : registry.seeds.entities)
+			bool taken = slot_used[i]; // slot_used covers seeds made earlier in THIS call
+			if (my_spots != seed_spots.end())
 			{
-				const Seed &seed = registry.seeds.get(s);
-
-				if (seed.source_flower != entity) continue;
-
-				vec2 occupied_position = registry.motions.get(s).position;
-
-				if (!seed.collecting) {
-					if (const auto endpoint = world->getBezierSystem().get_active_endpoint(s))
-						occupied_position = vec2(endpoint->x, endpoint->y);
+				for (const vec2 &occupied_position : my_spots->second)
+				{
+					if (glm::distance(occupied_position, p) < ground_tile_size * 0.2f)
+						taken = true;
 				}
-
-				if (glm::distance(occupied_position, p) < ground_tile_size * 0.2f)
-					taken = true;
 			}
 			if (!taken)
 				free_slot = i;
@@ -288,7 +307,10 @@ bool FlowerSystem::produceSeed(Entity entity)
 
 	}
 	if (made == 0)
+	{
+		flower.seed_spawn_timer_ms = SEED_SPAWN_TIME_MS;
 		return false;
+	}
 	flower.seed_spawn_timer_ms = SEED_SPAWN_TIME_MS;
 	return true;
 }

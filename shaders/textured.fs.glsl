@@ -25,6 +25,12 @@ void main()
 {
 	vec4 tex = texture(sampler0, texcoord);
 
+	if (fcolor.r > 1.0) //silhouette
+	{
+		color = vec4(0.48, 0.52, 0.46, tex.a * alpha_mul);
+		return;
+	}
+
 	if (use_preview_tint){
 		color = vec4(mix(tex.rgb, fcolor, 0.35), tex.a);
 	} else {

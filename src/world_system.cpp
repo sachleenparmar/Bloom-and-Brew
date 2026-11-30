@@ -48,15 +48,15 @@ const vec2 ALTAR_SIZE = vec2(13, 13) * ground_tile_size;
 const float MUSIC_VOLUME = 0.13f; // background music
 const float RAIN_VOLUME = 0.7f;
 const float WIND_VOLUME = 0.5f;
-const float ITEM_PICKUP_VOLUME = 0.1f;
+const float ITEM_PICKUP_VOLUME = 0.2f;
 const float BUILD_VOLUME = 1.f;
 const float BOMB_VOLUME = 0.5f;
 const float SLIME_CHEW_VOLUME = 0.2f;
 const float DRAINER_SLURP_VOLUME = 0.3f;
-const float SLIME_SCREAM_VOLUME = 0.35f;
+const float SLIME_SCREAM_VOLUME = 0.25f;
 const float CRAFTING_SUCCESS_VOLUME = 0.3f;
 const float CRAFTING_FAIL_VOLUME = 0.22f;
-const float UI_CLICK_VOLUME = 0.5f;
+const float UI_CLICK_VOLUME = 0.4f;
 const float MENU_OPEN_CLOSE_VOLUME = 0.3f;
 const float INVENTORY_OPEN_CLOSE_VOLUME = 0.6f;
 const float RATING_ANNOUNCEMENT_VOLUME = 0.5f;
@@ -679,7 +679,7 @@ GLFWwindow *WorldSystem::create_window()
 	for (Mix_Chunk *chunk : crow_end_sounds)
 		if (chunk == nullptr)
 			fprintf(stderr, "Failed to load a crow voice sound: %s\n", Mix_GetError());
-	for (int i = 1; i <= 10; i++)
+	for (int i = 1; i <= 3; i++)
 		item_pickup_sounds.push_back(Mix_LoadWAV(audio_path("pop/pop_" + std::to_string(i) + ".wav").c_str()));
 	for (Mix_Chunk *chunk : item_pickup_sounds)
 		if (chunk == nullptr)
@@ -705,7 +705,7 @@ GLFWwindow *WorldSystem::create_window()
 	if (potion_land_sound == nullptr)
 		fprintf(stderr, "Failed to load potion land sound: %s\n", Mix_GetError());
 	else
-		Mix_VolumeChunk(potion_land_sound, MIX_MAX_VOLUME * 0.2f);
+		Mix_VolumeChunk(potion_land_sound, MIX_MAX_VOLUME * 0.15f);
 
 	for (int i = 1; i <= 6; i++)
 		slime_chew_sounds.push_back(Mix_LoadWAV(audio_path("slime_chew/chew_" + std::to_string(i) + ".wav").c_str()));
@@ -1246,9 +1246,10 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 	Entity target;
 	bool has_target = find_click_target(target);
 
-	for (Entity e : registry.pulses.entities)
+	for (size_t i = 0; i < registry.pulses.size(); i++)
 	{
-		Pulse &p = registry.pulses.get(e);
+		const Entity e = registry.pulses.entities[i];
+		Pulse &p = registry.pulses.components[i]; //no hash
 		Motion &m = registry.motions.get(e);
 
 		if (has_target && e == target)
@@ -2644,6 +2645,44 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			printf("Switched to %s\n", day_night_system->is_night ? "night" : "day");
 		}
 
+		if (action == GLFW_RELEASE && key == GLFW_KEY_H && world_mode == WorldMode::GAME)
+		{
+			// tiles that already have a flower, so we don't double plant
+			std::vector<bool> taken(garden_rows * garden_columns, false);
+			for (Entity f : registry.flowers.entities)
+			{
+				const vec2 local = registry.motions.get(f).position - world_bounds.min;
+				const int col = (int)(local.x / ground_tile_size);
+				const int row = (int)(local.y / ground_tile_size);
+				if (col >= 0 && col < garden_columns && row >= 0 && row < garden_rows) // a held flower could be off the grid
+					taken[row * garden_columns + col] = true;
+			}
+
+			const TEXTURE_ASSET_ID colours[4] = {TEXTURE_ASSET_ID::FLOWER_BLUE, TEXTURE_ASSET_ID::FLOWER_RED,
+												 TEXTURE_ASSET_ID::FLOWER_YELLOW, TEXTURE_ASSET_ID::FLOWER_WHITE};
+			int planted = 0;
+			for (size_t i = 0; i < registry.grassTiles.size(); i++)
+			{
+				GrassTile &tile = registry.grassTiles.components[i];
+				if (!tile.plantable || taken[tile.row * garden_columns + tile.column])
+					continue;
+
+				// use the tile's own position so flower == tile checks (canPlantAt etc.) still match exactly
+				const vec2 pos = registry.motions.get(registry.grassTiles.entities[i]).position;
+				if (is_biome_locked_at(pos))
+					continue;
+
+				Entity flower = createFlower(renderer, pos, colours[planted % 4]); // defaults to MATURE
+				registry.flowers.get(flower).seed_spawn_timer_ms = SEED_SPAWN_TIME_MS * (rand() / (float)RAND_MAX);
+
+				// charge the tile with the right element so this flower actively makes seeds
+				tile.element = registry.flowers.get(flower).required_element;
+				tile.charge = TILE_CHARGE_MAX;
+				planted++;
+			}
+			printf("[stress] planted %d flowers (total %zu)\n", planted, registry.flowers.size());
+		}
+
 		// Debugging for testing: give 10 each item type and 60 minutes.
 		if (action == GLFW_PRESS && key == GLFW_KEY_0)
 		{
@@ -3955,43 +3994,45 @@ bool WorldSystem::findFeedTarget(Entity &target)
 
 void WorldSystem::collectSeed(float elapsed_ms)
 {
-
-	Motion &player_motion = registry.motions.get(player);
-	vec2 player_position = player_motion.position;
+	const vec2 player_position = registry.motions.get(player).position;
 
 	std::vector<Entity> collected_seeds;
 
-	for (Entity seed : registry.seeds.entities)
+	// by index: the seed and its entity come straight from the arrays (no hash lookup per seed)
+	for (size_t i = 0; i < registry.seeds.size(); i++)
 	{
+		const Entity seed = registry.seeds.entities[i];
+		Seed &cur_seed = registry.seeds.components[i];
+
 		if (is_holding_object && held_object == seed)
 		{
 			continue;
 		}
-
-		Seed &cur_seed = registry.seeds.get(seed);
 
 		if (cur_seed.pickup_delay_ms > 0.f)
 		{
 			cur_seed.pickup_delay_ms = std::max(0.f, cur_seed.pickup_delay_ms - elapsed_ms);
 			continue;
 		}
-		// Spawn and collection timers can start on different frames. Let the arc
-		// finish before magnet collection starts writing this seed's position.
-		if (cur_seed.is_harvested && bezier_system.get_active_endpoint(seed))
-			continue;
 
 		Motion &seed_motion = registry.motions.get(seed);
 		vec2 direction = player_position - seed_motion.position;
 		float distance = glm::length(direction);
 
+		// far from the player and not already flying to them: nothing to do (almost every seed stops here)
+		if (!cur_seed.collecting && distance > 1.5f * ground_tile_size)
+		{
+			continue;
+		}
+
+		// Spawn and collection timers can start on different frames. Let the arc
+		// finish before magnet collection starts writing this seed's position.
+		if (cur_seed.is_harvested && bezier_system.get_active_endpoint(seed))
+			continue;
+
 		// trigger distance
 		if (!cur_seed.collecting)
 		{
-			if (distance > 1.5f * ground_tile_size)
-			{
-				continue;
-			}
-
 			// Check if any rock is covering the seed
 			bool covered_by_rock = false;
 			for (Entity rock : registry.rocks.entities)
@@ -5596,12 +5637,20 @@ bool WorldSystem::find_click_target(Entity &out)
 			out = e;
 			return true;
 		}
+	const vec2 mouse_world = renderer->screenToWorld(mouse_pos); // worked out once, not per seed
 	for (Entity e : registry.seeds.entities)
+	{
+		// cheap check first: seeds are small, so any seed this far from the mouse can't be under it
+		const vec2 d = glm::abs(registry.motions.get(e).position - mouse_world);
+		if (d.x > 64.f || d.y > 64.f)
+			continue;
+
 		if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e))
 		{
 			out = e;
 			return true;
 		}
+	}
 	// for (Entity e : registry.flowers.entities)
 	//     if (is_mouse_over(e) && physics_system->isWithinInteractionRange(player, e)) { out = e; return true; }
 	return false;
