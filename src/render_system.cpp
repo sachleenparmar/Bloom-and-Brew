@@ -569,8 +569,18 @@ void RenderSystem::drawToScreen()
 	glUniform1f(u.fog_radius, fog_radius);
 	glUniform3f(u.fog_wall_colour, fog_wall_colour.r, fog_wall_colour.g, fog_wall_colour.b);
 	glUniform1f(u.fog_amount, fog_amount);
+	glUniform2f(glGetUniformLocation(water_program, "world_min"), world_bounds.min.x, world_bounds.min.y);
+	glUniform2f(glGetUniformLocation(water_program, "world_max"), world_bounds.max.x, world_bounds.max.y);
 
 	bind_biome_map(water_program);
+
+	// ground texture + weather tint, so the grass drawn past the map's side/bottom edges matches the real ground
+	glActiveTexture(GL_TEXTURE2);
+	glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::GROUND]);
+	glUniform1i(glGetUniformLocation(water_program, "ground_texture"), 2);
+	glActiveTexture(GL_TEXTURE0);
+	glUniform3f(glGetUniformLocation(water_program, "OVERHEAD_COLOUR"), overhead_colour.r, overhead_colour.g, overhead_colour.b);
+	glUniform1f(glGetUniformLocation(water_program, "OVERHEAD_STRENGTH"), overhead_strength);
 
 	// Bind our texture in Texture Unit 0
 	glActiveTexture(GL_TEXTURE0);
@@ -741,11 +751,14 @@ void RenderSystem::draw()
 	// Clearing backbuffer
 	glViewport(0, 0, w, h);
 	glDepthRange(0.00001, 10);
-	glClearColor(0.09f, 0.16f, 0.10f, 1.f);
+	// clear to fully transparent: anything the world draws is opaque, so pixels still transparent afterwards
+	// are past the map's edge, and drawToScreen fills them with water / fog (see water.fs.glsl)
+	glClearColor(0.f, 0.f, 0.f, 0.f);
 	glClearDepth(10.f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	// colour blends as usual; alpha only adds up, so a shadow drawn on the ground keeps it fully opaque
+	glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 	glDisable(GL_DEPTH_TEST); // native OpenGL does not work with a depth buffer
 							  // and alpha blending, one would have to sort
 							  // sprites back to front
@@ -1001,6 +1014,8 @@ void RenderSystem::draw()
 	{
 		drawButtonPrompts();
 	}
+	if (!crafting_menu_visible && dialogue_text.empty())
+		drawEdgeWarning();
 
 	/*if (crafting_menu_visible)
 	{
@@ -2067,6 +2082,37 @@ void RenderSystem::drawCountLabels()
 		vec2 p = c + vec2(0.5f, 0.5f) * glm::abs(m.scale);
 		drawBadgeNumber(p, "x" + std::to_string(count), 1.f, vec3(0.2f), false);
 	}
+}
+
+// The ground past the map's edge is drawn but can't be walked on (see water.fs.glsl), so tell the
+// player when they walk up to it
+void RenderSystem::drawEdgeWarning()
+{
+	if (registry.players.entities.empty())
+		return;
+	// same box the physics keeps inside the map (collider if it has one, else its size)
+	const Entity player = registry.players.entities[0];
+	const Motion &m = registry.motions.get(player);
+	vec2 size = glm::abs(m.scale), offset = {0.f, 0.f};
+	if (registry.colliders.has(player))
+	{
+		size = registry.colliders.get(player).size;
+		offset = registry.colliders.get(player).offset;
+	}
+	const vec2 box_min = m.position + offset - size * 0.5f;
+	const vec2 box_max = m.position + offset + size * 0.5f;
+	const float NEAR_EDGE = 12.f; // px; the player is held inside the map, so this means "pushing against it"
+	const bool at_edge = box_min.x < world_bounds.min.x + NEAR_EDGE || box_max.x > world_bounds.max.x - NEAR_EDGE ||
+						 box_min.y < world_bounds.min.y + NEAR_EDGE || box_max.y > world_bounds.max.y - NEAR_EDGE;
+	if (!at_edge)
+		return;
+
+	const std::string text = "Can not explore this area";
+	const float scale = 0.4f;
+	const float x = (window_width_px - text_width(FontId::PressStart2PRegular, text, scale)) * 0.5f;
+	const float y = window_height_px - 150.f; // renderText measures y from the bottom
+	renderText(FontId::PressStart2PRegular, text, x + 2.f, y - 2.f, scale, vec3(0.f)); // shadow
+	renderText(FontId::PressStart2PRegular, text, x, y, scale, vec3(1.f, 0.2f, 0.2f)); // red, same as the biome lock warning
 }
 
 void RenderSystem::drawButtonPrompts()

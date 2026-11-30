@@ -567,6 +567,7 @@ private:
 	GLuint m_ui_vbo = 0;
 	void drawUI();
 	void drawButtonPrompts();
+	void drawEdgeWarning(); // "Can not explore this area" while the player is at the map's edge
 	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
 	void drawInventoryPopup();
 	void drawCraftingPopup();
