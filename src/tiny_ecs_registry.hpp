@@ -58,6 +58,7 @@ public:
 	ComponentContainer<ObstacleCreator> obstacleCreators;
 	ComponentContainer<BiomeCreator> biomeCreators;
 	ComponentContainer<BiomeDecor> biomeDecors;
+	ComponentContainer<BiomeObject> biomeObjects;
 	ComponentContainer<Path> paths;
 	ComponentContainer<Shooable> shooables;
 	ComponentContainer<Feedable> feedables;
@@ -132,6 +133,7 @@ public:
 		registry_list.push_back(&obstacleCreators);
 		registry_list.push_back(&biomeCreators);
 		registry_list.push_back(&biomeDecors);
+		registry_list.push_back(&biomeObjects);
 		registry_list.push_back(&paths);
 		registry_list.push_back(&shooables);
 		registry_list.push_back(&feedables);

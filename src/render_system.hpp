@@ -348,9 +348,6 @@ class RenderSystem
 		textures_path("biomes/decor/space_asteroid_a.png"),
 		textures_path("biomes/decor/space_asteroid_b.png"),
 		textures_path("biomes/decor/space_asteroid_c.png"),
-		textures_path("biomes/decor/space_sparkle_a.png"),
-		textures_path("biomes/decor/space_sparkle_b.png"),
-		textures_path("biomes/decor/space_sparkle_c.png"),
 		textures_path("biomes/decor/space_planet_blue.png"),
 		textures_path("biomes/decor/space_planet_teal.png"),
 

@@ -99,6 +99,7 @@ struct WorldObjectsSaveData
     std::vector<glm::vec2> mushrooms;
     std::vector<glm::vec2> trees;
     std::vector<glm::vec2> branches;
+    std::vector<glm::vec2> biome_objects; // which biome comes from the position (biome map is rebuilt from the seed)
     std::vector<glm::vec2> fences;
     std::vector<glm::vec2> wood_paths;
     std::vector<glm::vec2> beds;

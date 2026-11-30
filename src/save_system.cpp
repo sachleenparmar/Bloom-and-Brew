@@ -853,6 +853,12 @@ namespace SaveSystem
             std::cout << "Branch: (" << position.x << ", " << position.y << ")\n";
         }
 
+        // Biome objects
+        for (const auto &position : data.world_objects.biome_objects)
+        {
+            std::cout << "Biome object: (" << position.x << ", " << position.y << ")\n";
+        }
+
         // Garden tile elements
         std::cout << "======== Grass Tiles ========\n";
         std::cout << "Saved tiles: " << data.grass_tiles.size() << '\n';
@@ -1161,6 +1167,7 @@ namespace SaveSystem
             {"mushrooms", nlohmann::json::array()},
             {"trees", nlohmann::json::array()},
             {"branches", nlohmann::json::array()},
+            {"biome_objects", nlohmann::json::array()},
             {"fences", nlohmann::json::array()},
             {"fence_gates", nlohmann::json::array()},
             {"wood_paths", nlohmann::json::array()},
@@ -1232,6 +1239,12 @@ namespace SaveSystem
         for (const auto &position : data.world_objects.branches)
         {
             world["branches"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        // Biome objects
+        for (const auto &position : data.world_objects.biome_objects)
+        {
+            world["biome_objects"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Paths
@@ -2331,6 +2344,8 @@ namespace SaveSystem
             return false;
         if (!validatePositions(data.world_objects.branches, "branches", error))
             return false;
+        if (!validatePositions(data.world_objects.biome_objects, "biome_objects", error))
+            return false;
 
         // Decorations Position Check
         if (!validatePositions(data.world_objects.wood_paths, "wood_paths", error))
@@ -3146,6 +3161,11 @@ namespace SaveSystem
                 return false;
 
             if (!readJsonPositions(world.at("branches"), loaded.world_objects.branches, "world_objects.branches", error))
+                return false;
+
+            // older saves have no biome objects; the biome creators make new ones
+            if (world.contains("biome_objects") &&
+                !readJsonPositions(world.at("biome_objects"), loaded.world_objects.biome_objects, "world_objects.biome_objects", error))
                 return false;
 
             if (world.contains("fences"))

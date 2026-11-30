@@ -40,7 +40,8 @@ inline const BiomeDef &get_biome_def(Biome biome)
 
 // Shapes follow https://www.redblobgames.com/maps/terrain-from-noise/ :
 // layered value noise (octaves) pushes the edge of a distance-from-corner shape in and out.
-const float BIOME_RADIUS_TILES = 21.f;
+const float BIOME_RADIUS_TILES = 32.f; // ~900 tiles per biome on the 100x100 map: big enough to feel like their own world,
+                                       // while the four together are only ~36% of the map (the garden stays the biggest part)
 const float BIOME_EDGE_NOISE = 0.6f; // how far the noise can move the edge (fraction of the radius)
 const float BIOME_CORE = 0.6f;       // always part of the biome, so the creator always has somewhere to stand
 
