@@ -88,10 +88,10 @@ namespace
 	constexpr size_t MAX_OBSTACLES = 100;		 // stops digging when there are this many obstacles
 	constexpr int PLAYER_CLEARANCE_TILES = 1;	 // keep rocks this far from the player
 	// Obstacle weights
-	constexpr float ROCK_WEIGHT = 0.34f;
-	const float SMALL_ROCK_WEIGHT = 0.26f;
-	constexpr float MUSHROOM_WEIGHT = 0.2f;
-	constexpr float BRANCH_WEIGHT = 0.2f;
+	constexpr float ROCK_WEIGHT = 0.25f;
+	const float SMALL_ROCK_WEIGHT = 0.15f;
+	constexpr float MUSHROOM_WEIGHT = 0.1f;
+	constexpr float BRANCH_WEIGHT = 0.5f;
 
 	/* Helpers */
 
