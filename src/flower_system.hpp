@@ -3,6 +3,7 @@
 #include "components.hpp"
 #include "tiny_ecs.hpp"
 #include "render_system.hpp"
+#include "sound_utils.hpp"
 
 #include "world_system.hpp"
 
@@ -19,6 +20,8 @@ public:
 	// Update which plants produce twice as many seeds per bag in the current weather.
 	void set_boost(WeatherType weather);
 	void clear_boost() { boosted_element = Element::NEUTRAL; }
+	std::vector<Mix_Chunk *> grow_sounds;
+	Mix_Chunk *bloom_sound = nullptr;
 
 private:
 	RenderSystem *renderer;

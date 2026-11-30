@@ -6,6 +6,11 @@
 #include "tutorial_system.hpp"
 #include "biome_system.hpp"
 
+extern Mix_Chunk *crow_fly_in_sound;
+extern Mix_Chunk *crow_fly_out_sound;
+extern Mix_Chunk *rune_burst_sound;
+extern Mix_Chunk *seed_toss_sound;
+
 Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h,
                             const std::vector<std::string> &lines,
                             std::function<void()> release_letter = {},
@@ -26,7 +31,8 @@ Cutscene tutorial_finale_script(Entity crow, vec2 player_pos, vec2 flee_to,
 
 void altar_burst_script(Cutscene &s, RenderSystem *renderer, TutorialSystem &tutorial, Mix_Chunk *shake_sound);
 Cutscene biome_tour_script(RenderSystem *renderer, std::array<float, (int)Biome::COUNT> &biome_fog,
-                           std::array<float, (int)Biome::COUNT> &lock_closing);
+                           std::array<float, (int)Biome::COUNT> &lock_closing,
+                           const std::array<Mix_Chunk *, 4> &fog_sounds);
 
 std::vector<std::string> crow_lines(ProgressFlag which);
 

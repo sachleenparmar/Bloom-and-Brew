@@ -64,6 +64,7 @@ struct PlantEater
 	float hop_ms = 0.f;
 	// sound: time until its next eating sound
 	float eat_sound_timer_ms = 0.f;
+	int last_slide_frame = -1;
 };
 
 struct ObstacleCreator
@@ -71,6 +72,7 @@ struct ObstacleCreator
 	CreatorState state = CreatorState::SPAWNING;
 	float timer_ms = 0.f; // idle wait / dig time left / sleep time left
 	bool spawn_offscreen = false;
+	float snore_ms = 0.f;
 };
 
 // One per biome: wanders inside its biome and drops that biome's material

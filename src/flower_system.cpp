@@ -7,6 +7,8 @@ void FlowerSystem::init(RenderSystem *renderer_arg, WorldSystem *world_arg)
 {
 	this->renderer = renderer_arg;
 	this->world = world_arg;
+	grow_sounds = load_sounds("flower/flower_grow", 3, 0.4f);
+	bloom_sound = load_sound("flower/flower_bloom.wav", 0.4f);
 }
 
 void FlowerSystem::step(float elapsed_ms)
@@ -17,6 +19,9 @@ void FlowerSystem::step(float elapsed_ms)
 
 	const vec3 glow = vec3(1.25f, 1.15f, 0.95f);
 	const vec3 normal = vec3(1.f);
+
+	bool grow_played = false;  // only one grow / bloom sound per frame,
+	bool bloom_played = false;
 
 	// Advance flower to next stage
 	// by index: the flower and its entity come straight from the arrays (no hash lookup per flower)
@@ -87,11 +92,17 @@ void FlowerSystem::step(float elapsed_ms)
 					tile.element = Element::NEUTRAL;
 					tile.charge = 0.f; // potion fully used
 					setFlowerStage(flower, GrowthStage::BUD);
+					if (!grow_played)
+						play_random(grow_sounds);
+					grow_played = true;
 				}
 				else
 				{
 					tile.charge = TILE_CHARGE_MAX; // potion half used
 					setFlowerStage(flower, GrowthStage::MATURE);
+					if (!bloom_played)
+						play_sound(bloom_sound);
+					bloom_played = true;
 				}
 			}
 		}

@@ -425,6 +425,8 @@ void ParticleSystem::spawn_lightning_bolt()
     if (registry.players.entities.empty())
         return;
 
+    play_random(thunder_sounds);
+    
     // aim at an item near the player some of the time, otherwise a random spot near the player
     vec2 player_pos = registry.motions.get(registry.players.entities[0]).position;
     Entity target = pick_lightning_target(player_pos);

@@ -3,6 +3,7 @@
 #include "common.hpp"
 #include "tiny_ecs.hpp"
 #include "render_system.hpp"
+#include "sound_utils.hpp"
 
 #include <random>
 #include <string>
@@ -56,6 +57,7 @@ public:
     static const char *weather_name(WeatherType type);
     // reverse of weather_name; returns false if the name is unknown
     static bool weather_from_name(const std::string &name, WeatherType &out);
+    std::vector<Mix_Chunk *> thunder_sounds;
 
 
     // which way the wind blows: (1, 0) or (-1, 0) on windy days, (0, 0) otherwise

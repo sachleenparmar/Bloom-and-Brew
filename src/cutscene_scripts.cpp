@@ -3,6 +3,12 @@
 #include "world_init.hpp"
 #include "vfx_system.hpp"
 #include "render_system.hpp"
+#include "sound_utils.hpp"
+
+Mix_Chunk *crow_fly_in_sound = nullptr;
+Mix_Chunk *crow_fly_out_sound = nullptr;
+Mix_Chunk *rune_burst_sound = nullptr;
+Mix_Chunk *seed_toss_sound = nullptr;
 
 Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h,
                            const std::vector<std::string> &lines,
@@ -197,6 +203,7 @@ static void crow_toss(Cutscene &s, Entity seed, vec2 land)
 	s.call([seed] {//appear
 		if (registry.fades.has(seed))
 			registry.fades.get(seed).alpha = 1.f;
+		play_sound(seed_toss_sound);
 	})
 	.move_curve(seed, land, 0.f, 600.f, {0.f, 0.f, 120.f}, {0.f, 0.f, 80.f})
 	.call([seed] {//landed, can be picked up now
@@ -454,7 +461,8 @@ void altar_burst_script(Cutscene &s, RenderSystem *renderer, TutorialSystem &tut
 		.sound(shake_sound).with()//rumble starts with the shake
 		.tween(&renderer->camera_shake, 6.f, 150.f);
 
-	s.zoom_to(ZOOM_OUT, TRAVEL_MS).with();
+	s.call([] { play_sound(rune_burst_sound); }).with()
+		.zoom_to(ZOOM_OUT, TRAVEL_MS).with();
 	for (size_t i = 0; i < lights.size(); i++)
 		s.move(lights[i], ends[i], 0.f, TRAVEL_MS).with();
 	s.tween(&renderer->fog_radius, FOG_PUSH, TRAVEL_MS).with()
@@ -466,7 +474,8 @@ void altar_burst_script(Cutscene &s, RenderSystem *renderer, TutorialSystem &tut
 }
 
 Cutscene biome_tour_script(RenderSystem *renderer, std::array<float, (int)Biome::COUNT> &biome_fog,
-                           std::array<float, (int)Biome::COUNT> &lock_closing)
+                           std::array<float, (int)Biome::COUNT> &lock_closing,
+                           const std::array<Mix_Chunk *, 4> &fog_sounds)
 {
 	const float PAN_MS = 450.f;	  //to biomes
 	const float RETURN_MS = 900.f; //to player
@@ -480,13 +489,15 @@ Cutscene biome_tour_script(RenderSystem *renderer, std::array<float, (int)Biome:
 			lock_closing[b] = 1.f; 
 	});
 
-	for (Biome b : order)
+	for (int i = 0; i < 4; i++)
 	{
+		const Biome b = order[i];
 		const vec2 lock = biome_map().lock_pos[(int)b];
-		const vec2 view = glm::mix(biome_center(b), lock, 0.5f); 
+		const vec2 view = glm::mix(biome_center(b), lock, 0.5f);
 		s.camera_to(view, PAN_MS)
-			.tween(&biome_fog[(int)b], 1.f, FOG_MS)		 
-			.tween(&lock_closing[(int)b], 0.f, LOCK_MS)	 
+			.sound(fog_sounds[i])                      // starts with the fog
+			.tween(&biome_fog[(int)b], 1.f, FOG_MS)
+			.tween(&lock_closing[(int)b], 0.f, LOCK_MS)
 			.wait(200.f);
 	}
 
@@ -520,7 +531,8 @@ void crow_arrive(Cutscene &s, Entity crow, vec2 perch, float perch_h)
 {
 	const vec2 start = registry.motions.get(crow).position;
 	const float dir = (perch.x > start.x) ? 1.f : -1.f;
-	s.anim(crow, CROW_ANIM_FLY).with()
+	s.call([] { play_sound(crow_fly_in_sound); }).with()
+		.anim(crow, CROW_ANIM_FLY).with()
 		.move_curve(crow, perch, perch_h, 2000.f,
 			{200.f * dir, -200.f, 0.f},
 			{-200.f * dir, 0.f, 200.f})
@@ -538,8 +550,8 @@ void crow_arrive_on_head(Cutscene &s, Entity crow, vec2 player_pos)
 
 void crow_leave(Cutscene &s, Entity crow, vec2 to)
 {
-	s.call([crow] { registry.sortFollows.remove(crow); });
-	s.anim(crow, CROW_ANIM_FLY).with()
+	s.call([] { play_sound(crow_fly_out_sound); }).with()
+		.anim(crow, CROW_ANIM_FLY).with()
 		.move_curve(crow, to, 500.f, 2000.f,
 			{0.f, 0.f, 150.f},
 			{0.f, 0.f, -200.f});

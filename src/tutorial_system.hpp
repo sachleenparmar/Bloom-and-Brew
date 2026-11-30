@@ -6,6 +6,7 @@
 #include "common.hpp"
 #include "components.hpp"
 #include <SDL_mixer.h>
+#include "sound_utils.hpp"
 
 class RenderSystem;
 class WorldSystem;
@@ -54,6 +55,8 @@ public:
 	int guide_remove = -1;
 	vec2 guide_world = {0.f, 0.f};
 	std::vector<Mix_Chunk *> splash_sounds;
+	Mix_Chunk *rune_strip_sound = nullptr;
+	Mix_Chunk *sky_potion_sound = nullptr;
 	static constexpr int RECIPE_ORDER[5] = {1, 2, 4, 0, 3}; // red, yellow, bomb, blue, white
 	int recipes_shown = 0;
 

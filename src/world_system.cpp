@@ -3,6 +3,7 @@
 #include "world_init.hpp"
 #include "cutscene_scripts.hpp"
 #include "vfx_system.hpp"
+#include "sound_utils.hpp"
 
 // stlib
 #include <algorithm>
@@ -69,8 +70,27 @@ const float INVENTORY_OPEN_CLOSE_VOLUME = 0.6f;
 const float RATING_ANNOUNCEMENT_VOLUME = 0.5f;
 const float STEP_VOLUME = 0.25f;
 const float POTION_SPLASH_VOLUME = 0.3f;
+const float FOG_IN_VOLUME = 0.5f;
+const float FOG_CLEAR_VOLUME = 0.5f;
+const float CROW_FLY_VOLUME = 0.2f;
+const float LETTER_FALL_VOLUME = 0.4f;
+const float SHOO_VOLUME = 0.5f;
+const float SLIME_SLIDE_VOLUME = 0.25f;
+const float MUSHROOM_ROCK_VOLUME = 0.45f;
+const float MUSHROOM_NOM_VOLUME = 0.5f;
+const float MUSHROOM_SNORE_VOLUME = 0.3f;
+const float HEATWAVE_VOLUME = 0.5f;
+const float SNOW_VOLUME = 0.5f;
+const float RING_SELECT_VOLUME = 0.35f;
+const float LOCK_DENIED_VOLUME = 0.5f;
+const float CHIME_VOLUME = 0.4f;
+const float TORCH_LIGHT_VOLUME = 0.5f;
+const float PLANT_SEED_VOLUME = 0.45f;
+const float THUNDER_VOLUME = 0.6f;
+const float RUNE_VOLUME = 0.5f;
+const float SKY_POTION_VOLUME = 0.35f;
+const float SEED_TOSS_VOLUME = 0.45f;
 const std::string WEATHER_ICON_LINE = "See that little weather thing up top? Hover over it. It tells you what the sky's doing. Like a cheat sheet. For you. Because you need one.";
-
 // always-visible ring in the bottom right corner (screen pixels, y goes down)
 // raised a bit so it stays clear of the tutorial goal bar along the bottom
 // styled like the inventory: a paper cell behind each item (no panel, so the game stays visible)
@@ -678,7 +698,7 @@ GLFWwindow *WorldSystem::create_window()
 
 	const int INTRO_LAYER_COUNT = 3;
 	Mix_AllocateChannels(16);									  // default is only 8 lol
-	Mix_ReserveChannels(INTRO_FIRST_CHANNEL + INTRO_LAYER_COUNT + 1); // crow, cutscene sfx, then the layers
+		Mix_ReserveChannels(INTRO_FIRST_CHANNEL + INTRO_LAYER_COUNT + 1); 
 	Mix_Volume(CROW_CHANNEL, CROW_VOICE_VOLUME);
 
 	// const std::string CROW_VOICE = "Birdy";
@@ -747,6 +767,25 @@ GLFWwindow *WorldSystem::create_window()
 	else
 		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * CRAFTING_SUCCESS_VOLUME);
 
+	const char *FOG_BIOMES[4] = {"crystal", "underwater", "space", "fairy"};
+	for (int i = 0; i < 4; i++)
+		fog_in_sounds[i] = load_sound(std::string("fog/fog_in_") + FOG_BIOMES[i] + ".wav", FOG_IN_VOLUME);
+	fog_clear_sound = load_sound("fog/fog_clear.wav", FOG_CLEAR_VOLUME);
+	crow_fly_in_sound = load_sound("crow/crow_fly_in.wav", CROW_FLY_VOLUME);
+	crow_fly_out_sound = load_sound("crow/crow_fly_out.wav", CROW_FLY_VOLUME);
+	letter_fall_sound = load_sound("letter_fall.wav", LETTER_FALL_VOLUME);
+	slime_shoo_sounds = load_sounds("slime_shoo/slime_shoo", 3, SHOO_VOLUME);
+	drainer_shoo_sounds = load_sounds("drainer_shoo/drainer_shoo", 3, SHOO_VOLUME);
+	heatwave_sound = load_sound("weather/heatwave_loop.wav", HEATWAVE_VOLUME);
+	snow_sound = load_sound("weather/snow_loop.wav", SNOW_VOLUME);
+	ring_select_sounds = load_sounds("ui/ring_select", 8, RING_SELECT_VOLUME);
+	lock_denied_sound = load_sound("ui/lock_denied.wav", LOCK_DENIED_VOLUME);
+	morning_chime_sound = load_sound("world/morning_chime.wav", CHIME_VOLUME);
+	dusk_chime_sound = load_sound("world/dusk_chime.wav", CHIME_VOLUME);
+	torch_light_sound = load_sound("world/torch_light.wav", TORCH_LIGHT_VOLUME);
+	plant_seed_sound = load_sound("flower/plant_seed.wav", PLANT_SEED_VOLUME);
+	rune_burst_sound = load_sound("tutorial/rune_burst.wav", RUNE_VOLUME);
+	seed_toss_sound = load_sound("tutorial/seed_toss.wav", SEED_TOSS_VOLUME);
 	step_low_sound = Mix_LoadWAV(audio_path("steps/step_low.wav").c_str());
 	step_high_sound = Mix_LoadWAV(audio_path("steps/step_high.wav").c_str());
 	if (step_low_sound == nullptr || step_high_sound == nullptr)
@@ -834,6 +873,8 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	this->renderer = renderer_arg;
 	cutscene.init(renderer_arg);
 	tutorial.init(renderer_arg, this);
+	tutorial.rune_strip_sound = load_sound("tutorial/rune_strip.wav", RUNE_VOLUME);
+	tutorial.sky_potion_sound = load_sound("tutorial/sky_potion_fall.wav", SKY_POTION_VOLUME);
 	this->potion_system = potion_arg;
 	potion_system->bomb_sound = bomb_sound;
 	potion_system->potion_splash_sounds = potion_splash_sounds;
@@ -841,8 +882,13 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
 	this->ai_system = ai_arg;
+	ai_system->slime_slide_sounds = load_sounds("slime_slide/slime_slide", 3, SLIME_SLIDE_VOLUME);
+	ai_system->mushroom_rock_sounds = load_sounds("mushroom/mushroom_rock", 2, MUSHROOM_ROCK_VOLUME);
+	ai_system->mushroom_nom_sounds = load_sounds("mushroom/mushroom_nom", 2, MUSHROOM_NOM_VOLUME);
+	ai_system->mushroom_snore_sound = load_sound("mushroom/mushroom_snore.wav", MUSHROOM_SNORE_VOLUME);
 	this->score_system = score_arg;
 	this->particle_system = particle_arg;
+	particle_system->thunder_sounds = load_sounds("weather/thunder", 3, THUNDER_VOLUME);
 
 	// Playing background music indefinitely
 	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * MUSIC_VOLUME));
@@ -917,8 +963,7 @@ if (elapsed_ms_since_last_update > 50.f)
 		}
 	}
 	play_crow_voice(elapsed_ms_since_last_update, active_visit_crow ? cutscene.current_text() : "");
-	play_rain_sound();
-	play_wind_sound();
+	update_weather_sound();
 	if (!is_crow_visit_paused())
 		play_slime_eating_sound(elapsed_ms_since_last_update);
 	renderer->setCrowDialogueText(cutscene.current_text());
@@ -2388,6 +2433,12 @@ void WorldSystem::update_day_night(float elapsed_ms)
 			// a full day/night cycle finished: pick the weather for the new day
 			particle_system->choose_random_weather();
 		}
+
+		if (was_night && !day_night_system->is_night)
+			play_sound(morning_chime_sound);
+		else if (!was_night && day_night_system->is_night)
+			play_sound(dusk_chime_sound);
+
 		renderer->day_time = day_night_system->timer_ms / DAY_NIGHT_SWITCH_MS;
 	}
 	renderer->is_night = day_night_system->is_night;
@@ -3879,6 +3930,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 																						   { return canPlaceObstacle(obstacle_position, size, std::nullopt, 0); });
 		if (placed)
 		{
+			play_sound(torch_light_sound);
 			--slot.count;
 			if (slot.count == 0)
 			{
@@ -3996,7 +4048,12 @@ bool WorldSystem::shooCreature()
 				is_aiming = false;
 				EaterState state = registry.plantEaters.get(creature).state;
 				if (state == EaterState::EVALUATING || state == EaterState::MOVING || state == EaterState::EATING)
-					Mix_PlayChannel(-1, slime_scream_sound, 0);
+				{
+					if (registry.plantEaters.get(creature).drains)
+						play_random(drainer_shoo_sounds);
+					else
+						play_random(slime_shoo_sounds);
+				}
 			}
 			return true;
 		}
@@ -4807,6 +4864,7 @@ void WorldSystem::consumeHeldSeed(vec2 position)
 	use_held_item();
 
 	Entity flower = createFlower(renderer, position, flower_texture, GrowthStage::SPROUT);
+	play_sound(plant_seed_sound);
 	if (tutorial.is_active() && !tutorial.seed_plant)
 	{
 		tutorial.planted_seed = flower;
@@ -5364,6 +5422,9 @@ void WorldSystem::equip_slot(int index)
 	if (index < 0 || index >= (int)ring.slots.size())
 		return;
 
+	const int ring_pos = ring_position_of(index);
+	if (ring_pos != NO_ITEM_EQUIPPED && ring_pos < (int)ring_select_sounds.size())
+		play_sound(ring_select_sounds[ring_pos]);
 	decoration_system.clearPlacementPreview();
 
 	ring.held = index;
@@ -6805,7 +6866,7 @@ void WorldSystem::play_tutorial_finale()
 		.tween(&renderer->fog_radius, FOG_OPEN, 2000.f).with()
 		.tween(&renderer->camera_shake, 0.f, 2000.f);
 
-	Cutscene tour = biome_tour_script(renderer, biome_fog_fade, biome_lock_closing);
+	Cutscene tour = biome_tour_script(renderer, biome_fog_fade, biome_lock_closing, fog_in_sounds);
 	s.steps.insert(s.steps.end(), tour.steps.begin(), tour.steps.end());
 
 	// back on the player
@@ -6922,6 +6983,8 @@ bool WorldSystem::start_letter_delivery(Entity crow, vec2 landing_ground)
 		cleanup_visit_letter();
 		return false;
 	}
+
+	play_sound(letter_fall_sound);
 
 	return true;
 }
@@ -7554,34 +7617,10 @@ void WorldSystem::update_music_duck(float elapsed_ms)
 
 	Mix_VolumeChunk(rain_sound, (int)(MIX_MAX_VOLUME * music_duck * RAIN_VOLUME));
 	Mix_VolumeChunk(wind_sound, (int)(MIX_MAX_VOLUME * music_duck * WIND_VOLUME));
-}
-
-void WorldSystem::play_rain_sound()
-{
-	if (particle_system->has_rain_particles() && !rain_sound_playing)
-	{
-		Mix_FadeInChannel(WEATHER_CHANNEL, rain_sound, -1, WEATHER_SOUND_FADE_MS);
-		rain_sound_playing = true;
-	}
-	else if (!particle_system->has_rain_particles() && rain_sound_playing)
-	{
-		Mix_FadeOutChannel(WEATHER_CHANNEL, WEATHER_SOUND_FADE_MS);
-		rain_sound_playing = false;
-	}
-}
-
-void WorldSystem::play_wind_sound()
-{
-	if (particle_system->is_windy() && !wind_sound_playing)
-	{
-		Mix_FadeInChannel(WEATHER_CHANNEL, wind_sound, -1, WEATHER_SOUND_FADE_MS);
-		wind_sound_playing = true;
-	}
-	else if (!particle_system->is_windy() && wind_sound_playing)
-	{
-		Mix_FadeOutChannel(WEATHER_CHANNEL, WEATHER_SOUND_FADE_MS);
-		wind_sound_playing = false;
-	}
+	if (heatwave_sound)
+		Mix_VolumeChunk(heatwave_sound, (int)(MIX_MAX_VOLUME * music_duck * HEATWAVE_VOLUME));
+	if (snow_sound)
+		Mix_VolumeChunk(snow_sound, (int)(MIX_MAX_VOLUME * music_duck * SNOW_VOLUME));
 }
 
 void WorldSystem::play_item_pickup_sound()
@@ -7956,6 +7995,7 @@ void WorldSystem::try_unlock_biome(Biome biome)
 	if (!seeds || seeds->count < cost.amount)
 	{
 		biome_lock_error_ms[(int)biome] = 2000.f;
+		play_sound(lock_denied_sound);
 		return;
 	}
 
@@ -7963,6 +8003,7 @@ void WorldSystem::try_unlock_biome(Biome biome)
 	biome_unlocked[(int)biome] = true;
 	biome_lock_closing[(int)biome] = 0.f; //drawn closed until the cutscene opens it
 	Mix_PlayChannel(-1, menu_open_sound, 0);
+	play_sound(fog_clear_sound);
 	cutscene.play(biome_unlock_script(biome, biome_fog_fade[(int)biome], biome_lock_closing[(int)biome]));
 }
 
@@ -8315,4 +8356,26 @@ void WorldSystem::reveal_tutorial_area(float fade_ms)
 		fade_in(h.create(), fade_ms);
 	}
 	hidden_spawns.clear();
+}
+
+void WorldSystem::update_weather_sound()
+{
+	Mix_Chunk *want = nullptr;
+	if (particle_system->has_rain_particles())
+		want = rain_sound;
+	else if (particle_system->is_windy())
+		want = wind_sound;
+	else if (particle_system->is_heat())
+		want = heatwave_sound;
+	else if (particle_system->is_snowy())
+		want = snow_sound;
+
+	if (want == weather_sound_playing)
+		return; // already playing the right one
+
+	if (want != nullptr)
+		Mix_FadeInChannel(WEATHER_CHANNEL, want, -1, WEATHER_SOUND_FADE_MS);
+	else
+		Mix_FadeOutChannel(WEATHER_CHANNEL, WEATHER_SOUND_FADE_MS);
+	weather_sound_playing = want;
 }

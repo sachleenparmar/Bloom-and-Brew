@@ -22,6 +22,10 @@ public:
 	// For save and load
 	void capture_memory(AISaveData& out) const;
 	void restore_memory(const AISaveData& data);
+	std::vector<Mix_Chunk *> slime_slide_sounds;
+	std::vector<Mix_Chunk *> mushroom_rock_sounds;
+	std::vector<Mix_Chunk *> mushroom_nom_sounds;
+	Mix_Chunk *mushroom_snore_sound = nullptr;
 
 private:
 	RenderSystem *renderer = nullptr;

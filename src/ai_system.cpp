@@ -2,6 +2,7 @@
 #include "ai_system.hpp"
 #include "world_init.hpp" // ground_tile_size, garden_rows, garden_columns
 #include "world_system.hpp"
+#include "sound_utils.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -97,6 +98,14 @@ namespace
 
 	std::mt19937 rng{std::random_device{}()};
 	float rand_range(float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(rng); }
+	bool player_can_hear(vec2 pos)
+	{
+		constexpr float HEAR_TILES = 8.f;
+		if (registry.players.entities.empty())
+			return false;
+		const vec2 player_pos = registry.motions.get(registry.players.entities.front()).position;
+		return glm::distance(player_pos, pos) < HEAR_TILES * ground_tile_size;
+	}
 
 	// changes creature states and logs transition
 	void set_state(PlantEater &eater, EaterState s)
@@ -854,6 +863,12 @@ void AISystem::update_eater(Entity e, float dt, std::vector<Entity> &to_destroy)
 			begin_retreat(motion, eater);
 		break;
 	}
+	const bool sliding = anim.play && (eater.state == EaterState::MOVING ||
+									   eater.state == EaterState::LEAVING ||
+									   eater.state == EaterState::FLEEING);
+	if (sliding && anim.frame_index == 0 && eater.last_slide_frame != 0 && player_can_hear(motion.position))
+		play_random(slime_slide_sounds);
+	eater.last_slide_frame = sliding ? anim.frame_index : -1;
 }
 
 // ---- Perception ----
@@ -1149,6 +1164,8 @@ void AISystem::update_creator(Entity e, float dt)
 		motion.velocity = {0.f, 0.f};
 		creator.timer_ms = 0.f;
 		set_state(creator, CreatorState::SLEEPING);
+			score_system->creators_slept++;
+			play_random(mushroom_nom_sounds); 
 	}
 
 	switch (creator.state)
@@ -1200,7 +1217,9 @@ void AISystem::update_creator(Entity e, float dt)
 			break;
 		// Creating an obstacle can invalidate `motion`, so pass its position by value
 		// and re-fetch the Motion afterwards.
-		try_dig(motion.position);
+		const vec2 dig_pos = motion.position; // copy before try_dig can invalidate motion
+		if (try_dig(dig_pos) && player_can_hear(dig_pos))
+			play_random(mushroom_rock_sounds);
 		enter_idle(registry.motions.get(e), creator);
 		break;
 
@@ -1209,6 +1228,13 @@ void AISystem::update_creator(Entity e, float dt)
 		anim.current_segment = 1; // Wandering anim
 		anim.play = true;
 		motion.velocity = {0.f, 0.f};
+		creator.snore_ms -= dt;
+		if (creator.snore_ms <= 0.f)
+		{
+			creator.snore_ms = 3000.f; // the snore file is one 3 s breath
+			if (player_can_hear(motion.position))
+				play_sound(mushroom_snore_sound);
+		}
 		if (day_night_system->is_night)
 			break;
 		creator.timer_ms -= dt;

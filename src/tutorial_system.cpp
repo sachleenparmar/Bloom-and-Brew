@@ -120,6 +120,7 @@ void TutorialSystem::spawn_sky_potion(vec2 pos, Element element)
 	Entity drop = createSprite(renderer, pos, {36.f, 42.f}, texture, RENDER_LAYER::WORLD);
 	registry.heights.emplace(drop).h = DRIP_HEIGHT;
 	registry.dripDrops.emplace(drop, DripDrop{element});
+	play_sound(sky_potion_sound);
 }
 
 void TutorialSystem::update_drips(float elapsed_ms)
@@ -242,6 +243,7 @@ Entity TutorialSystem::spawn_rune_strip(vec2 from, vec2 to, Element element)
 	registry.sortFollows.emplace(strip, SortFollow{strip, 10000.f});
 	
 	rune_strips.push_back(strip);
+	play_sound(rune_strip_sound);
 	return strip;
 }
 

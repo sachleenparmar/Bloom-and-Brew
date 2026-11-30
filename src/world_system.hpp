@@ -501,15 +501,27 @@ private:
 	float crow_sound_timer_ms = 0.f;
 	void play_crow_voice(float elapsed_ms, const std::string &line);
 
-	// rain sound:
-	Mix_Chunk *rain_sound = nullptr;
-	bool rain_sound_playing = false;
-	void play_rain_sound();
+	// Slime shoo sounds:
+	std::vector<Mix_Chunk *> slime_shoo_sounds;
+	std::vector<Mix_Chunk *> drainer_shoo_sounds;
 
-	// wind sound:
+	// Letter:
+	Mix_Chunk *letter_fall_sound = nullptr;
+
+	Mix_Chunk *rain_sound = nullptr;
 	Mix_Chunk *wind_sound = nullptr;
-	bool wind_sound_playing = false;
-	void play_wind_sound();
+	Mix_Chunk *heatwave_sound = nullptr;
+	Mix_Chunk *snow_sound = nullptr;
+	Mix_Chunk *weather_sound_playing = nullptr; // which loop is on right now
+	void update_weather_sound();
+
+	// UI / world sounds:
+	std::vector<Mix_Chunk *> ring_select_sounds; // one per ring key, low to high
+	Mix_Chunk *lock_denied_sound = nullptr;
+	Mix_Chunk *morning_chime_sound = nullptr;
+	Mix_Chunk *dusk_chime_sound = nullptr;
+	Mix_Chunk *torch_light_sound = nullptr;
+	Mix_Chunk *plant_seed_sound = nullptr;
 
 	// Potion sounds:
 	Mix_Chunk *bomb_sound = nullptr;
@@ -621,4 +633,7 @@ private:
 	void set_fullscreen(bool on);
 	vec2 to_game_coords(vec2 window_pos) const; // mouse in window pixels -> game pixels
 	int windowed_x = 100, windowed_y = 100; 
+
+	std::array<Mix_Chunk *, 4> fog_in_sounds = {}; // crystal, underwater, space, fairy (tour order)
+	Mix_Chunk *fog_clear_sound = nullptr;
 };
