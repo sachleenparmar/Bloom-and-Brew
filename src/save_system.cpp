@@ -3236,49 +3236,49 @@ namespace SaveSystem
 
             if (!readJsonPositions(world.at("ponds"), loaded.world_objects.ponds, "world_objects.ponds", error))
                 return false;
-            if (readJsonPositions(world.at("birdhouses"), loaded.world_objects.birdhouses, "world_objects.birdhouses", error))
+            if (!readJsonPositions(world.at("birdhouses"), loaded.world_objects.birdhouses, "world_objects.birdhouses", error))
                 return false;
-            if (readJsonPositions(world.at("floating_crystals"), loaded.world_objects.floating_crystals, "world_objects.floating_crystals", error))
+            if (!readJsonPositions(world.at("floating_crystals"), loaded.world_objects.floating_crystals, "world_objects.floating_crystals", error))
                 return false;
-            if (readJsonPositions(world.at("frog_statues"), loaded.world_objects.frog_statues, "world_objects.frog_statues", error))
+            if (!readJsonPositions(world.at("frog_statues"), loaded.world_objects.frog_statues, "world_objects.frog_statues", error))
                 return false;
-            if (readJsonPositions(world.at("orb_man_statues"), loaded.world_objects.orb_man_statues, "world_objects.orb_man_statues", error))
+            if (!readJsonPositions(world.at("orb_man_statues"), loaded.world_objects.orb_man_statues, "world_objects.orb_man_statues", error))
                 return false;
-            if (readJsonPositions(world.at("banner_crows"), loaded.world_objects.banner_crows, "banner_crows", error))
+            if (!readJsonPositions(world.at("banner_crows"), loaded.world_objects.banner_crows, "banner_crows", error))
                 return false;
-            if (readJsonPositions(world.at("banner_crystals"), loaded.world_objects.banner_crystals, "banner_crystals", error))
+            if (!readJsonPositions(world.at("banner_crystals"), loaded.world_objects.banner_crystals, "banner_crystals", error))
                 return false;
-            if (readJsonPositions(world.at("banner_hearts"), loaded.world_objects.banner_hearts, "banner_hearts", error))
+            if (!readJsonPositions(world.at("banner_hearts"), loaded.world_objects.banner_hearts, "banner_hearts", error))
                 return false;
-            if (readJsonPositions(world.at("banner_mushrooms"), loaded.world_objects.banner_mushrooms, "banner_mushrooms", error))
+            if (!readJsonPositions(world.at("banner_mushrooms"), loaded.world_objects.banner_mushrooms, "banner_mushrooms", error))
                 return false;
-            if (readJsonPositions(world.at("banner_spaces"), loaded.world_objects.banner_spaces, "banner_spaces", error))
+            if (!readJsonPositions(world.at("banner_spaces"), loaded.world_objects.banner_spaces, "banner_spaces", error))
                 return false;
-            if (readJsonPositions(world.at("banner_squids"), loaded.world_objects.banner_squids, "banner_squids", error))
+            if (!readJsonPositions(world.at("banner_squids"), loaded.world_objects.banner_squids, "banner_squids", error))
                 return false;
-            if (readJsonPositions(world.at("crystal_balls"), loaded.world_objects.crystal_balls, "crystal_balls", error))
+            if (!readJsonPositions(world.at("crystal_balls"), loaded.world_objects.crystal_balls, "crystal_balls", error))
                 return false;
-            if (readJsonPositions(world.at("crystal_shelves"), loaded.world_objects.crystal_shelves, "crystal_shelves", error))
+            if (!readJsonPositions(world.at("crystal_shelves"), loaded.world_objects.crystal_shelves, "crystal_shelves", error))
                 return false;
-            if (readJsonPositions(world.at("rune_stones"), loaded.world_objects.rune_stones, "rune_stones", error))
+            if (!readJsonPositions(world.at("rune_stones"), loaded.world_objects.rune_stones, "rune_stones", error))
                 return false;
-            if (readJsonPositions(world.at("thrones"), loaded.world_objects.thrones, "thrones", error))
+            if (!readJsonPositions(world.at("thrones"), loaded.world_objects.thrones, "thrones", error))
                 return false;
-            if (readJsonPositions(world.at("silver_fire_trophies"), loaded.world_objects.silver_fire_trophies, "silver_fire_trophies", error))
+            if (!readJsonPositions(world.at("silver_fire_trophies"), loaded.world_objects.silver_fire_trophies, "silver_fire_trophies", error))
                 return false;
-            if (readJsonPositions(world.at("silver_ice_trophies"), loaded.world_objects.silver_ice_trophies, "silver_ice_trophies", error))
+            if (!readJsonPositions(world.at("silver_ice_trophies"), loaded.world_objects.silver_ice_trophies, "silver_ice_trophies", error))
                 return false;
-            if (readJsonPositions(world.at("silver_lightning_trophies"), loaded.world_objects.silver_lightning_trophies, "silver_lightning_trophies", error))
+            if (!readJsonPositions(world.at("silver_lightning_trophies"), loaded.world_objects.silver_lightning_trophies, "silver_lightning_trophies", error))
                 return false;
-            if (readJsonPositions(world.at("silver_water_trophies"), loaded.world_objects.silver_water_trophies, "silver_water_trophies", error))
+            if (!readJsonPositions(world.at("silver_water_trophies"), loaded.world_objects.silver_water_trophies, "silver_water_trophies", error))
                 return false;
-            if (readJsonPositions(world.at("gold_fire_trophies"), loaded.world_objects.gold_fire_trophies, "gold_fire_trophies", error))
+            if (!readJsonPositions(world.at("gold_fire_trophies"), loaded.world_objects.gold_fire_trophies, "gold_fire_trophies", error))
                 return false;
-            if (readJsonPositions(world.at("gold_ice_trophies"), loaded.world_objects.gold_ice_trophies, "gold_ice_trophies", error))
+            if (!readJsonPositions(world.at("gold_ice_trophies"), loaded.world_objects.gold_ice_trophies, "gold_ice_trophies", error))
                 return false;
-            if (readJsonPositions(world.at("gold_lightning_trophies"), loaded.world_objects.gold_lightning_trophies, "gold_lightning_trophies", error))
+            if (!readJsonPositions(world.at("gold_lightning_trophies"), loaded.world_objects.gold_lightning_trophies, "gold_lightning_trophies", error))
                 return false;
-            if (readJsonPositions(world.at("gold_water_trophies"), loaded.world_objects.gold_water_trophies, "gold_water_trophies", error))
+            if (!readJsonPositions(world.at("gold_water_trophies"), loaded.world_objects.gold_water_trophies, "gold_water_trophies", error))
                 return false;
 
             // Grass Tiles Load
