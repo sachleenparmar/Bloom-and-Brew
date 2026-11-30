@@ -482,6 +482,7 @@ public:
 	std::array<int, 4> crafting_seed_counts = {};
 	std::string crafting_hover_description = "Hover over a recipe for more information.";
 	float crafting_scroll = 0.f;
+	float inventory_scroll = 0.f;
 
 	/* day night */
 	float day_time = 0.5f; // 0-1 sunrise - sunset, starts at noon so the screen is bright

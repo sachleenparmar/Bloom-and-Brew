@@ -1498,10 +1498,19 @@ void RenderSystem::drawInventoryPopup()
 				 FontId::PressStart2PRegular, TEXTURE_ASSET_ID::UI_BTN_RED,
 				 btn_src, NineSliceBorder{12.f, 12.f, 12.f, 14.f});
 
+	// clip the grid to its visible area (same trick as the crafting menu)
+	const UIRect view = getInventoryGridViewRect();
+	int fb_w, fb_h;
+	glfwGetFramebufferSize(window, &fb_w, &fb_h);
+	const vec2 px = vec2(fb_w, fb_h) / vec2(window_width_px, window_height_px); // 2 on retina screens, else 1
+	glEnable(GL_SCISSOR_TEST);
+	glScissor((GLint)(view.position.x * px.x), (GLint)((window_height_px - view.position.y - view.size.y) * px.y),
+			  (GLsizei)(view.size.x * px.x), (GLsizei)(view.size.y * px.y));
+
 	for (int i = 0; i < (int)inventory_items.size(); i++)
 	{
 		const InventoryItemView &item = inventory_items[i];
-		const UIRect cell = getInventoryCellRect(i);
+		const UIRect cell = getInventoryScrolledCellRect(i, inventory_scroll);
 
 		const TEXTURE_ASSET_ID bg = (item.ring_position >= 0) ? TEXTURE_ASSET_ID::UI_BTN_GREEN : TEXTURE_ASSET_ID::UI_BTN_PAPER;
 		drawNineSliceUI(cell.position, cell.size, bg, btn_src, btn_dst);
@@ -1519,11 +1528,23 @@ void RenderSystem::drawInventoryPopup()
 			drawKeyBadge(cell.position + vec2(cell.size.x - 16.f, 16.f), std::to_string(item.ring_position + 1), 24.f);
 	}
 
+	glDisable(GL_SCISSOR_TEST);
+
+	// scrollbar only if more than fits
+	const float max_scroll = getInventoryMaxScroll((int)inventory_items.size());
+	if (max_scroll > 0.f)
+	{
+		const UIRect track = getScrollbarTrackRect(view);
+		const UIRect thumb = getScrollbarThumbRect(view, inventory_scroll, max_scroll);
+		drawUIRect(track.position, track.size, glm::vec4(0.3f, 0.2f, 0.1f, 0.25f)); // faint brown
+		drawUIRect(thumb.position, thumb.size, glm::vec4(0.3f, 0.2f, 0.1f, 0.8f));
+	}
+
 	const int n = (int)inventory_items.size();
 	const bool has_selection = inventory_selected >= 0 && inventory_selected < n;
 	// const bool in_ring = has_selection && inventory_items[inventory_selected].ring_position >= 0;
 	const int info_index = has_selection ? inventory_selected : inventory_hovered_item;
-	const float info_y = getInventoryCellRect(n > 0 ? n - 1 : 0).position.y + getInventoryCellRect(0).size.y + 36.f;
+	const float info_y = getInventoryGridBottom() + 36.f; // no longer depends on the last item's row
 
 	if (info_index >= 0 && info_index < n)
 	{

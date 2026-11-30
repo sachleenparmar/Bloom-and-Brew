@@ -316,6 +316,9 @@ private:
 	bool can_craft_recipe(int recipe);
 	void refresh_crafting_view();
 
+	bool  inventory_scrollbar_dragging = false;
+	float inventory_scrollbar_drag_offset = 0.f;
+
 	// one slot in the players inventory
 	struct InventorySlot
 	{

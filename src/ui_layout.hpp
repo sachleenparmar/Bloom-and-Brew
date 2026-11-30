@@ -246,6 +246,38 @@ inline UIRect getInventoryCloseRect()
     return {panel.position + glm::vec2(panel.size.x - size.x - 24.f, 24.f), size};
 }
 
+// Inventory scrolling
+inline constexpr int INVENTORY_VISIBLE_ROWS = 5;
+
+inline float getInventoryGridBottom()
+{
+    const UIRect last_row = getInventoryCellRect((INVENTORY_VISIBLE_ROWS - 1) * INVENTORY_GRID_COLUMNS);
+    return last_row.position.y + last_row.size.y;
+}
+
+inline UIRect getInventoryGridViewRect()
+{
+    const UIRect first = getInventoryCellRect(0);
+    const UIRect last_column = getInventoryCellRect(INVENTORY_GRID_COLUMNS - 1);
+    return {first.position,
+            {last_column.position.x + last_column.size.x - first.position.x, getInventoryGridBottom() - first.position.y}};
+}
+
+inline UIRect getInventoryScrolledCellRect(int index, float scroll)
+{
+    UIRect cell = getInventoryCellRect(index);
+    cell.position.y -= scroll;
+    return cell;
+}
+
+inline float getInventoryMaxScroll(int item_count)
+{
+    if (item_count <= 0)
+        return 0.f;
+    const UIRect last = getInventoryCellRect(item_count - 1);
+    return glm::max(0.f, last.position.y + last.size.y - getInventoryGridBottom());
+}
+
 /* Rating */
 inline UIRect getEvaluationLetterPanelRect()
 {

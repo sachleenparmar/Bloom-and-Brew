@@ -2666,7 +2666,18 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 
 void WorldSystem::on_scroll(double xoffset, double yoffset)
 {
-	if (renderer->home_open || !crafting_open || renderer->menu_open)
+	if (renderer->home_open || renderer->menu_open)
+		return;
+
+	if (renderer->inventory_open)
+	{
+		const float max_scroll = getInventoryMaxScroll((int)renderer->inventory_items.size());
+		renderer->inventory_scroll = glm::clamp(renderer->inventory_scroll - (float)yoffset * CRAFTING_SCROLL_SPEED, 0.f, max_scroll);
+		on_mouse_move(mouse_pos);
+		return;
+	}
+
+	if (!crafting_open)
 		return;
 
 	const float max_scroll = getCraftingMaxScroll((int)renderer->crafting_items.size());
@@ -2690,15 +2701,27 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 		renderer->menu_button_hovered = false;
 		renderer->inventory_hovered_item = -1;
 		renderer->inventory_hovered_button = -1;
-		for (int i = 0; i < (int)renderer->inventory_items.size(); i++)
-			if (getInventoryCellRect(i).contains(mouse_position))
-				renderer->inventory_hovered_item = i;
-		for (int b = 0; b < 3; b++)
+
+		const UIRect view = getInventoryGridViewRect();
+		const float max_scroll = getInventoryMaxScroll((int)renderer->inventory_items.size());
+
+		if (inventory_scrollbar_dragging)
 		{
-			const UIRect r = (b == 2) ? getInventoryCloseRect() : getInventoryButtonRect(b);
-			if (r.contains(mouse_position))
-				renderer->inventory_hovered_button = b;
+			const UIRect track = getScrollbarTrackRect(view);
+			const UIRect thumb = getScrollbarThumbRect(view, renderer->inventory_scroll, max_scroll);
+			const float travel = track.size.y - thumb.size.y;
+			const float thumb_top = glm::clamp(mouse_position.y - inventory_scrollbar_drag_offset,
+											   track.position.y, track.position.y + travel);
+			renderer->inventory_scroll = travel > 0.f ? (thumb_top - track.position.y) / travel * max_scroll : 0.f;
 		}
+
+		if (view.contains(mouse_position))
+			for (int i = 0; i < (int)renderer->inventory_items.size(); i++)
+				if (getInventoryScrolledCellRect(i, renderer->inventory_scroll).contains(mouse_position))
+					renderer->inventory_hovered_item = i;
+
+		if (getInventoryCloseRect().contains(mouse_position))
+			renderer->inventory_hovered_button = 2;
 		return;
 	}
 
@@ -3013,35 +3036,49 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	// inventory popup: handle its own clicks, nothing reaches the world or the MENU button
-	if (renderer->inventory_open)
+		if (renderer->inventory_open)
 	{
-		const std::optional<DecorationType> selected_decoration = getSelectedDecorationType();
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+			inventory_scrollbar_dragging = false;
+
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 		{
-			for (int i = 0; i < (int)renderer->inventory_items.size(); i++)
+			const UIRect view = getInventoryGridViewRect();
+			const float max_scroll = getInventoryMaxScroll((int)renderer->inventory_items.size());
+
+			if (max_scroll > 0.f && getScrollbarTrackRect(view).contains(mouse_pos))
 			{
-				if (getInventoryCellRect(i).contains(mouse_pos))
+				const UIRect thumb = getScrollbarThumbRect(view, renderer->inventory_scroll, max_scroll);
+				inventory_scrollbar_drag_offset = thumb.contains(mouse_pos)
+													  ? mouse_pos.y - thumb.position.y
+													  : thumb.size.y / 2.f;
+				inventory_scrollbar_dragging = true;
+				on_mouse_move(mouse_pos);
+				return;
+			}
+
+			if (view.contains(mouse_pos))
+			{
+				for (int i = 0; i < (int)renderer->inventory_items.size(); i++)
 				{
-					// clicking toggles the item on/off the hotbar
-					renderer->inventory_selected = i;
-					if (ring_position_of(i) == NO_ITEM_EQUIPPED)
+					if (getInventoryScrolledCellRect(i, renderer->inventory_scroll).contains(mouse_pos))
 					{
-						add_selected_to_ring();
-						if (ring_position_of(i) != NO_ITEM_EQUIPPED)
-							equip_slot(i);
+						renderer->inventory_selected = i;
+						if (ring_position_of(i) == NO_ITEM_EQUIPPED)
+						{
+							add_selected_to_ring();
+							if (ring_position_of(i) != NO_ITEM_EQUIPPED)
+								equip_slot(i);
+						}
+						else
+							remove_selected_from_ring();
+						return;
 					}
-					else
-						remove_selected_from_ring();
-					return;
 				}
 			}
 
 			if (getInventoryCloseRect().contains(mouse_pos))
 				close_inventory();
-			// else if (getInventoryButtonRect(0).contains(mouse_pos))
-			//	add_selected_to_ring();
-			// else if (getInventoryButtonRect(1).contains(mouse_pos))
-			//	remove_selected_from_ring();
 		}
 		return;
 	}
@@ -5154,6 +5191,8 @@ void WorldSystem::open_inventory()
 	renderer->inventory_message = "";
 	renderer->inventory_hovered_item = -1;
 	renderer->inventory_hovered_button = -1;
+	renderer->inventory_scroll = 0.f;
+	inventory_scrollbar_dragging = false;
 	refresh_inventory_view();
 }
 
@@ -5166,6 +5205,7 @@ void WorldSystem::close_inventory()
 	renderer->inventory_message = "";
 	renderer->inventory_hovered_item = -1;
 	renderer->inventory_hovered_button = -1;
+	inventory_scrollbar_dragging = false;
 }
 
 int WorldSystem::ring_position_of(int item) const
@@ -5188,6 +5228,7 @@ void WorldSystem::refresh_inventory_view()
 			 is_torch_item(slot.type), def.name, true,
 			 is_torch_item(slot.type) ? 8 : slot.type == ItemType::FENCE_GATE ? 4 : 1});
 	}
+	renderer->inventory_scroll = glm::clamp(renderer->inventory_scroll, 0.f, getInventoryMaxScroll((int)renderer->inventory_items.size()));
 }
 
 void WorldSystem::refresh_crafting_view()
