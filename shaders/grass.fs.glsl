@@ -12,10 +12,9 @@ const float GRASS_AVG_LUMA = 0.5;
 const float FOG_STRENGTH = 0.8;   
 const float GARDEN_TEX_WORLD_SIZE = 55.0;
 const float SPACE_TEX_WORLD_SIZE = 700.0;
-const float CRYSTAL_TEX_WORLD_SIZE = 50.0;
+const float CRYSTAL_TEX_WORLD_SIZE = 400.0;
 const float UNDERWATER_TEX_WORLD_SIZE = 900.0;
 const float FAIRY_TEX_WORLD_SIZE = 200.0;
-
 
 // Application data
 uniform sampler2D sampler0;

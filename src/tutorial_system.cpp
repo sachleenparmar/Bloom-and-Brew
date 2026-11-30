@@ -296,4 +296,5 @@ void TutorialSystem::cleanup()
 		registry.remove_all_components_of(registry.dripDrops.entities.back());
 	renderer->fog_wall_locked = false;
 	drips_on = false;
+	guide = Guide::NONE;
 }

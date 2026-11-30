@@ -249,6 +249,8 @@ private:
 	void stop_cutscene();
 	bool seen_rain_tip = false;
 	void play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter = false);
+	void play_enemy_tip(ProgressFlag which, std::optional<vec2> look_at);
+	bool check_enemy_tips();
 
 	/* Letter */
 	std::optional<Entity> active_visit_letter;
@@ -307,6 +309,7 @@ private:
 	// void update_timer_text();
 
 	void update_game_hud();
+	void update_guide();
 
 	void open_crafting();
 	void close_crafting();
@@ -581,4 +584,8 @@ private:
 	std::vector<Entity> stolen_seeds;
 
 	Entity wind_landing(vec2 &wind_offset);
+
+	static const int CURSOR_FRAMES = 3;
+	GLFWcursor *cursors[CURSOR_FRAMES] = {};
+	void load_cursors();
 };

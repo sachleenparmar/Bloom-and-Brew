@@ -428,7 +428,25 @@ void RenderSystem::drawBiomeLocks()
 		const std::string amount = std::to_string(cost.amount);
 		const float text_scale = 0.4f;
 		const float text_y = window_height_px - (centre.y + size.y * 0.5f + 22.f);
-		const float amount_x = centre.x + offset.x - text_width(FontId::PressStart2PRegular, amount, text_scale) * 0.5f;
+
+		// seed bag icon for the seed this lock wants
+		TEXTURE_ASSET_ID seed_icon = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
+		if (cost.seed == ItemType::SEED_2)
+			seed_icon = TEXTURE_ASSET_ID::SEED_BAG_RED;
+		else if (cost.seed == ItemType::SEED_3)
+			seed_icon = TEXTURE_ASSET_ID::SEED_BAG_YELLOW;
+		else if (cost.seed == ItemType::SEED_4)
+			seed_icon = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
+
+		
+		const vec2 icon_size = vec2(24.f, 28.f); 
+		const float gap = 6.f;
+		const float amount_w = text_width(FontId::PressStart2PRegular, amount, text_scale);
+		const float row_x = centre.x + offset.x - (icon_size.x + gap + amount_w) * 0.5f;
+		const float icon_top = (window_height_px - text_y) - icon_size.y + 4.f; 
+		drawUIImage({row_x, icon_top}, icon_size, seed_icon, {0.f, 0.f}, {1.f, 1.f});
+
+		const float amount_x = row_x + icon_size.x + gap;
 		renderText(FontId::PressStart2PRegular, amount, amount_x + 2.f, text_y - 2.f, text_scale, glm::vec3(0.f));
 		renderText(FontId::PressStart2PRegular, amount, amount_x, text_y, text_scale, cost.colour);
 
@@ -841,6 +859,8 @@ void RenderSystem::draw()
 			{
 				draw_position.y -= registry.flowers.get(entity).sprite_offset_y;
 			}
+			if (registry.heights.has(entity))
+				draw_position.y -= registry.heights.get(entity).h; 
 			vec2 distance = glm::abs(draw_position - camera_position);
 			vec2 half_size = glm::abs(motion.scale) / 2.f;
 			if (distance.x > half_screen_size.x + half_size.x || distance.y > half_screen_size.y + half_size.y)
@@ -1100,6 +1120,7 @@ void RenderSystem::draw()
 	drawUI();
 	world_calls_display = world_calls_this_frame;
 	total_calls_display = draw_calls_this_frame;
+	drawGuidePointer();
 	glfwSwapBuffers(window);
 	gl_has_errors();
 }
@@ -1743,7 +1764,7 @@ void RenderSystem::drawMaterialTotals(bool show_seeds)
 	}
 }
 
-void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint)
+void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint, float angle)
 {
 	glUseProgram(m_ui_shaderProgram);
 
@@ -1774,8 +1795,12 @@ void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET
 	glUniform2f(uv_min_loc, uv_min.x, uv_min.y);
 	glUniform2f(uv_max_loc, uv_max.x, uv_max.y);
 
+	GLint angle_loc = glGetUniformLocation(m_ui_shaderProgram, "angle");
+	glUniform1f(angle_loc, angle);
+
 	glBindVertexArray(m_ui_vao);
 	glDrawArrays(GL_TRIANGLES, 0, 6);
+	glUniform1f(angle_loc, 0.f);
 	draw_calls_this_frame++;
 	glBindVertexArray(default_vao);
 	glBindTexture(GL_TEXTURE_2D, 0);
@@ -2603,4 +2628,29 @@ void RenderSystem::drawCrowDialogue()
 	// Click
 	renderText(FontId::PixelifyRegular, "Click", arrow.position.x,
 			   window_height_px - (arrow.position.y + arrow.size.y), 0.6f, brown);
+}
+
+void RenderSystem::drawGuidePointer()
+{
+	if (!guide_visible)
+		return;
+
+	const vec2 SIZE = {60.f, 60.f}; 
+	const float BOUNCE = 12.f;    
+	const float SPEED = 6.f;      
+	const vec3 GREEN = {0.4f, 1.f, 0.4f};
+
+	vec2 from = vec2(window_width_px, window_height_px) * 0.5f - guide_centre;
+	from = glm::length(from) > 1.f ? glm::normalize(from) : vec2(0.7071f);
+
+	// tip bobs towards and away from the target 
+	const float bob = (0.5f + 0.5f * std::sin((float)glfwGetTime() * SPEED)) * BOUNCE;
+	const vec2 tip = guide_centre + from * (guide_radius + bob);
+	const vec2 centre = tip + from * glm::length(SIZE) * 0.5f; 
+
+	const vec2 dir = -from;
+	const float angle = std::atan2(dir.y, dir.x) - std::atan2(-1.f, -1.f);
+
+	drawUIImage(centre - SIZE * 0.5f, SIZE, TEXTURE_ASSET_ID::GUIDE_CURSOR,
+				{0.f, 0.f}, {1.f / 3.f, 1.f}, glm::vec4(GREEN, 1.f), angle);
 }

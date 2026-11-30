@@ -19,6 +19,8 @@
 #include <filesystem>
 #include <system_error>
 
+#include "../ext/stb_image/stb_image.h"
+
 #include "ai_system.hpp"
 
 #include <iomanip>
@@ -575,6 +577,7 @@ GLFWwindow *WorldSystem::create_window()
 	glfwSetCursorPosCallback(window, cursor_pos_redirect);
 	glfwSetMouseButtonCallback(window, mouse_button_redirect);
 	glfwSetScrollCallback(window, scroll_redirect);
+	load_cursors();
 
 	//////////////////////////////////////
 	// Loading music and sounds with SDL
@@ -923,6 +926,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 	// }
 
 	update_game_hud();
+	update_guide();
 
 	// set velocity from keys currently held down
 	if (registry.motions.has(player))
@@ -1556,8 +1560,18 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		set_flag(ProgressFlag::RAIN_TUTORIAL);
 	if (data.tutorial_progress.wind_tutorial)
 		set_flag(ProgressFlag::WIND_TUTORIAL);
-	if (data.tutorial_progress.weather_3_tutorial)
-		set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+	if (data.tutorial_progress.snow_tutorial)
+		set_flag(ProgressFlag::SNOW_TUTORIAL);
+	if (data.tutorial_progress.heatwave_tutorial)
+		set_flag(ProgressFlag::HEATWAVE_TUTORIAL);
+	if (data.tutorial_progress.lightning_tutorial)
+		set_flag(ProgressFlag::LIGHTNING_TUTORIAL);
+	if (data.tutorial_progress.eater_tutorial)
+		set_flag(ProgressFlag::EATER_TUTORIAL);
+	if (data.tutorial_progress.drainer_tutorial)
+		set_flag(ProgressFlag::DRAINER_TUTORIAL);
+	if (data.tutorial_progress.creator_tutorial)
+		set_flag(ProgressFlag::CREATOR_TUTORIAL);
 
 	// Remaining session time
 	// time_left_ms = data.time_left_ms;
@@ -2927,6 +2941,16 @@ void WorldSystem::resolve_throw_target()
 
 void WorldSystem::on_mouse_button(int button, int action, int mod)
 {
+	if (cursors[0] && cursors[1] && cursors[2])
+	{
+		if (action == GLFW_RELEASE)
+			glfwSetCursor(window, cursors[0]);
+		else if (button == GLFW_MOUSE_BUTTON_LEFT)
+			glfwSetCursor(window, cursors[1]);
+		else if (button == GLFW_MOUSE_BUTTON_RIGHT)
+			glfwSetCursor(window, cursors[2]);
+	}
+
 	if (renderer->evaluation_letter_open)
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT)
@@ -5814,7 +5838,12 @@ GameSaveData WorldSystem::capture_game_state()
 
 	data.tutorial_progress.rain_tutorial = has_flag(ProgressFlag::RAIN_TUTORIAL);
 	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::WIND_TUTORIAL);
-	data.tutorial_progress.weather_3_tutorial = has_flag(ProgressFlag::WEATHER_3_TUTORIAL);
+	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::HEATWAVE_TUTORIAL);
+	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::SNOW_TUTORIAL);
+	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::LIGHTNING_TUTORIAL);
+	data.tutorial_progress.eater_tutorial = has_flag(ProgressFlag::EATER_TUTORIAL);
+	data.tutorial_progress.drainer_tutorial = has_flag(ProgressFlag::DRAINER_TUTORIAL);
+	data.tutorial_progress.creator_tutorial = has_flag(ProgressFlag::CREATOR_TUTORIAL);
 
 	// Potion In-Flight
 	if (registry.potions.has(throwing_potion) && registry.potions.get(throwing_potion).is_flying)
@@ -6263,6 +6292,64 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 	cutscene.play(s);
 }
 
+void WorldSystem::play_enemy_tip(ProgressFlag which, std::optional<vec2> look_at)
+{
+	stop_cutscene();
+	set_flag(which);
+
+	const vec2 player_pos = registry.motions.get(player).position;
+	Entity crow = createCrowOffscreen(renderer, player_pos, {600.f, -300.f});
+	active_visit_crow = crow;
+
+	Cutscene s = enemy_tip_script(crow, player_pos, look_at, crow_lines(which), [this] {
+		empty_hands();
+		ring.held = NO_ITEM_EQUIPPED;
+	});
+	s.call([this] { cleanup_visit_crow(); });
+	cutscene.play(s);
+}
+
+bool WorldSystem::check_enemy_tips()
+{
+	const float TIP_RANGE = 5.f * ground_tile_size;
+	const vec2 player_pos = registry.motions.get(player).position;
+
+	for (Entity e : registry.plantEaters.entities)
+	{
+		const PlantEater &eater = registry.plantEaters.get(e);
+		const ProgressFlag flag = eater.drains ? ProgressFlag::DRAINER_TUTORIAL : ProgressFlag::EATER_TUTORIAL;
+		if (has_flag(flag) || eater.state == EaterState::SPAWNING || eater.state == EaterState::RETREATING)
+			continue;
+
+		const vec2 pos = registry.motions.get(e).position;
+		if (eater.state == EaterState::EATING)//caught in the act, pan over
+		{
+			play_enemy_tip(flag, pos);
+			return true;
+		}
+		if (glm::distance(pos, player_pos) < TIP_RANGE)
+		{
+			play_enemy_tip(flag, std::nullopt);
+			return true;
+		}
+	}
+
+	if (!has_flag(ProgressFlag::CREATOR_TUTORIAL))
+	{
+		for (Entity e : registry.obstacleCreators.entities)
+		{
+			if (registry.obstacleCreators.get(e).state == CreatorState::SPAWNING)
+				continue;
+			if (glm::distance(registry.motions.get(e).position, player_pos) < TIP_RANGE)
+			{
+				play_enemy_tip(ProgressFlag::CREATOR_TUTORIAL, std::nullopt);
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 void WorldSystem::spawn_starting_enemies()
 {
 	createObstacleCreator(renderer, {1000.f, 900.f});
@@ -6340,7 +6427,7 @@ void WorldSystem::play_tutorial_finale()
 				registry.sortFollows.emplace(seed, SortFollow{crow, 0.1f});
 				stolen_seeds.push_back(seed);
 			} }, crow_steal_sound);
-
+	s.call([this] { cleanup_visit_crow(); });
 	// Keep dialogue skipping disabled through the final line, even after entering GAME mode
 	s.allow_dialogue_skip = false;
 	altar_burst_script(s, renderer, tutorial, shake_sound); // lights fly out, zoom out
@@ -6722,14 +6809,8 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 
 	if (crow_intro_mail_pending)
 	{	
-		set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
 		play_crow_visit({"CAW! That was your first evaluation letter.",
 						"Next time, I'll have real ratings for you.",
-						"By the way....",
-						"Its so WAAARM",
-						"Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ",
-						"No seed bonus on plain sunny days though.",
-						"If it gets even HOTTER, that's a HEATWAVE and RED SEEDS give double",
 						"CAW! ;)"},
                 		true);
 
@@ -6763,6 +6844,9 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 		return;
 	}
 
+	if (check_enemy_tips())
+		return;
+		
 	// Informational weather visits
 	if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining())
 	{
@@ -6778,10 +6862,25 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 		return;
 	}
 
-	if (!has_flag(ProgressFlag::WEATHER_3_TUTORIAL) && particle_system->is_sunny())
+	if (!has_flag(ProgressFlag::SNOW_TUTORIAL) && particle_system->is_snowy())
 	{
-		set_flag(ProgressFlag::WEATHER_3_TUTORIAL);
-		play_crow_visit(crow_lines(ProgressFlag::WEATHER_3_TUTORIAL));
+		set_flag(ProgressFlag::SNOW_TUTORIAL);
+		play_crow_visit(crow_lines(ProgressFlag::SNOW_TUTORIAL));
+		return;
+	}
+
+	if (!has_flag(ProgressFlag::HEATWAVE_TUTORIAL) && particle_system->is_heat())
+	{
+		set_flag(ProgressFlag::HEATWAVE_TUTORIAL);
+		play_crow_visit(crow_lines(ProgressFlag::HEATWAVE_TUTORIAL));
+		return;
+	}
+
+	if (!has_flag(ProgressFlag::LIGHTNING_TUTORIAL) && particle_system->is_lightning())
+	{
+		set_flag(ProgressFlag::LIGHTNING_TUTORIAL);
+		play_crow_visit(crow_lines(ProgressFlag::LIGHTNING_TUTORIAL));
+		return;
 	}
 }
 
@@ -7218,7 +7317,7 @@ static bool creator_can_walk(int biome, ivec2 t)
 	const vec2 hi = lo + ground_tile_size - 8.f;
 	for (Entity s : registry.solids.entities)
 	{
-		if (!registry.motions.has(s))
+		if (!registry.motions.has(s) || registry.biomeCreators.has(s))
 			continue;
 		const Motion &m = registry.motions.get(s);
 		vec2 size = glm::abs(m.scale), offset = {0.f, 0.f};
@@ -7557,4 +7656,87 @@ void WorldSystem::spawn_biome_decor()
 					progress = true;
 		}
 	}
+}
+
+void WorldSystem::load_cursors()
+{
+	const int SCALE = 2;         
+	const ivec2 HOTSPOT = {0, 0}; 
+
+	int sheet_w, h;
+	stbi_uc *data = stbi_load(textures_path("ui/cursor.png").c_str(), &sheet_w, &h, NULL, 4);
+	if (!data)
+	{
+		fprintf(stderr, "Could not load ui/cursor.png, keeping the normal cursor\n");
+		return;
+	}
+
+	const int w = sheet_w / CURSOR_FRAMES; 
+	std::vector<unsigned char> pixels(w * SCALE * h * SCALE * 4);
+	for (int frame = 0; frame < CURSOR_FRAMES; frame++)
+	{
+		for (int y = 0; y < h * SCALE; y++)
+			for (int x = 0; x < w * SCALE; x++)
+			{
+				const int src = ((y / SCALE) * sheet_w + frame * w + x / SCALE) * 4;
+				const int dst = (y * w * SCALE + x) * 4;
+				for (int c = 0; c < 4; c++) 
+					pixels[dst + c] = data[src + c];
+			}
+		GLFWimage image = {w * SCALE, h * SCALE, pixels.data()};
+		cursors[frame] = glfwCreateCursor(&image, HOTSPOT.x * SCALE, HOTSPOT.y * SCALE);
+	}
+	stbi_image_free(data);
+	glfwSetCursor(window, cursors[0]);
+}
+
+void WorldSystem::update_guide()
+{
+	using Guide = TutorialSystem::Guide;
+	renderer->guide_visible = false;
+	if (tutorial.guide == Guide::NONE || cutscene.input_locked())
+		return;
+
+	UIRect target;
+	if (tutorial.guide == Guide::CRAFT)
+	{
+		if (!crafting_open)
+		{
+			if (tutorial.crafted)
+				tutorial.guide = Guide::NONE; 
+			return;							 
+		}
+		if (tutorial.crafted)
+			target = getInventoryCloseRect(); 
+		else if (renderer->crafting_selected != tutorial.guide_item)
+			target = getCraftingCellRect(tutorial.guide_item, renderer->crafting_scroll);
+		else
+			target = getCraftingButtonRect();
+	}
+	else // EQUIP
+	{
+		const bool removed = tutorial.guide_remove < 0 || ring_position_of(tutorial.guide_remove) == NO_ITEM_EQUIPPED;
+		const bool equipped = ring_position_of(tutorial.guide_item) != NO_ITEM_EQUIPPED;
+
+		if (!renderer->inventory_open)
+		{
+			if (equipped)
+			{
+				tutorial.guide = Guide::NONE; 
+				return;
+			}
+			const vec2 size = hud_cell_size(); 
+			target = {hud_center() + hud_slot_offset(RING_INVENTORY_SLOT) - size * 0.5f, size};
+		}
+		else if (!removed)
+			target = getInventoryCellRect(tutorial.guide_remove);
+		else if (!equipped)
+			target = getInventoryCellRect(tutorial.guide_item);
+		else
+			target = getInventoryCloseRect();
+	}
+
+	renderer->guide_visible = true;
+	renderer->guide_centre = target.position + target.size * 0.5f;
+	renderer->guide_radius = std::min(target.size.x, target.size.y) * 0.5f;
 }

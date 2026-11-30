@@ -304,7 +304,12 @@ struct TutorialProgressSaveData
 {
     bool rain_tutorial = false;
     bool wind_tutorial = false;
-    bool weather_3_tutorial = false;
+    bool snow_tutorial = false;
+    bool heatwave_tutorial = false;
+    bool lightning_tutorial = false;
+    bool eater_tutorial = false;
+    bool drainer_tutorial = false;
+    bool creator_tutorial = false;
 };
 
 /* ===================== In-flight Potion Save Data ===================== */

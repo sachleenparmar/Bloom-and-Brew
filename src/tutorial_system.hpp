@@ -47,6 +47,11 @@ public:
 	void reset_checks();
 	Entity spawn_rune_strip(vec2 from, vec2 to, Element element);
 
+	enum class Guide { NONE, CRAFT, EQUIP };
+	Guide guide = Guide::NONE;
+	int guide_item = -1;  
+	int guide_remove = -1;
+
 private:
 	RenderSystem *renderer = nullptr;
 	WorldSystem *world = nullptr;

@@ -40,6 +40,9 @@ public:
     bool is_raining() const { return weather == WeatherType::RAIN; }
     bool is_windy() const { return weather == WeatherType::WIND; }
     bool is_sunny() const { return weather == WeatherType::SUNNY; }
+    bool is_snowy() const { return weather == WeatherType::SNOWSTORM; }
+    bool is_lightning() const { return weather == WeatherType::THUNDERSTORM; }
+    bool is_heat() const { return weather == WeatherType::HEATWAVE; }
     // rain drops fall in rain and thunderstorms (but only RAIN makes potions splatter)
     bool has_rain_particles() const { return weather == WeatherType::RAIN || weather == WeatherType::THUNDERSTORM; }
 

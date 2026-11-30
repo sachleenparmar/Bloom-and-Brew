@@ -53,6 +53,35 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
 	return s;
 }
 
+Cutscene enemy_tip_script(Entity crow, vec2 player_pos, std::optional<vec2> look_at,
+                          const std::vector<std::string> &lines, std::function<void()> unequip)
+{
+	const vec2 away = registry.motions.get(crow).position;
+	const vec2 leave_to = vec2(player_pos.x + (player_pos.x - away.x), away.y);
+	Cutscene s;
+
+	s.lock_input(true)
+		.call(unequip);
+
+	if (look_at)
+	{
+		s.camera_to(*look_at, 800.f)
+			.wait(1000.f)
+			.say("CAW! HEY! Look at THAT!")
+			.camera_to_player(800.f).with();
+	}
+	else
+		s.camera_to(player_pos, 400.f).with();
+
+	crow_arrive_on_head(s, crow, player_pos);
+	for (const std::string &line : lines)
+		s.say(line);
+	crow_leave(s, crow, leave_to);
+	s.with().camera_to_player(800.f)
+		.lock_input(false);
+	return s;
+}
+
 Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h, Mix_Chunk *caw)
 {
 	const vec3 fog = FOG_WALL_COLOUR;
@@ -89,9 +118,19 @@ std::vector<std::string> crow_lines(ProgressFlag which)
 		return {"CAW! WATER!", "Way to RAIN on my parade, my feathers are all wet now -_-","Anyway, BLUE SEEDS give double on rainy days.", "The ground is SLIPPERY too, try not to fall on your face too much HAHAHAHA","later loser, CAW!"};
 	case ProgressFlag::WIND_TUTORIAL:
 		return {"CAW! WIND!", "You wouldn't BELIEVE how hard it was to fly here","No seed bonus on windy days, just pain","(wait for a SNOWSTORM if you want double WHITE SEEDS)", "Good luck AIMING your potion thingies in THIS wretched gusts :P","later tater, CAW!"};
-	case ProgressFlag::WEATHER_3_TUTORIAL:
-		return {"CAW! wait wasnt I just here, why did I come back?? (pls fix devs)", "oh god its so WAAARM", "Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ","No seed bonus on plain sunny days though.", "If it gets even HOTTER, that's a HEATWAVE and RED SEEDS give double","CAW! ;)"};
-	case ProgressFlag::TUTORIAL_DONE:
+	case ProgressFlag::HEATWAVE_TUTORIAL:
+		return {"CAW! HOT! HOT HOT HOT!", "Did you know birds can't sweat? I'm cooking like a roast turkey over here JEEZ", "RED SEEDS give double in a HEATWAVE.", "Upside: the slimes and stuff get all sluggish in this heat. Same, honestly.", "I'm going to go sit in a puddle. CAW!"};
+	case ProgressFlag::SNOW_TUTORIAL:
+		return {"CAW! COLD!! my FEET!", "Snow. Great. Love it. Everything moves like it's stuck in syrup, including YOU.", "WHITE SEEDS give double in a SNOWSTORM though.", "Plant some before you freeze into a little garden statue HAHAHA", "later popsicle, CAW!"};
+	case ProgressFlag::LIGHTNING_TUTORIAL:
+		return {"CAW!! did you SEE that?!", "Thunderstorm. Lightning loves hitting stuff near YOU apparently. Wonder why. (I know why.)", "It smashes your junk into rubble, so... free materials? Grab them.", "YELLOW SEEDS give double in storms.", "I'm NOT staying here any longer, CAW!"};
+	case ProgressFlag::EATER_TUTORIAL:
+		return {"Ugh. A BLUE SLIME.", "Those things EAT flowers. Whole. Stem and all.", "Get close and RIGHT CLICK it to shoo it off.", "They remember where they got yelled at, so they'll avoid that spot for a while.", "Go be scary. Or... try. CAW!"};
+	case ProgressFlag::DRAINER_TUTORIAL:
+		return {"Oh great, a WHITE one.", "Those don't eat the flower, they SLURP the potion out of the dirt under it.", "No juice in the ground, no growing. Rude, honestly.", "Same deal: get close and RIGHT CLICK to shoo it.", "Hmph. Later, CAW!"};
+	case ProgressFlag::CREATOR_TUTORIAL:
+		return {"CAW! See that mushroom guy?", "He DIGS. Rocks, branches, mushrooms, all over your nice garden.", "Hold a seed and RIGHT CLICK him to feed him. Puts him right to sleep.", "He naps at night too. Lazy. I respect it.", "Oh, and the junk he digs up? Blow it up for materials. You're welcome. CAW!"};
+		case ProgressFlag::TUTORIAL_DONE:
 	case ProgressFlag::COUNT:
 		break;
 	}
@@ -171,7 +210,7 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.wait_until([&tutorial] { return tutorial.harvested; })
 		//primed plot
 		.lock_input(true)
-		.say("Plant one on the OTHER red spot.")
+		.say("Plant one on the OTHER spot.")
 		.call([&tutorial] { tutorial.seed_plant = false; })
 		.lock_input(false)
 		.wait_until([&tutorial] {//the sky's one potion grows it a single stage
@@ -185,7 +224,13 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.say("It needs another one to finish growing. Guess you're making your own.")
 		.say("C'mere. Click the purple stuff and brew a RED one.")
 		.lock_input(false)
-		.wait_until([&tutorial] { return tutorial.crafted && registry.craftingMenus.entities.empty(); })
+		.call([&tutorial] {
+			tutorial.crafted = false; 
+			tutorial.guide = TutorialSystem::Guide::CRAFT;
+			tutorial.guide_item = 1; 
+		})
+		.lock_input(false)
+		.wait_until([&tutorial] { return tutorial.guide == TutorialSystem::Guide::NONE; })
 		//throwing
 		.lock_input(true)
 		.say("Now throw it on that bud. Press 6 to grab the potion.")
@@ -226,10 +271,33 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.say("...wait.")
 		.say("Red... yellow... hehehe. Oh, this'll be good.")
 		.camera_to_player(800.f)
-		.say("Grab a red and a yellow seed off your flowers and mix them at the pot. Then throw it at a rock. Trust me.")
+		.say("Grab a red and a yellow seed off your flowers and mix them at the pot.")
 		.call([set_layers] { set_layers(2); })//music comes back
+		.call([&tutorial] {
+			tutorial.crafted = false;
+			tutorial.guide = TutorialSystem::Guide::CRAFT;
+			tutorial.guide_item = 4; 
+		})
 		.lock_input(false)
-		//first boom
+		.call([&tutorial] {
+			tutorial.crafted = false;
+			tutorial.guide = TutorialSystem::Guide::CRAFT;
+			tutorial.guide_item = 4; // black bomb recipe
+		})
+		.lock_input(false)
+		.wait_until([&tutorial] { return tutorial.guide == TutorialSystem::Guide::NONE; })
+		.lock_input(true)
+		.say("That one's not on your ring yet. Open your bag. Press E.")
+		.call([&tutorial] {
+			tutorial.guide = TutorialSystem::Guide::EQUIP;
+			tutorial.guide_item = 8;  
+			tutorial.guide_remove = -1; 
+		})
+		.lock_input(false)
+		.wait_until([&tutorial] { return tutorial.guide == TutorialSystem::Guide::NONE; })
+		.lock_input(true)
+		.say("Now throw it at a rock. Trust me.")
+		.lock_input(false)
 		.wait_until([&tutorial] {
 			for (Entity rock : tutorial.blockers)
 				if (!registry.rocks.has(rock))
@@ -383,6 +451,7 @@ Cutscene biome_tour_script(RenderSystem *renderer, std::array<float, (int)Biome:
 		.call([&lock_closing] { lock_closing.fill(-1.f); });
 	return s;
 }
+
 
 void crow_arrive(Cutscene &s, Entity crow, vec2 perch, float perch_h)
 {

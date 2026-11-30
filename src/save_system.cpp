@@ -1078,7 +1078,12 @@ namespace SaveSystem
         std::cout
             << "Rain tutorial: " << (data.tutorial_progress.rain_tutorial ? "true" : "false") << '\n'
             << "Wind tutorial: " << (data.tutorial_progress.wind_tutorial ? "true" : "false") << '\n'
-            << "Weather 3 tutorial: " << (data.tutorial_progress.weather_3_tutorial ? "true" : "false") << '\n';
+            << "snow tutorial: " << (data.tutorial_progress.snow_tutorial ? "true" : "false") << '\n'
+            << "heatwave tutorial: " << (data.tutorial_progress.heatwave_tutorial ? "true" : "false") << '\n'
+            << "lightning tutorial: " << (data.tutorial_progress.lightning_tutorial ? "true" : "false") << '\n'
+            << "Eater tutorial: " << (data.tutorial_progress.eater_tutorial ? "true" : "false") << '\n'
+            << "Drainer tutorial: " << (data.tutorial_progress.drainer_tutorial ? "true" : "false") << '\n'
+            << "Creator tutorial: " << (data.tutorial_progress.creator_tutorial ? "true" : "false") << '\n';
 
         std::cout << "======== In-flight Potion ========\n";
         if (data.potion_flight)
@@ -1606,7 +1611,12 @@ namespace SaveSystem
         result["tutorial_progress"] = {
             {"rain_tutorial", data.tutorial_progress.rain_tutorial},
             {"wind_tutorial", data.tutorial_progress.wind_tutorial},
-            {"weather_3_tutorial", data.tutorial_progress.weather_3_tutorial}};
+            {"snow_tutorial", data.tutorial_progress.snow_tutorial},
+            {"heatwave_tutorial", data.tutorial_progress.heatwave_tutorial},
+            {"lightning_tutorial", data.tutorial_progress.lightning_tutorial},
+             {"eater_tutorial", data.tutorial_progress.eater_tutorial},
+            {"drainer_tutorial", data.tutorial_progress.drainer_tutorial},
+            {"creator_tutorial", data.tutorial_progress.creator_tutorial}};
 
         return result;
     }
@@ -4060,8 +4070,14 @@ namespace SaveSystem
                 if (!readJsonBool(tutorial_progress.at("wind_tutorial"), loaded.tutorial_progress.wind_tutorial,
                                   "tutorial_progress.wind_tutorial", error))
                     return false;
-                if (!readJsonBool(tutorial_progress.at("weather_3_tutorial"), loaded.tutorial_progress.weather_3_tutorial,
-                                  "tutorial_progress.weather_3_tutorial", error))
+                if (!readJsonBool(tutorial_progress.at("snow_tutorial"), loaded.tutorial_progress.snow_tutorial,
+                                  "tutorial_progress.snow_tutorial", error))
+                    return false;
+                if (!readJsonBool(tutorial_progress.at("heatwave_tutorial"), loaded.tutorial_progress.heatwave_tutorial,
+                                  "tutorial_progress.heatwave_tutorial", error))
+                    return false;
+                if (!readJsonBool(tutorial_progress.at("lightning_tutorial"), loaded.tutorial_progress.lightning_tutorial,
+                                  "tutorial_progress.lightning_tutorial", error))
                     return false;
             }
 

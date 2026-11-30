@@ -353,6 +353,7 @@ class RenderSystem
 		textures_path("biomes/decor/space_sparkle_c.png"),
 		textures_path("biomes/decor/space_planet_blue.png"),
 		textures_path("biomes/decor/space_planet_teal.png"),
+		textures_path("ui/cursor.png"),
 
 	};
 
@@ -563,6 +564,11 @@ public:
 	vec2 grid_centre = {0.f, 0.f};
 	float grid_radius = 0.f;
 
+	bool guide_visible = false;
+	vec2 guide_centre = {0.f, 0.f};
+	float guide_radius = 0.f; 
+	void drawGuidePointer();
+
 private:
 	// Internal drawing functions for each entity type
 	void drawTexturedMesh(Entity entity, const RenderRequest &render_request,
@@ -632,7 +638,7 @@ private:
 	void drawInventoryPopup();
 	void drawCraftingPopup();
 	void drawMaterialTotals(bool show_seeds);
-	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint = glm::vec4(1.f));
+	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint = glm::vec4(1.f), float angle = 0.f);
 	void drawNineSliceUI(
 		glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture,
 		NineSliceBorder source_border, NineSliceBorder display_border, glm::vec4 tint = glm::vec4(1.f));
