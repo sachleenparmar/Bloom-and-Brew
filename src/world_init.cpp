@@ -235,7 +235,7 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 
 	Entity entity = createSprite(renderer, pos, size, texture, RENDER_LAYER::WORLD);
 	registry.materials.emplace(entity, Material{type});
-	registry.materials.get(entity).amount = amount;
+	registry.materials.get(entity).amount = 1;
 	registry.heights.emplace(entity);
 	registry.pulses.emplace(entity);
 	registry.pulses.get(entity).default_scale = size;
