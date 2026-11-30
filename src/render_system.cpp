@@ -958,6 +958,20 @@ void RenderSystem::draw()
 				}
 				continue;
 			}
+			// ring HUD panel and cells: nine-slice like the inventory, so the borders don't stretch
+			if (layer == static_cast<int>(RENDER_LAYER::HUD) && registry.ringDots.has(entity) &&
+				request.used_texture != TEXTURE_ASSET_ID::TEXTURE_COUNT)
+			{
+				const glm::vec2 size = glm::abs(registry.motions.get(entity).scale);
+				const glm::vec2 position = registry.motions.get(entity).position - size * 0.5f; // HUD is already screen pixels
+				if (request.used_texture == TEXTURE_ASSET_ID::UI_PANEL_PLAIN)
+					drawNineSliceUI(position, size, request.used_texture,
+									NineSliceBorder{56.f, 56.f, 56.f, 56.f}, NineSliceBorder{28.f, 28.f, 28.f, 28.f});
+				else
+					drawNineSliceUI(position, size, request.used_texture,
+									NineSliceBorder{24.f, 24.f, 24.f, 32.f}, NineSliceBorder{14.f, 14.f, 14.f, 18.f}, ring_hud_tint);
+				continue;
+			}
 			const bool screen_layer = layer == static_cast<int>(RENDER_LAYER::HUD) ||
 									  layer == static_cast<int>(RENDER_LAYER::TUTORIAL_PANEL) ||
 									  layer == static_cast<int>(RENDER_LAYER::TUTORIAL_BUTTON);
@@ -1500,10 +1514,9 @@ void RenderSystem::drawInventoryPopup()
 		drawUIImage(cell.position + (cell.size - icon_size) * 0.5f - vec2(0.f, 2.f), icon_size, item.texture,
 					vec2(0.f), uv_max, glm::vec4(item.tint * shade, 1.f));
 
-		drawBadgeNumber(cell.position + vec2(14.f, cell.size.y - 14.f), std::to_string(item.count), 0.8f,
-						item.count > 0 ? vec3(0.f) : vec3(0.478f, 0.129f, 0.129f), true, item.count > 0 ? 1.f : 0.6f);
+		drawCountTag(cell.position + vec2(5.f, cell.size.y - 5.f), item.count, 0.75f);
 		if (item.ring_position >= 0)
-			drawBadgeNumber(cell.position + vec2(cell.size.x - 14.f, 14.f), std::to_string(item.ring_position + 1), 0.8f, vec3(0.f), true);
+			drawKeyBadge(cell.position + vec2(cell.size.x - 16.f, 16.f), std::to_string(item.ring_position + 1), 24.f);
 	}
 
 	const int n = (int)inventory_items.size();
@@ -1603,8 +1616,7 @@ void RenderSystem::drawCraftingPopup()
 					vec2(0.f), uv_max, glm::vec4(item.tint * shade, 1.f));
 
 		// same as inventory
-		drawBadgeNumber(cell.position + vec2(14.f, cell.size.y - 14.f), std::to_string(item.count), 0.8f,
-						vec3(0.f), true, item.can_craft ? 1.f : 0.6f);
+		drawCountTag(cell.position + vec2(5.f, cell.size.y - 5.f), item.count, 0.75f);
 	}
 
 	glDisable(GL_SCISSOR_TEST);
@@ -1769,7 +1781,7 @@ void RenderSystem::drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET
 	glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
+void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border, glm::vec4 tint)
 {
 	/* 9 Slice Reference : https://gamemaker.io/en/blog/slick-interfaces-with-9-slice*/
 
@@ -1856,7 +1868,8 @@ void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_A
 				slice_size,
 				texture,
 				glm::vec2(u[col], v[row]),
-				glm::vec2(u[col + 1], v[row + 1]));
+				glm::vec2(u[col + 1], v[row + 1]),
+				tint);
 		}
 	}
 }
@@ -1864,7 +1877,7 @@ void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_A
 void RenderSystem::drawUIButton(
 	glm::vec2 position, glm::vec2 size,
 	const std::string &text, float text_scale, glm::vec3 text_color, FontId font_id,
-	TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
+	TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border, float text_left_inset)
 {
 	// Background Drawing
 	drawNineSliceUI(position, size, texture, source_border, display_border);
@@ -1903,8 +1916,8 @@ void RenderSystem::drawUIButton(
 			descent = glyph_descent;
 	}
 
-	// Center align the text
-	const float text_x = position.x + (size.x - text_width) * 0.5f;
+	// Center by default, or align to an explicit left inset for navigation labels.
+	const float text_x = position.x + (text_left_inset >= 0.f ? text_left_inset : (size.x - text_width) * 0.5f);
 	const float text_height = ascent + descent;
 	const float baseline_from_top = position.y + (size.y - text_height) * 0.5f + ascent;
 
@@ -2029,7 +2042,9 @@ void RenderSystem::drawManualPanel()
 		TEXTURE_ASSET_ID::MANUAL_GARDENING,
 		TEXTURE_ASSET_ID::MANUAL_POTIONS,
 		TEXTURE_ASSET_ID::MANUAL_CRAFTING,
-		TEXTURE_ASSET_ID::MANUAL_CREATURES};
+		TEXTURE_ASSET_ID::MANUAL_CREATURES,
+		TEXTURE_ASSET_ID::MANUAL_WEATHER_NIGHT,
+		TEXTURE_ASSET_ID::MANUAL_EXPLORATION_DECORATING};
 
 	const int page_index = static_cast<int>(manual_page);
 	if (page_index < 0 || page_index >= MANUAL_PAGE_COUNT)
@@ -2043,9 +2058,9 @@ void RenderSystem::drawManualPanel()
 	drawUIImage(panel.position, panel.size, texture, {0.f, 0.f}, {1.f, 1.f});
 
 	// Draw Buttons
-	const char *labels[] = {
+	const std::array<const char *, MANUAL_PAGE_COUNT + 1> labels = {
 		"Getting Started", "Controls", "Gardening",
-		"Potions", "Crafting", "Creatures", "Back"};
+		"Potions", "Crafting", "Creatures", "Weather & Night", "Biomes & Decor", "Back"};
 
 	for (int index = 0; index <= MANUAL_BACK_INDEX; ++index)
 	{
@@ -2063,7 +2078,8 @@ void RenderSystem::drawManualPanel()
 			FontId::PressStart2PRegular,
 			texture,
 			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale});
+			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale},
+			index == MANUAL_BACK_INDEX ? -1.f : 32.f * scale);
 	}
 }
 
@@ -2152,6 +2168,27 @@ void RenderSystem::drawBadgeNumber(vec2 centre, const std::string &text, float s
 	renderText(FontId::PressStart2PRegular, text, x, y, text_scale, color * brightness);
 }
 
+// Key badges and count tags look different on purpose, so players can tell
+// "press 3 for this" apart from "you have 3 of these"
+void RenderSystem::drawKeyBadge(vec2 centre, const std::string &key, float size, glm::vec4 tint)
+{
+	const vec2 box = vec2(size);
+	drawNineSliceUI(centre - box * 0.5f, box, TEXTURE_ASSET_ID::UI_BTN_WOOD,
+					NineSliceBorder{24.f, 24.f, 24.f, 32.f}, NineSliceBorder{6.f, 6.f, 6.f, 8.f}, tint);
+	drawBadgeNumber(centre - vec2(0.f, 1.f), key, size / 26.f, vec3(1.f, 0.95f, 0.85f) * vec3(tint), false);
+}
+
+void RenderSystem::drawCountTag(vec2 bottom_left, int count, float size_factor, glm::vec4 tint)
+{
+	const std::string text = "x" + std::to_string(count);
+	const float char_width = 48.f * 0.3f * size_factor; // same text size as drawBadgeNumber
+	const vec2 box = {text.size() * char_width + 8.f, char_width + 8.f};
+	const vec2 top_left = bottom_left - vec2(0.f, box.y);
+	drawUIRect(top_left, box, glm::vec4(0.18f, 0.11f, 0.05f, 0.85f) * tint); // dark brown
+	drawBadgeNumber(top_left + box * 0.5f, text, size_factor,
+					(count > 0 ? vec3(1.f) : vec3(1.f, 0.45f, 0.4f)) * vec3(tint), false);
+}
+
 void RenderSystem::drawCountLabels()
 {
 	// inventory ring (HUD positions are already screen pixels)
@@ -2160,19 +2197,20 @@ void RenderSystem::drawCountLabels()
 		const RadialSlot &slot = registry.radialSlots.components[i];
 		const Motion &m = registry.motions.get(registry.radialSlots.entities[i]);
 
+		// count tag bottom left, keycap top right, same as the inventory
+		const vec2 half = (slot.cell_size.x > 0.f ? slot.cell_size : glm::abs(m.scale)) * 0.5f;
+		const float inset = 11.f;
+
 		if (slot.count >= 0)
-		{
-			vec2 p = m.position + vec2(-0.5f, 0.5f) * glm::abs(m.scale);
-			drawBadgeNumber(p, std::to_string(slot.count), 0.8f, slot.count > 0 ? vec3(0.f) : vec3(0.478, 0.129, 0.129), true, slot.count > 0 ? 1.f : 0.35f);
-		}
+			drawCountTag(m.position + vec2(-half.x + 4.f, half.y - 4.f), slot.count, 0.6f, ring_hud_tint);
 
 		if (slot.label)
-			drawBadgeNumber(m.position, slot.label, 0.7f, vec3(1.f), false);
+			drawBadgeNumber(m.position, slot.label, 0.7f, vec3(1.f, 0.9f, 0.9f) * vec3(ring_hud_tint), false);
 
 		// key hint (1-8 or E), top right
-		vec2 key_pos = m.position + vec2(0.5f, -0.5f) * glm::abs(m.scale);
+		vec2 key_pos = m.position + vec2(half.x - inset, -half.y + inset);
 		const std::string key = slot.key ? slot.key : std::to_string(slot.index + 1);
-		drawBadgeNumber(key_pos, key, 0.7f, vec3(1.f), false);
+		drawKeyBadge(key_pos, key, 20.f, ring_hud_tint);
 	}
 
 	// btm right for manu

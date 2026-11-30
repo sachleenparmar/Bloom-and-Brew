@@ -495,12 +495,14 @@ struct RadialSlot
 	int count = 0;
 	const char *label = nullptr;
 	const char *key = nullptr;
+	vec2 cell_size = {0.f, 0.f}; // size of the paper cell behind the icon (badges sit in its corners)
 };
 
-// draws the ring outline
+// HUD background pieces (the cell behind each ring slot), drawn under the icons
 struct RingDot
 {
 	vec2 offset;
+	int slot = -1; // which slot's cell this is
 };
 
 struct DripDrop
@@ -676,8 +678,10 @@ enum class TEXTURE_ASSET_ID
 	MANUAL_POTIONS = MANUAL_GARDENING + 1,
 	MANUAL_CRAFTING = MANUAL_POTIONS + 1,
 	MANUAL_CREATURES = MANUAL_CRAFTING + 1,
+	MANUAL_WEATHER_NIGHT = MANUAL_CREATURES + 1,
+	MANUAL_EXPLORATION_DECORATING = MANUAL_WEATHER_NIGHT + 1,
 
-	HOME_BACKGROUND = MANUAL_CREATURES + 1,
+	HOME_BACKGROUND = MANUAL_EXPLORATION_DECORATING + 1,
 
 	RUNE_STRIP = HOME_BACKGROUND + 1,
 	LETTER = RUNE_STRIP + 1,

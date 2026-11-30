@@ -126,7 +126,7 @@ inline UIRect getSaveDialogButtonRect(int index, bool confirmation)
 }
 
 /* Manual Panels*/
-inline constexpr int MANUAL_PAGE_COUNT = 6;
+inline constexpr int MANUAL_PAGE_COUNT = 8;
 inline constexpr int MANUAL_BACK_INDEX = MANUAL_PAGE_COUNT;
 // 1.f: original fit; 0.75f: three quarters; 1.f / 3.f: one third.
 inline constexpr float MANUAL_SCALE = 1.f;
@@ -150,9 +150,11 @@ inline UIRect getManualButtonRect(int index)
 
     const UIRect panel = getManualPanelRect();
     const float scale = panel.size.x / 1824.f;
-    const float y = index == MANUAL_BACK_INDEX ? 888.f : 88.f + index * 108.f;
+    const bool back = index == MANUAL_BACK_INDEX;
+    const float y = back ? 888.f : 88.f + index * 88.f;
+    const float height = back ? 88.f : 78.f;
 
-    return {panel.position + glm::vec2(88.f, y) * scale, glm::vec2(360.f, 88.f) * scale};
+    return {panel.position + glm::vec2(88.f, y) * scale, glm::vec2(360.f, height) * scale};
 }
 
 /* Home Page */

@@ -65,7 +65,9 @@ enum class ManualPage
 	Gardening,
 	Potions,
 	Crafting,
-	Creatures
+	Creatures,
+	WeatherNight,
+	BiomesDecor
 };
 
 struct GrassInstance
@@ -270,6 +272,8 @@ class RenderSystem
 		textures_path("manuals/ui-manual-4-potions-panel.png"),
 		textures_path("manuals/ui-manual-5-crafting-panel.png"),
 		textures_path("manuals/ui-manual-6-creatures-panel.png"),
+		textures_path("manuals/ui-manual-7-weather-night-panel.png"),
+		textures_path("manuals/ui-manual-8-exploration-decorating-panel.png"),
 
 		textures_path("home/ui-home-bglogo.png"),
 		textures_path("rune_strip.png"),
@@ -440,6 +444,10 @@ public:
 	vec2 worldToScreen(vec2 world, float &scale) const;
 
 	void drawBadgeNumber(vec2 centre, const std::string &text, float size_factor, vec3 color, bool circle, float brightness = 1.f);
+	// which key equips a slot: a small wood keycap, e.g. "3" or "E"
+	void drawKeyBadge(vec2 centre, const std::string &key, float size, glm::vec4 tint = glm::vec4(1.f));
+	// how many you have: a dark "x3" tag, red when you have none (bottom_left = tag's bottom left corner)
+	void drawCountTag(vec2 bottom_left, int count, float size_factor, glm::vec4 tint = glm::vec4(1.f));
 	void drawCountLabels();
 
 	vec2 getCameraPosition() const { return camera_position; }
@@ -459,6 +467,7 @@ public:
 
 	float fog_amount = 0.f;
 	float heat_amount = 0.f; // heatwave mirage strength, 0..1
+	glm::vec4 ring_hud_tint = glm::vec4(1.f); // greys out the ring HUD while idle (set by WorldSystem)
 	vec3 overhead_colour = vec3(1.);
 	float overhead_strength = 0.f;
 
@@ -626,13 +635,13 @@ private:
 	void drawUIImage(glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture, glm::vec2 uv_min, glm::vec2 uv_max, glm::vec4 tint = glm::vec4(1.f));
 	void drawNineSliceUI(
 		glm::vec2 position, glm::vec2 size, TEXTURE_ASSET_ID texture,
-		NineSliceBorder source_border, NineSliceBorder display_border);
+		NineSliceBorder source_border, NineSliceBorder display_border, glm::vec4 tint = glm::vec4(1.f));
 	void drawUIButton(
 		glm::vec2 position, glm::vec2 size,
 		const std::string &text, float text_scale, glm::vec3 text_color,
 		FontId font_id,
 		TEXTURE_ASSET_ID texture,
-		NineSliceBorder source_border, NineSliceBorder display_border);
+		NineSliceBorder source_border, NineSliceBorder display_border, float text_left_inset = -1.f);
 	void drawMenuPanel();
 	void drawManualPanel();
 	void drawHomePage();
