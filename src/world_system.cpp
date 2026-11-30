@@ -1830,7 +1830,7 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		}
 
 		/* Initiate map with random branch positions*/
-		int branch_num = (int)(8 * map_density);
+		int branch_num = (int)(16 * map_density);
 		for (int attempt = 0, placed = 0; attempt < branch_num * 10 && placed < branch_num; attempt++)
 		{
 			int row = 1 + rand() % (garden_rows - 2);
