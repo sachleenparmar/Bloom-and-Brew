@@ -487,7 +487,8 @@ void RenderSystem::GrassInstancedDraw(const mat3 &projection)
 			tint_opacity = 0.75f * dream_ground;
 		}
 
-		GrassInstance g = {registry.motions.get(entity).position, element_colour, tint_opacity};
+		const vec2 pos = world_bounds.min + (vec2(tile.column, tile.row) + 0.5f) * ground_tile_size;
+		GrassInstance g = {pos, element_colour, tint_opacity};
 		g_instances.push_back(g);
 	}
 	glUseProgram(effects[(int)EFFECT_ASSET_ID::GRASS]);
@@ -720,25 +721,20 @@ void RenderSystem::drawShadow(const mat3 &projection)
 	glEnable(GL_DEPTH_TEST); // so shadows dont overlap
 	glDepthFunc(GL_LESS);
 	glDepthMask(GL_TRUE);
-	for (Entity entity : registry.renderRequests.entities)
+	auto &requests = registry.renderRequests;
+	for (size_t i = 0; i < requests.entities.size(); ++i)
 	{
-		const RenderRequest &request = registry.renderRequests.get(entity);
+		const RenderRequest &request = requests.components[i]; // straight from the array, no lookup
 
-		if (!registry.motions.has(entity) || request.used_effect != EFFECT_ASSET_ID::TEXTURED)
-		{
+		// grass tiles (GRASS effect), UI and flat ground layers leave here before any lookup
+		if (request.used_effect != EFFECT_ASSET_ID::TEXTURED ||
+			request.layer >= RENDER_LAYER::FLAT_START ||
+			request.layer == RENDER_LAYER::GROUND)
 			continue;
-		}
 
-		// no shadow for any ui
-		if (request.layer >= RENDER_LAYER::FLAT_START)
-		{
+		Entity entity = requests.entities[i];
+		if (!registry.motions.has(entity))
 			continue;
-		}
-
-		if (request.layer == RENDER_LAYER::GROUND)
-		{ // same for flat
-			continue;
-		}
 
 		if (registry.previewPlacement.has(entity))
 		{
@@ -804,14 +800,16 @@ void RenderSystem::draw()
 		world_calls_display = 0;
 		total_calls_display = draw_calls_this_frame;
 		glfwSwapBuffers(window);
-		gl_has_errors();
+#ifndef NDEBUG
+		gl_has_errors(); // glGetError makes the CPU wait for the GPU, so only check while debugging
+#endif
 		return;
 	}
 
 	// First render to the custom framebuffer
 	glBindFramebuffer(GL_FRAMEBUFFER, frame_buffer);
 	// Clearing backbuffer
-	glViewport(0, 0, w, h);
+	glViewport(0, 0, window_width_px, window_height_px); // matches the window-size texture from initScreenTexture
 	glDepthRange(0.00001, 10);
 	// clear to fully transparent: anything the world draws is opaque, so pixels still transparent afterwards
 	// are past the map's edge, and drawToScreen fills them with water / fog (see water.fs.glsl)
@@ -1143,7 +1141,9 @@ void RenderSystem::draw()
 	total_calls_display = draw_calls_this_frame;
 	drawGuidePointer();
 	glfwSwapBuffers(window);
-	gl_has_errors();
+#ifndef NDEBUG
+	gl_has_errors(); // only in Debug builds, see above
+#endif
 }
 
 mat3 RenderSystem::createProjectionMatrix()
