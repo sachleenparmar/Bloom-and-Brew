@@ -347,11 +347,30 @@ float RenderSystem::text_width(FontId font_id, const std::string &text, float sc
 	return width;
 }
 
-void RenderSystem::biome_lock_rect(int biome, vec2 &centre, vec2 &size) const
+// Where a biome's lock is drawn and clicked. If the real lock is off-screen (or under the HUD) it's
+// pinned to the edge of the screen in its direction; drawBiomeLocks only shows a pinned lock while the
+// player is right next to that biome's fog
+void RenderSystem::biome_lock_rect(int biome, vec2 &centre, vec2 &size, bool *pinned) const
 {
 	float s;
 	centre = worldToScreen(biome_map().lock_pos[biome], s);
-	size = BIOME_LOCK_SIZE * s * effectiveZoom();
+	const vec2 real_centre = centre;
+	size = BIOME_LOCK_SIZE; // always the regular size (it used to grow/shrink with the tilt and zoom)
+	(void)s;
+
+	// safe area: leaves room for the cost row under the lock, and stays clear of the clock (top left)
+	const float min_x = 110.f, max_x = window_width_px - 110.f;
+	const float min_y = 150.f + size.y * 0.5f;				   // below the clock and MENU button
+	const float max_y = window_height_px - size.y * 0.5f - 90.f; // room for the cost and warning text
+	centre = glm::clamp(centre, vec2(min_x, min_y), vec2(max_x, max_y));
+
+	// ...and clear of the ring in the bottom right (see RING_HUD_CENTER in world_system.cpp)
+	const vec2 ring_corner = {window_width_px - 330.f, window_height_px - 330.f};
+	if (centre.x > ring_corner.x && centre.y > ring_corner.y)
+		centre.x = ring_corner.x;
+
+	if (pinned)
+		*pinned = glm::distance(centre, real_centre) > size.x; // moved well away from where the lock really is
 }
 
 bool RenderSystem::biome_lock_hit(int biome, vec2 mouse) const
@@ -359,8 +378,27 @@ bool RenderSystem::biome_lock_hit(int biome, vec2 mouse) const
 	if (biome_lock_anim[biome] != 0.f)
 		return false;
 	vec2 centre, size;
-	biome_lock_rect(biome, centre, size);
+	bool pinned = false;
+	biome_lock_rect(biome, centre, size, &pinned);
+	if (pinned && !player_beside_biome(biome))
+		return false; // a hidden pinned lock can't be clicked (same rule as drawBiomeLocks)
 	return std::abs(mouse.x - centre.x) <= size.x * 0.7f && std::abs(mouse.y - centre.y) <= size.y * 0.6f;
+}
+
+// true if any tile within a few tiles of the player's feet belongs to this biome
+bool RenderSystem::player_beside_biome(int biome) const
+{
+	if (registry.players.entities.empty())
+		return false;
+	const Motion &m = registry.motions.get(registry.players.entities[0]);
+	const vec2 feet = m.position + vec2(0.f, std::abs(m.scale.y) * 0.5f);
+	const ivec2 tile = ivec2(glm::floor((feet - world_bounds.min) / ground_tile_size));
+	const int NEAR_TILES = 3;
+	for (int dy = -NEAR_TILES; dy <= NEAR_TILES; dy++)
+		for (int dx = -NEAR_TILES; dx <= NEAR_TILES; dx++)
+			if (biome_at_tile(tile.y + dy, tile.x + dx) == (Biome)biome)
+				return true;
+	return false;
 }
 
 void RenderSystem::drawBiomeLocks()
@@ -373,9 +411,11 @@ void RenderSystem::drawBiomeLocks()
 			continue;
 
 		vec2 centre, size;
-		biome_lock_rect(b, centre, size);
-		if (centre.x < -size.x || centre.x > window_width_px + size.x ||
-			centre.y < -size.y || centre.y > window_height_px + size.y)
+		bool pinned = false;
+		biome_lock_rect(b, centre, size, &pinned); // pinned to the screen edge if the real lock is off-screen
+		// a pinned lock only shows while the player is right next to this biome's fog (and not during
+		// crow dialogue or the letter); a lock that's actually on screen always shows, like before
+		if (pinned && (!player_beside_biome(b) || !dialogue_text.empty() || evaluation_letter_open))
 			continue;
 
 		const float px = size.y / BIOME_LOCK_SIZE.y; // keeps the motion the same size at any zoom
@@ -421,8 +461,8 @@ void RenderSystem::drawBiomeLocks()
 		// cost under the lock: the seed bag you need, then how many (e.g. [yellow bag] 50)
 		const BiomeUnlockCost cost = get_biome_unlock_cost((Biome)b);
 		const std::string amount = std::to_string(cost.amount);
-		const float text_scale = 0.4f;
-		const float text_y = window_height_px - (centre.y + size.y * 0.5f + 22.f);
+		const float text_scale = 0.45f; // a little bigger than before so it's easier to read
+		const float text_y = window_height_px - (centre.y + size.y * 0.5f + 24.f);
 
 		// seed bag icon for the seed this lock wants
 		TEXTURE_ASSET_ID seed_icon = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
@@ -434,11 +474,11 @@ void RenderSystem::drawBiomeLocks()
 			seed_icon = TEXTURE_ASSET_ID::SEED_BAG_WHITE;
 
 		
-		const vec2 icon_size = vec2(24.f, 28.f); 
+		const vec2 icon_size = vec2(26.f, 30.f);
 		const float gap = 6.f;
 		const float amount_w = text_width(FontId::PressStart2PRegular, amount, text_scale);
 		const float row_x = centre.x + offset.x - (icon_size.x + gap + amount_w) * 0.5f;
-		const float icon_top = (window_height_px - text_y) - icon_size.y + 4.f; 
+		const float icon_top = (window_height_px - text_y) - icon_size.y + 4.f;
 		drawUIImage({row_x, icon_top}, icon_size, seed_icon, {0.f, 0.f}, {1.f, 1.f});
 
 		const float amount_x = row_x + icon_size.x + gap;
@@ -448,10 +488,12 @@ void RenderSystem::drawBiomeLocks()
 		if (error_ms > 0.f)
 		{
 			const std::string error = "Don't have enough seeds";
-			const float error_scale = 0.3f;
-			const float error_x = centre.x - text_width(FontId::PressStart2PRegular, error, error_scale) * 0.5f;
-			renderText(FontId::PressStart2PRegular, error, error_x + 2.f, text_y - 26.f, error_scale, glm::vec3(0.f));
-			renderText(FontId::PressStart2PRegular, error, error_x, text_y - 24.f, error_scale, glm::vec3(1.f, 0.2f, 0.2f));
+			const float error_scale = 0.32f;
+			const float error_w = text_width(FontId::PressStart2PRegular, error, error_scale);
+			// keep the whole message on screen even when the lock is pinned near an edge
+			const float error_x = glm::clamp(centre.x - error_w * 0.5f, 10.f, window_width_px - error_w - 10.f);
+			renderText(FontId::PressStart2PRegular, error, error_x + 2.f, text_y - 30.f, error_scale, glm::vec3(0.f));
+			renderText(FontId::PressStart2PRegular, error, error_x, text_y - 28.f, error_scale, glm::vec3(1.f, 0.2f, 0.2f));
 		}
 	}
 }

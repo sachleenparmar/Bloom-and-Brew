@@ -48,7 +48,7 @@ const vec2 ALTAR_SIZE = vec2(13, 13) * ground_tile_size;
 const float MUSIC_VOLUME = 0.13f; // background music
 const float RAIN_VOLUME = 0.7f;
 const float WIND_VOLUME = 0.5f;
-const float ITEM_PICKUP_VOLUME = 0.15f;
+const float ITEM_PICKUP_VOLUME = 0.1f;
 const float BUILD_VOLUME = 1.f;
 const float BOMB_VOLUME = 0.5f;
 const float SLIME_CHEW_VOLUME = 0.2f;
@@ -531,6 +531,8 @@ WorldSystem::~WorldSystem()
 			Mix_FreeChunk(chunk);
 	if (bomb_sound != nullptr)
 		Mix_FreeChunk(bomb_sound);
+	if (potion_land_sound != nullptr)
+		Mix_FreeChunk(potion_land_sound);
 	for (Mix_Chunk *chunk : slime_chew_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -698,6 +700,12 @@ GLFWwindow *WorldSystem::create_window()
 	else
 		Mix_VolumeChunk(bomb_sound, MIX_MAX_VOLUME * BOMB_VOLUME);
 
+	potion_land_sound = Mix_LoadWAV(audio_path("potion_land.wav").c_str());
+	if (potion_land_sound == nullptr)
+		fprintf(stderr, "Failed to load potion land sound: %s\n", Mix_GetError());
+	else
+		Mix_VolumeChunk(potion_land_sound, MIX_MAX_VOLUME * 0.2f);
+
 	for (int i = 1; i <= 6; i++)
 		slime_chew_sounds.push_back(Mix_LoadWAV(audio_path("slime_chew/chew_" + std::to_string(i) + ".wav").c_str()));
 	for (Mix_Chunk *chunk : slime_chew_sounds)
@@ -793,6 +801,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	tutorial.init(renderer_arg, this);
 	this->potion_system = potion_arg;
 	potion_system->bomb_sound = bomb_sound;
+	potion_system->potion_land_sound = potion_land_sound;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
 	this->ai_system = ai_arg;
@@ -2529,7 +2538,11 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 		return;
 
 	if (crafting_open)
+	{
+		if (action == GLFW_PRESS && key == inventory_key())
+			close_crafting();
 		return;
+	}
 
 	if (renderer->inventory_open)
 	{
