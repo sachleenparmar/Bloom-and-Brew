@@ -53,6 +53,6 @@ public:
 	int flowers_lost = 0;
 
 	// decoration
-	int decoration_count = 0;
+	float decoration_count = 0;
 	int decoration_variety_count = 0;
 };
