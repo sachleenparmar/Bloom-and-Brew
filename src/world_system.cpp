@@ -4391,8 +4391,8 @@ bool WorldSystem::canPlaceObstacle(
 		return false;
 	}
 
-	// Wood paths can go under the player
-	const bool ignores_player = deco_type == DecorationType::WOOD_PATH;
+	// Wood paths and picnic blankets can go under the player
+	const bool ignores_player = (deco_type == DecorationType::WOOD_PATH || deco_type == DecorationType::PICNIC_BLANKET);
 
 	// Should not be placed where player is at
 	if (!ignores_player)
