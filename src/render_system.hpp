@@ -353,7 +353,7 @@ class RenderSystem
 		textures_path("biomes/decor/space_asteroid_c.png"),
 		textures_path("biomes/decor/space_planet_blue.png"),
 		textures_path("biomes/decor/space_planet_teal.png"),
-		textures_path("ui/cursor.png"),
+		textures_path("ui/mouse_2.png"),
 
 	};
 

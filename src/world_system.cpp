@@ -2587,6 +2587,7 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 	{
 		debugging.in_debug_mode = !debugging.in_debug_mode;
 		printf("Debug mode %s\n", debugging.in_debug_mode ? "on" : "off");
+		load_cursors();
 	}
 	if (debugging.in_debug_mode)
 	{
@@ -7822,11 +7823,25 @@ void WorldSystem::load_cursors()
 	const ivec2 HOTSPOT = {0, 0}; 
 
 	int sheet_w, h;
-	stbi_uc *data = stbi_load(textures_path("ui/cursor.png").c_str(), &sheet_w, &h, NULL, 4);
-	if (!data)
+
+	stbi_uc *data;
+	if (debugging.in_debug_mode)
 	{
-		fprintf(stderr, "Could not load ui/cursor.png, keeping the normal cursor\n");
-		return;
+		data = stbi_load(textures_path("ui/cursor.png").c_str(), &sheet_w, &h, NULL, 4);
+		if (!data)
+		{
+			fprintf(stderr, "Could not load ui/cursor.png, keeping the normal cursor\n");
+			return;
+		}
+	}
+	else
+	{
+		data = stbi_load(textures_path("ui/mouse_2.png").c_str(), &sheet_w, &h, NULL, 4);
+		if (!data)
+		{
+			fprintf(stderr, "Could not load ui/mouse_2.png, keeping the normal cursor\n");
+			return;
+		}
 	}
 
 	const int w = sheet_w / CURSOR_FRAMES; 
