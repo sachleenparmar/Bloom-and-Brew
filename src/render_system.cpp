@@ -1299,6 +1299,26 @@ void RenderSystem::drawUI()
 					   glm::vec4(0.f, 0.f, 0.f, 0.7f));
 			drawScoreHistoryPanel();
 		}
+		if (options_open)
+		{
+			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px), glm::vec4(0.f, 0.f, 0.f, 0.7f));
+			const UIRect panel = getScoreHistoryPanelRect();
+			drawNineSliceUI(panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
+							NineSliceBorder{56.f, 56.f, 56.f, 56.f}, NineSliceBorder{24.f, 24.f, 24.f, 24.f});
+			const char *text[5] = {
+				options[0] ? "Inventory: Hotbar" : "Inventory: Ring",
+				options[1] ? "Cursor: Hand" : "Cursor: Arrow",
+				options[2] ? "Music: Mute" : "Music: Play",
+				options[3] ? "Sound FX: Mute" : "Sound FX: Play",
+				"Back"};
+			for (int i = 0; i < 5; i++)
+			{
+				const UIRect b = getOptionsButtonRect(i);
+				drawUIButton(b.position, b.size, text[i], 0.3f, glm::vec3(0.4f, 0.3f, 0.2f), FontId::PressStart2PRegular,
+							TEXTURE_ASSET_ID::UI_BTN_PAPER, NineSliceBorder{24.f, 24.f, 24.f, 32.f}, NineSliceBorder{16.f, 16.f, 16.f, 20.f});
+			}
+		}
+
 		if (manual_open)
 		{
 			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
@@ -2082,6 +2102,7 @@ void RenderSystem::drawRatingStars(int rating, glm::vec2 position, float scale)
 
 void RenderSystem::drawHomePage()
 {
+	
 	// Draw Home Background
 	drawUIImage(
 		{0.f, 0.f}, glm::vec2(window_width_px, window_height_px),
@@ -2096,8 +2117,8 @@ void RenderSystem::drawHomePage()
 		NineSliceBorder{28.f * scale, 28.f * scale, 28.f * scale, 28.f * scale});
 
 	// Draw Home Buttons
-	const char *labels[] = {"Start New Game", "Load Game", "Score History", "Manual", "Quit"};
-	for (int index = 0; index < 5; ++index)
+	const char *labels[] = {"Start New Game", "Load Game", "Score History", "Manual", "Options", "Quit"};
+	for (int index = 0; index < 6; ++index)
 	{
 		const UIRect button = getHomeButtonRect(index);
 

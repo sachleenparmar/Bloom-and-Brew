@@ -171,13 +171,13 @@ inline UIRect getHomePanelRect()
 
 inline UIRect getHomeButtonRect(int index)
 {
-    if (index < 0 || index >= 5)
+    if (index < 0 || index >= 6)
         return {glm::vec2(0.f), glm::vec2(0.f)};
 
     const UIRect panel = getHomePanelRect();
-    const glm::vec2 padding = panel.size * glm::vec2(0.1f, 0.08f);
-    const float height = panel.size.y * 0.14f;
-    const float gap = panel.size.y * 0.035f;
+    const glm::vec2 padding = panel.size * glm::vec2(0.1f, 0.07f);
+    const float height = panel.size.y * 0.12f;
+    const float gap = panel.size.y * 0.03f;
 
     return {panel.position + padding + glm::vec2(0.f, index * (height + gap)),
             glm::vec2(panel.size.x - padding.x * 2.f, height)};
@@ -421,4 +421,10 @@ inline UIRect getCrowDialogueArrowRect()
     const UIRect panel = getCrowDialoguePanelRect();
     return {panel.position + glm::vec2(panel.size.x - 44.f - 80.f, 388.f * CROW_DIALOGUE_SCALE),
             glm::vec2(40.f, 32.f) * CROW_DIALOGUE_SCALE};
+}
+
+inline UIRect getOptionsButtonRect(int i)
+{
+    const UIRect panel = getScoreHistoryPanelRect();
+    return {panel.position + glm::vec2(120.f, 60.f + i * 68.f), {400.f, 56.f}};
 }

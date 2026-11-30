@@ -513,6 +513,8 @@ public:
 	bool menu_open = false;
 	bool home_open = false;
 	bool score_history_open = false;
+	bool options_open = false;
+	bool options[4] = {};
 	std::string score_history_text = "No scores yet";
 	std::array<int, 4> score_history_ratings{};
 	std::string score_history_grade; // Empty when no evaluation is available.

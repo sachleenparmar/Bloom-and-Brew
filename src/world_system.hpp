@@ -185,7 +185,7 @@ private:
 	// unsigned int points;
 
 	// Game state
-	RenderSystem *renderer;
+	RenderSystem *renderer = nullptr;
 	// Entity player_salmon;
 	// float current_speed;
 	Entity player;

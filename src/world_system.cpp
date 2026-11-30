@@ -3058,6 +3058,28 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			glfwSetCursor(window, cursors[2]);
 	}
 
+	if (renderer->options_open)
+	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+			for (int i = 0; i < 5; i++)
+				if (getOptionsButtonRect(i).contains(mouse_pos))
+				{
+					if (i == 4)
+						renderer->options_open = false; // back to home (home_open is still true)
+					else
+					{
+						renderer->options[i] = !renderer->options[i];
+						hud_hotbar = renderer->options[0];
+						clear_ring_hud();
+						load_cursors();
+						Mix_Volume(-1, renderer->options[3] ? 0 : MIX_MAX_VOLUME);
+						Mix_Volume(CROW_CHANNEL, renderer->options[3] ? 0 : CROW_VOICE_VOLUME);
+					}
+					play_ui_click();
+				}
+		return;
+	}
+
 	if (renderer->evaluation_letter_open)
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT)
@@ -3288,7 +3310,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		if (button == GLFW_MOUSE_BUTTON_LEFT)
 		{
 			int hit_item = -1;
-			for (int index = 0; index < 5; ++index)
+			for (int index = 0; index < 6; ++index)
 			{
 				if (getHomeButtonRect(index).contains(mouse_pos))
 				{
@@ -3307,7 +3329,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 				if (pressed_item >= 0 && pressed_item == hit_item)
 				{
-					if (hit_item != 4) // no sound for QUIT
+					if (hit_item != 5) // no sound for QUIT
 						play_ui_click();
 					if (hit_item == 0)
 					{
@@ -3389,6 +3411,10 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 						manual_item_pressed = -1;
 					}
 					else if (hit_item == 4)
+					{
+						renderer->options_open = true;
+					}
+					else if (hit_item == 5)
 					{
 						// Quit
 						glfwSetWindowShouldClose(window, GLFW_TRUE);
@@ -7271,7 +7297,7 @@ void WorldSystem::update_intro_music(float elapsed_ms)
 	if (!intro_music_playing)
 		return;
 
-	const float duck = music_duck;
+	const float duck = music_duck * (renderer->options[2] ? 0.f : 1.f);
 
 	if (!intro_layers_started)
 	{
@@ -7321,7 +7347,7 @@ void WorldSystem::update_music_duck(float elapsed_ms)
 	else
 		music_duck = std::min(music_duck + (1.f - DUCKED) * elapsed_ms / UP_MS, 1.f);
 
-	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck * MUSIC_VOLUME)); // normal song
+	Mix_VolumeMusic((int)(MIX_MAX_VOLUME * music_duck * MUSIC_VOLUME * (renderer->options[2] ? 0.f : 1.f))); // normal song
 
 	Mix_VolumeChunk(rain_sound, (int)(MIX_MAX_VOLUME * music_duck * RAIN_VOLUME));
 	Mix_VolumeChunk(wind_sound, (int)(MIX_MAX_VOLUME * music_duck * WIND_VOLUME));
@@ -7829,7 +7855,7 @@ void WorldSystem::load_cursors()
 	int sheet_w, h;
 
 	stbi_uc *data;
-	if (debugging.in_debug_mode)
+	if (debugging.in_debug_mode || (renderer && renderer->options[1]))
 	{
 		data = stbi_load(textures_path("ui/cursor.png").c_str(), &sheet_w, &h, NULL, 4);
 		if (!data)
