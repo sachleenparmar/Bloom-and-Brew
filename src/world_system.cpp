@@ -60,6 +60,7 @@ const float UI_CLICK_VOLUME = 0.5f;
 const float MENU_OPEN_CLOSE_VOLUME = 0.3f;
 const float INVENTORY_OPEN_CLOSE_VOLUME = 0.6f;
 const float RATING_ANNOUNCEMENT_VOLUME = 0.5f;
+const std::string WEATHER_ICON_LINE = "See that little weather thing up top? Hover over it. It tells you what the sky's doing. Like a cheat sheet. For you. Because you need one.";
 
 // always-visible ring in the bottom right corner (screen pixels, y goes down)
 // raised a bit so it stays clear of the tutorial goal bar along the bottom
@@ -802,6 +803,7 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	this->potion_system = potion_arg;
 	potion_system->bomb_sound = bomb_sound;
 	potion_system->potion_land_sound = potion_land_sound;
+	tutorial.splash_sound = potion_land_sound;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
 	this->ai_system = ai_arg;
@@ -895,7 +897,7 @@ if (elapsed_ms_since_last_update > 50.f)
 
 	tutorial.update_drips(elapsed_ms_since_last_update);
 	update_biome_creators(elapsed_ms_since_last_update);
-	const float BIOME_FOG_CLEAR_MS = 2500.f;
+	const float BIOME_FOG_CLEAR_MS = 5000.f;
 	for (int i = 0; i < (int)Biome::COUNT; i++)
 	{
 		if (biome_unlocked[i])
@@ -925,8 +927,8 @@ if (elapsed_ms_since_last_update > 50.f)
 	// Queue mail
 	queue_weekly_crow_visit_if_due();
 	dispatch_crow_visits(elapsed_ms_since_last_update); // Combine weather information queue to this function
-	// Recheck after dispatch: a visit can begin in this frame. Dialogue/camera,
-	// Crow motion, and letter delivery above keep running while gameplay waits.
+	update_guide();
+	
 	if (is_crow_visit_paused())
 	{
 		// Match input-lock behavior without advancing movement or gameplay timers.
@@ -941,6 +943,8 @@ if (elapsed_ms_since_last_update > 50.f)
 			anim.frame_index = 0;
 			anim.timer_ms = 0.f;
 		}
+		clear_ring_hud();                 
+		renderer->prompts_visible = false; 
 		return true;
 	}
 
@@ -979,7 +983,6 @@ if (elapsed_ms_since_last_update > 50.f)
 	// }
 
 	update_game_hud();
-	update_guide();
 
 	// set velocity from keys currently held down
 	if (registry.motions.has(player))
@@ -3076,11 +3079,11 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	if (renderer->options_open)
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
-			for (int i = 0; i < 5; i++)
+			for (int i = 0; i < 6; i++)
 				if (getOptionsButtonRect(i).contains(mouse_pos))
 				{
-					if (i == 4)
-						renderer->options_open = false; // back to home (home_open is still true)
+					if (i == 5)
+						renderer->options_open = false;
 					else
 					{
 						renderer->options[i] = !renderer->options[i];
@@ -3571,9 +3574,15 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 		return;
 	}
 
+	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+		dialogue_click_started = cutscene.input_locked(); // remember if this click began during dialogue
+
 	if (cutscene.input_locked())
 	{
-		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && !cutscene.current_text().empty())
+		const bool click_was_ours = dialogue_click_started;
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+			dialogue_click_started = false;
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE && click_was_ours && !cutscene.current_text().empty())
 		{
 			if (getCrowDialogueSkipRect().contains(mouse_pos)){
 				if (renderer->show_crow_dialogue_skip)
@@ -3624,7 +3633,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 			if (getInventoryCloseRect().contains(mouse_pos))
 				close_crafting();
 			else if (getCraftingButtonRect().contains(mouse_pos) && renderer->crafting_selected >= 0)
-				craft(renderer->crafting_selected);
+				craft(crafting_recipe_ids[renderer->crafting_selected]);
 		}
 		return;
 	}
@@ -5223,7 +5232,7 @@ void WorldSystem::sync_ring_hud()
 void WorldSystem::update_ring_hud_dim(float elapsed_ms)
 {
 	ring_awake_ms = std::max(0.f, ring_awake_ms - elapsed_ms);
-	const float target = ring_awake_ms > 0.f ? 0.f : 1.f;
+	const float target = (ring_awake_ms > 0.f || !renderer->options[4]) ? 0.f : 1.f;
 	ring_dim += (target - ring_dim) * std::min(1.f, elapsed_ms / 1000.f * RING_HUD_FADE_SPEED);
 	renderer->ring_hud_tint = glm::mix(vec4(1.f), vec4(vec3(RING_HUD_IDLE_BRIGHTNESS), RING_HUD_IDLE_ALPHA), ring_dim);
 }
@@ -5367,7 +5376,15 @@ void WorldSystem::refresh_inventory_view()
 void WorldSystem::refresh_crafting_view()
 {
 	renderer->crafting_items.clear();
-	for (int i = 0; i < NUM_RECIPES; i++)
+	crafting_recipe_ids.clear();
+	if (tutorial.is_active())
+		for (int k = 0; k < tutorial.recipes_shown; k++)
+			crafting_recipe_ids.push_back(TutorialSystem::RECIPE_ORDER[k]);
+	else
+		for (int i = 0; i < NUM_RECIPES; i++)
+			crafting_recipe_ids.push_back(i);
+
+	for (int i : crafting_recipe_ids)
 	{
 		const Recipe &r = RECIPES[i];
 		const InventorySlot &result = ring.slots[i + 4];
@@ -6374,7 +6391,7 @@ void WorldSystem::stop_cutscene()
 	biome_lock_closing.fill(-1.f);
 }
 
-void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter)
+void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter, const std::vector<std::string> &before_letter)
 {
 	stop_cutscene();
 
@@ -6437,8 +6454,16 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 		};
 	}
 
-	Cutscene s = crow_visit_script(crow, player_pos, perch, perch_h, lines,
-								   release_letter, is_letter_landed, open_letter, is_letter_closed);
+	Cutscene s;
+	s.lock_input(true)
+		.sound(crow_caw_sound, 30).wait(700.f);
+	if (deliver_letter)
+		s.sound(rating_announcement_sound).wait(2500.f);
+
+	Cutscene visit = crow_visit_script(crow, player_pos, perch, perch_h, lines,
+									   release_letter, is_letter_landed, open_letter, is_letter_closed, before_letter);
+	s.steps.insert(s.steps.end(), visit.steps.begin(), visit.steps.end());
+
 	s.call([this]
 		   {
 		cleanup_visit_letter(); 
@@ -6463,12 +6488,34 @@ void WorldSystem::play_enemy_tip(ProgressFlag which, std::optional<vec2> look_at
 	Entity crow = createCrowOffscreen(renderer, player_pos, {600.f, -300.f});
 	active_visit_crow = crow;
 
-	Cutscene s = enemy_tip_script(crow, player_pos, look_at, crow_lines(which), [this] {
+	std::vector<std::string> lines = crow_lines(which);
+	add_weather_tip(lines);
+	Cutscene s;
+	s.lock_input(true)
+		.sound(crow_caw_sound, 30).wait(700.f);
+	Cutscene tip = enemy_tip_script(crow, player_pos, look_at, lines, [this] {
 		empty_hands();
 		ring.held = NO_ITEM_EQUIPPED;
 	});
+	s.steps.insert(s.steps.end(), tip.steps.begin(), tip.steps.end());
 	s.call([this] { cleanup_visit_crow(); });
 	cutscene.play(s);
+}
+
+static std::vector<std::string> weekly_grade_lines(const std::string &grade, int week)
+{
+	const bool good = grade == "S" || grade == "A";
+	const bool meh = grade == "B" || grade == "C";
+	const int v = week % 2; // two versions per tier, alternating weeks
+
+	if (good)
+		return v == 0 ? std::vector<std::string>{"...", "Who did you bribe.", "Enjoy it while it lasts. CAW!"}
+					  : std::vector<std::string>{"Tch. FINE. It's... acceptable.", "Don't get used to it. I'm not. CAW!"};
+	if (meh)
+		return v == 0 ? std::vector<std::string>{"Average. Shocking. Truly.", "A potted plant could've done that. Wait, a potted plant DID do most of it. CAW!"}
+					  : std::vector<std::string>{"Mid. Thoroughly, aggressively mid.", "Wake me up when you try. CAW!"};
+	return v == 0 ? std::vector<std::string>{"HAHAHAHA. Oh, I'm keeping a copy of this one.", "Honestly? Impressive. It takes skill to be this bad.", "Same time next week! Can't WAIT. CAW!"}
+				  : std::vector<std::string>{"Oof. OOF.", "Even the slimes are embarrassed for you.", "Later, champ. CAW!"};
 }
 
 bool WorldSystem::check_enemy_tips()
@@ -6491,7 +6538,7 @@ bool WorldSystem::check_enemy_tips()
 		}
 		if (glm::distance(pos, player_pos) < TIP_RANGE)
 		{
-			play_enemy_tip(flag, std::nullopt);
+			play_enemy_tip(flag, pos);
 			return true;
 		}
 	}
@@ -6502,14 +6549,57 @@ bool WorldSystem::check_enemy_tips()
 		{
 			if (registry.obstacleCreators.get(e).state == CreatorState::SPAWNING)
 				continue;
-			if (glm::distance(registry.motions.get(e).position, player_pos) < TIP_RANGE)
+			const vec2 creator_pos = registry.motions.get(e).position;
+			if (glm::distance(creator_pos, player_pos) < TIP_RANGE)
 			{
-				play_enemy_tip(ProgressFlag::CREATOR_TUTORIAL, std::nullopt);
+				play_enemy_tip(ProgressFlag::CREATOR_TUTORIAL, creator_pos);
 				return true;
 			}
 		}
 	}
 	return false;
+}
+
+std::vector<std::string> WorldSystem::take_weather_tip()
+{
+	const std::pair<ProgressFlag, bool> weathers[] = {
+		{ProgressFlag::RAIN_TUTORIAL, particle_system->is_raining()},
+		{ProgressFlag::WIND_TUTORIAL, particle_system->is_windy()},
+		{ProgressFlag::SNOW_TUTORIAL, particle_system->is_snowy()},
+		{ProgressFlag::HEATWAVE_TUTORIAL, particle_system->is_heat()},
+		{ProgressFlag::LIGHTNING_TUTORIAL, particle_system->is_lightning()}};
+
+	bool first_weather = true; // no weather explained yet this game
+	for (const auto &[flag, active] : weathers)
+		if (has_flag(flag))
+			first_weather = false;
+
+	for (const auto &[flag, active] : weathers)
+	{
+		if (active && !has_flag(flag))
+		{
+			set_flag(flag);
+			std::vector<std::string> lines = crow_lines(flag);
+			if (first_weather)
+				lines.insert(lines.end() - 1, {"Since you're DEFINITELY going to forget all of this...", WEATHER_ICON_LINE});
+			return lines;
+		}
+	}
+	return {};
+}
+
+void WorldSystem::add_weather_tip(std::vector<std::string> &lines)
+{
+	std::vector<std::string> weather = take_weather_tip();
+	if (weather.empty())
+		return;
+
+	const char *turn_backs[] = {
+		"...wait. One more thing. Ugh.",
+		"Oh, and ALSO. Since I'm here anyway.",
+		"Before I go, did you even LOOK at the sky today?"};
+	lines.push_back(turn_backs[rand() % 3]);
+	lines.insert(lines.end(), weather.begin(), weather.end());
 }
 
 void WorldSystem::spawn_starting_enemies()
@@ -6528,6 +6618,7 @@ void WorldSystem::start_tutorial()
 	stop_cutscene();
 	hide_tutorial_area(); 
 	tutorial.start();
+	tutorial.recipes_shown = 0;
 	biome_fog_fade.fill(0.f);
 	const vec2 player_spawn = tutorial.altar_pos + vec2(0.f, 4.f * ground_tile_size);
 	registry.motions.get(player).position = player_spawn;
@@ -6954,8 +7045,9 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 	{
 		return;
 	}
+	const bool intro_due = crow_intro_mail_pending && days_passed >= 1; // morning of day 2
 
-	const bool letter_coming = crow_intro_mail_pending || (pending_weekly_crow_day && !active_weekly_crow_day && days_passed >= weekly_crow_retry_day);
+	const bool letter_coming = intro_due || (pending_weekly_crow_day && !active_weekly_crow_day && days_passed >= weekly_crow_retry_day);
 	if (letter_coming)
 	{
 		// play announcement and starts timer
@@ -6975,12 +7067,18 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 		letter_announce_ms = -1.f;
 	}
 
-	if (crow_intro_mail_pending)
-	{	
-		play_crow_visit({"CAW! That was your first evaluation letter.",
-						"Next time, I'll have real ratings for you.",
-						"CAW! ;)"},
-                		true);
+	if (intro_due)
+	{
+		std::vector<std::string> lines = {"There was a note too. Something about your \"self-fulfilment\"... \"restoring the garden\"... \"a rewarding accomplishment\"... yadda yadda.",
+			 "A REWARDING accomplishment. And they couldn't even send anything shiny up front. Cheap.",
+			 "Not like you'd care. You've had that same blank stare since you woke up.",
+			 "Oh, and they'll send one EVERY WEEK. Guess who the mailbird is. Ugh. CAW!"};
+		add_weather_tip(lines);
+		play_crow_visit(lines,
+			true,
+			{"CAW! Mail. For YOU. Delivered to MY tree.",
+			 "What do you mean you don't have an address?? You live in a FIELD.",
+			 "Here. Don't say I never do anything for you."});
 
 		active_crow_intro = true;
 		crow_intro_mail_pending = false;
@@ -6995,10 +7093,17 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 		if (!prepare_weekly_crow_evaluation(due_day))
 			return;
 
-		play_crow_visit(
-			{"CAW! That's this week's report.",
-			 "Let's see how much this place changes by next week!"},
-			true);
+		// a different grumble each week (picked by week number, so it stays the same after a load)
+		const std::vector<std::string> weekly_before[] = {
+			{"CAW! Mail. AGAIN.", "Do I LOOK like a mailbird to you? Don't answer that."},
+			{"Special delivery for Mr. Blank Stare.", "I read it on the way over. Obviously."},
+			{"CAW! Your weekly report card.", "Frame it, eat it, I don't care. Just take it."}};
+		const int week = due_day / WEEKLY_CROW_INTERVAL_DAYS;
+		const int pick = week % 3;
+
+		std::vector<std::string> lines = weekly_grade_lines(crow_evaluation_result->grade, week);
+		add_weather_tip(lines);
+		play_crow_visit(lines, true, weekly_before[pick]);
 
 		active_weekly_crow_day = due_day;
 		pending_weekly_crow_day.reset();
@@ -7022,41 +7127,9 @@ void WorldSystem::dispatch_crow_visits(float elapsed_ms)
 		return;
 	}
 
-	// Informational weather visits
-	if (!has_flag(ProgressFlag::RAIN_TUTORIAL) && particle_system->is_raining())
-	{
-		set_flag(ProgressFlag::RAIN_TUTORIAL);
-		play_crow_visit(crow_lines(ProgressFlag::RAIN_TUTORIAL));
-		return;
-	}
-
-	if (!has_flag(ProgressFlag::WIND_TUTORIAL) && particle_system->is_windy())
-	{
-		set_flag(ProgressFlag::WIND_TUTORIAL);
-		play_crow_visit(crow_lines(ProgressFlag::WIND_TUTORIAL));
-		return;
-	}
-
-	if (!has_flag(ProgressFlag::SNOW_TUTORIAL) && particle_system->is_snowy())
-	{
-		set_flag(ProgressFlag::SNOW_TUTORIAL);
-		play_crow_visit(crow_lines(ProgressFlag::SNOW_TUTORIAL));
-		return;
-	}
-
-	if (!has_flag(ProgressFlag::HEATWAVE_TUTORIAL) && particle_system->is_heat())
-	{
-		set_flag(ProgressFlag::HEATWAVE_TUTORIAL);
-		play_crow_visit(crow_lines(ProgressFlag::HEATWAVE_TUTORIAL));
-		return;
-	}
-
-	if (!has_flag(ProgressFlag::LIGHTNING_TUTORIAL) && particle_system->is_lightning())
-	{
-		set_flag(ProgressFlag::LIGHTNING_TUTORIAL);
-		play_crow_visit(crow_lines(ProgressFlag::LIGHTNING_TUTORIAL));
-		return;
-	}
+	std::vector<std::string> weather = take_weather_tip();
+	if (!weather.empty())
+		play_crow_visit(weather);
 }
 
 void WorldSystem::complete_weekly_crow_visit()
@@ -7920,6 +7993,17 @@ void WorldSystem::update_guide()
 {
 	using Guide = TutorialSystem::Guide;
 	renderer->guide_visible = false;
+
+	// while the crow talks about the weather icon, point at it
+	if (cutscene.current_text() == WEATHER_ICON_LINE)
+	{
+		const UIRect icon = getWeatherIconRect();
+		renderer->guide_visible = true;
+		renderer->guide_centre = icon.position + icon.size * 0.5f;
+		renderer->guide_radius = icon.size.x * 0.5f;
+		return;
+	}
+
 	if (tutorial.guide == Guide::NONE || cutscene.input_locked())
 		return;
 
@@ -7932,14 +8016,35 @@ void WorldSystem::update_guide()
 				tutorial.guide = Guide::NONE; 
 			return;							 
 		}
+		const int cell = (int)(std::find(crafting_recipe_ids.begin(), crafting_recipe_ids.end(), tutorial.guide_item) - crafting_recipe_ids.begin());
 		if (tutorial.crafted)
 			target = getInventoryCloseRect(); 
-		else if (renderer->crafting_selected != tutorial.guide_item)
-			target = getCraftingCellRect(tutorial.guide_item, renderer->crafting_scroll);
+		else if (renderer->crafting_selected != cell)
+			target = getCraftingCellRect(cell, renderer->crafting_scroll);
 		else
 			target = getCraftingButtonRect();
-	}
-	else // EQUIP
+	}else if (tutorial.guide == Guide::USE)
+	{
+		if (crafting_open || renderer->inventory_open)
+			return; // don't point through a menu
+
+		const int ring_pos = tutorial.guide_item >= 0 ? ring_position_of(tutorial.guide_item) : NO_ITEM_EQUIPPED;
+		if (tutorial.guide_item >= 0 && ring.held != tutorial.guide_item && ring_pos != NO_ITEM_EQUIPPED)
+		{
+			// not holding it yet: point at its ring slot (the key to press)
+			const vec2 size = hud_cell_size();
+			target = {hud_center() + hud_slot_offset(ring_pos) - size * 0.5f, size};
+		}
+		else
+		{
+			// holding it (or nothing needed): point at the spot in the world
+			float s;
+			vec2 screen = renderer->worldToScreen(tutorial.guide_world, s);
+			screen = glm::clamp(screen, vec2(60.f), vec2(window_width_px, window_height_px) - 60.f); // off screen: point from the edge
+			const vec2 size = vec2(ground_tile_size * s);
+			target = {screen - size * 0.5f, size};
+		}
+	}else // EQUIP
 	{
 		const bool removed = tutorial.guide_remove < 0 || ring_position_of(tutorial.guide_remove) == NO_ITEM_EQUIPPED;
 		const bool equipped = ring_position_of(tutorial.guide_item) != NO_ITEM_EQUIPPED;
@@ -7970,7 +8075,7 @@ void WorldSystem::update_guide()
 void WorldSystem::hide_tutorial_area()
 {
 	const vec2 centre = (vec2(garden_columns / 2, garden_rows / 2) + 0.5f) * ground_tile_size; //altar
-	const float AREA_RADIUS = 9.f * ground_tile_size; // fog circle so trees dont poke
+	const float AREA_RADIUS = 12.f * ground_tile_size; // fog circle so trees dont poke
 	RenderSystem *r = renderer;
 	hidden_spawns.clear();
 

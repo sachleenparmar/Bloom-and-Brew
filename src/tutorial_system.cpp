@@ -133,12 +133,14 @@ void TutorialSystem::update_drips(float elapsed_ms)
 			continue;
 		for (const TutorialPlot &drip : tutorial_plots)
 		{
-			if (!drip.drips || drip.element != primed.element ||!flower_on(drip.position))
+			if (!drip.drips || drip.element != primed.element || !bloomed_on(drip.position))
 				continue;
 			if (GrassTile *tile = world->tile_at(primed.position))
+			{
 				tile->plantable = true;
+			}
 			primed.revealed = true;
-			break; // this primed plot is done; don't let a second match spawn another strip
+			break; 
 		}
 	}
 
@@ -207,6 +209,8 @@ void TutorialSystem::update_drips(float elapsed_ms)
 			tile->element = registry.dripDrops.get(drop).element;
 			tile->charge = TILE_CHARGE_MAX;//same as a potion landing
 		}
+		if (splash_sound != nullptr)
+			Mix_PlayChannel(-1, splash_sound, 0); // same splash as a thrown potion
 		registry.remove_all_components_of(drop);
 	}
 }

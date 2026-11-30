@@ -537,7 +537,7 @@ void ParticleSystem::update_fog(float elapsed_ms)
         overhead_colour_t = vec3(0.098, 0.525, 0.980);
         overhead_strength_t = 0.2f;
         fog_target = 1.2f;
-        radius_target = 7.f * ground_tile_size;
+        radius_target = 10.f * ground_tile_size;
     } else if (weather == WeatherType::HEATWAVE){
         overhead_colour_t = vec3(0.980, 0.420, 0.098); // orange
         overhead_strength_t = 0.35f;
@@ -548,9 +548,9 @@ void ParticleSystem::update_fog(float elapsed_ms)
         fog_target = 1.f;
     } else if (weather == WeatherType::THUNDERSTORM){
         overhead_colour_t = vec3(0.180, 0.180, 0.300); // dark stormy purple
-        overhead_strength_t = 0.5f;
-        fog_target = 1.2f;
-        radius_target = 7.f * ground_tile_size;
+        overhead_strength_t = 0.6f;
+        fog_target = 1.6f;
+        radius_target = 9.f * ground_tile_size;
     }
 
     float t = std::min(1.f, elapsed_ms / 1000.f * FOG_FADE_SPEED);
@@ -567,7 +567,7 @@ void ParticleSystem::update_fog(float elapsed_ms)
     renderer->overhead_strength = glm::mix(base_overhead_strength, LIGHTNING_STRENGTH, lightning_flash);
      if (!renderer->fog_wall_locked && !registry.players.entities.empty())
     {
-        renderer->fog_centre = registry.motions.get(registry.players.entities[0]).position;
+        renderer->fog_centre = renderer->getCameraFocus();
         renderer->fog_radius += (radius_target - renderer->fog_radius) * t;
     }
 }

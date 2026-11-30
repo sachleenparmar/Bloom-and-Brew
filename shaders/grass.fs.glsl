@@ -47,13 +47,16 @@ uniform float biome_reach;
 vec4 sample_ground(vec2 p)
 {
     vec4 w = texture(biome_map, (p - biome_map_origin) / biome_map_size);
-    vec4 covered;
+
+    /*vec4 covered; I THINK IT LOOKS BETTER IF BIOMES SHOW GROUND ALWAYS 
     for (int i = 0; i < 4; i++)
     {
         float front = biome_fog[i] * (biome_reach + 200.0) - 100.0;
         covered[i] = 1.0 - smoothstep(front - 120.0, front, distance(p, biome_corner[i]));
     }
-    w = smoothstep(0.0, 1.0, w) * (1.0 - covered);
+    w = smoothstep(0.0, 1.0, w) * (1.0 - covered);*/
+
+    w = smoothstep(0.0, 1.0, w);
 
     vec4 ground = texture(sampler0, p / GARDEN_TEX_WORLD_SIZE);// garden
     ground = mix(ground, texture(space_tex, p / SPACE_TEX_WORLD_SIZE), w.x);

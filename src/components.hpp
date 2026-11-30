@@ -531,6 +531,7 @@ struct GrassTile
 	Element element = Element::NEUTRAL;
 	bool plantable = true;
 	float charge = 0.f;
+	
 };
 
 enum class RENDER_LAYER

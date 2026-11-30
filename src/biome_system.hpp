@@ -40,7 +40,7 @@ inline const BiomeDef &get_biome_def(Biome biome)
 
 // Shapes follow https://www.redblobgames.com/maps/terrain-from-noise/ :
 // layered value noise (octaves) pushes the edge of a distance-from-corner shape in and out.
-const float BIOME_RADIUS_TILES = 32.f; // ~900 tiles per biome on the 100x100 map: big enough to feel like their own world,
+const float BIOME_RADIUS_TILES = 42.f;
                                        // while the four together are only ~36% of the map (the garden stays the biggest part)
 const float BIOME_EDGE_NOISE = 0.6f; // how far the noise can move the edge (fraction of the radius)
 const float BIOME_CORE = 0.6f;       // always part of the biome, so the creator always has somewhere to stand
@@ -96,9 +96,9 @@ inline float biome_value_noise(float x, float y, uint32_t seed)
 inline float biome_fbm(float x, float y, uint32_t seed)
 {
     float sum = 0.f, amp = 1.f, freq = 1.f, total = 0.f;
-    for (int o = 0; o < 3; o++)
+    for (int o = 0; o < 2; o++)
     {
-        sum += amp * biome_value_noise(x * freq, y * freq, seed + o * 1013u);
+        sum += amp * biome_value_noise(x * freq + o * 17.37f, y * freq + o * 31.71f, seed + o * 1013u);
         total += amp;
         amp *= 0.5f;
         freq *= 2.f;
@@ -133,6 +133,28 @@ inline void generate_biome_map(uint32_t seed)
                 const float e = biome_fbm(col / 8.f, row / 8.f, biome_seed);
                 if (d < BIOME_CORE || d < 1.f + (e - 0.5f) * BIOME_EDGE_NOISE)
                     map.tiles[row * garden_columns + col] = (uint8_t)b;
+            }
+    }
+    //each tile becomes whatever most of its 8 neighbours are (so it doesnt look blocky, old game dev trick)
+    for (int pass = 0; pass < 2; pass++)
+    {
+        const auto before = map.tiles; 
+        for (int row = 0; row < garden_rows; row++)
+            for (int col = 0; col < garden_columns; col++)
+            {
+                int counts[(int)Biome::COUNT] = {};
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        if (dx == 0 && dy == 0)
+                            continue;
+                        const int r = std::clamp(row + dy, 0, garden_rows - 1);
+                        const int c = std::clamp(col + dx, 0, garden_columns - 1);
+                        counts[before[r * garden_columns + c]]++;
+                    }
+                for (int b = 0; b < (int)Biome::COUNT; b++)
+                    if (counts[b] >= 5) 
+                        map.tiles[row * garden_columns + col] = (uint8_t)b;
             }
     }
 

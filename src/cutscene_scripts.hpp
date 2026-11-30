@@ -11,7 +11,8 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
                             std::function<void()> release_letter = {},
                             std::function<bool()> is_letter_landed = {},
                             std::function<void()> open_letter = {},
-                            std::function<bool()> is_letter_closed = {});
+                            std::function<bool()> is_letter_closed = {},
+                            const std::vector<std::string> &before_letter = {});
 
 Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h, Mix_Chunk *caw);
 

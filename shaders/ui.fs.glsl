@@ -11,7 +11,13 @@ out vec4 color;
 
 void main(){
     if (use_texture)
-        color = texture(ui_texture, texcoord) * fcolor;
+    {
+        vec4 tex = texture(ui_texture, texcoord);
+        if (fcolor.r > 1.0)
+            color = vec4(1.0, 1.0, 1.0, tex.a * fcolor.a); //silhouette
+        else
+            color = tex * fcolor;
+    }
     else
         color = fcolor;
 }

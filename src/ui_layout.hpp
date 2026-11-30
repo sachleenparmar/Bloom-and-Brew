@@ -97,6 +97,11 @@ inline UIRect getTutorialTickRect()
     return {goal.position + vec2(goal.size.x - 47.f, 17.f), {30.f, 30.f}};
 }
 
+inline UIRect getWeatherIconRect()
+{
+	return {{16.f + 80.f * 2.f + 6.f, 16.f}, {28.f * 2.f, 28.f * 2.f}};
+}
+
 inline UIRect getSaveDialogPanelRect()
 {
     const glm::vec2 size(640.f, 300.f);
@@ -426,5 +431,5 @@ inline UIRect getCrowDialogueArrowRect()
 inline UIRect getOptionsButtonRect(int i)
 {
     const UIRect panel = getScoreHistoryPanelRect();
-    return {panel.position + glm::vec2(120.f, 60.f + i * 68.f), {400.f, 56.f}};
+    return {panel.position + glm::vec2(120.f, 50.f + i * 62.f), {400.f, 56.f}};
 }

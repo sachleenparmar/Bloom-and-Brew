@@ -5,6 +5,7 @@
 
 #include "common.hpp"
 #include "components.hpp"
+#include <SDL_mixer.h>
 
 class RenderSystem;
 class WorldSystem;
@@ -47,10 +48,14 @@ public:
 	void reset_checks();
 	Entity spawn_rune_strip(vec2 from, vec2 to, Element element);
 
-	enum class Guide { NONE, CRAFT, EQUIP };
+	enum class Guide { NONE, CRAFT, EQUIP, USE };
 	Guide guide = Guide::NONE;
 	int guide_item = -1;  
 	int guide_remove = -1;
+	vec2 guide_world = {0.f, 0.f};
+	Mix_Chunk *splash_sound = nullptr;
+	static constexpr int RECIPE_ORDER[5] = {1, 2, 4, 0, 3}; // red, yellow, bomb, blue, white
+	int recipes_shown = 0;
 
 private:
 	RenderSystem *renderer = nullptr;

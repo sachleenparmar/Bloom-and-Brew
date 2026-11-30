@@ -7,14 +7,16 @@
 Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h,
                            const std::vector<std::string> &lines,
 							std::function<void()> release_letter, std::function<bool()> is_letter_landed,
-							std::function<void()> open_letter, std::function<bool()> is_letter_closed)
+							std::function<void()> open_letter, std::function<bool()> is_letter_closed,
+							const std::vector<std::string> &before_letter)
 {
 	const vec2 away = registry.motions.get(crow).position;
 	const vec2 leave_to = vec2(perch.x + (perch.x - away.x), away.y);
 	Cutscene s;
 
+	const vec2 crow_seen_at = perch - vec2(0.f, perch_h); // where the crow is actually drawn (lifted by its height)
 	s.lock_input(true)
-		.camera_to((player_pos + perch) * 0.5f, 800.f).with();//groups with the arrival
+		.camera_to((player_pos + crow_seen_at) * 0.5f, 800.f).with();
 
 	if (release_letter && is_letter_landed){
         const float dir = perch.x > away.x ? 1.f : -1.f;
@@ -38,8 +40,11 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
 		s.wait_until(is_letter_landed);
 
 		if (open_letter && is_letter_closed){
-			s.say("CAW! Your evaluation is in that letter. Take a look.")
-				.call(open_letter)
+			if (before_letter.empty())
+				s.say("CAW! Your evaluation is in that letter. Take a look.");//weekly letters keep this
+			for (const std::string &line : before_letter)
+				s.say(line);
+			s.call(open_letter)
 				.wait_until(is_letter_closed);
 		}
 	}
@@ -155,6 +160,22 @@ static int mature_flowers()
 	return count;
 }
 
+static std::function<void()> guide_use(TutorialSystem &tutorial, int item, vec2 spot)
+{
+	TutorialSystem *t = &tutorial; //copy all good
+	return [t, item, spot] {
+		t->guide = TutorialSystem::Guide::USE;
+		t->guide_item = item;
+		t->guide_world = spot;
+	};
+}
+
+static std::function<void()> guide_off(TutorialSystem &tutorial)
+{
+	TutorialSystem *t = &tutorial;
+	return [t] { t->guide = TutorialSystem::Guide::NONE; };
+}
+
 static void crow_toss(Cutscene &s, Entity seed, vec2 land)
 {
 	s.call([seed] {//appear
@@ -196,12 +217,13 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 	crow_toss(s, seeds[1], drop);
 	const Entity red = seeds[1];
 	s.say("Plant it on the red one. Press 2 to hold it. Go on.")
+		.call([&tutorial] { tutorial.seed_plant = false; })
+		.call(guide_use(tutorial, -1, drop)) // first the seed on the ground
 		.lock_input(false)
 		.wait_until([red] { return !registry.seeds.has(red); })
-		.lock_input(true)
-		.call([&tutorial] { tutorial.seed_plant = false; })
-		.lock_input(false)
+		.call(guide_use(tutorial, 1, red_plot)) // then press 2 plant it here
 		.wait_until([&tutorial] { return tutorial.seed_plant; })
+		.call(guide_off(tutorial))
 		.lock_input(true)
 		.say("Wow. A seed. In dirt. Groundbreaking.")
 		.say("Just... wait.")
@@ -215,17 +237,21 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.say("It bloomed. Took you long enough.")
 		.say("Grown flowers drop seeds. Go grab them.")
 		.call([&tutorial] { tutorial.harvested = false; })
+		.call(guide_use(tutorial, -1, red_plot)) // seeds drop around flower
 		.lock_input(false)
 		.wait_until([&tutorial] { return tutorial.harvested; })
+		.call(guide_off(tutorial))
 		//primed plot
 		.lock_input(true)
 		.say("Plant one on the OTHER spot.")
 		.call([&tutorial] { tutorial.seed_plant = false; })
+		.call(guide_use(tutorial, 1, red_primed))
 		.lock_input(false)
 		.wait_until([&tutorial] {//the sky's one potion grows it a single stage
 			return registry.flowers.has(tutorial.planted_seed) &&
 				   registry.flowers.get(tutorial.planted_seed).stage == GrowthStage::BUD;
 		})
+		.call(guide_off(tutorial))
 		.lock_input(true)
 		.camera_to(red_primed - vec2(0.f, 250.f), 1000.f)//looks up at the stingy sky lmfao
 		.say("Wait. That's IT? ONE potion? The sky's a scam.")
@@ -235,6 +261,7 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.lock_input(false)
 		.call([&tutorial] {
 			tutorial.crafted = false; 
+			tutorial.recipes_shown = 1; // red
 			tutorial.guide = TutorialSystem::Guide::CRAFT;
 			tutorial.guide_item = 1; 
 		})
@@ -243,13 +270,16 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		//throwing
 		.lock_input(true)
 		.say("Now throw it on that bud. Press 6 to grab the potion.")
+		.call(guide_use(tutorial, 5, red_primed)) // red potion = recipe 1 + 4
 		.lock_input(false)
 		.wait_until([] { return mature_flowers() >= 2; })
+		.call(guide_off(tutorial))
 		.call([set_layers] { set_layers(2); })
 			//yellow
 		.lock_input(true)
 		.say("...Fine. You're not hopeless.")
-		.say("Here. Yellow. Same deal.");
+		.say("Here. Yellow. Same deal.")
+		.call([&tutorial] { tutorial.recipes_shown = 2; }); // + yellow
 	crow_toss(s, seeds[2], drop);
 	const Entity yellow = seeds[2];
 	vec2 rocks_mid = {0.f, 0.f};
@@ -285,12 +315,7 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.call([&tutorial] {
 			tutorial.crafted = false;
 			tutorial.guide = TutorialSystem::Guide::CRAFT;
-			tutorial.guide_item = 4; 
-		})
-		.lock_input(false)
-		.call([&tutorial] {
-			tutorial.crafted = false;
-			tutorial.guide = TutorialSystem::Guide::CRAFT;
+			tutorial.recipes_shown = 3;
 			tutorial.guide_item = 4; // black bomb recipe
 		})
 		.lock_input(false)
@@ -327,20 +352,12 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		})
 		.call([set_layers] { set_layers(3); })
 		.lock_input(true)
-		.say("Fine. FINE. Blue and white. Take them.");
+		.say("Fine. FINE. Blue and white. Take them.")
+		.say("Plant them. Quick. Before I change my mind.")
+		.call([&tutorial] { tutorial.recipes_shown = 5; }); // + blue, white
 	crow_toss(s, seeds[3], tutorial.altar_pos + vec2(-5.f * ground_tile_size, -4.f * ground_tile_size));
 	crow_toss(s, seeds[0], tutorial.altar_pos + vec2(5.f * ground_tile_size, -4.f * ground_tile_size));
-	const std::vector<Entity> rest = {seeds[0], seeds[3]};
 	s.lock_input(false)
-		.wait_until([rest] {
-			for (Entity e : rest)
-				if (registry.seeds.has(e))
-					return false;
-			return true;
-		})
-		.lock_input(true)
-		.say("Now plant them. Quick. Before I change my mind.")
-		.lock_input(false)
 		.wait_until([] { return mature_flowers() >= 8; })
 		.lock_input(true)
 		.say("PERFECT. Hehehe.")

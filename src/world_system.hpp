@@ -249,9 +249,11 @@ private:
 	void cleanup_visit_crow();
 	void stop_cutscene();
 	bool seen_rain_tip = false;
-	void play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter = false);
+	void play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter = false, const std::vector<std::string> &before_letter = {});
 	void play_enemy_tip(ProgressFlag which, std::optional<vec2> look_at);
 	bool check_enemy_tips();
+	std::vector<std::string> take_weather_tip();        
+	void add_weather_tip(std::vector<std::string> &lines);
 
 	/* Letter */
 	std::optional<Entity> active_visit_letter;
@@ -264,6 +266,7 @@ private:
 
 	bool letter_closed = false;
 	bool letter_close_pressed = false;
+	bool dialogue_click_started = false;
 
 	void open_evaluation_letter();
 	void close_evaluation_letter();
@@ -299,6 +302,7 @@ private:
 	// crafting menu
 	bool crafting_open = false;
 	int first_visible_recipe = 0;
+	std::vector<int> crafting_recipe_ids;
 	bool crafting_scrollbar_dragging = false;
 	float crafting_scrollbar_drag_offset = 0.f;
 

@@ -642,9 +642,9 @@ void RenderSystem::drawToScreen()
 	// brighten and darken at 25% of the day start and end; fully dark at night;
 	night_darkness = 1.f;
 	if (!is_night)
-	{
-		night_darkness = 1.f - glm::smoothstep(0.f, 0.25f, glm::min(day_time, 1.f - day_time));
-	}
+		night_darkness = glm::smoothstep(0.75f, 1.f, day_time);       // bright, then darkens at the end
+	else
+		night_darkness = 1.f - glm::smoothstep(0.75f, 1.f, day_time);// dark, then brightens at the end
 
 	glUniform1f(u.night_darkness, night_darkness);
 	// Set the vertex position and vertex texture coordinates (both stored in the
@@ -661,30 +661,13 @@ void RenderSystem::drawToScreen()
 	glUniform1f(u.fog_radius, fog_radius);
 	glUniform3f(u.fog_wall_colour, fog_wall_colour.r, fog_wall_colour.g, fog_wall_colour.b);
 	glUniform1f(u.fog_amount, fog_amount);
+	glUniform2f(glGetUniformLocation(water_program, "world_min"), world_bounds.min.x, world_bounds.min.y);
+	glUniform2f(glGetUniformLocation(water_program, "world_max"), world_bounds.max.x, world_bounds.max.y);
 	glUniform1f(u.heat_amount, heat_amount);
 	glUniform2f(glGetUniformLocation(water_program, "world_min"), world_bounds.min.x, world_bounds.min.y);
 	glUniform2f(glGetUniformLocation(water_program, "world_max"), world_bounds.max.x, world_bounds.max.y);
 
 	bind_biome_map(water_program);
-
-	// the garden and biome ground textures + weather tint, so the ground drawn past the map's edges matches
-	// the real ground (same blending as grass.fs.glsl). Slot 0 is the screen image and slot 5 the biome map.
-	const std::pair<TEXTURE_ASSET_ID, const char *> ground_textures[] = {
-		{TEXTURE_ASSET_ID::GROUND_GRASS, "ground_texture"},
-		{TEXTURE_ASSET_ID::GROUND_SPACE, "space_tex"},
-		{TEXTURE_ASSET_ID::GROUND_CRYSTAL, "crystal_tex"},
-		{TEXTURE_ASSET_ID::GROUND_UNDERWATER, "underwater_tex"},
-		{TEXTURE_ASSET_ID::GROUND_FAIRY, "fairy_tex"}};
-	const int ground_slots[] = {1, 2, 3, 4, 6};
-	for (int i = 0; i < 5; i++)
-	{
-		glActiveTexture(GL_TEXTURE0 + ground_slots[i]);
-		glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)ground_textures[i].first]);
-		glUniform1i(glGetUniformLocation(water_program, ground_textures[i].second), ground_slots[i]);
-	}
-	glActiveTexture(GL_TEXTURE0);
-	glUniform3f(glGetUniformLocation(water_program, "OVERHEAD_COLOUR"), overhead_colour.r, overhead_colour.g, overhead_colour.b);
-	glUniform1f(glGetUniformLocation(water_program, "OVERHEAD_STRENGTH"), overhead_strength);
 
 	// Bind our texture in Texture Unit 0
 	glActiveTexture(GL_TEXTURE0);
@@ -739,7 +722,7 @@ void RenderSystem::drawShadow(const mat3 &projection)
 	shadow_length = 0.7f + 0.6f * low_sun * low_sun; // shadow length change according to time
 
 	// fade in after sunrise and out before sunset
-	float shadow_alpha = intensity * 0.4f * glm::smoothstep(0.f, 0.15f, glm::min(day_time, 1.f - day_time));
+	float shadow_alpha = intensity * 0.4f * (is_night ? 1.f : 1.f - glm::smoothstep(0.75f, 1.f, day_time));
 
 	GLuint shadow_program = effects[static_cast<int>(EFFECT_ASSET_ID::SHADOW)];
 	glUseProgram(shadow_program);
@@ -1347,13 +1330,14 @@ void RenderSystem::drawUI()
 			const UIRect panel = getScoreHistoryPanelRect();
 			drawNineSliceUI(panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
 							NineSliceBorder{56.f, 56.f, 56.f, 56.f}, NineSliceBorder{24.f, 24.f, 24.f, 24.f});
-			const char *text[5] = {
+			const char *text[6] = {
 				options[0] ? "Inventory: Hotbar" : "Inventory: Ring",
 				options[1] ? "Cursor: Hand" : "Cursor: Arrow",
 				options[2] ? "Music: Mute" : "Music: Play",
 				options[3] ? "Sound FX: Mute" : "Sound FX: Play",
+				options[4] ? "HUD: Fade" : "HUD: Always On",
 				"Back"};
-			for (int i = 0; i < 5; i++)
+			for (int i = 0; i < 6; i++)
 			{
 				const UIRect b = getOptionsButtonRect(i);
 				drawUIButton(b.position, b.size, text[i], 0.3f, glm::vec3(0.4f, 0.3f, 0.2f), FontId::PressStart2PRegular,
@@ -1451,7 +1435,8 @@ void RenderSystem::drawClockHUD()
 	const int TOTAL_SKY_FRAMES = 48;
 
 	// game time -> clock hour
-	const float hour = is_night ? 18.f + day_time * 12.f : 6.f + day_time * 12.f;
+	const float CLOCK_OFFSET_HOURS = 1.5f; // sunrise/sunset now sit at the END of night/day, slide the sky art to match
+	const float hour = (is_night ? 18.f : 6.f) + CLOCK_OFFSET_HOURS + day_time * 12.f;
 	const int current_sky_frame = (int)(hour * 2.f) % TOTAL_SKY_FRAMES;
 
 	// Sky clock
@@ -2783,7 +2768,7 @@ void RenderSystem::drawGuidePointer()
 	if (!guide_visible)
 		return;
 
-	const vec2 SIZE = {60.f, 60.f}; 
+	const vec2 SIZE = {80.f, 80.f}; 
 	const float BOUNCE = 12.f;    
 	const float SPEED = 6.f;      
 	const vec3 GREEN = {0.4f, 1.f, 0.4f};
@@ -2798,6 +2783,13 @@ void RenderSystem::drawGuidePointer()
 
 	const vec2 dir = -from;
 	const float angle = std::atan2(dir.y, dir.x) - std::atan2(-1.f, -1.f);
+
+	// white outline
+	const float OUTLINE = 3.f;
+	const vec2 nudges[8] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}};
+	for (vec2 n : nudges)
+		drawUIImage(centre - SIZE * 0.5f + n * OUTLINE, SIZE, TEXTURE_ASSET_ID::GUIDE_CURSOR,
+					{0.f, 0.f}, {1.f / 3.f, 1.f}, glm::vec4(2.f, 2.f, 2.f, 1.f), angle);
 
 	drawUIImage(centre - SIZE * 0.5f, SIZE, TEXTURE_ASSET_ID::GUIDE_CURSOR,
 				{0.f, 0.f}, {1.f / 3.f, 1.f}, glm::vec4(GREEN, 1.f), angle);
