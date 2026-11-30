@@ -16,7 +16,7 @@ Team 10 - co-C
 ### Concept:
 
 - **Bloom & Brew** is a cozy, 2D gardening game where players grow elemental flowers, collect seeds, and craft potions while managing resources and dealing with garden creatures.
-- **Core Gameplay Loop:** Explore the garden → Remove obstacles (rocks) → Discover seeds → Plant a seed → Throw potions to change the soil's element → Grow the plant through sprout, bud, and mature → Harvest to obtain seeds → Repeat.
+- **Core Gameplay Loop:** Explore and collect seeds → Plant flowers → Throw elemental potions to support growth → Collect seeds automatically from mature flowers → Craft items and protect the garden → Unlock biomes and add decorations → Improve the garden's weekly evaluation → Repeat.
 - **M1 Scope:** The prototype currently supports player movement, rock removal, planting and relocating flowers, and aiming and throwing potions. Soil element changes, the full four-stage growth system, and seed rewards are planned for future milestones.
 - **M2 Scope:** The game supports four flower types, elemental grass tiles, flower growth and seed production, inventory selection, potion crafting, and object interactions. Players can shoo away plant eaters and feed obstacle creators to protect their garden.
 - **M3 Scope:** The game adds a day and night cycle that affects gameplay, with dynamic shadows, a night tint, and random daily weather (rain and wind). Players can break obstacles with the Bomb Potion, collect the materials left behind, and use them to craft new items such as the Lock Potion and torches. Seeds dropped by flowers are collected automatically, the score system is added more rules. We also improved tutorial that now allow players learn at their own pace with Back, Next and Skip. Players can also save and load their game.
@@ -74,6 +74,8 @@ Team 10 - co-C
 | View current weather effects | Hover over the weather icon |
 | Skip the tutorial | Click the Skip button |
 | Toggle debug mode | T |
+| Open / close the pause menu or dismiss the active dialog | Esc |
+| Close the evaluation letter | Click Close, press Enter, or press Esc |
 
 #### Additional Controls
 
@@ -186,7 +188,7 @@ Players build and maintain an elemental garden by collecting seeds, growing flow
 
 - **Guided onboarding:** Replaced lengthy text instructions with a crow NPC that explains mechanics through a more interactive, conversational introduction.
 - **Reduced information overload:** Spread explanations across gameplay instead of covering everything in the initial tutorial. Weather effects are introduced when each weather type first appears. Playtesting showed that players discovered seeds on the ground through exploration, so we left this interaction for players to discover independently.
-- **Accessible reference information:** Added control hints in the bottom-left corner, weather-effect descriptions when hovering over the top-right weather indicator, and manual entries covering newly added features.
+- **Accessible reference information:** Added control hints in the bottom-left corner, weather-effect descriptions when hovering over the weather indicator, and manual entries covering newly added features.
 - **Streamlined item selection:** Previously, players had to press Q to view their inventory whenever they wanted to select an item. We replaced this repeated interaction with an always-visible eight-slot hotbar. Players can customize its contents through the full inventory.
 - **Clearer time and interaction feedback:** Added a day/night UI to communicate the current time of day and sound feedback for button presses, opening the inventory, and crow dialogue.
 
@@ -270,7 +272,7 @@ Players build and maintain an elemental garden by collecting seeds, growing flow
   - **Overall:** hash-map lookups overall dropped 72%, and total game work per frame went from ~21% to ~17% of the frame (~3.5 ms → ~2.8 ms), about 20% less CPU per frame.
 - **Remaining issues:**
   - **Loading:** loading or starting a game causes a one-time 100–260 ms frame while the world is built (10,000 tiles plus biome generation).
-  - **Rare hitch:** one 66 ms frame happened during normal play while the mushroom creatures were digging. We suspect the full nav-grid rebuild after a dig; this is still being looked into.
+  - **Rare hitch:** One 66 ms frame was observed during normal play while mushroom creatures were digging. A full navigation-grid rebuild after digging is a suspected cause, but this has not been confirmed.
   - **Dropped frames:** occasional single dropped frames (30–34 ms).
   - **Draw calls:** the largest remaining cost is one draw call per sprite in `drawTexturedMesh`, which sprite batching could reduce in future.
 
@@ -304,7 +306,8 @@ Players build and maintain an elemental garden by collecting seeds, growing flow
 ### [9] Complex prescribed motion - [Basic]
 
 - **Implemented by:** Jia
-- **Overview:** Objects follow smooth, curved paths defined by Bezier splines. Their speed varies along the path, creating motion with acceleration and deceleration instead of constant-speed movement.
+- **Overview:** Bézier motion is used during the crow's weekly evaluation delivery, when the letter follows a curved path before opening the garden rating screen. Nonlinear timing changes the animation's speed, creating smooth acceleration and deceleration.
+- **How to observe:** Play until the crow delivers a weekly evaluation letter and watch the letter's curved flight before the evaluation screen opens.
 - **Implementation:**
     - **Bézier spline path:** The motion path is defined using Bezier control points. The start and end points determine where the object begins and finishes, while the intermediate control points shape the curve.
     - **Position interpolation:** During each update, the Bézier function evaluates the object's position using a parameter between `0` and `1`, moving it smoothly along the curved path.
@@ -422,6 +425,13 @@ Snow weather introduces falling snowflakes and a cool tint across the garden.
 <img src="doc/images/m4_thunder.png" alt="Thunderstorm" width="300">
 
 Thunderstorm weather combines rain, fog, and bright lightning strikes.
+
+## Test Plan
+
+The test plan document for milestone 4 is available here:
+
+[View Test Plan](./doc/m4_test-plan.pdf)
+
 
 ---
 # Milestone 3
