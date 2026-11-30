@@ -507,6 +507,7 @@ private:
 
 	// Potion sounds:
 	Mix_Chunk *bomb_sound = nullptr;
+	Mix_Chunk *potion_land_sound = nullptr;
 
 	// AI sounds:
 	Mix_Chunk *slime_scream_sound = nullptr;

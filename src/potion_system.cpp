@@ -66,6 +66,9 @@ bool PotionSystem::step(float elapsed_ms_since_last_update)
                 {
                     const GrassTile& target = registry.grassTiles.get(potion.target_soil);
 
+                    if (!potion.destroys_obstacles && potion_land_sound != nullptr)
+                        Mix_PlayChannel(-1, potion_land_sound, 0);
+
                     if (potion.destroys_flowers)
                     {
                         for (Entity flower : find_flowers_on_tile(target))
