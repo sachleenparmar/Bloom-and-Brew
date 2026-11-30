@@ -12,7 +12,9 @@ Cutscene crow_visit_script(Entity crow, vec2 player_pos, vec2 perch, float perch
                             std::function<bool()> is_letter_landed = {},
                             std::function<void()> open_letter = {},
                             std::function<bool()> is_letter_closed = {},
-                            const std::vector<std::string> &before_letter = {});
+                            const std::vector<std::string> &before_letter = {},
+                            bool first_visit = false,
+                            bool robbed = false);
 
 Cutscene tutorial_intro_script(Entity crow, vec2 player_pos, vec2 perch, float perch_h, Mix_Chunk *caw);
 
@@ -27,6 +29,8 @@ Cutscene biome_tour_script(RenderSystem *renderer, std::array<float, (int)Biome:
                            std::array<float, (int)Biome::COUNT> &lock_closing);
 
 std::vector<std::string> crow_lines(ProgressFlag which);
+
+std::vector<std::string> crow_first_visit_lines(bool robbed);
 
 Cutscene enemy_tip_script(Entity crow, vec2 player_pos, std::optional<vec2> look_at,
                           const std::vector<std::string> &lines, std::function<void()> unequip);
