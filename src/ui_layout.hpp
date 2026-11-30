@@ -247,7 +247,7 @@ inline UIRect getInventoryCloseRect()
 }
 
 // Inventory scrolling
-inline constexpr int INVENTORY_VISIBLE_ROWS = 5;
+inline constexpr int INVENTORY_VISIBLE_ROWS = 4;
 
 inline float getInventoryGridBottom()
 {
