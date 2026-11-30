@@ -3535,7 +3535,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 				if (renderer->show_crow_dialogue_skip)
 					cutscene.skip_dialogue();
 			}
-			else if (getCrowDialoguePanelRect().contains(mouse_pos)){
+			else {
 				renderer->setCrowDialogueText(cutscene.current_text());
 				if (!renderer->advanceCrowDialoguePage())
 					cutscene.click(); // Advance SAY only after its last page
