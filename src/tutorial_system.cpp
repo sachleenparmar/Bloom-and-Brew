@@ -231,7 +231,8 @@ Entity TutorialSystem::spawn_rune_strip(vec2 from, vec2 to, Element element)
 
 	fade_in(strip, 1000.f); 
 	registry.colors.insert(strip, element_colour(element));
-
+	registry.sortFollows.emplace(strip, SortFollow{strip, 10000.f});
+	
 	rune_strips.push_back(strip);
 	return strip;
 }

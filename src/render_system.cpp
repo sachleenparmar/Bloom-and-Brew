@@ -39,7 +39,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const RenderRequest &render_r
 	if (registry.heights.has(entity) || registry.sortFollows.has(entity))
 	{
 		float h = registry.heights.has(entity) ? registry.heights.get(entity).h : 0.f;
-		
+
 		if (render_request.used_effect == EFFECT_ASSET_ID::SHADOW)
 			h = 0.f; // drawShadow moves the shadow's ground point itself and passes the height as shadow_lift
 		else
@@ -321,6 +321,15 @@ void RenderSystem::bind_biome_map(GLuint program)
 		fog_colours[i] = vec4(glm::mix(FOG_WALL_COLOUR, d.ground_colour, 0.5f), biome_fog[i + 1]);
 		fog[i] = biome_fog[i + 1];
 	}
+
+	vec2 corners[4];
+	for (int i = 0; i < 4; i++)
+	{
+		const ivec2 c = get_biome_def((Biome)(i + 1)).corner;
+		corners[i] = vec2(c.x ? world_bounds.max.x : world_bounds.min.x, c.y ? world_bounds.max.y : world_bounds.min.y);
+	}
+	glUniform2fv(glGetUniformLocation(program, "biome_corner"), 4, (float *)corners);
+	glUniform1f(glGetUniformLocation(program, "biome_reach"), 1.6f * BIOME_RADIUS_TILES * ground_tile_size);
 	glUniform1i(glGetUniformLocation(program, "biome_map"), 5);
 	glUniform2f(glGetUniformLocation(program, "biome_map_origin"), world_bounds.min.x, world_bounds.min.y);
 	glUniform2f(glGetUniformLocation(program, "biome_map_size"), garden_columns * ground_tile_size, garden_rows * ground_tile_size);
@@ -720,7 +729,8 @@ void RenderSystem::drawShadow(const mat3 &projection)
 		vec2 distance = glm::abs(motion.position - camera_position); // exclude drawing shadow for objects far outside the screen
 		vec2 scale = glm::abs(motion.scale);
 
-		if (distance.x > window_width_px / 2.f + scale.x + scale.y || distance.y > window_height_px / 2.f + scale.y * 2.f)
+		const vec2 half_view = vec2(window_width_px, window_height_px) / (2.f * effectiveZoom());
+		if (distance.x > half_view.x + scale.x + scale.y || distance.y > half_view.y + scale.y * 2.f)
 		{
 			continue;
 		}
@@ -793,7 +803,7 @@ void RenderSystem::draw()
 		glUniform1f(uniform_locs[(int)id].OVERHEAD_STRENGTH, overhead_strength);
 	}
 
-	vec2 half_screen_size = vec2(window_width_px, window_height_px) / 2.f;
+	vec2 half_screen_size = vec2(window_width_px, window_height_px) / (2.f * effectiveZoom()); // what the camera actually sees in world units
 
 	auto y_sorted_layer = [](int layer)
 	{
@@ -1098,6 +1108,8 @@ mat3 RenderSystem::createProjectionMatrix()
 	const vec2 camera_min = world_bounds.min + camera_inset - vec2(0.f, 50.f / zoom);
 	const vec2 camera_max = world_bounds.max - camera_inset;
 	camera_position = clamp(camera_position, camera_min, camera_max);
+	if (camera_shake > 0.f) //screen shakke
+		camera_position += vec2(rand() % 2001 - 1000, rand() % 2001 - 1000) / 1000.f * camera_shake / zoom;
 
 	float left = camera_position.x - window_width_px / (2.f * zoom);
 	float right = camera_position.x + window_width_px / (2.f * zoom);
@@ -1597,6 +1609,16 @@ void RenderSystem::drawCraftingPopup()
 
 	glDisable(GL_SCISSOR_TEST);
 
+	// scrollbar only if more than fits
+	const float max_scroll = getCraftingMaxScroll((int)crafting_items.size());
+	if (max_scroll > 0.f)
+	{
+		const UIRect track = getScrollbarTrackRect(view);
+		const UIRect thumb = getScrollbarThumbRect(view, crafting_scroll, max_scroll);
+		drawUIRect(track.position, track.size, glm::vec4(0.3f, 0.2f, 0.1f, 0.25f)); // faint brown
+		drawUIRect(thumb.position, thumb.size, glm::vec4(0.3f, 0.2f, 0.1f, 0.8f));
+	}
+
 	// hovered stays, otherwise selected stays
 	const int n = (int)crafting_items.size();
 	const bool has_selection = crafting_selected >= 0 && crafting_selected < n;
@@ -1842,7 +1864,7 @@ void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_A
 void RenderSystem::drawUIButton(
 	glm::vec2 position, glm::vec2 size,
 	const std::string &text, float text_scale, glm::vec3 text_color, FontId font_id,
-	TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
+	TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border, float text_left_inset)
 {
 	// Background Drawing
 	drawNineSliceUI(position, size, texture, source_border, display_border);
@@ -1881,8 +1903,8 @@ void RenderSystem::drawUIButton(
 			descent = glyph_descent;
 	}
 
-	// Center align the text
-	const float text_x = position.x + (size.x - text_width) * 0.5f;
+	// Center by default, or align to an explicit left inset for navigation labels.
+	const float text_x = position.x + (text_left_inset >= 0.f ? text_left_inset : (size.x - text_width) * 0.5f);
 	const float text_height = ascent + descent;
 	const float baseline_from_top = position.y + (size.y - text_height) * 0.5f + ascent;
 
@@ -2007,7 +2029,9 @@ void RenderSystem::drawManualPanel()
 		TEXTURE_ASSET_ID::MANUAL_GARDENING,
 		TEXTURE_ASSET_ID::MANUAL_POTIONS,
 		TEXTURE_ASSET_ID::MANUAL_CRAFTING,
-		TEXTURE_ASSET_ID::MANUAL_CREATURES};
+		TEXTURE_ASSET_ID::MANUAL_CREATURES,
+		TEXTURE_ASSET_ID::MANUAL_WEATHER_NIGHT,
+		TEXTURE_ASSET_ID::MANUAL_EXPLORATION_DECORATING};
 
 	const int page_index = static_cast<int>(manual_page);
 	if (page_index < 0 || page_index >= MANUAL_PAGE_COUNT)
@@ -2021,9 +2045,9 @@ void RenderSystem::drawManualPanel()
 	drawUIImage(panel.position, panel.size, texture, {0.f, 0.f}, {1.f, 1.f});
 
 	// Draw Buttons
-	const char *labels[] = {
+	const std::array<const char *, MANUAL_PAGE_COUNT + 1> labels = {
 		"Getting Started", "Controls", "Gardening",
-		"Potions", "Crafting", "Creatures", "Back"};
+		"Potions", "Crafting", "Creatures", "Weather & Night", "Biomes & Decor", "Back"};
 
 	for (int index = 0; index <= MANUAL_BACK_INDEX; ++index)
 	{
@@ -2041,7 +2065,8 @@ void RenderSystem::drawManualPanel()
 			FontId::PressStart2PRegular,
 			texture,
 			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale});
+			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale},
+			index == MANUAL_BACK_INDEX ? -1.f : 32.f * scale);
 	}
 }
 
