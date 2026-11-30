@@ -308,6 +308,24 @@ inline float getCraftingMaxScroll(int recipe_count)
     return glm::max(0.f, last.position.y + last.size.y - getCraftingGridBottom());
 }
 
+inline constexpr float SCROLLBAR_WIDTH = 14.f;
+
+// thin track just to the right of a scrolling view
+inline UIRect getScrollbarTrackRect(const UIRect &view)
+{
+    return {{view.position.x + view.size.x + 12.f, view.position.y}, {SCROLLBAR_WIDTH, view.size.y}};
+}
+
+inline UIRect getScrollbarThumbRect(const UIRect &view, float scroll, float max_scroll)
+{
+    const UIRect track = getScrollbarTrackRect(view);
+    const float content_height = view.size.y + max_scroll;
+    const float thumb_height = max(30.f, track.size.y * view.size.y / content_height);
+    const float progress = max_scroll > 0.f ? scroll / max_scroll : 0.f;
+    return {{track.position.x, track.position.y + progress * (track.size.y - thumb_height)},
+            {track.size.x, thumb_height}};
+}
+
 inline constexpr float CRAFTING_SCROLL_SPEED = 40.f; //(can adjust scroll sensitivity)
 
 inline float getCraftingTitleY() { return getCraftingGridBottom() + 40.f; }

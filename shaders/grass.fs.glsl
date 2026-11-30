@@ -42,11 +42,19 @@ uniform sampler2D space_tex;
 uniform sampler2D crystal_tex;
 uniform sampler2D underwater_tex;
 uniform sampler2D fairy_tex;
+uniform vec2 biome_corner[4]; 
+uniform float biome_reach;
 
 vec4 sample_ground(vec2 p)
 {
     vec4 w = texture(biome_map, (p - biome_map_origin) / biome_map_size);
-    w = smoothstep(0.0, 1.0, w) * (1.0 - vec4(biome_fog[0], biome_fog[1], biome_fog[2], biome_fog[3]));
+    vec4 covered;
+    for (int i = 0; i < 4; i++)
+    {
+        float front = biome_fog[i] * (biome_reach + 200.0) - 100.0;
+        covered[i] = 1.0 - smoothstep(front - 120.0, front, distance(p, biome_corner[i]));
+    }
+    w = smoothstep(0.0, 1.0, w) * (1.0 - covered);
 
     vec4 ground = texture(sampler0, p / GARDEN_TEX_WORLD_SIZE);// garden
     ground = mix(ground, texture(space_tex, p / SPACE_TEX_WORLD_SIZE), w.x);

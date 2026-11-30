@@ -45,12 +45,12 @@ public:
 	bool crafted = false;
 	bool drips_on = false;
 	void reset_checks();
+	Entity spawn_rune_strip(vec2 from, vec2 to, Element element);
 
 private:
 	RenderSystem *renderer = nullptr;
 	WorldSystem *world = nullptr;
 	bool active = false;
 
-	Entity spawn_rune_strip(vec2 from, vec2 to, Element element);
 	void spawn_sky_potion(vec2 pos, Element element);
 };

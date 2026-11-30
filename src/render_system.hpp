@@ -456,7 +456,7 @@ public:
 	}
 	float effectiveZoom() const
 	{
-		return glm::clamp(camera_zoom, 1.f, 8.f);
+		return glm::clamp(camera_zoom, 0.5f, 8.f);
 	}
 
 	bool show_fps = false;
@@ -536,6 +536,7 @@ public:
 
 	vec2 fog_centre = {0.f, 0.f};
 	float fog_radius = 100000.f; // hyuuuuge = no fog wall
+	float camera_shake = 0.f;
 	vec3 fog_wall_colour = FOG_WALL_COLOUR;
 	bool fog_wall_locked = false;
 	float dream_ground = 0.f;

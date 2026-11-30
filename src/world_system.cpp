@@ -453,6 +453,8 @@ WorldSystem::~WorldSystem()
 		Mix_FreeChunk(crow_caw_sound);
 	if (crow_steal_sound != nullptr)
 		Mix_FreeChunk(crow_steal_sound);
+	if (shake_sound != nullptr)
+		Mix_FreeChunk(shake_sound);
 	if (rating_announcement_sound != nullptr)
 		Mix_FreeChunk(rating_announcement_sound);
 	for (Mix_Chunk *chunk : item_pickup_sounds)
@@ -710,6 +712,9 @@ GLFWwindow *WorldSystem::create_window()
 	crow_steal_sound = Mix_LoadWAV(audio_path("crow/steal.wav").c_str());
 	if (crow_steal_sound == nullptr)
 		fprintf(stderr, "Failed to load crow steal sound: %s\n", Mix_GetError());
+	shake_sound = Mix_LoadWAV(audio_path("shake.wav").c_str());
+	if (shake_sound == nullptr)
+		fprintf(stderr, "Failed to load shake sound: %s\n", Mix_GetError());
 	rating_announcement_sound = Mix_LoadWAV(audio_path("rating_announcement.wav").c_str());
 	if (rating_announcement_sound == nullptr)
 		fprintf(stderr, "Failed to load rating announcement sound: %s\n", Mix_GetError());
@@ -840,6 +845,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update)
 		float lock = biome_unlocked[i] ? biome_lock_open_ms[i] / BIOME_LOCK_OPEN_MS : 0.f;
 		if (lock >= 1.f || world_mode != WorldMode::GAME)
 			lock = -1.f;
+		if (biome_lock_closing[i] >= 0.f)
+			lock = biome_lock_closing[i];
 		renderer->biome_lock_anim[i] = lock;
 		renderer->biome_lock_error_ms[i] = biome_lock_error_ms[i];
 	}
@@ -2754,6 +2761,16 @@ void WorldSystem::on_mouse_move(vec2 mouse_position)
 
 	if (crafting_open)
 	{
+		if (crafting_scrollbar_dragging)
+		{
+			const UIRect view = getCraftingGridViewRect();
+			const float max_scroll = getCraftingMaxScroll((int)renderer->crafting_items.size());
+			const UIRect track = getScrollbarTrackRect(view);
+			const UIRect thumb = getScrollbarThumbRect(view, renderer->crafting_scroll, max_scroll);
+			const float travel = track.size.y - thumb.size.y; 
+			const float thumb_top = clamp(mouse_position.y - crafting_scrollbar_drag_offset, track.position.y, track.position.y + travel);
+			renderer->crafting_scroll = travel > 0.f ? (thumb_top - track.position.y) / travel * max_scroll : 0.f;
+		}
 		renderer->crafting_hovered_item = -1;
 		renderer->crafting_hovered_button = -1;
 		for (int i = 0; i < (int)renderer->crafting_items.size(); i++)
@@ -3371,8 +3388,26 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	// while the crafting menu is open, clicks only go to its buttons
 	if (crafting_open)
 	{
+		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+			crafting_scrollbar_dragging = false;
+
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 		{
+			//click the track to jump 
+			const UIRect view = getCraftingGridViewRect();
+			const float max_scroll = getCraftingMaxScroll((int)renderer->crafting_items.size());
+			if (max_scroll > 0.f && getScrollbarTrackRect(view).contains(mouse_pos))
+			{
+				const UIRect thumb = getScrollbarThumbRect(view, renderer->crafting_scroll, max_scroll);
+				if (thumb.contains(mouse_pos))
+					crafting_scrollbar_drag_offset = mouse_pos.y - thumb.position.y; 
+				else
+					crafting_scrollbar_drag_offset = thumb.size.y / 2.f; 
+				crafting_scrollbar_dragging = true;
+				on_mouse_move(mouse_pos); 
+				return;
+			}
+
 			for (int i = 0; i < (int)renderer->crafting_items.size(); i++)
 			{
 				const UIRect cell = getCraftingCellRect(i, renderer->crafting_scroll);
@@ -5846,6 +5881,7 @@ bool WorldSystem::restore_game_state(WorldSetupMode mode, const GameSaveData &da
 
 	// Rebuild navigation now, then restore shared AI memory
 	ai_system->restore_memory(data.ai);
+	biome_lock_closing.fill(-1.f);
 
 	return true;
 }
@@ -6095,6 +6131,7 @@ void WorldSystem::stop_cutscene()
 	Mix_HaltChannel(CUTSCENE_SFX_CHANNEL);
 	tutorial.cleanup();
 	stop_intro_music();
+	biome_lock_closing.fill(-1.f);
 }
 
 void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter)
@@ -6188,6 +6225,7 @@ void WorldSystem::start_tutorial()
 	stop_cutscene();
 
 	tutorial.start();
+	biome_fog_fade.fill(0.f);
 	const vec2 player_spawn = tutorial.altar_pos + vec2(0.f, 4.f * ground_tile_size);
 	registry.motions.get(player).position = player_spawn;
 
@@ -6256,19 +6294,28 @@ void WorldSystem::play_tutorial_finale()
 
 	// Keep dialogue skipping disabled through the final line, even after entering GAME mode
 	s.allow_dialogue_skip = false;
-	// altar gone, fog opens, ground and element charges fade (still have to fade sprites tho)
-	s.call([this]
-		   { 	
+	altar_burst_script(s, renderer, tutorial, shake_sound); // lights fly out, zoom out
+
+	//energy clears the fog, the rumble settles
+	s.call([this] {
+		Mix_FadeOutChannel(CUTSCENE_SFX_CHANNEL, 2000);
+		for (Entity strip : tutorial.rune_strips)
+			if (!registry.fades.has(strip) || registry.fades.get(strip).speed >= 0.f)//skip the burst lights, they're already on their own quicker fade
+				fade_out(strip, 2000.f);//strips power down 
+	}).with()
+		.tween(&renderer->fog_radius, FOG_OPEN, 2000.f).with()
+		.tween(&renderer->camera_shake, 0.f, 2000.f);
+
+	Cutscene tour = biome_tour_script(renderer, biome_fog_fade, biome_lock_closing);
+	s.steps.insert(s.steps.end(), tour.steps.begin(), tour.steps.end());
+
+	// back on the player
+	s.call([this] {
 		set_intro_layers(0);
 		tutorial.begin_world_reveal(); })
 		.with()
-		.tween(&renderer->fog_radius, FOG_OPEN, REVEAL_MS)
-		.with()
-		.tween(&renderer->dream_ground, 0.f, REVEAL_MS)
-		.with()
 		.tween(&renderer->element_tint, 0.f, REVEAL_MS)
-		.call([this]
-			  { enter_game_from_tutorial(); })
+		.call([this] { enter_game_from_tutorial(); })
 		.wait(400.f)
 		.say("The crow stole your seeds...")
 		.lock_input(false);
@@ -6277,6 +6324,11 @@ void WorldSystem::play_tutorial_finale()
 
 void WorldSystem::enter_game_from_tutorial()
 {
+	for (int b = 1; b < (int)Biome::COUNT; b++)
+		if (!biome_unlocked[b])//in case of skip
+			biome_fog_fade[b] = 1.f;
+	renderer->camera_shake = 0.f;
+	
 	for (GrassTile &tile : registry.grassTiles.components)
 	{
 		tile.plantable = true;
@@ -6294,6 +6346,7 @@ void WorldSystem::enter_game_from_tutorial()
 	set_flag(ProgressFlag::TUTORIAL_DONE);
 	spawn_starting_enemies();
 	renderer->fog_wall_locked = false;
+	biome_lock_closing.fill(-1.f);
 }
 
 void WorldSystem::show_panel(TEXTURE_ASSET_ID texture)
