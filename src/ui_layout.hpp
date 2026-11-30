@@ -83,7 +83,7 @@ inline UIRect getTutorialNextRect()
 
 inline UIRect getTutorialSkipRect()
 {
-    return {{window_width_px - 170.f, 96.f}, {150.f, 40.f}};
+    return {{window_width_px - 170.f, 96.f}, {150.f, 40.f}}; 
 }
 
 inline UIRect getTutorialGoalRect()
@@ -428,8 +428,26 @@ inline UIRect getCrowDialogueArrowRect()
             glm::vec2(40.f, 32.f) * CROW_DIALOGUE_SCALE};
 }
 
+inline constexpr int OPTIONS_BUTTON_COUNT = 7; 
+
+
+inline UIRect getOptionsPanelRect()
+{
+    const glm::vec2 screen(window_width_px, window_height_px);
+    const glm::vec2 size(640.f, 50.f + OPTIONS_BUTTON_COUNT * 62.f + 30.f);
+    return {(screen - size) * 0.5f, size};
+}
+
 inline UIRect getOptionsButtonRect(int i)
 {
-    const UIRect panel = getScoreHistoryPanelRect();
-    return {panel.position + glm::vec2(120.f, 50.f + i * 62.f), {400.f, 56.f}};
+    const UIRect panel = getOptionsPanelRect();
+    return {panel.position + glm::vec2(120.f, 50.f + i * 62.f), {400.f, 56.f}}; 
+}
+
+inline UIRect getGameFitRect(glm::vec2 screen)
+{
+    const glm::vec2 game(window_width_px, window_height_px);
+    const float scale = glm::min(screen.x / game.x, screen.y / game.y);
+    const glm::vec2 size = game * scale;
+    return {(screen - size) * 0.5f, size};
 }

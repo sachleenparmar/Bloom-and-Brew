@@ -662,9 +662,11 @@ void RenderSystem::drawToScreen()
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	glViewport(0, 0, w, h);
 	glDepthRange(0, 10);
-	glClearColor(1.f, 0, 0, 1.0);
+	glClearColor(0.f, 0.f, 0.f, 1.0);
 	glClearDepth(1.f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	const UIRect fit = getGameFitRect(vec2(w, h)); // w, h are framebuffer pixels, so this works on retina too
+	glViewport((int)fit.position.x, (int)fit.position.y, (int)fit.size.x, (int)fit.size.y);
 	// Enabling alpha channel for textures
 	glDisable(GL_BLEND);
 	// glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -873,7 +875,8 @@ void RenderSystem::draw()
 	// Getting size of window
 	int w, h;
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
-
+	if (w == 0 || h == 0)
+		return;
 	if (home_open)
 	{
 		// Home and its overlays do not require a world or player
@@ -1165,6 +1168,21 @@ void RenderSystem::draw()
 		drawUIRect({0.f, window_height_px - bar_h}, {window_width_px, bar_h}, black); // bottom
 	}
 
+	if (show_tutorial_skip)
+	{
+		const UIRect skip = getTutorialSkipRect();
+		drawNineSliceUI(skip.position, skip.size, TEXTURE_ASSET_ID::UI_BTN_PAPER,
+						NineSliceBorder{24.f, 24.f, 24.f, 32.f}, NineSliceBorder{12.f, 12.f, 12.f, 16.f},
+						glm::vec4(0.7f, 0.7f, 0.7f, 0.85f));
+
+		const std::string label = "Skip Tutorial";
+		const float scale = 0.2f;
+		const vec2 centre = skip.position + skip.size * 0.5f;
+		const float x = centre.x - text_width(FontId::PressStart2PRegular, label, scale) * 0.5f;
+		const float y = window_height_px - (centre.y + 21.f * scale); 
+		renderText(FontId::PressStart2PRegular, label, x, y, scale, glm::vec3(0.45f, 0.42f, 0.4f)); 
+	}
+
 	drawCrowDialogue();
 
 	// countdown top right like fps counter
@@ -1380,17 +1398,18 @@ void RenderSystem::drawUI()
 		if (options_open)
 		{
 			drawUIRect({0.f, 0.f}, glm::vec2(window_width_px, window_height_px), glm::vec4(0.f, 0.f, 0.f, 0.7f));
-			const UIRect panel = getScoreHistoryPanelRect();
+			const UIRect panel = getOptionsPanelRect();
 			drawNineSliceUI(panel.position, panel.size, TEXTURE_ASSET_ID::UI_PANEL_PLAIN,
 							NineSliceBorder{56.f, 56.f, 56.f, 56.f}, NineSliceBorder{24.f, 24.f, 24.f, 24.f});
-			const char *text[6] = {
+			const char *text[7] = {
 				options[0] ? "Inventory: Hotbar" : "Inventory: Ring",
 				options[1] ? "Cursor: Hand" : "Cursor: Arrow",
 				options[2] ? "Music: Mute" : "Music: Play",
 				options[3] ? "Sound FX: Mute" : "Sound FX: Play",
 				options[4] ? "HUD: Fade" : "HUD: Always On",
+				options[5] ? "Display: Fullscreen" : "Display: Windowed",
 				"Back"};
-			for (int i = 0; i < 6; i++)
+			for (int i = 0; i < 7; i++)
 			{
 				const UIRect b = getOptionsButtonRect(i);
 				drawUIButton(b.position, b.size, text[i], 0.3f, glm::vec3(0.4f, 0.3f, 0.2f), FontId::PressStart2PRegular,
@@ -1465,18 +1484,20 @@ void RenderSystem::drawUI()
 	}
 
 	// Menu Button
-	const UIRect menu_rect = getMenuButtonRect();
-
-	drawUIButton(
-		menu_rect.position,
-		menu_rect.size,
-		"MENU",
-		0.3f,
-		menu_text_color,
-		FontId::PressStart2PRegular,
-		TEXTURE_ASSET_ID::UI_BTN_WOOD,
-		NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-		NineSliceBorder{13.f, 13.f, 13.f, 13.f});
+	if (fade_alpha <= 0.f) // hidden while the screen is faded (intro zoom)
+	{
+		const UIRect menu_rect = getMenuButtonRect();
+		drawUIButton(
+			menu_rect.position,
+			menu_rect.size,
+			"MENU",
+			0.3f,
+			menu_text_color,
+			FontId::PressStart2PRegular,
+			TEXTURE_ASSET_ID::UI_BTN_WOOD,
+			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
+			NineSliceBorder{13.f, 13.f, 13.f, 13.f});
+	}
 }
 
 void RenderSystem::drawClockHUD()

@@ -24,6 +24,12 @@
 #include "ai_system.hpp"
 
 #include <iomanip>
+#ifdef _WIN32
+#define NOMINMAX           
+#define WIN32_LEAN_AND_MEAN 
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h> 
+#endif
 
 // moved max rain to common
 const float RING_RADIUS = 140.f;
@@ -604,6 +610,8 @@ GLFWwindow *WorldSystem::create_window()
 	glfwWindowHint(GLFW_RESIZABLE, 0);
 
 	// Create the main window (for rendering, keyboard, and mouse input)
+	glfwWindowHint(GLFW_RESIZABLE, 0);
+	glfwWindowHint(GLFW_AUTO_ICONIFY, GLFW_FALSE);
 	window = glfwCreateWindow(window_width_px, window_height_px, "Bloom & Brew", nullptr, nullptr);
 	if (window == nullptr)
 	{
@@ -618,7 +626,10 @@ GLFWwindow *WorldSystem::create_window()
 	auto key_redirect = [](GLFWwindow *wnd, int _0, int _1, int _2, int _3)
 	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_key(_0, _1, _2, _3); };
 	auto cursor_pos_redirect = [](GLFWwindow *wnd, double _0, double _1)
-	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_mouse_move({_0, _1}); };
+	{
+		WorldSystem *w = (WorldSystem *)glfwGetWindowUserPointer(wnd);
+		w->on_mouse_move(w->to_game_coords({(float)_0, (float)_1}));
+	};
 	auto mouse_button_redirect = [](GLFWwindow *wnd, int _0, int _1, int _2)
 	{ ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_mouse_button(_0, _1, _2); };
 	auto scroll_redirect = [](GLFWwindow *wnd, double _0, double _1)
@@ -929,6 +940,7 @@ if (elapsed_ms_since_last_update > 50.f)
 	// Queue mail
 	queue_weekly_crow_visit_if_due();
 	dispatch_crow_visits(elapsed_ms_since_last_update); // Combine weather information queue to this function
+	renderer->show_tutorial_skip = world_mode == WorldMode::TUTORIAL && tutorial.is_active() && renderer->fade_alpha <= 0.f;
 	update_guide();
 	
 	if (is_crow_visit_paused())
@@ -2707,6 +2719,13 @@ void WorldSystem::on_key(int key, int, int action, int mod)
 			renderer->show_fps = !renderer->show_fps;
 			printf("FPS counter %s\n", renderer->show_fps ? "on" : "off");
 		}
+
+		if (action == GLFW_RELEASE && key == GLFW_KEY_F11)
+		{
+			renderer->options[5] = !renderer->options[5];
+			set_fullscreen(renderer->options[5]);
+		}
+
 		// Temp : Finish current night
 		if (action == GLFW_RELEASE && key == GLFW_KEY_N && world_mode == WorldMode::GAME)
 		{
@@ -3120,14 +3139,16 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	if (renderer->options_open)
 	{
 		if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
-			for (int i = 0; i < 6; i++)
+			for (int i = 0; i < 7; i++)
 				if (getOptionsButtonRect(i).contains(mouse_pos))
 				{
-					if (i == 5)
+					if (i == 6)
 						renderer->options_open = false;
 					else
 					{
 						renderer->options[i] = !renderer->options[i];
+						if (i == 5)
+							set_fullscreen(renderer->options[5]);
 						hud_hotbar = renderer->options[0];
 						clear_ring_hud();
 						load_cursors();
@@ -3584,7 +3605,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	// Menu Click
 	if (button == GLFW_MOUSE_BUTTON_LEFT)
 	{
-		const bool inside = getMenuButtonRect().contains(mouse_pos);
+		const bool inside = getMenuButtonRect().contains(mouse_pos) && renderer->fade_alpha <= 0.f;
 
 		if (action == GLFW_PRESS && inside)
 		{
@@ -3608,7 +3629,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 	}
 
 	if (world_mode == WorldMode::TUTORIAL && button == GLFW_MOUSE_BUTTON_LEFT &&
-		getTutorialSkipRect().contains(mouse_pos))
+		getTutorialSkipRect().contains(mouse_pos) && renderer->fade_alpha <= 0.f)
 	{
 		if (action == GLFW_RELEASE)
 			skip_tutorial();
@@ -6680,8 +6701,7 @@ void WorldSystem::start_tutorial()
 
 	/* Tutorial UI Setup */
 	TutorialUI tuto_ui = createTutorialUI(renderer);
-	tutorial_skip_btn = tuto_ui.skip_btn;
-	for (Entity unused : {tuto_ui.panel, tuto_ui.next_btn, tuto_ui.back_btn, tuto_ui.goal, tuto_ui.tick})
+	for (Entity unused : {tuto_ui.panel, tuto_ui.next_btn, tuto_ui.back_btn, tuto_ui.skip_btn, tuto_ui.goal, tuto_ui.tick})
 		registry.remove_all_components_of(unused);
 
 	const vec2 perch = tutorial.altar_pos;
@@ -6789,7 +6809,6 @@ void WorldSystem::enter_game_from_tutorial()
 	renderer->fog_radius = 100000.f;
 	renderer->dream_ground = 0.f;
 	cleanup_visit_crow();
-	registry.remove_all_components_of(tutorial_skip_btn);
 	tutorial.skip();
 	world_mode = WorldMode::GAME;
 	stop_intro_music();
@@ -8050,6 +8069,47 @@ void WorldSystem::load_cursors()
 	}
 	stbi_image_free(data);
 	glfwSetCursor(window, cursors[0]);
+}
+
+void WorldSystem::set_fullscreen(bool on)
+{
+#ifdef _WIN32
+	//WINDOWS
+	HWND hwnd = glfwGetWin32Window(window);
+	LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
+	if (on)
+	{
+		glfwGetWindowPos(window, &windowed_x, &windowed_y); // remember where it was
+		const GLFWvidmode *mode = glfwGetVideoMode(glfwGetPrimaryMonitor());
+		SetWindowLongPtr(hwnd, GWL_STYLE, style & ~(WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX)); // drop the title bar
+		SetWindowPos(hwnd, HWND_TOP, 0, 0, mode->width, mode->height + 1, SWP_FRAMECHANGED | SWP_SHOWWINDOW); // +1: stops the driver making it exclusive again
+	}
+	else
+	{
+		SetWindowLongPtr(hwnd, GWL_STYLE, style | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX); // title bar back
+		glfwSetWindowMonitor(window, nullptr, windowed_x, windowed_y, window_width_px, window_height_px, GLFW_DONT_CARE);
+	}
+#else
+	//MAC/LINUX
+	const GLFWvidmode *mode = glfwGetVideoMode(glfwGetPrimaryMonitor());
+	if (on)
+	{
+		glfwGetWindowPos(window, &windowed_x, &windowed_y);
+		glfwSetWindowMonitor(window, glfwGetPrimaryMonitor(), 0, 0, mode->width, mode->height, GLFW_DONT_CARE);
+	}
+	else
+		glfwSetWindowMonitor(window, nullptr, windowed_x, windowed_y, window_width_px, window_height_px, GLFW_DONT_CARE);
+#endif
+}
+
+vec2 WorldSystem::to_game_coords(vec2 window_pos) const
+{
+	int w, h;
+	glfwGetWindowSize(window, &w, &h);
+	if (w == 0 || h == 0)
+		return window_pos; 
+	const UIRect fit = getGameFitRect(vec2(w, h));
+	return (window_pos - fit.position) * vec2(window_width_px, window_height_px) / fit.size;
 }
 
 void WorldSystem::update_guide()

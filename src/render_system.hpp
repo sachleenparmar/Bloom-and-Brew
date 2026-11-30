@@ -526,6 +526,7 @@ public:
 	int inventory_hovered_button = -1; // 0 = add, 1 = remove, 2 = close
 	bool prompt_holding_item = false;
 	bool prompts_visible = true;
+	bool show_tutorial_skip = false;
 
 	bool crafting_open = false; // crafting popup
 	std::vector<CraftingItemView> crafting_items;
@@ -537,7 +538,7 @@ public:
 	bool home_open = false;
 	bool score_history_open = false;
 	bool options_open = false;
-	bool options[5] = {};
+	bool options[6] = {};
 	std::string score_history_text = "No scores yet";
 	std::array<int, 4> score_history_ratings{};
 	std::string score_history_grade; // Empty when no evaluation is available.

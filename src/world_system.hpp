@@ -206,7 +206,6 @@ private:
 
 	// Tutorial
 	TutorialSystem tutorial;
-	Entity tutorial_skip_btn;
 	WorldMode world_mode = WorldMode::TUTORIAL;
 
 	std::optional<Entity> panel;
@@ -609,4 +608,8 @@ private:
 	std::vector<HiddenSpawn> hidden_spawns;
 	void hide_tutorial_area();
 	void reveal_tutorial_area(float fade_ms);
+
+	void set_fullscreen(bool on);
+	vec2 to_game_coords(vec2 window_pos) const; // mouse in window pixels -> game pixels
+	int windowed_x = 100, windowed_y = 100; 
 };
