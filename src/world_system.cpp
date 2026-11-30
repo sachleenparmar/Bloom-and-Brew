@@ -313,6 +313,19 @@ static ItemIconFrame get_item_icon_frame(ItemType type)
 	}
 }
 
+static void apply_item_icon_frame(Entity entity, ItemType type)
+{
+	const ItemIconFrame icon = get_item_icon_frame(type);
+	if (icon.grid.x == 1 && icon.grid.y == 1)
+		return;
+
+	Animation &animation = registry.animations.emplace(entity);
+	animation.columns = icon.grid.x;
+	animation.rows = icon.grid.y;
+	animation.row = icon.cell.y;
+	animation.direction = icon.cell.x;
+}
+
 static Element get_torch_element(ItemType type)
 {
 	switch (type)
@@ -4885,27 +4898,8 @@ void WorldSystem::open_ring()
 
 		Entity e = createSprite(renderer, player_pos + offset, RING_ICON_SIZE, def.texture, RENDER_LAYER::OVERLAY);
 		if (is_torch_item(slot.type))
-		{
 			registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
-			Animation &anim = registry.animations.emplace(e);
-			anim.columns = 1;
-			anim.rows = 8;
-			anim.row = 0;
-		}
-		else if (slot.type == ItemType::FENCE || slot.type == ItemType::WOOD_PATH)
-		{
-			Animation &anim = registry.animations.emplace(e);
-			anim.columns = 4;
-			anim.rows = 4;
-			anim.row = slot.type == ItemType::FENCE ? 3 : 1;
-		}
-		else if (slot.type == ItemType::FENCE_GATE)
-		{
-			Animation &anim = registry.animations.emplace(e);
-			anim.columns = 1;
-			anim.rows = 4;
-			anim.row = 3;
-		}
+		apply_item_icon_frame(e, slot.type);
 		// dim the icon when the player has none left
 		registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
 		registry.radialSlots.emplace(e, RadialSlot{i, offset, slot.count});
@@ -5072,13 +5066,8 @@ void WorldSystem::build_ring_hud()
 			ItemDef def = get_item_def(slot.type);
 			e = createSprite(renderer, pos, hud_icon_size(), def.texture, RENDER_LAYER::HUD);
 			if (is_torch_item(slot.type))
-			{
 				registry.torches.emplace(e, Torch{get_torch_element(slot.type)});
-				Animation &anim = registry.animations.emplace(e);
-				anim.columns = 1;
-				anim.rows = 8;
-				anim.row = 0;
-			}
+			apply_item_icon_frame(e, slot.type);
 			registry.colors.insert(e, slot.count > 0 ? def.tint : def.tint * 0.35f);
 			rs.count = slot.count;
 		}
