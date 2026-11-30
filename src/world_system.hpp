@@ -510,7 +510,7 @@ private:
 
 	// Potion sounds:
 	Mix_Chunk *bomb_sound = nullptr;
-	Mix_Chunk *potion_land_sound = nullptr;
+	std::vector<Mix_Chunk *> potion_splash_sounds;
 	std::vector<Mix_Chunk *> throw_sounds;
 	void play_throw_sound();
 
@@ -539,6 +539,12 @@ private:
 	// Building sounds:
 	std::vector<Mix_Chunk *> build_sounds;
 	void play_build_sound();
+
+	// Footstep sounds:
+	Mix_Chunk *step_low_sound = nullptr;
+	Mix_Chunk *step_high_sound = nullptr;
+	int last_walk_frame = -1; // walk frame we last checked, -1 = not walking
+	void play_step_sound(bool low);
 
 	// Sound channels:
 	const int CROW_CHANNEL = 0;
@@ -574,7 +580,7 @@ private:
 	void begin_world_reveal();
 
 	void cleanup_tutorial();
-	const int WEATHER_CHANNEL = 5;
+	const int WEATHER_CHANNEL = 6;
 
 	const int WEATHER_SOUND_FADE_MS = 2000;
 	void spawn_starting_enemies();

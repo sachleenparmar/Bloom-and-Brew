@@ -67,6 +67,8 @@ const float UI_CLICK_VOLUME = 0.4f;
 const float MENU_OPEN_CLOSE_VOLUME = 0.3f;
 const float INVENTORY_OPEN_CLOSE_VOLUME = 0.6f;
 const float RATING_ANNOUNCEMENT_VOLUME = 0.5f;
+const float STEP_VOLUME = 0.25f;
+const float POTION_SPLASH_VOLUME = 0.3f;
 const std::string WEATHER_ICON_LINE = "See that little weather thing up top? Hover over it. It tells you what the sky's doing. Like a cheat sheet. For you. Because you need one.";
 
 // always-visible ring in the bottom right corner (screen pixels, y goes down)
@@ -542,8 +544,9 @@ WorldSystem::~WorldSystem()
 			Mix_FreeChunk(chunk);
 	if (bomb_sound != nullptr)
 		Mix_FreeChunk(bomb_sound);
-	if (potion_land_sound != nullptr)
-		Mix_FreeChunk(potion_land_sound);
+	for (Mix_Chunk *chunk : potion_splash_sounds)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
 	for (Mix_Chunk *chunk : slime_chew_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -675,7 +678,7 @@ GLFWwindow *WorldSystem::create_window()
 
 	const int INTRO_LAYER_COUNT = 3;
 	Mix_AllocateChannels(16);									  // default is only 8 lol
-	Mix_ReserveChannels(INTRO_FIRST_CHANNEL + INTRO_LAYER_COUNT); // crow, cutscene sfx, then the layers
+	Mix_ReserveChannels(INTRO_FIRST_CHANNEL + INTRO_LAYER_COUNT + 1); // crow, cutscene sfx, then the layers
 	Mix_Volume(CROW_CHANNEL, CROW_VOICE_VOLUME);
 
 	// const std::string CROW_VOICE = "Birdy";
@@ -716,11 +719,13 @@ GLFWwindow *WorldSystem::create_window()
 	else
 		Mix_VolumeChunk(bomb_sound, MIX_MAX_VOLUME * BOMB_VOLUME);
 
-	potion_land_sound = Mix_LoadWAV(audio_path("potion_land.wav").c_str());
-	if (potion_land_sound == nullptr)
-		fprintf(stderr, "Failed to load potion land sound: %s\n", Mix_GetError());
-	else
-		Mix_VolumeChunk(potion_land_sound, MIX_MAX_VOLUME * 0.15f);
+	for (int i = 1; i <= 9; i++)
+		potion_splash_sounds.push_back(Mix_LoadWAV(audio_path("potion_splash/potion_splash_" + std::to_string(i) + ".wav").c_str()));
+	for (Mix_Chunk *chunk : potion_splash_sounds)
+		if (chunk == nullptr)
+			fprintf(stderr, "Failed to load a potion splash sound: %s\n", Mix_GetError());
+		else
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * POTION_SPLASH_VOLUME);
 	for (int i = 1; i <= 3; i++)
 		throw_sounds.push_back(Mix_LoadWAV(audio_path("throw/throw_" + std::to_string(i) + ".wav").c_str()));
 	for (Mix_Chunk *chunk : throw_sounds)
@@ -742,6 +747,14 @@ GLFWwindow *WorldSystem::create_window()
 	else
 		Mix_VolumeChunk(crafting_success_sound, MIX_MAX_VOLUME * CRAFTING_SUCCESS_VOLUME);
 
+	step_low_sound = Mix_LoadWAV(audio_path("steps/step_low.wav").c_str());
+	step_high_sound = Mix_LoadWAV(audio_path("steps/step_high.wav").c_str());
+	if (step_low_sound == nullptr || step_high_sound == nullptr)
+		fprintf(stderr, "Failed to load step sounds: %s\n", Mix_GetError());
+	if (step_low_sound != nullptr)
+		Mix_VolumeChunk(step_low_sound, MIX_MAX_VOLUME * STEP_VOLUME);
+	if (step_high_sound != nullptr)
+		Mix_VolumeChunk(step_high_sound, MIX_MAX_VOLUME * STEP_VOLUME);
 	// UI click sound
 	ui_click_sound = Mix_LoadWAV(audio_path("ui_click.wav").c_str());
 	// ui_click_sound = Mix_LoadWAV(audio_path("ui_click_pop.wav").c_str());
@@ -823,8 +836,8 @@ void WorldSystem::init(RenderSystem *renderer_arg, PotionSystem *potion_arg, Phy
 	tutorial.init(renderer_arg, this);
 	this->potion_system = potion_arg;
 	potion_system->bomb_sound = bomb_sound;
-	potion_system->potion_land_sound = potion_land_sound;
-	tutorial.splash_sound = potion_land_sound;
+	potion_system->potion_splash_sounds = potion_splash_sounds;
+	tutorial.splash_sounds = potion_splash_sounds;
 	this->physics_system = physics_arg;
 	this->day_night_system = day_night_arg;
 	this->ai_system = ai_arg;
@@ -1566,6 +1579,13 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 	if (moving)
 	{
 		anim.play = true;
+
+		// footstep when the walk cycle reaches a foot-down frame (row 1)
+		const AnimationSegment &seg = anim.segments[anim.current_segment];
+		const int frame_row = seg.frames[anim.frame_index];
+		if (anim.frame_index != last_walk_frame && frame_row == 1)
+			play_step_sound(anim.frame_index == 0); // 1st foot low, 2nd foot high
+		last_walk_frame = anim.frame_index;
 	}
 	else
 	{
@@ -1573,6 +1593,7 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 		anim.row = is_aiming ? 2 : 1;		  // row of idle pose
 		anim.frame_index = 0; // reset animation index
 		anim.timer_ms = 0.f;
+		last_walk_frame = -1; // so the next walk starts with a step
 	}
 }
 
@@ -7570,6 +7591,14 @@ void WorldSystem::play_build_sound()
 	if (build_sounds.empty())
 		return;
 	Mix_PlayChannel(-1, build_sounds[rng() % build_sounds.size()], 0);
+}
+
+void WorldSystem::play_step_sound(bool low)
+{
+	Mix_Chunk *chunk = low ? step_low_sound : step_high_sound;
+	if (chunk == nullptr)
+		return;
+	Mix_PlayChannel(-1, chunk, 0);
 }
 
 void WorldSystem::play_slime_eating_sound(float elapsed_ms)
