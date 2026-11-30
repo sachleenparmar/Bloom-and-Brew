@@ -93,7 +93,8 @@ struct InventoryItemView
 	bool animated;
 	std::string name;
 	bool can_equip = true;
-	int icon_rows = 1;
+	ivec2 icon_grid = {1, 1};
+	ivec2 icon_cell = {0, 0};
 };
 
 struct CraftingItemView
@@ -104,7 +105,8 @@ struct CraftingItemView
 	bool animated;
 	std::string description;
 	bool can_craft;
-	int icon_rows = 1;
+	ivec2 icon_grid = {1, 1};
+	ivec2 icon_cell = {0, 0};
 
 	struct Ingredient
 	{
@@ -259,6 +261,7 @@ class RenderSystem
     	textures_path("decorations/gold_ice_trophy.png"),
     	textures_path("decorations/gold_lightning_trophy.png"),
     	textures_path("decorations/gold_water_trophy.png"),
+		textures_path("decorations/FINAL_TROPHY.png"),
 
 
 		textures_path("tutorials/tutorial_btn_back.png"),
@@ -348,9 +351,6 @@ class RenderSystem
 		textures_path("biomes/decor/space_asteroid_a.png"),
 		textures_path("biomes/decor/space_asteroid_b.png"),
 		textures_path("biomes/decor/space_asteroid_c.png"),
-		textures_path("biomes/decor/space_sparkle_a.png"),
-		textures_path("biomes/decor/space_sparkle_b.png"),
-		textures_path("biomes/decor/space_sparkle_c.png"),
 		textures_path("biomes/decor/space_planet_blue.png"),
 		textures_path("biomes/decor/space_planet_teal.png"),
 		textures_path("ui/cursor.png"),
@@ -483,6 +483,7 @@ public:
 	std::array<int, 4> crafting_seed_counts = {};
 	std::string crafting_hover_description = "Hover over a recipe for more information.";
 	float crafting_scroll = 0.f;
+	float inventory_scroll = 0.f;
 
 	/* day night */
 	float day_time = 0.5f; // 0-1 sunrise - sunset, starts at noon so the screen is bright
@@ -634,6 +635,7 @@ private:
 	GLuint m_ui_vbo = 0;
 	void drawUI();
 	void drawButtonPrompts();
+	void drawEdgeWarning(); // "Can not explore this area" while the player is at the map's edge
 	void drawUIRect(glm::vec2 position, glm::vec2 size, glm::vec4 color);
 	void drawInventoryPopup();
 	void drawCraftingPopup();

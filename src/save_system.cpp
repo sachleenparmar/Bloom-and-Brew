@@ -663,6 +663,8 @@ namespace SaveSystem
             return "GOLD_LIGHTNING_TROPHY";
         case ItemType::GOLD_WATER_TROPHY:
             return "GOLD_WATER_TROPHY";
+        case ItemType::FINAL_TROPHY:
+            return "FINAL_TROPHY";
         }
 
         return "UNKNOWN_TYPE";
@@ -851,6 +853,12 @@ namespace SaveSystem
         for (const auto &position : data.world_objects.branches)
         {
             std::cout << "Branch: (" << position.x << ", " << position.y << ")\n";
+        }
+
+        // Biome objects
+        for (const auto &position : data.world_objects.biome_objects)
+        {
+            std::cout << "Biome object: (" << position.x << ", " << position.y << ")\n";
         }
 
         // Garden tile elements
@@ -1166,6 +1174,7 @@ namespace SaveSystem
             {"mushrooms", nlohmann::json::array()},
             {"trees", nlohmann::json::array()},
             {"branches", nlohmann::json::array()},
+            {"biome_objects", nlohmann::json::array()},
             {"fences", nlohmann::json::array()},
             {"fence_gates", nlohmann::json::array()},
             {"wood_paths", nlohmann::json::array()},
@@ -1200,7 +1209,8 @@ namespace SaveSystem
             {"gold_fire_trophies", nlohmann::json::array()},
             {"gold_ice_trophies", nlohmann::json::array()},
             {"gold_lightning_trophies", nlohmann::json::array()},
-            {"gold_water_trophies", nlohmann::json::array()}};
+            {"gold_water_trophies", nlohmann::json::array()},
+            {"final_trophies", nlohmann::json::array()}};
 
         auto &world = result["world_objects"];
 
@@ -1237,6 +1247,12 @@ namespace SaveSystem
         for (const auto &position : data.world_objects.branches)
         {
             world["branches"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        // Biome objects
+        for (const auto &position : data.world_objects.biome_objects)
+        {
+            world["biome_objects"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Paths
@@ -1434,6 +1450,11 @@ namespace SaveSystem
         for (const auto &position : data.world_objects.gold_water_trophies)
         {
             world["gold_water_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
+        }
+
+        for (const auto &position : data.world_objects.final_trophies)
+        {
+            world["final_trophies"].push_back({{"position", {{"x", position.x}, {"y", position.y}}}});
         }
 
         // Garden tile elements
@@ -2341,6 +2362,8 @@ namespace SaveSystem
             return false;
         if (!validatePositions(data.world_objects.branches, "branches", error))
             return false;
+        if (!validatePositions(data.world_objects.biome_objects, "biome_objects", error))
+            return false;
 
         // Decorations Position Check
         if (!validatePositions(data.world_objects.wood_paths, "wood_paths", error))
@@ -2413,6 +2436,8 @@ namespace SaveSystem
         if (!validatePositions(data.world_objects.gold_lightning_trophies, "gold_lightning_trophies", error))
             return false;
         if (!validatePositions(data.world_objects.gold_water_trophies, "gold_water_trophies", error))
+            return false;
+        if (!validatePositions(data.world_objects.final_trophies, "final_trophies", error))
             return false;
 
         // Garden tiles
@@ -2892,7 +2917,7 @@ namespace SaveSystem
             const auto &slots = inventory.at("slots");
 
             // Current Slot
-            constexpr std::array<ItemType, 49> expected_types = {
+            constexpr std::array<ItemType, 50> expected_types = {
                 ItemType::SEED_1,
                 ItemType::SEED_2,
                 ItemType::SEED_3,
@@ -2941,7 +2966,8 @@ namespace SaveSystem
 	            ItemType::GOLD_FIRE_TROPHY,
 	            ItemType::GOLD_ICE_TROPHY,
 	            ItemType::GOLD_LIGHTNING_TROPHY,
-	            ItemType::GOLD_WATER_TROPHY};
+	            ItemType::GOLD_WATER_TROPHY,
+                ItemType::FINAL_TROPHY};
 
             // Older inventories may omit Potion 6 and/or trailing decorations.
             if (!slots.is_array() || slots.size() < expected_types.size() - 2 || slots.size() > expected_types.size())
@@ -3021,7 +3047,8 @@ namespace SaveSystem
 	                missing_type != ItemType::GOLD_FIRE_TROPHY &&
 	                missing_type != ItemType::GOLD_ICE_TROPHY &&
 	                missing_type != ItemType::GOLD_LIGHTNING_TROPHY &&
-	                missing_type != ItemType::GOLD_WATER_TROPHY)
+	                missing_type != ItemType::GOLD_WATER_TROPHY &&
+                    missing_type != ItemType::FINAL_TROPHY)
                 {
                     error = "Missing required inventory slot";
                     return false;
@@ -3158,6 +3185,11 @@ namespace SaveSystem
             if (!readJsonPositions(world.at("branches"), loaded.world_objects.branches, "world_objects.branches", error))
                 return false;
 
+            // older saves have no biome objects; the biome creators make new ones
+            if (world.contains("biome_objects") &&
+                !readJsonPositions(world.at("biome_objects"), loaded.world_objects.biome_objects, "world_objects.biome_objects", error))
+                return false;
+
             if (world.contains("fences"))
             {
                 const auto &fences = world.at("fences");
@@ -3289,6 +3321,8 @@ namespace SaveSystem
             if (!readJsonPositions(world.at("gold_lightning_trophies"), loaded.world_objects.gold_lightning_trophies, "gold_lightning_trophies", error))
                 return false;
             if (!readJsonPositions(world.at("gold_water_trophies"), loaded.world_objects.gold_water_trophies, "gold_water_trophies", error))
+                return false;
+            if (!readJsonPositions(world.at("final_trophies"), loaded.world_objects.final_trophies, "final_trophies", error))
                 return false;
 
             // Grass Tiles Load

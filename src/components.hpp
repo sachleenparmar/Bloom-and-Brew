@@ -74,6 +74,12 @@ struct ObstacleCreator
 };
 
 // One per biome: wanders inside its biome and drops that biome's material
+// breakable object inside a biome (bomb potion or lightning breaks it into the biome's material)
+struct BiomeObject
+{
+	int biome = 0; // Biome enum value
+};
+
 struct BiomeDecor
 {
 	bool big = false; // big pieces cover the tiles around them too
@@ -403,7 +409,8 @@ enum class ItemType
 	GOLD_FIRE_TROPHY,
 	GOLD_ICE_TROPHY,
 	GOLD_LIGHTNING_TROPHY,
-	GOLD_WATER_TROPHY
+	GOLD_WATER_TROPHY,
+	FINAL_TROPHY
 };
 
 enum class DecorationType
@@ -443,7 +450,8 @@ enum class DecorationType
 	GOLD_FIRE_TROPHY,
 	GOLD_ICE_TROPHY,
 	GOLD_LIGHTNING_TROPHY,
-	GOLD_WATER_TROPHY
+	GOLD_WATER_TROPHY,
+	FINAL_TROPHY
 };
 
 struct PlacedDecoration
@@ -667,8 +675,9 @@ enum class TEXTURE_ASSET_ID
 	GOLD_ICE_TROPHY = GOLD_FIRE_TROPHY + 1,
 	GOLD_LIGHTNING_TROPHY = GOLD_ICE_TROPHY + 1,
 	GOLD_WATER_TROPHY = GOLD_LIGHTNING_TROPHY + 1,
+	FINAL_TROPHY = GOLD_WATER_TROPHY + 1,
 
-	TUTORIAL_BACK = GOLD_WATER_TROPHY + 1,
+	TUTORIAL_BACK = FINAL_TROPHY + 1,
 	TUTORIAL_GOAL_TICK = TUTORIAL_BACK + 1,
 	UI_BADGE = TUTORIAL_GOAL_TICK + 1,
 
@@ -756,10 +765,7 @@ enum class TEXTURE_ASSET_ID
 	DECOR_SPACE_ASTEROID_A = DECOR_SPACE_STAR_PINK + 1,
 	DECOR_SPACE_ASTEROID_B = DECOR_SPACE_ASTEROID_A + 1,
 	DECOR_SPACE_ASTEROID_C = DECOR_SPACE_ASTEROID_B + 1,
-	DECOR_SPACE_SPARKLE_A = DECOR_SPACE_ASTEROID_C + 1,
-	DECOR_SPACE_SPARKLE_B = DECOR_SPACE_SPARKLE_A + 1,
-	DECOR_SPACE_SPARKLE_C = DECOR_SPACE_SPARKLE_B + 1,
-	DECOR_SPACE_PLANET_BLUE = DECOR_SPACE_SPARKLE_C + 1,
+	DECOR_SPACE_PLANET_BLUE = DECOR_SPACE_ASTEROID_C + 1,
 	DECOR_SPACE_PLANET_TEAL = DECOR_SPACE_PLANET_BLUE + 1,
 
 	GUIDE_CURSOR = DECOR_SPACE_PLANET_TEAL + 1,

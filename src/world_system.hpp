@@ -214,6 +214,7 @@ private:
 	void hide_panel();
 	void update_biome_creators(float elapsed_ms);
 	void spawn_biome_decor();
+	void spawn_biome_objects(); // new game: a few breakable objects in each biome to start with
 	std::array<bool, (int)Biome::COUNT> biome_unlocked = {true, false, false, false, false};
 	bool is_biome_locked(Biome biome) const { return !biome_unlocked[(int)biome]; }
 	bool is_biome_locked_at(vec2 pos) const { return is_biome_locked(biome_at(pos)); }
@@ -319,6 +320,9 @@ private:
 	bool can_craft_recipe(int recipe);
 	void refresh_crafting_view();
 
+	bool  inventory_scrollbar_dragging = false;
+	float inventory_scrollbar_drag_offset = 0.f;
+
 	// one slot in the players inventory
 	struct InventorySlot
 	{
@@ -386,7 +390,8 @@ private:
 			{ItemType::GOLD_FIRE_TROPHY, 0},
 			{ItemType::GOLD_ICE_TROPHY, 0},
 			{ItemType::GOLD_LIGHTNING_TROPHY, 0},
-			{ItemType::GOLD_WATER_TROPHY, 0}};
+			{ItemType::GOLD_WATER_TROPHY, 0},
+			{ItemType::FINAL_TROPHY, 0}};
 	} ring;
 	std::array<int, MATERIAL_TYPE_COUNT> material_counts = {};
 	vec2 last_mouse_pos = {0.f, 0.f};

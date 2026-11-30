@@ -217,6 +217,11 @@ DecorationDefinition getDecorationDefinition(DecorationType type)
 				{36.f, 36.f},
 				{42.f, 36.f}, {0.f, 0.f}, {0.f, -6.f}, true,
 				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
+	case DecorationType::FINAL_TROPHY:
+		return {TEXTURE_ASSET_ID::FINAL_TROPHY, {72.f, 108.f}, 
+				{36.f, 48.f},
+				{72.f, 48.f}, {0.f, 0.f}, {0.f, -30.f}, true,
+				PlacementMode::SINGLE, RENDER_LAYER::WORLD};
 	}
 	return {TEXTURE_ASSET_ID::WOOD_FENCE, {ground_tile_size, ground_tile_size},
 			{24.f, 24.f},

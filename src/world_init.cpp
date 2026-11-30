@@ -102,7 +102,8 @@ Entity createSeed(RenderSystem *renderer, vec2 pos)
 	return entity;
 }
 
-Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
+// one of a material's art variants, picked at random
+static TEXTURE_ASSET_ID random_material_texture(MaterialType type)
 {
 	TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::SEED_BAG_BLUE;
 	int amount = 1;
@@ -135,10 +136,10 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 	}
 	case MaterialType::CORAL:
 	{
+		// no reef here: the big reef is the underwater object you break to get these
 		const TEXTURE_ASSET_ID options[] = {TEXTURE_ASSET_ID::UNDERWATER_BLUE_CORAL, TEXTURE_ASSET_ID::UNDERWATER_PEARL_SHELL,
-											TEXTURE_ASSET_ID::UNDERWATER_REEF, TEXTURE_ASSET_ID::UNDERWATER_STARFISH,
-											TEXTURE_ASSET_ID::UNDERWATER_SHELL};
-		texture = options[rand() % 5];
+											TEXTURE_ASSET_ID::UNDERWATER_STARFISH, TEXTURE_ASSET_ID::UNDERWATER_SHELL};
+		texture = options[rand() % 4];
 		break;
 	}
 	case MaterialType::FAIRY_DUST:
@@ -151,6 +152,78 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 	default:
 		break;
 	}
+	return texture;
+}
+
+MaterialType biome_material(int biome)
+{
+	return (biome >= 1 && biome <= 4) ? (MaterialType)((int)MaterialType::STAR_FRAGMENT + biome - 1) : MaterialType::NONE;
+}
+
+// Big art for each biome's breakable object. It's different from the material art on purpose:
+// the small items (star fragments, crystal shards, coral, fairy jars) only show up once one of these breaks.
+struct BiomeObjectArt
+{
+	int biome;
+	TEXTURE_ASSET_ID texture;
+	vec2 art_px; // trimmed image size
+	float scale;
+};
+
+// everything in a biome except its one scenery piece (BIOME_DECOR in world_system.cpp) is breakable.
+static const BiomeObjectArt BIOME_OBJECT_ART[] = {
+	// Space (scenery: the big blue star, space_star_cyan)
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_ASTEROID_A, {31, 31}, 2.f},
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_ASTEROID_B, {60, 30}, 1.6f},
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_ASTEROID_C, {25, 18}, 2.4f},
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_MOON_PURPLE, {32, 32}, 1.3f},
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_MOON_SAND, {32, 32}, 1.3f},
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_MOON_RED, {32, 32}, 1.3f},
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_RED, {30, 27}, 1.3f},
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_YELLOW, {31, 29}, 1.3f},
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_PINK, {32, 29}, 1.3f},
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_PLANET_BLUE, {64, 64}, 1.15f},
+	{1, TEXTURE_ASSET_ID::DECOR_SPACE_PLANET_TEAL, {64, 64}, 0.95f}, // smaller than the blue one so they're not twins
+	// Crystal Caves (scenery: the big pink crystal)
+	{2, TEXTURE_ASSET_ID::DECOR_CRYSTAL_BLUE, {50, 47}, 1.5f},
+	{2, TEXTURE_ASSET_ID::DECOR_CRYSTAL_DARK_RED, {41, 38}, 1.6f},
+	{2, TEXTURE_ASSET_ID::DECOR_CRYSTAL_YELLOW, {53, 59}, 1.4f},
+	{2, TEXTURE_ASSET_ID::DECOR_CRYSTAL_VIOLET, {38, 39}, 1.8f},
+	{2, TEXTURE_ASSET_ID::DECOR_CRYSTAL_YELLOW_GREEN, {55, 50}, 1.4f},
+	// Underwater (scenery: the mermaid statue)
+	{3, TEXTURE_ASSET_ID::UNDERWATER_REEF, {64, 64}, 1.1f},
+	{3, TEXTURE_ASSET_ID::DECOR_UNDERWATER_ANCHOR, {56, 48}, 1.2f},
+	{3, TEXTURE_ASSET_ID::DECOR_UNDERWATER_CRAB, {137, 104}, 0.5f}, // was 0.9 as scenery, looked too big
+	{3, TEXTURE_ASSET_ID::DECOR_UNDERWATER_BROKEN_COLUMN, {83, 94}, 0.85f},
+	// Fairy Grove (scenery: the gazebo)
+	{4, TEXTURE_ASSET_ID::DECOR_FAIRY_CURVED_TREE, {54, 60}, 1.3f},
+	{4, TEXTURE_ASSET_ID::DECOR_FAIRY_LIGHT_BALLS_TREE, {45, 70}, 1.3f},
+	{4, TEXTURE_ASSET_ID::DECOR_FAIRY_TREE_IDOL, {93, 94}, 1.2f},
+};
+
+Entity createBiomeObject(RenderSystem *renderer, vec2 pos, int biome)
+{
+	std::vector<const BiomeObjectArt *> options;
+	for (const BiomeObjectArt &art : BIOME_OBJECT_ART)
+		if (art.biome == biome)
+			options.push_back(&art);
+	const BiomeObjectArt &art = *options[rand() % options.size()];
+	const vec2 size = art.art_px * art.scale;
+
+	Entity e = createObject(renderer, ObjectType::BIOME_OBJECT, pos);
+	Motion &m = registry.motions.get(e);
+	m.scale = size;
+	// stand on the tile: the bottom of the art sits near the bottom of the tile, so tall art rises above it
+	m.sprite_offset = {0.f, ground_tile_size * 0.35f - size.y * 0.5f};
+	registry.renderRequests.get(e).used_texture = art.texture;
+	registry.breakables.get(e).drop = biome_material(biome);
+	registry.biomeObjects.emplace(e, BiomeObject{biome});
+	return e;
+}
+
+Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
+{
+	const TEXTURE_ASSET_ID texture = random_material_texture(type);
 
 	// biome items fill a whole grid tile, the original materials are slightly tall
 	const bool biome_material = type >= MaterialType::STAR_FRAGMENT && type <= MaterialType::FAIRY_DUST;
@@ -162,7 +235,7 @@ Entity createMaterial(RenderSystem *renderer, vec2 pos, MaterialType type)
 
 	Entity entity = createSprite(renderer, pos, size, texture, RENDER_LAYER::WORLD);
 	registry.materials.emplace(entity, Material{type});
-	registry.materials.get(entity).amount = amount;
+	registry.materials.get(entity).amount = 1;
 	registry.heights.emplace(entity);
 	registry.pulses.emplace(entity);
 	registry.pulses.get(entity).default_scale = size;
@@ -213,6 +286,8 @@ ObjectDef getObjectDef(ObjectType type)
 		return {TEXTURE_ASSET_ID::MUSHROOM, {MUSHROOM_BB_WIDTH, MUSHROOM_BB_HEIGHT}, {MUSHROOM_BB_WIDTH / 1.5f, MUSHROOM_BB_WIDTH / 1.5f}, {0.f, 0.f}, {0.f, -MUSHROOM_BB_WIDTH / 3.f}, true, false, true, MaterialType::MUSHROOM};
 	case ObjectType::BRANCH:
 		return {TEXTURE_ASSET_ID::BRANCH, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {BRANCH_BB_WIDTH, BRANCH_BB_HEIGHT}, {0.f, 0.f}, {0.f, 0.f}, true, false, true, MaterialType::WOOD};
+	case ObjectType::BIOME_OBJECT:
+		return {TEXTURE_ASSET_ID::SPACE_SPARK, vec2(ground_tile_size * 1.15f), vec2(ground_tile_size * 0.8f), {0.f, 0.f}, {0.f, 0.f}, true, false, true, MaterialType::STAR_FRAGMENT};
 	case ObjectType::CRAFTING_TABLE:
 		return {TEXTURE_ASSET_ID::CRAFTING_TABLE, {100.f, 96.f}, {90.f, 90.f}, {0.f, 0.f}, {0.f, -15.f}, true, false, false, MaterialType::NONE};
 	case ObjectType::TREE:
@@ -334,7 +409,7 @@ static Entity addMenuIcon(RenderSystem *renderer, vec2 pos, TEXTURE_ASSET_ID tex
 		Animation &anim = registry.animations.emplace(e);
 		anim.columns = 1;
 		anim.rows = 4;
-		anim.row = 0;
+		anim.row = 3;
 	}
 
 	registry.colors.insert(e, tint);

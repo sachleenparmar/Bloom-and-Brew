@@ -102,7 +102,7 @@ void ScoreSystem::count_decorations(bool is_holding_object, Entity held_object)
 
 		switch (type){
 			case DecorationType::FENCE:
-				decoration_count++;
+				decoration_count += 0.25;
 				decoration_types.insert(ItemType::FENCE);
 				break;
 
@@ -112,7 +112,7 @@ void ScoreSystem::count_decorations(bool is_holding_object, Entity held_object)
 				break;
 
 			case DecorationType::WOOD_PATH:
-				decoration_count++;
+				decoration_count += 0.25;
 				decoration_types.insert(ItemType::WOOD_PATH);
 				break;
 
