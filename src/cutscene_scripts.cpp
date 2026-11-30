@@ -275,7 +275,7 @@ void tutorial_main_script(Cutscene &s, Entity crow, TutorialSystem &tutorial,
 		.say("Wait. That's IT? ONE potion? The sky's a scam.")
 		.camera_to_player(800.f)
 		.say("It needs another one to finish growing. Guess you're making your own.")
-		.say("C'mere. [icon:left_click] the purple stuff and brew a [red]RED[/] one [icon:potion_red]")
+		.say("C'mere. [icon:left_click] Click the purple stuff and brew a [red]RED[/] one [icon:potion_red]")
 		.lock_input(false)
 		.call([&tutorial] {
 			tutorial.crafted = false; 

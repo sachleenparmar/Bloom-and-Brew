@@ -209,8 +209,12 @@ void TutorialSystem::update_drips(float elapsed_ms)
 			tile->element = registry.dripDrops.get(drop).element;
 			tile->charge = TILE_CHARGE_MAX;//same as a potion landing
 		}
-		if (splash_sound != nullptr)
-			Mix_PlayChannel(-1, splash_sound, 0); // same splash as a thrown potion
+		if (!splash_sounds.empty())
+		{
+			Mix_Chunk *splash = splash_sounds[rand() % splash_sounds.size()];
+			if (splash != nullptr)
+				Mix_PlayChannel(-1, splash, 0);
+		}
 		registry.remove_all_components_of(drop);
 	}
 }

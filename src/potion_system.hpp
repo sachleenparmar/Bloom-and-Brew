@@ -35,7 +35,7 @@ public:
     static constexpr float FLIGHT_DURATION_SECONDS = 0.8f;
 
     Mix_Chunk *bomb_sound = nullptr;
-    Mix_Chunk *potion_land_sound = nullptr; 
+    std::vector<Mix_Chunk *> potion_splash_sounds;
 private:
     RenderSystem *renderer = nullptr;
     ScoreSystem *score_system = nullptr;

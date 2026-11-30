@@ -53,7 +53,7 @@ public:
 	int guide_item = -1;  
 	int guide_remove = -1;
 	vec2 guide_world = {0.f, 0.f};
-	Mix_Chunk *splash_sound = nullptr;
+	std::vector<Mix_Chunk *> splash_sounds;
 	static constexpr int RECIPE_ORDER[5] = {1, 2, 4, 0, 3}; // red, yellow, bomb, blue, white
 	int recipes_shown = 0;
 
