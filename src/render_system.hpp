@@ -698,6 +698,8 @@ private:
 	void drawEvaluationLetter();
 	void drawClockHUD();
 	void drawCrowDialogue();
+	void drawRichLine(const std::string &line, float x, float baseline, float scale, FontId font,
+	                  vec3 base_colour, vec3 &colour, bool draw = true);
 	void updateCrowDialogue();
 	void drawWeatherExplanation(vec2 pos, vec2 size);
 	void drawEaterArrows();

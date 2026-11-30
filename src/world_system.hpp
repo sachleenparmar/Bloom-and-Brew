@@ -512,6 +512,8 @@ private:
 	// Potion sounds:
 	Mix_Chunk *bomb_sound = nullptr;
 	Mix_Chunk *potion_land_sound = nullptr;
+	std::vector<Mix_Chunk *> throw_sounds;
+	void play_throw_sound();
 
 	// AI sounds:
 	Mix_Chunk *slime_scream_sound = nullptr;

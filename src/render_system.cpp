@@ -362,6 +362,10 @@ void RenderSystem::bind_biome_map(GLuint program)
 		corners[i] = vec2(c.x ? world_bounds.max.x : world_bounds.min.x, c.y ? world_bounds.max.y : world_bounds.min.y);
 	}
 	glUniform2fv(glGetUniformLocation(program, "biome_corner"), 4, (float *)corners);
+	vec2 locks[4];
+	for (int i = 0; i < 4; i++)
+		locks[i] = biome_map().lock_pos[i + 1]; //world spot of each padlock
+	glUniform2fv(glGetUniformLocation(program, "biome_lock"), 4, (float *)locks);
 	glUniform1f(glGetUniformLocation(program, "biome_reach"), 1.6f * BIOME_RADIUS_TILES * ground_tile_size);
 	glUniform1i(glGetUniformLocation(program, "biome_map"), 5);
 	glUniform2f(glGetUniformLocation(program, "biome_map_origin"), world_bounds.min.x, world_bounds.min.y);
@@ -2729,6 +2733,97 @@ bool RenderSystem::advanceCrowDialoguePage()
 	return crow_dialogue.advance();
 }
 
+// darker than the world element colours so they read on the paper panel
+static bool rich_colour(const std::string &name, vec3 &out)
+{
+	if (name == "red") out = {0.8f, 0.15f, 0.1f};
+	else if (name == "yellow") out = {0.8f, 0.55f, 0.f};  // gold, real yellow vanishes on paper
+	else if (name == "blue") out = {0.15f, 0.4f, 0.85f};
+	else if (name == "white") out = {0.45f, 0.6f, 0.75f}; // icy, real white vanishes on paper
+	else if (name == "black") out = {0.3f, 0.1f, 0.4f};
+	else if (name == "green") out = {0.2f, 0.55f, 0.2f};
+	else return false;
+	return true;
+}
+
+struct RichIcon
+{
+	TEXTURE_ASSET_ID texture;
+	vec2 size;
+};
+
+static bool rich_icon(const std::string &name, RichIcon &out)
+{
+	const vec2 BAG = {26.f, 30.f};    // same as the lock's seed bag
+	const vec2 PROMPT = {30.f, 30.f}; // the bottom-left button prompt art is square
+	static const std::unordered_map<std::string, RichIcon> icons = {
+		{"seed_red", {TEXTURE_ASSET_ID::SEED_BAG_RED, BAG}},
+		{"seed_yellow", {TEXTURE_ASSET_ID::SEED_BAG_YELLOW, BAG}},
+		{"seed_blue", {TEXTURE_ASSET_ID::SEED_BAG_BLUE, BAG}},
+		{"seed_white", {TEXTURE_ASSET_ID::SEED_BAG_WHITE, BAG}},
+		{"potion_red", {TEXTURE_ASSET_ID::POTION_RED, BAG}},
+		{"potion_yellow", {TEXTURE_ASSET_ID::POTION_YELLOW, BAG}},
+		{"potion_blue", {TEXTURE_ASSET_ID::POTION_BLUE, BAG}},
+		{"potion_white", {TEXTURE_ASSET_ID::POTION_WHITE, BAG}},
+		{"potion_black", {TEXTURE_ASSET_ID::POTION_BLACK, BAG}},
+		{"potion_green", {TEXTURE_ASSET_ID::POTION_GREEN, BAG}},
+		{"key_q", {TEXTURE_ASSET_ID::PROMPT_KEY_Q, PROMPT}},
+		{"key_e", {TEXTURE_ASSET_ID::PROMPT_KEY_E, PROMPT}},
+		{"left_click", {TEXTURE_ASSET_ID::PROMPT_MOUSE_LEFT, PROMPT}},
+		{"right_click", {TEXTURE_ASSET_ID::PROMPT_MOUSE_RIGHT, PROMPT}},
+	};
+	const auto it = icons.find(name);
+	if (it == icons.end())
+		return false;
+	out = it->second;
+	return true;
+}
+
+void RenderSystem::drawRichLine(const std::string &line, float x, float baseline, float scale, FontId font,
+                                vec3 base_colour, vec3 &colour, bool draw)
+{
+	size_t pos = 0;
+	while (pos < line.size())
+	{
+		if (line[pos] == '[')
+		{
+			const size_t close = line.find(']', pos);
+			if (close != std::string::npos)
+			{
+				const std::string tag = line.substr(pos + 1, close - pos - 1);
+				pos = close + 1;
+				RichIcon icon;
+				if (tag == "/")
+					colour = base_colour; // back to normal
+				else if (tag.rfind("icon:", 0) == 0 && rich_icon(tag.substr(5), icon))
+				{
+					if (draw)
+						drawUIImage({x, baseline - icon.size.y + 6.f}, icon.size, icon.texture, {0.f, 0.f}, {1.f, 1.f});
+					x += CrowDialogue::ICON_WIDTH;
+				}
+				else if (tag.rfind("key:", 0) == 0)
+				{
+					if (draw)
+						drawKeyBadge({x + 14.f, baseline - 10.f}, tag.substr(4), 26.f, glm::vec4(1.f));
+					x += CrowDialogue::ICON_WIDTH;
+				}
+				else
+					rich_colour(tag, colour); // unknown tags are just skipped
+				continue;
+			}
+		}
+		// plain text up to the next tag
+		size_t next = line.find('[', pos + 1);
+		if (next == std::string::npos)
+			next = line.size();
+		const std::string run = line.substr(pos, next - pos);
+		if (draw)
+			renderText(font, run, x, window_height_px - baseline, scale, colour);
+		x += text_width(font, run, scale);
+		pos = next;
+	}
+}
+
 void RenderSystem::drawCrowDialogue()
 {
 	updateCrowDialogue();
@@ -2772,13 +2867,13 @@ void RenderSystem::drawCrowDialogue()
 		const float line_height = body.size.y / CrowDialogue::LINES_PER_PAGE;
 		const float first_baseline = body.position.y + (line_height - ascent - descent) * 0.5f + ascent;
 		const auto &lines = crow_dialogue.lines();
-		for (size_t row = 0; row < CrowDialogue::LINES_PER_PAGE; ++row)
+		const size_t first = crow_dialogue.firstLine();
+		vec3 colour = brown;
+		for (size_t line = 0; line < lines.size() && line < first + CrowDialogue::LINES_PER_PAGE; ++line)
 		{
-			const size_t line = crow_dialogue.firstLine() + row;
-			if (line >= lines.size())
-				break;
-			renderText(FontId::PixelifyRegular, lines[line], body.position.x,
-					   window_height_px - (first_baseline + row * line_height), 0.6f, brown);
+			const bool on_page = line >= first;
+			const float baseline = first_baseline + (on_page ? line - first : 0) * line_height;
+			drawRichLine(lines[line], body.position.x, baseline, 0.6f, FontId::PixelifyRegular, brown, colour, on_page);
 		}
 	}
 

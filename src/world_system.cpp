@@ -49,6 +49,7 @@ const float MUSIC_VOLUME = 0.13f; // background music
 const float RAIN_VOLUME = 0.7f;
 const float WIND_VOLUME = 0.5f;
 const float ITEM_PICKUP_VOLUME = 0.2f;
+const float THROW_VOLUME = 0.4f;
 const float BUILD_VOLUME = 1.f;
 const float BOMB_VOLUME = 0.5f;
 const float SLIME_CHEW_VOLUME = 0.2f;
@@ -516,6 +517,9 @@ WorldSystem::~WorldSystem()
 	for (Mix_Chunk *chunk : item_pickup_sounds)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
+	for (Mix_Chunk *chunk : throw_sounds)
+		if (chunk != nullptr)
+			Mix_FreeChunk(chunk);
 	for (Mix_Chunk *chunk : intro_layers)
 		if (chunk != nullptr)
 			Mix_FreeChunk(chunk);
@@ -706,7 +710,13 @@ GLFWwindow *WorldSystem::create_window()
 		fprintf(stderr, "Failed to load potion land sound: %s\n", Mix_GetError());
 	else
 		Mix_VolumeChunk(potion_land_sound, MIX_MAX_VOLUME * 0.15f);
-
+	for (int i = 1; i <= 3; i++)
+		throw_sounds.push_back(Mix_LoadWAV(audio_path("throw/throw_" + std::to_string(i) + ".wav").c_str()));
+	for (Mix_Chunk *chunk : throw_sounds)
+		if (chunk == nullptr)
+			fprintf(stderr, "Failed to load a throw sound: %s\n", Mix_GetError());
+		else
+			Mix_VolumeChunk(chunk, MIX_MAX_VOLUME * THROW_VOLUME);
 	for (int i = 1; i <= 6; i++)
 		slime_chew_sounds.push_back(Mix_LoadWAV(audio_path("slime_chew/chew_" + std::to_string(i) + ".wav").c_str()));
 	for (Mix_Chunk *chunk : slime_chew_sounds)
@@ -897,22 +907,14 @@ if (elapsed_ms_since_last_update > 50.f)
 
 	tutorial.update_drips(elapsed_ms_since_last_update);
 	update_biome_creators(elapsed_ms_since_last_update);
-	const float BIOME_FOG_CLEAR_MS = 5000.f;
 	for (int i = 0; i < (int)Biome::COUNT; i++)
 	{
-		if (biome_unlocked[i])
-			biome_lock_open_ms[i] = std::min(BIOME_LOCK_OPEN_MS, biome_lock_open_ms[i] + elapsed_ms_since_last_update);
 		biome_lock_error_ms[i] = std::max(0.f, biome_lock_error_ms[i] - elapsed_ms_since_last_update);
 
-		// fog starts clearing once the lock has popped open
-		if (biome_unlocked[i] && biome_lock_open_ms[i] > BIOME_LOCK_OPEN_MS * 0.4f)
-			biome_fog_fade[i] = std::max(0.f, biome_fog_fade[i] - elapsed_ms_since_last_update / BIOME_FOG_CLEAR_MS);
-		const float f = biome_fog_fade[i];
-		renderer->biome_fog[i] = f * f * (3.f - 2.f * f); // ease out
+		renderer->biome_fog[i] = biome_fog_fade[i]; //the cutscene tweens already ease it
 
-		float lock = biome_unlocked[i] ? biome_lock_open_ms[i] / BIOME_LOCK_OPEN_MS : 0.f;
-		if (lock >= 1.f || world_mode != WorldMode::GAME)
-			lock = -1.f;
+		//closed padlock on locked biomes in the game, nothing otherwise. cutscenes override it
+		float lock = (world_mode == WorldMode::GAME && !biome_unlocked[i]) ? 0.f : -1.f;
 		if (biome_lock_closing[i] >= 0.f)
 			lock = biome_lock_closing[i];
 		renderer->biome_lock_anim[i] = lock;
@@ -3921,6 +3923,7 @@ void WorldSystem::on_mouse_button(int button, int action, int mod)
 
 		potion.target_soil = landing_soil;
 		potion_system->launchPotion(throwing_potion, mouse_aiming_pos, wind_offset);
+		play_throw_sound();
 		is_holding_object = false;
 		registry.sortFollows.remove(held_object);
 
@@ -6064,9 +6067,9 @@ GameSaveData WorldSystem::capture_game_state()
 
 	data.tutorial_progress.rain_tutorial = has_flag(ProgressFlag::RAIN_TUTORIAL);
 	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::WIND_TUTORIAL);
-	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::HEATWAVE_TUTORIAL);
-	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::SNOW_TUTORIAL);
-	data.tutorial_progress.wind_tutorial = has_flag(ProgressFlag::LIGHTNING_TUTORIAL);
+	data.tutorial_progress.heatwave_tutorial = has_flag(ProgressFlag::HEATWAVE_TUTORIAL);
+	data.tutorial_progress.snow_tutorial = has_flag(ProgressFlag::SNOW_TUTORIAL);
+	data.tutorial_progress.lightning_tutorial = has_flag(ProgressFlag::LIGHTNING_TUTORIAL);
 	data.tutorial_progress.eater_tutorial = has_flag(ProgressFlag::EATER_TUTORIAL);
 	data.tutorial_progress.drainer_tutorial = has_flag(ProgressFlag::DRAINER_TUTORIAL);
 	data.tutorial_progress.creator_tutorial = has_flag(ProgressFlag::CREATOR_TUTORIAL);
@@ -6438,6 +6441,9 @@ void WorldSystem::stop_cutscene()
 	tutorial.cleanup();
 	stop_intro_music();
 	biome_lock_closing.fill(-1.f);
+	for (int b = 0; b < (int)Biome::COUNT; b++)
+		if (biome_unlocked[b])
+			biome_fog_fade[b] = 0.f;
 }
 
 void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool deliver_letter, const std::vector<std::string> &before_letter)
@@ -7533,6 +7539,13 @@ void WorldSystem::play_item_pickup_sound()
 	Mix_PlayChannel(-1, item_pickup_sounds[rng() % item_pickup_sounds.size()], 0);
 }
 
+void WorldSystem::play_throw_sound()
+{
+	if (throw_sounds.empty())
+		return;
+	Mix_PlayChannel(-1, throw_sounds[rng() % throw_sounds.size()], 0);
+}
+
 void WorldSystem::play_build_sound()
 {
 	if (build_sounds.empty())
@@ -7888,8 +7901,9 @@ void WorldSystem::try_unlock_biome(Biome biome)
 
 	seeds->count -= cost.amount;
 	biome_unlocked[(int)biome] = true;
-	biome_lock_open_ms[(int)biome] = 0.f;
+	biome_lock_closing[(int)biome] = 0.f; //drawn closed until the cutscene opens it
 	Mix_PlayChannel(-1, menu_open_sound, 0);
+	cutscene.play(biome_unlock_script(biome, biome_fog_fade[(int)biome], biome_lock_closing[(int)biome]));
 }
 
 struct BiomeDecorDef
@@ -8062,16 +8076,30 @@ void WorldSystem::update_guide()
 		if (!crafting_open)
 		{
 			if (tutorial.crafted)
-				tutorial.guide = Guide::NONE; 
-			return;							 
+			{
+				tutorial.guide = Guide::NONE;
+				return;
+			}
+			if ((tutorial.guide_item != 1 && tutorial.guide_item != 4) || !can_craft_recipe(tutorial.guide_item))
+				return; // still collecting seeds: no arrow yet
+
+			// enough seeds: point at the altar (same as USE pointing at a world spot)
+			float s;
+			vec2 screen = renderer->worldToScreen(tutorial.altar_pos, s);
+			screen = glm::clamp(screen, vec2(60.f), vec2(window_width_px, window_height_px) - 60.f); // off screen: point from the edge
+			const vec2 size = vec2(ground_tile_size * s);
+			target = {screen - size * 0.5f, size};
 		}
-		const int cell = (int)(std::find(crafting_recipe_ids.begin(), crafting_recipe_ids.end(), tutorial.guide_item) - crafting_recipe_ids.begin());
-		if (tutorial.crafted)
-			target = getInventoryCloseRect(); 
-		else if (renderer->crafting_selected != cell)
-			target = getCraftingCellRect(cell, renderer->crafting_scroll);
 		else
-			target = getCraftingButtonRect();
+		{
+			const int cell = (int)(std::find(crafting_recipe_ids.begin(), crafting_recipe_ids.end(), tutorial.guide_item) - crafting_recipe_ids.begin());
+			if (tutorial.crafted)
+				target = getInventoryCloseRect();
+			else if (renderer->crafting_selected != cell)
+				target = getCraftingCellRect(cell, renderer->crafting_scroll);
+			else
+				target = getCraftingButtonRect();
+		}
 	}else if (tutorial.guide == Guide::USE)
 	{
 		if (crafting_open || renderer->inventory_open)

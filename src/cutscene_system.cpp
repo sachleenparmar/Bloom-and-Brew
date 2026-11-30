@@ -165,13 +165,14 @@ Cutscene &Cutscene::sound(Mix_Chunk *chunk, int volume)
 	});
 }
 
-Cutscene &Cutscene::tween(float *value, float to, float ms)
+Cutscene &Cutscene::tween(float *value, float to, float ms, bool linear)
 {
 	CutsceneStep s;
 	s.type = CutsceneStep::Type::TWEEN;
 	s.target = value;
 	s.to_value = to;
 	s.duration_ms = ms;
+	s.flag = linear;
 	steps.push_back(s);
 	return *this;
 }
@@ -422,7 +423,7 @@ bool CutsceneSystem::run_step(CutsceneStep &s, float elapsed_ms)
             }
             if (!s.step_started)
                 s.from_value = *s.target;
-            *s.target = mix(s.from_value, s.to_value, ease(t));
+            *s.target = mix(s.from_value, s.to_value, s.flag ? t : ease(t));
             done = t >= 1.f;
             break;
         }

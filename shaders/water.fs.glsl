@@ -20,6 +20,7 @@ uniform vec2 biome_map_origin;
 uniform vec2 biome_map_size;
 uniform vec4 biome_fog_colour[4]; // rgb, a = amount
 uniform vec2 biome_corner[4]; // each biome's map corner
+uniform vec2 biome_lock[4];
 uniform float biome_reach;
 
 in vec2 texcoord;
@@ -111,9 +112,10 @@ void main()
 	{
 		if (biome_fog_colour[i].a <= 0.0)
 			continue;
-		float front = biome_fog_colour[i].a * (biome_reach + 200.0) - 100.0;   
-		float d = distance(world, biome_corner[i]) + (n - 0.5) * 160.0;//noise so looks cool       
-		float covered = 1.0 - smoothstep(front - 120.0, front, d);
+		float span = biome_reach * 1.2 + 220.0;
+		float front = (1.0 - biome_fog_colour[i].a) * span - 220.0; // radius of the clear circle around the lock
+		float d = distance(world, biome_lock[i]) + (n - 0.5) * 160.0;//noise so looks cool
+		float covered = smoothstep(front, front + 120.0, d);
 		float inside = smoothstep(0.1, 0.9, biome_weight[i] + (n - 0.5) * 0.5);
 		float density = inside * covered * (0.7 + 0.3 * n);
 		in_color.rgb = mix(in_color.rgb, biome_fog_colour[i].rgb * (0.9 + 0.2 * n), density * 0.95);

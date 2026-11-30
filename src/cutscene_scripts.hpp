@@ -31,6 +31,8 @@ std::vector<std::string> crow_lines(ProgressFlag which);
 Cutscene enemy_tip_script(Entity crow, vec2 player_pos, std::optional<vec2> look_at,
                           const std::vector<std::string> &lines, std::function<void()> unequip);
 
+Cutscene biome_unlock_script(Biome biome, float &fog, float &lock_anim);
+
 void crow_arrive(Cutscene &s, Entity crow, vec2 perch, float perch_h);
 void crow_leave(Cutscene &s, Entity crow, vec2 to);
 

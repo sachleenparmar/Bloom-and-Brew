@@ -8,6 +8,12 @@ class CrowDialogue
 {
 public:
     static constexpr size_t LINES_PER_PAGE = 3;
+    static constexpr float ICON_WIDTH = 32.f; 
+
+    static float tag_width(const std::string &tag)
+    {
+        return (tag.rfind("[icon:", 0) == 0 || tag.rfind("[key:", 0) == 0) ? ICON_WIDTH : 0.f;
+    }
 
     void reset()
     {
@@ -54,7 +60,19 @@ public:
 
             while (pos < text.size() && text[pos] != ' ' && text[pos] != '\t' &&
                    text[pos] != '\r' && text[pos] != '\n')
+            {
+                if (text[pos] == '[')
+                {
+                    const size_t close = text.find(']', pos);
+                    if (close != std::string::npos)
+                    {
+                        word_width += tag_width(text.substr(pos, close - pos + 1)); // a whole tag at once
+                        pos = close + 1;
+                        continue;
+                    }
+                }
                 word_width += advances[static_cast<unsigned char>(text[pos++])];
+            }
 
             const float space_width = advances[static_cast<unsigned char>(' ')];
 
@@ -68,6 +86,17 @@ public:
 
             // Split oversized words rather than letting them run beyond the body
             for (size_t i = start; i < pos; ++i){
+                if (text[i] == '[')
+                {
+                    const size_t close = text.find(']', i);
+                    if (close != std::string::npos && close < pos)
+                    {
+                        line += text.substr(i, close - i + 1);
+                        line_width += tag_width(text.substr(i, close - i + 1));
+                        i = close; // the loop's ++i moves past the ]
+                        continue;
+                    }
+                }
                 const float advance = advances[static_cast<unsigned char>(text[i])];
                 if (!line.empty() && line_width + advance > width)
                     flush();
