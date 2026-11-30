@@ -65,7 +65,9 @@ enum class ManualPage
 	Gardening,
 	Potions,
 	Crafting,
-	Creatures
+	Creatures,
+	WeatherNight,
+	BiomesDecor
 };
 
 struct GrassInstance
@@ -270,6 +272,8 @@ class RenderSystem
 		textures_path("manuals/ui-manual-4-potions-panel.png"),
 		textures_path("manuals/ui-manual-5-crafting-panel.png"),
 		textures_path("manuals/ui-manual-6-creatures-panel.png"),
+		textures_path("manuals/ui-manual-7-weather-night-panel.png"),
+		textures_path("manuals/ui-manual-8-exploration-decorating-panel.png"),
 
 		textures_path("home/ui-home-bglogo.png"),
 		textures_path("rune_strip.png"),
@@ -631,7 +635,7 @@ private:
 		const std::string &text, float text_scale, glm::vec3 text_color,
 		FontId font_id,
 		TEXTURE_ASSET_ID texture,
-		NineSliceBorder source_border, NineSliceBorder display_border);
+		NineSliceBorder source_border, NineSliceBorder display_border, float text_left_inset = -1.f);
 	void drawMenuPanel();
 	void drawManualPanel();
 	void drawHomePage();

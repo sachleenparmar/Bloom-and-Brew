@@ -1842,7 +1842,7 @@ void RenderSystem::drawNineSliceUI(glm::vec2 position, glm::vec2 size, TEXTURE_A
 void RenderSystem::drawUIButton(
 	glm::vec2 position, glm::vec2 size,
 	const std::string &text, float text_scale, glm::vec3 text_color, FontId font_id,
-	TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border)
+	TEXTURE_ASSET_ID texture, NineSliceBorder source_border, NineSliceBorder display_border, float text_left_inset)
 {
 	// Background Drawing
 	drawNineSliceUI(position, size, texture, source_border, display_border);
@@ -1881,8 +1881,8 @@ void RenderSystem::drawUIButton(
 			descent = glyph_descent;
 	}
 
-	// Center align the text
-	const float text_x = position.x + (size.x - text_width) * 0.5f;
+	// Center by default, or align to an explicit left inset for navigation labels.
+	const float text_x = position.x + (text_left_inset >= 0.f ? text_left_inset : (size.x - text_width) * 0.5f);
 	const float text_height = ascent + descent;
 	const float baseline_from_top = position.y + (size.y - text_height) * 0.5f + ascent;
 
@@ -2007,7 +2007,9 @@ void RenderSystem::drawManualPanel()
 		TEXTURE_ASSET_ID::MANUAL_GARDENING,
 		TEXTURE_ASSET_ID::MANUAL_POTIONS,
 		TEXTURE_ASSET_ID::MANUAL_CRAFTING,
-		TEXTURE_ASSET_ID::MANUAL_CREATURES};
+		TEXTURE_ASSET_ID::MANUAL_CREATURES,
+		TEXTURE_ASSET_ID::MANUAL_WEATHER_NIGHT,
+		TEXTURE_ASSET_ID::MANUAL_EXPLORATION_DECORATING};
 
 	const int page_index = static_cast<int>(manual_page);
 	if (page_index < 0 || page_index >= MANUAL_PAGE_COUNT)
@@ -2021,9 +2023,9 @@ void RenderSystem::drawManualPanel()
 	drawUIImage(panel.position, panel.size, texture, {0.f, 0.f}, {1.f, 1.f});
 
 	// Draw Buttons
-	const char *labels[] = {
+	const std::array<const char *, MANUAL_PAGE_COUNT + 1> labels = {
 		"Getting Started", "Controls", "Gardening",
-		"Potions", "Crafting", "Creatures", "Back"};
+		"Potions", "Crafting", "Creatures", "Weather & Night", "Biomes & Decor", "Back"};
 
 	for (int index = 0; index <= MANUAL_BACK_INDEX; ++index)
 	{
@@ -2041,7 +2043,8 @@ void RenderSystem::drawManualPanel()
 			FontId::PressStart2PRegular,
 			texture,
 			NineSliceBorder{24.f, 24.f, 24.f, 32.f},
-			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale});
+			NineSliceBorder{16.f * scale, 16.f * scale, 16.f * scale, 20.f * scale},
+			index == MANUAL_BACK_INDEX ? -1.f : 32.f * scale);
 	}
 }
 
