@@ -220,7 +220,38 @@ Players build and maintain an elemental garden by collecting seeds, growing flow
 - **Movement Handling:** Movement is recalculated from currently held keys each update instead of accumulating velocity through key events. Opposing directions cancel, and diagonal input is normalized. Movement is stopped while crafting or during input-locked cutscenes.
 
 ### Memory Management
+
 ### Realtime Performance
+
+- **What was profiled:**
+  - **Profiler:** Very Sleepy (sampling profiler), on a RelWithDebInfo build.
+  - **Scenario:** ~130 s sessions of a stress test: thunderstorm with 1000 rain particles, cycling every weather, opening the inventory and crafting menus, and enemies active.
+  - **Frame logger:** we also added an in-game logger that prints the average and worst frame time every 5 s, and a `[hitch]` line for any frame over 50 ms.
+  - **Test machine:** Intel integrated GPU, vsync at 60 Hz.
+- **Findings:**
+  - **Frame rate:** the game holds a 16.7 ms average frame time (60 FPS) in every weather, including 1000 instanced rain particles.
+  - **Headroom:** the main thread spent ~79% of each frame waiting for vsync, so actual game work was ~3.5 ms per frame.
+  - **Top costs:**
+    - **`drawShadow` (4.9%):** looped over every render request, including 10,000 grass tiles, with two hash lookups each before skipping them.
+    - **`gl_has_errors` (3.7%):** `glGetError` forced the CPU to wait for the GPU every frame.
+    - **`GrassInstancedDraw` (2.4%):** looked up each of the 10,000 tile positions every frame.
+    - **`PhysicsSystem::step` (1.3%):** ran weather-particle lookups on every entity, even ones that never move.
+- **Changes:**
+  - **Shadows:** `drawShadow` now walks the render request array directly and skips grass, UI and ground layers before any lookup.
+  - **GL error checks:** `gl_has_errors` now only runs in Debug builds (`#ifndef NDEBUG`).
+  - **Grass:** tile positions are calculated from row/column (same formula as `createGarden`) instead of looked up.
+  - **Physics:** skips entities with zero velocity before any lookups.
+- **Impact:**
+  - **`drawShadow`:** 4.9% → 2.6%.
+  - **`gl_has_errors`:** 3.7% → 0%.
+  - **`GrassInstancedDraw`:** 2.4% → 1.1%.
+  - **`PhysicsSystem::step`:** 1.3% → 0.5%.
+  - **Overall:** hash-map lookups overall dropped 72%, and total game work per frame went from ~21% to ~17% of the frame (~3.5 ms → ~2.8 ms), about 20% less CPU per frame.
+- **Remaining issues:**
+  - **Loading:** loading or starting a game causes a one-time 100–260 ms frame while the world is built (10,000 tiles plus biome generation).
+  - **Rare hitch:** one 66 ms frame happened during normal play while the mushroom creatures were digging. We suspect the full nav-grid rebuild after a dig; this is still being looked into.
+  - **Dropped frames:** occasional single dropped frames (30–34 ms).
+  - **Draw calls:** the largest remaining cost is one draw call per sprite in `drawTexturedMesh`, which sprite batching could reduce in future.
 
 ## Milestone Creative Features
 
@@ -476,6 +507,27 @@ Remaining known limits: text remains to be instanced
 - **Known remaining issues:** held item shadow offset and rain spawn after moving game window
 
 ### Memory Management
+
+- **Tools used:**
+  - **Entity logger:** an in-game logger prints the entity, render-request, raindrop and snowflake counts every 5 s.
+  - **Leak detection:** the MSVC debug heap (`_CrtSetDbgFlag` with `_CRTDBG_LEAK_CHECK_DF` in `main.cpp`) lists any allocation still unfreed when the game exits.
+  - **Code review:** we read through every resource load and free.
+- **Test:** two play sessions of about 10 minutes each (Windows, Debug build), covering:
+  - every weather type, cycled twice;
+  - day/night skips with enemies spawning and digging;
+  - planting, crafting and potion throwing;
+  - opening and closing menus, debug mode, and save, load and restart.
+- **Results:**
+  - **No growth:** the entity count stays flat at about 10,340 (10,000 of those are the fixed grass tiles).
+  - **Temporary increases go back down:** weather particles (capped at 1000 raindrops and 900 snowflakes), the crafting menu (about +70 UI entities) and debug collider lines (about +190) all raise the count briefly. Every one returns to the same baseline once it ends, including after two full weather cycles.
+  - **Leak check:** exiting the game normally reported no memory leaks.
+- **Issue found and fixed:** `rain_sound` and `wind_sound` were loaded twice in `WorldSystem::create_window()`. The second load overwrote the pointers, so the first two sounds were never freed. We removed the duplicate loads. This happens inside SDL_mixer, so the MSVC leak check couldn't see it; we found it by reading the code.
+- **Other measures added since M3:**
+  - **Snow:** snowflakes are capped (`MAX_SNOWFLAKES`), recycled like rain, and cleared immediately when the weather changes.
+  - **Lightning:** lightning bolts and sparks remove themselves when their timer runs out.
+  - **Bézier animations:** finished animations are pruned whenever a new one is added, so the list doesn't keep growing.
+  - **Biome texture:** the biome map texture is only created once and updated on later games, not recreated.
+  - **Restart/load:** restarting or loading removes every entity before the new world is built, so nothing carries over or doubles up.
 
 - **Particles are recycled:** Raindrops and wind streaks that leave the map are moved back to their starting edge (`update_rain()` and `update_wind()` in `particle_system.cpp`) instead of being destroyed and recreated. The same entities are reused for the whole weather period, so there is no constant allocation and freeing.
 - **Particles are cleaned up when the weather changes:** When rain or wind stops (or the wind turns the other way), the particles already on screen finish their path and are then removed with `registry.remove_all_components_of`, so nothing is left behind and there are no leftover entities in the registry.
