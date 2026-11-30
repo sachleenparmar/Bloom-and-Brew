@@ -1360,7 +1360,10 @@ void RenderSystem::drawUI()
 										  glm::vec3(1.f, 0.9f, 0.9f);					 // Normal : White
 
 	if (show_game_hud)
+	{
 		drawClockHUD();
+		drawEaterArrows();
+	}
 
 	// Menu Button
 	const UIRect menu_rect = getMenuButtonRect();
@@ -2735,4 +2738,34 @@ void RenderSystem::drawGuidePointer()
 
 	drawUIImage(centre - SIZE * 0.5f, SIZE, TEXTURE_ASSET_ID::GUIDE_CURSOR,
 				{0.f, 0.f}, {1.f / 3.f, 1.f}, glm::vec4(GREEN, 1.f), angle);
+}
+
+void RenderSystem::drawEaterArrows()
+{
+	const float ARROW_SIZE = 40.f;
+	const float EDGE_MARGIN = 40.f;
+	const vec2 screen_size = vec2(window_width_px, window_height_px);
+	if (registry.players.entities.empty())
+		return;
+	const vec2 player_pos = registry.motions.get(registry.players.entities.front()).position;
+
+	for (Entity e : registry.plantEaters.entities)
+	{
+		const EaterState state = registry.plantEaters.get(e).state;
+		if (state != EaterState::MOVING && state != EaterState::EATING)
+			continue;
+
+		const vec2 slime_pos = registry.motions.get(e).position;
+		const vec2 offset = glm::abs(slime_pos - camera_position);
+		if (offset.x < screen_size.x * 0.5f && offset.y < screen_size.y * 0.5f)
+			continue;
+
+		float s;
+		const vec2 screen_pos = worldToScreen(slime_pos, s);
+		const vec2 arrow_pos = glm::clamp(screen_pos, vec2(EDGE_MARGIN), screen_size - EDGE_MARGIN);
+
+		const vec2 dir = slime_pos - player_pos;
+		drawUIImage(arrow_pos - vec2(ARROW_SIZE * 0.5f), vec2(ARROW_SIZE), TEXTURE_ASSET_ID::ARROW,
+					{0.f, 0.f}, {1.f, 1.f}, glm::vec4(1.f), std::atan2(dir.y, dir.x));
+	}
 }

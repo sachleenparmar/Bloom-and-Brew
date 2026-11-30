@@ -20,17 +20,18 @@ Team 10 - co-C
 - **M1 Scope:** The prototype currently supports player movement, rock removal, planting and relocating flowers, and aiming and throwing potions. Soil element changes, the full four-stage growth system, and seed rewards are planned for future milestones.
 - **M2 Scope:** The game supports four flower types, elemental grass tiles, flower growth and seed production, inventory selection, potion crafting, and object interactions. Players can shoo away plant eaters and feed obstacle creators to protect their garden.
 - **M3 Scope:** The game adds a day and night cycle that affects gameplay, with dynamic shadows, a night tint, and random daily weather (rain and wind). Players can break obstacles with the Bomb Potion, collect the materials left behind, and use them to craft new items such as the Lock Potion and torches. Seeds dropped by flowers are collected automatically, the score system is added more rules. We also improved tutorial that now allow players learn at their own pace with Back, Next and Skip. Players can also save and load their game.
+- **M4 Scope:** The game now uses a day system with the time limit is removed. And instead of having a score at the end of the time limit, a crow now delivers a weekly letter rating for the garden based on the flowers and decoration you have. We also add much more decorations and some of them require new materials that is only obtainable after uncloking the biomes. There are 4 new biomes around each corner of the map. Each one contains its own unique materials that can be collected and use for trading in for items. Game now has total of 6 weather types that each boost a differetn seed colour. Interaction with AI is moved to right click, and stop working at night. Multiple UI are improved. A new inventory and hotbar, a sky clock with weather effect tips, multiples sound feedback for individual action. AND a brand new tutorial that teach you about the game and help you dive into playing. 
 
 ### Setting:
 
 - **World:** The game takes place in an enchanted garden that has lost its former vitality.
-- **Layout:** A 50 × 50 grass-tile map provides space for planting and exploration, with rocks hiding seeds and a cauldron serving as the crafting station.
+- **Layout:** A 100 × 100 grass-tile map provides space for planting and exploration, with rocks hiding seeds and a cauldron serving as the crafting station.
 - **Elemental Terrain:** Potions change the elemental properties of soil to support plant growth.  Each flower needs its matching element to grow, and the tile returns to neutral when that element is consumed.
 - **Player Role:** Players bring life back to the garden by growing flowers, moving obstacles, collecting seeds, and managing creatures that eat plants or create new rocks.
 
-### Controls
+<!-- ### Controls -->
 
-- **WASD / Arrow keys:** Move the player.
+<!-- - **WASD / Arrow keys:** Move the player.
 - **Mouse movement:** Aim and select items in the inventory ring.
 - **Hold Q:** Open the inventory ring.
 - **Release Q:** Equip the selected item and close the inventory.
@@ -50,8 +51,327 @@ Team 10 - co-C
 - **F:** Toggle the FPS counter.
 - **T (hold):** Display collider outlines for inspection.
 - **Tutorial Back / Next / Skip buttons:** Return to previous step / Advance to next step / Skip the tutorial
-- **0 (testing):** Set all inventory counts to 10 and the remaining game time to 60 minutes.
+- **0 (testing):** Set all inventory counts to 10 and the remaining game time to 60 minutes. -->
 
+### How to Play
+
+| Action | Control |
+| --- | --- |
+| Move the player | WASD |
+| Select a hotbar item | Number keys 1–8 |
+| Open / close the inventory | E |
+| Unequip the held item | Q |
+| Add an item to the hotbar | Left-click the item in the inventory |
+| Remove an item from the hotbar | Left-click the assigned item again in the inventory |
+| Plant a seed / throw a potion | Left-click a tile within the range ring |
+| Open / close a fence gate | Right-click the gate while nearby |
+| Pick up a decoration | Left-click the decoration while nearby |
+| Shoo a slime or drainer | Right-click the creature while nearby |
+| Feed a mushroom creature | Right-click the creature while holding seeds |
+| Open crafting | Left-click the cauldron while nearby |
+| Craft an item | Select a recipe, then click Craft |
+| Scroll through recipes | Mouse wheel / scrollbar |
+| View current weather effects | Hover over the weather icon |
+| Skip the tutorial | Click the Skip button |
+| Toggle debug mode | T |
+
+#### Additional Controls
+
+| Action | Control |
+| --- | --- |
+| Skip the current cutscene | J |
+
+#### Debug Controls
+
+Press **T** to enable debug mode before using these controls.
+
+| Action | Control |
+| --- | --- |
+| Toggle the FPS counter | F |
+| Restart the game | R |
+| Add 10 of every item and set material counts to 10 | 0 |
+| Trigger a crow test cutscene | L |
+| Toggle the Bézier preview | B |
+| Advance to the next day | N |
+| Switch between day and night | P |
+| Toggle rain | Y |
+| Toggle wind | U |
+| Cycle through weather types | I |
+| Switch the hotbar layout | Tab |
+| Cycle camera zoom | Z |
+| Toggle camera lock | C |
+
+### Gameplay
+Players build and maintain an elemental garden by collecting seeds, growing flowers, crafting items, and protecting their plants. As the garden develops, players unlock new biomes, collect materials, and craft decorations to improve their weekly evaluation and work toward an S grade.
+
+#### Plant, Grow, and Expand
+<img src="doc/images/m4_seeds.png" alt="Find seeds" width="400">
+<img src="doc/images/m4_planting.png" alt="Planting Seed" width="400">
+<img src="doc/images/m4_potion_throwing.png" alt="Throwing Potion" width="400">
+<img src="doc/images/m4_produce_seeds.png" alt="Mature Flower Produce Seeds" width="400">
+
+- **Collect and plant:** Explore to find seeds and plant them in the garden.
+- **Prepare the terrain:** Throw elemental potions to create the matching terrain flowers need to grow. Plan flower placement to make efficient use of each potion’s affected area.
+- **Reinvest resources:** Mature flowers continuously produce seeds, which players can use for more planting, crafting potions, and unlocking biomes.
+- 
+#### Protect and Reorganize
+<img src="doc/images/m4_flowers_w_fences.png" alt="Protect flowers with fences" width="400">
+<img src="doc/images/m4_mushroom_sleep.png" alt="Creature : Obstacle Creator" width="400">
+<img src="doc/images/m4_slime.png" alt="Creature : Eater" width="400">
+<img src="doc/images/m4_drainer.png" alt="Creature : Drainer" width="400">
+
+- **Protect the garden:** Respond to creatures that threaten flowers or elemental terrain, and place fences to block their access.
+- **Balance priorities:** Decide when to defend existing plants and when to focus on expansion, crafting, or exploration.
+- **Refine the layout:** Use Flower Clearing Potions to remove flowers and make room for a better arrangement, sacrificing existing plants in exchange for improved placement.
+
+#### Explore and Decorate
+<img src="doc/images/m4_new_biome_4.png" alt="New Biomes" width="600">
+<img src="doc/images/m4_locked_biomes.png" alt="Unlock biomes with 150 seeds" width="400">
+<img src="doc/images/m4_decorations.png" alt="New Decorations" width="400">
+
+- **Unlock biomes:** Spend 150 seeds to unlock each new biome.
+- **Gather and craft:** Explore for new materials and use them to craft additional decorations.
+- **Personalize and progress:** Build a more varied garden. Decoration count and variety contribute to the evaluation, making exploration necessary to achieve an S grade.
+  
+#### Evaluate and Improve
+<img src="doc/images/m4_evaluation.png" alt="Evaluation Letter" width="600">
+<img src="doc/images/m4_crow_and_letter.png" alt="Crow dropping letter" width="300">
+
+- **Receive feedback:** A crow delivers weekly evaluations with five-star category ratings and an overall grade from F to A and S.
+- **Plan improvements:** Use the evaluation to decide what to grow, protect, or decorate next.
+- **Continue developing:** Keep improving the garden across multiple weeks, and save and load to continue progress across play sessions.
+
+# Milestone 4
+
+## Milestone Engagement Criteria
+### Strategic Garden Planning
+
+**Criterion:** Players should make meaningful decisions about where to plant flowers and how to use limited resources and elemental potions efficiently.
+
+**How M4 satisfies it:** Flowers require matching elemental terrain to grow, while potions affect an area of the garden. These mechanics encourage players to plan flower placement and choose when and where to use potions.
+
+**M4 changes and validation:** We added a Flower Clearing Potion that lets players destroy flowers they planted incorrectly or clear space to reorganize their garden. Clearing a flower sacrifices the existing plant, creating a trade-off between keeping its growth progress and improving the garden layout. Once players establish reliable seed production and accumulate enough seeds, replanting becomes more affordable, allowing them to use the potion to refine flower placement and plan their garden more strategically.
+
+---
+### Balanced Garden Protection
+
+**Criterion:** Protecting the garden should provide a manageable challenge while leaving players time to plant, craft, and explore.
+
+**How M4 satisfies it:** Creatures threaten the garden in different ways, requiring players to decide when to respond to threats and when to focus on developing their garden.
+
+**M4 changes and validation:** We added fences that block creatures from entering the garden and delayed the appearance of Flower Eaters, giving players more time to plant, craft, and explore early in the game. Once players become familiar with the mechanics and collect enough seeds, they can use fences to protect their garden. These changes aim to create a more gradual introduction to garden protection while giving players greater control over how they defend their plants.
+
+---
+### Clear Goals and Rewarding Progression
+
+**Criterion:** Players should understand what they are working toward and feel rewarded for developing and maintaining their garden.
+
+**How M4 satisfies it:** Players receive recurring weekly evaluations delivered by a crow, allowing them to continue developing their garden and track their progress over time. Individual evaluation categories use five-star ratings, while an overall grade from F to A and S makes the garden’s current quality easy to understand and gives players a clear goal to work toward. New biomes introduce additional materials and decorations, encouraging collection and letting players create a more varied, personalized garden. Save and load support allows players to return to their existing garden and continue working toward an S grade across multiple sessions.
+
+**M4 changes and validation:**
+
+- **Ongoing progression:** Replaced the one-time score shown after a fixed gameplay period with recurring weekly evaluations, supporting continued play and improvement.
+- **Clearer feedback:** Replaced numerical category scores with five-star ratings and the overall numerical score with a letter grade, making progress easier to interpret.
+- **Rebalanced flower ratings:** Playtesting showed that the previous maximum of 20 flowers was too easy to reach. We increased the five-star requirement to 60 flowers and adjusted the half-star thresholds to 1, 3, 6, 10, 15, 21, 28, 36, 47, and 60, creating a more demanding progression toward the highest rating.
+- **Expanded collection and customization:** Added biome materials and new decorations beyond torches and fences, giving players more items to collect and more ways to decorate their garden.
+
+---
+### Accessible Learning and Clear Feedback
+
+**Criterion:** First-time players should be able to learn the essential mechanics and begin playing without outside instructions.
+
+**How M4 satisfies it:** A crow guide introduces essential mechanics through step-by-step dialogue, helping players learn as they play. Persistent control hints, an always-visible hotbar, and a day/night indicator keep frequently needed information accessible. Weather explanations appear when players encounter new weather, while hover descriptions and an updated manual let them review information when needed. Audio feedback reinforces button presses, inventory interactions, and crow dialogue.
+
+**M4 changes and validation:**
+
+- **Guided onboarding:** Replaced lengthy text instructions with a crow NPC that explains mechanics through a more interactive, conversational introduction.
+- **Reduced information overload:** Spread explanations across gameplay instead of covering everything in the initial tutorial. Weather effects are introduced when each weather type first appears. Playtesting showed that players discovered seeds on the ground through exploration, so we left this interaction for players to discover independently.
+- **Accessible reference information:** Added control hints in the bottom-left corner, weather-effect descriptions when hovering over the top-right weather indicator, and manual entries covering newly added features.
+- **Streamlined item selection:** Previously, players had to press Q to view their inventory whenever they wanted to select an item. We replaced this repeated interaction with an always-visible eight-slot hotbar. Players can customize its contents through the full inventory.
+- **Clearer time and interaction feedback:** Added a day/night UI to communicate the current time of day and sound feedback for button presses, opening the inventory, and crow dialogue.
+
+---
+### Exploration and Discovery
+
+**Criterion:** Players should have meaningful reasons to explore beyond their garden and spend accumulated resources, with exploration contributing directly to long-term progression.
+
+**How M4 satisfies it:** Decoration count and variety contribute to the garden’s evaluation. Achieving an S grade requires players to visit other biomes, collect new materials, and craft different decorations, connecting exploration to the game’s main progression goal. Unlocking each biome costs 150 seeds, giving players a substantial use for the seeds continuously produced by mature flowers. This creates additional goals and activities once players establish reliable seed production.
+
+**M4 changes and validation:**
+
+- **Stronger exploration incentives:** Earlier attempts encouraged exploration through seeds hidden beneath rocks and additional collectible materials, but these offered limited motivation to keep exploring. We added decoration count and variety to the rating criteria so that obtaining materials and crafting decorations from other biomes becomes necessary to achieve an S grade.
+- **More uses for accumulated seeds:** Added biome unlock costs, allowing players to spend surplus seeds on access to new areas, materials, and decoration options.
+- **Rebalanced unlock costs:** Playtesting showed that the original cost of 50 seeds became too easy to afford once players understood the game. We increased the cost to 150 seeds per biome to make unlocking new areas a more substantial progression goal.
+- **Extended gameplay:** Biomes give players activities beyond maintaining an established garden, connecting continued seed production with exploration, collection, and customization.
+
+## Milestone Required Elements
+
+### User Input
+
+- **UI Input Handling:** Input handlers prioritize active interfaces, including the full inventory, crafting menu, save/load dialogs, and evaluation letter. These interfaces consume their mouse events, preventing clicks from also triggering actions in the game world. Selecting an item from the hotbar similarly does not trigger placement or potion throwing.
+- **Inventory and Hotbar Controls:** Hotbar selection and inventory assignment validate item indices. Inventory and crafting scrolling are clamped to valid ranges. Hotbar changes display confirmation messages; when all eight slots are occupied, adding another item replaces the final slot and reports the replacement.
+- **Crow Dialogue and Evaluation:** During input-locked dialogue, mouse clicks advance dialogue pages or activate the available skip control without reaching world interactions. The evaluation letter consumes other input and can be closed using `Esc`, `Enter`, or its close button. The close button requires both the press and release to occur inside it.
+- **Action Validation:**
+    - Potion throwing requires a usable held item, an active aim, and a valid target within the garden. Additional throws are blocked while a potion is already in flight.
+    - Decoration placement checks available quantity, placement range, and valid locations. Items are deducted only for successful placements.
+    - Crafting checks all ingredients before consuming resources. Insufficient ingredients trigger a failure sound and a diagnostic message.
+    - Biome unlocking checks the required seed type and quantity before deducting seeds. Insufficient seeds trigger visual feedback on the lock.
+- **Context-Sensitive Controls:** `Esc` closes the active evaluation, dialog, manual, crafting interface, or inventory, or toggles the pause menu as appropriate. Priority checks and early returns ensure that one press does not activate multiple actions. These actions are processed on key release to avoid repeated activation while held.
+- **Movement Handling:** Movement is recalculated from currently held keys each update instead of accumulating velocity through key events. Opposing directions cancel, and diagonal input is normalized. Movement is stopped while crafting or during input-locked cutscenes.
+
+### Memory Management
+### Realtime Performance
+
+## Milestone Creative Features
+
+### [1] Simple rendering effects - [Basic]
+
+- **Implemented by:** All
+- **Overview:** Shader uniforms change how the game looks based on time, player input and game events. Sprites glow and pulse, the world is tinted by the weather, lightning flashes the screen, heatwaves make the screen shimmer, night turns everything blue, and placement previews turn green or red depending on whether the spot is valid.
+- **Implementation:**
+  - **Glow:** The textured shader adds a glow colour on top of the sprite, controlled by `glow` and `glow_colour` uniforms. Each frame, the VFX system either pulses the glow up and down over time or fades it to a target value. The tutorial uses this to point out important objects.
+  - **Weather tint and lightning:** Every sprite is blended toward an overhead colour (`OVERHEAD_COLOUR` / `OVERHEAD_STRENGTH`), which eases to a different colour for each weather. When lightning strikes, the tint jumps to white and quickly fades back.
+  - **Fog:** A `fog_amount` uniform fades fog in and out with the weather. The post-processing shader also draws a fog wall around the player with a noisy edge. The tutorial ending opens it up by growing its radius.
+  - **Heatwave shimmer:** During a heatwave, the screen texture coordinates are offset by small sine waves driven by a `time` uniform. The shimmer is stronger near the bottom of the screen, like heat rising off the ground.
+  - **Day/night:** A `night_darkness` value is calculated from the time of day, smoothly fading at dawn and dusk. It blends the whole screen toward a dark blue at night.
+  - **Placement preview:** When holding something to place, the preview under the mouse is tinted green if the spot is valid and red if not, updating as the mouse moves.
+  - **Fades and scrolling:** An `alpha_mul` uniform fades trees out when the player walks behind them and fades objects in or out during cutscenes. The tutorial's rune strips scroll their texture by moving a `uv_offset` uniform over time.
+
+### [27] Story elements - [Basic]
+
+- **Implemented by:** Joaquin (cutscenes & text) & Jia (Text Panels)
+- **Overview:** The story is told through cutscenes and dialogue with the Crow. The game starts at a fogged-in altar where the Crow guides the player through growing one flower of each element. When they bloom, the altar bursts, the fog clears, the camera tours the biomes, and the Crow steals the player's seeds and flies off, starting the main game. Later, the Crow returns with weekly evaluation letters and explains new weather when it first appears.
+- **Implementation:**
+  - **Cutscene system:** A cutscene is a list of steps such as saying a line, waiting, moving a character (in a straight line or along a Bézier curve), moving or zooming the camera, fading the screen, or animating any value. Steps run one after another, or at the same time when grouped with `with()`, and movements ease in and out so they look smooth.
+  - **Story scripts:** The intro, the tutorial and the finale are all written as cutscenes. The finale takes the player's seeds, attaches them to the Crow, plays the altar burst with screen shake, opens the fog and runs the biome tour before giving control back.
+  - **Dialogue box:** Lines show in a panel with the Crow's nametag. Text wraps to fit the box and splits into pages, and the player clicks to continue. There's an optional Skip button. Black bars slide in at the top and bottom whenever a cutscene takes control.
+  - **Crow voice:** Each line plays short babble sounds, about one for every two words, picked at random from 40 clips and ending on a special end sound.
+  - **Recurring visits:** Crow visits are queued and play when the player is free. They include the intro letter, weekly evaluation letters (the letter floats down along a Bézier curve and opens a rating screen), and a one-time tip the first time rain, wind or sun appears. Progress flags make sure each tip only plays once, and they're kept in the save file.
+  - **Text rendering:** Fonts (PixelifySans and PressStart2P) are loaded with FreeType, and text is drawn one character at a time using each character's size and spacing.
+
+### [9] Complex prescribed motion - [Basic]
+
+- **Implemented by:** Jia
+- **Overview:** Objects follow smooth, curved paths defined by Bezier splines. Their speed varies along the path, creating motion with acceleration and deceleration instead of constant-speed movement.
+- **Implementation:**
+    - **Bézier spline path:** The motion path is defined using Bezier control points. The start and end points determine where the object begins and finishes, while the intermediate control points shape the curve.
+    - **Position interpolation:** During each update, the Bézier function evaluates the object's position using a parameter between `0` and `1`, moving it smoothly along the curved path.
+    - **Nonlinear timing:** Elapsed time is normalized by the animation duration and passed through a nonlinear timing function before being used as the Bezier parameter.
+    - **Variable speed:** The timing function changes how quickly the parameter advances, allowing the object to accelerate and decelerate during the animation.
+    - **Combined motion:** The Bezier spline controls the shape of the trajectory, while the timing function controls progression along it. Together, they produce smooth, curved motion with varying speed.
+
+### [26] Numerous sophisticated integrated assets - [Basic]
+
+- **Implemented by:** Asher / Joaquin
+- **Overview:** The game plays sound effect for player actions, AI, weather and different UI, so players hear what happened and have a better experience in game.
+- **Implementation:**
+    - Loading: Each sound is loaded once when the game starts and played whenever its action happens.
+    - Music fading: While the crow is talking or the crafting menu is open, the background music will fade down to 1/3 of its volume so the moment sound is more stand out. When its over, they will fade back in. Each frame, the volume moves a small step toward its target volume: `volume = volume - (1 - 1/3) * frame_time / 300 ms` while fading out and `1000 ms` for fading in.
+    - Random sounds for repeated actions: Action that happen often, such as item colleciton, crow dialogue, has several verions of their sound, and one is picked at random each time, so they don’t feel repetitive.
+ 
+### [28] Procedural map generation - [Basic]
+- **Implemented by:** Sachleen
+- **Overview:** Every new game generates a different map. The four corner biomes get new organic shapes each playthrough, and the garden and biomes are filled with randomly placed objects and scenery. The map comes from one seed stored in the save file, so loading rebuilds the same world.
+- **Implementation:**
+  - **Random seed:** A new game picks a random seed, and each biome derives its own seed from it. The seed is saved, so loading regenerates the same map.
+  - **Biome shapes:** Based on Red Blob Games' "terrain from noise" approach, each tile's distance from its biome's corner is compared against a threshold pushed in and out by 3-octave value noise, giving each biome an uneven, organic edge. A core area near each corner is always included.
+  - **Connectivity check:** Flood fills from each corner and from the garden centre remove biome pieces cut off from their corner and fill garden pockets trapped inside a biome, so every area stays connected.
+  - **Smooth edges:** The tile map is blurred into a texture that the ground and fog shaders blend with, so biome edges look soft instead of square.
+  - **Object placement:** Garden objects are scattered with spacing rules that keep them away from the altar and biomes. Biome objects and scenery are only placed where their whole footprint fits inside the biome, so nothing hangs over an edge.
+
+## Milestone Screenshots
+
+### Full Inventory and Customizable Hotbar
+
+<img src="doc/images/m4_inventory.png" alt="Inventory" width="600">
+<img src="doc/images/m4_hotbar.png" alt="Hotbar" width="300">
+
+The full inventory lets players browse items and customize their eight-slot hotbar.
+
+### Expanded Crafting Interface
+
+<img src="doc/images/m4_crafting_more_decorations.png" alt="Dveloped crafting ui with more decorations" width="600">
+
+The updated crafting UI includes new decoration recipes and displays available resources.
+
+### Crow and Letter Delivery
+
+<img src="doc/images/m4_crow_and_letter.png" alt="Crow dropping letter" width="300">
+
+The crow delivers weekly evaluation letters with a new throwing animation.
+
+### Crow Dialogue Interface
+
+<img src="doc/images/m4_crow_dialogue.png" alt="Crow Dialogue UI" width="600">
+
+The crow guides players through step-by-step dialogue and contextual explanations.
+
+### Weekly Garden Evaluation
+
+<img src="doc/images/m4_evaluation.png" alt="Weekly Garden Evaluation" width="600">
+
+Weekly star ratings and an overall letter grade help players track their garden’s progress.
+
+### Expanded Garden Decorations
+
+<img src="doc/images/m4_decorations.png" alt="More Decorations" width="600">
+
+New placeable decorations give players more ways to personalize their garden.
+
+### Improved Gameplay UI
+
+<img src="doc/images/m4_developed_ui.png" alt="Developed Gameplay UI" width="600">
+
+The updated UI displays the day, time, and weather in the top-left, control hints in the bottom-left, and an always-visible hotbar in the bottom-right.
+
+### Biome Unlocking
+
+<img src="doc/images/m4_locked_biomes.png" alt="Unlocking Biomes with 150 seeds" width="600">
+
+Players spend 150 seeds to unlock each biome, gaining access to new materials and decoration options.
+
+### Forest Biome
+
+<img src="doc/images/m4_new_biome_1.png" alt="Forest Biome" width="600">
+
+A forest-themed area featuring dense greenery, trees, and woodland decorations.
+
+### Crystal Biome
+
+<img src="doc/images/m4_new_biome_2.png" alt="Crystal Biome" width="600">
+
+A rocky area featuring colorful crystal formations and crystal-themed decorations.
+
+### Ocean Biome
+
+<img src="doc/images/m4_new_biome_3.png" alt="Ocean Biome" width="600">
+
+An ocean-themed area featuring water effects, coral, and underwater decorations.
+
+### Space Biome
+
+<img src="doc/images/m4_new_biome_4.png" alt="Space Biome" width="600">
+
+A space-themed area featuring a starry background, planets, and cosmic decorations.
+
+### Heatwave Weather
+<img src="doc/images/m4_heatwave.png" alt="Heatwave" width="400">
+
+Heatwave weather adds a warm tint and heat distortion across the garden.
+
+### Snow Weather
+
+<img src="doc/images/m4_snow.png" alt="Snow" width="400">
+
+Snow weather introduces falling snowflakes and a cool tint across the garden.
+
+### Thunderstorm Weather
+
+<img src="doc/images/m4_thunder.png" alt="Thunderstorm" width="300">
+
+Thunderstorm weather combines rain, fog, and bright lightning strikes.
+
+---
 # Milestone 3
 
 ## Milestone Engagement Criteria
