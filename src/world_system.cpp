@@ -1153,13 +1153,24 @@ void WorldSystem::post_physics_step(float elapsed_ms_since_last_update)
 			pm.position = renderer->fog_centre + from_centre / dist * wall_radius;
 	}
 
-	// locked biomes act like walls; slide along them instead of stopping dead
+	// locked biomes act like walls; slide along them instead of stopping dead.
+	// Checks a body-sized box, not just the middle of the feet: the locked-biome fog is drawn over the
+	// player, so if the head or a shoulder could go past the edge it looked like walking behind the biome
 	if (world_mode == WorldMode::GAME && registry.motions.has(player))
 	{
 		Motion &pm = registry.motions.get(player);
-		const vec2 feet_offset = vec2(0.f, std::abs(pm.scale.y) / 2.f);
+		const vec2 size = glm::abs(pm.scale);
+		const float half_width = size.x * 0.3f; // the sprite has empty space at the sides
+		const float feet_y = size.y * 0.5f;
+		const float head_y = -size.y * 0.35f;
 		auto blocked = [&](vec2 p)
-		{ return is_biome_locked_at(p + feet_offset); };
+		{
+			return is_biome_locked_at(p + vec2(0.f, feet_y)) ||
+				   is_biome_locked_at(p + vec2(-half_width, feet_y)) ||
+				   is_biome_locked_at(p + vec2(half_width, feet_y)) ||
+				   is_biome_locked_at(p + vec2(-half_width, head_y)) ||
+				   is_biome_locked_at(p + vec2(half_width, head_y));
+		};
 		if (blocked(pm.position))
 		{
 			const vec2 slide_x = {pm.position.x, last_player_pos.y};
@@ -1677,6 +1688,8 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 
 	if (mode == WorldSetupMode::NEW_GAME)
 	{
+		spawn_biome_objects(); // decorations are already placed, so objects avoid them
+
 		// ONLY USE FOR DEBUGGING/TESTING!
 		// DON'T PUSH THIS UNCOMMENTED!!!
 		/*
@@ -1874,6 +1887,14 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		for (const glm::vec2 &position : data.world_objects.branches)
 		{
 			createBranch(renderer, position);
+		}
+
+		// Biome objects (the biome map was already rebuilt from the saved seed, so the position gives the biome)
+		for (const glm::vec2 &position : data.world_objects.biome_objects)
+		{
+			const Biome biome = biome_at(position);
+			if (biome != Biome::GARDEN)
+				createBiomeObject(renderer, position, (int)biome);
 		}
 
 		// Decorations
@@ -2141,6 +2162,16 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 			path.tiles = saved.path.tiles;
 			path.index = static_cast<std::size_t>(saved.path.index);
 
+			// saved inside a biome (the map grew and biomes got bigger): respawn it on a garden tile instead,
+			// since biomes only have their own creator and the garden AI can't walk there
+			if (biome_at(saved.position) != Biome::GARDEN)
+			{
+				creator.state = CreatorState::SPAWNING;
+				creator.spawn_offscreen = true; // SPAWNING picks a random walkable (garden) tile
+				path.tiles.clear();
+				path.index = 0;
+			}
+
 			registry.feedables.get(entity).fed = saved.fed;
 
 			Animation &animation = registry.animations.get(entity);
@@ -2154,11 +2185,14 @@ void WorldSystem::setup_game_world(WorldSetupMode mode, const GameSaveData &data
 		// Biome creators (older saves have none; update_biome_creators adds any missing)
 		for (const BiomeCreatorSaveData &saved : data.biome_creators)
 		{
-			const Entity entity = createBiomeCreator(renderer, saved.position, saved.biome, biome_creator_tint(saved.biome));
+			// saves from when biomes were bigger can have the creator outside its (now smaller) biome: start it at the centre
+			const bool inside = biome_at(saved.position + vec2(0.f, ground_tile_size * 0.5f)) == (Biome)saved.biome;
+			const Entity entity = createBiomeCreator(renderer, inside ? saved.position : biome_center((Biome)saved.biome),
+													 saved.biome, biome_creator_tint(saved.biome));
 			BiomeCreator &creator = registry.biomeCreators.get(entity);
-			creator.target = saved.target;
+			creator.target = inside ? saved.target : registry.motions.get(entity).position;
 			creator.timer_ms = saved.timer_ms;
-			creator.moving = saved.moving;
+			creator.moving = inside && saved.moving;
 		}
 
 		// Placed torches
@@ -5647,6 +5681,12 @@ GameSaveData WorldSystem::capture_game_state()
 		data.world_objects.branches.push_back(registry.motions.get(entity).position);
 	}
 
+	// Biome objects
+	for (Entity entity : registry.biomeObjects.entities)
+	{
+		data.world_objects.biome_objects.push_back(registry.motions.get(entity).position);
+	}
+
 	for (Entity entity : registry.placedDecorations.entities)
 	{
 		const DecorationType type = registry.placedDecorations.get(entity).type;
@@ -6332,8 +6372,13 @@ void WorldSystem::play_crow_visit(const std::vector<std::string> &lines, bool de
 
 void WorldSystem::spawn_starting_enemies()
 {
-	createObstacleCreator(renderer, {1000.f, 900.f});
-	createObstacleCreator(renderer, {100.f, 500.f});
+	// two garden creators near the middle of the map (the old fixed spots ended up inside the Space biome
+	// once the map grew). Biomes each have their own creator, so these must start on garden tiles
+	const vec2 centre = (world_bounds.min + world_bounds.max) * 0.5f;
+	const vec2 spots[] = {centre + vec2(-10.f, -6.f) * ground_tile_size, centre + vec2(10.f, 6.f) * ground_tile_size};
+	for (vec2 spot : spots)
+		if (biome_at(spot) == Biome::GARDEN)
+			createObstacleCreator(renderer, spot);
 }
 
 void WorldSystem::start_tutorial()
@@ -7275,6 +7320,91 @@ Entity WorldSystem::wind_landing(vec2 &wind_offset)
 static ivec2 creator_tile_at(vec2 p) { return ivec2(glm::floor((p - world_bounds.min) / ground_tile_size)); }
 static vec2 creator_tile_centre(ivec2 t) { return world_bounds.min + (vec2(t) + 0.5f) * ground_tile_size; }
 
+// ---- Biome objects ----
+const int BIOME_OBJECTS_AT_START = 20;		// per biome, on a new game (biomes are ~900 tiles)
+const int MAX_BIOME_OBJECTS = 30;			// per biome; the creator stops making more at this many
+const int BIOME_OBJECT_CHANCE_PERCENT = 40; // chance the creator makes one each time it stops walking
+
+static ivec2 world_to_tile(vec2 world_pos)
+{
+	return ivec2(glm::floor((world_pos - world_bounds.min) / ground_tile_size));
+}
+
+// true if every tile the art covers is inside the biome: `side` tiles left/right and below, `up` tiles above
+// (art stands on its tile and tall art rises above it). Tiles off the map count as outside, so nothing sits
+// on the map edge or hangs over the edge of the biome looking like it's floating
+static bool biome_footprint_inside(int biome, ivec2 tile, int side, int up)
+{
+	for (int dy = -up; dy <= side; dy++)
+		for (int dx = -side; dx <= side; dx++)
+			if (biome_at_tile(tile.y + dy, tile.x + dx) != (Biome)biome)
+				return false;
+	return true;
+}
+
+// a new biome object can go here: its whole footprint inside the biome, nothing on the tile, clear of the padlock and decorations
+static bool biome_object_tile_free(int biome, ivec2 tile)
+{
+	// biome objects are up to ~2 tiles wide and ~2.5 tiles tall
+	if (!biome_footprint_inside(biome, tile, 1, 2))
+		return false;
+	const ivec2 lock_tile = world_to_tile(biome_map().lock_pos[biome]);
+	if (std::abs(lock_tile.x - tile.x) <= 1 && std::abs(lock_tile.y - tile.y) <= 1)
+		return false;
+	for (Entity m : registry.materials.entities)
+		if (world_to_tile(registry.motions.get(m).position) == tile)
+			return false;
+	// biome objects are 1-3 tiles big, so keep free tiles between them (more around the big ones)
+	for (Entity o : registry.objects.entities)
+	{
+		const ivec2 object_tile = world_to_tile(registry.motions.get(o).position);
+		const bool big = std::abs(registry.motions.get(o).scale.x) > ground_tile_size * 1.8f;
+		const int reach = registry.biomeObjects.has(o) ? (big ? 2 : 1) : 0;
+		if (std::abs(object_tile.x - tile.x) <= reach && std::abs(object_tile.y - tile.y) <= reach)
+			return false;
+	}
+	for (Entity c : registry.biomeCreators.entities)
+		if (world_to_tile(registry.motions.get(c).position) == tile)
+			return false;
+	for (Entity d : registry.biomeDecors.entities)
+	{
+		const ivec2 decor_tile = world_to_tile(registry.motions.get(d).position);
+		const int reach = registry.biomeDecors.get(d).big ? 1 : 0;
+		if (std::abs(decor_tile.x - tile.x) <= reach && std::abs(decor_tile.y - tile.y) <= reach)
+			return false;
+	}
+	return true;
+}
+
+static int count_biome_objects(int biome)
+{
+	int count = 0;
+	for (const BiomeObject &o : registry.biomeObjects.components)
+		if (o.biome == biome)
+			count++;
+	return count;
+}
+
+void WorldSystem::spawn_biome_objects()
+{
+	for (int b = 1; b < (int)Biome::COUNT; b++)
+	{
+		const std::vector<ivec2> &tiles = biome_map().tile_lists[b];
+		const ivec2 creator_tile = world_to_tile(biome_center((Biome)b));
+		for (int attempt = 0, placed = 0; attempt < BIOME_OBJECTS_AT_START * 30 && placed < BIOME_OBJECTS_AT_START && !tiles.empty(); attempt++)
+		{
+			const ivec2 tile = tiles[rand() % tiles.size()];
+			// leave the creator room to stand and walk out
+			if (std::abs(tile.x - creator_tile.x) <= 1 && std::abs(tile.y - creator_tile.y) <= 1)
+				continue;
+			if (!biome_object_tile_free(b, tile))
+				continue;
+			createBiomeObject(renderer, world_bounds.min + (vec2(tile) + 0.5f) * ground_tile_size, b);
+			placed++;
+		}
+	}
+}
+
 // a biome creature can stand here: inside its biome, off the map edge, and no solid object on the tile
 static bool creator_can_walk(int biome, ivec2 t)
 {
@@ -7307,7 +7437,8 @@ static std::vector<ivec2> find_creator_path(int biome, ivec2 start, ivec2 goal)
 	if (start == goal || !creator_can_walk(biome, goal))
 		return {};
 
-	auto key = [](ivec2 t) { return t.y * garden_columns + t.x; };
+	auto key = [](ivec2 t)
+	{ return t.y * garden_columns + t.x; };
 	std::unordered_map<int, int> came_from = {{key(start), -1}};
 	std::vector<ivec2> open = {start};
 	const ivec2 steps[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -7344,21 +7475,19 @@ void WorldSystem::update_biome_creators(float elapsed_ms)
 		return;
 	}
 
-	const MaterialType biome_materials[] = {MaterialType::STAR_FRAGMENT, MaterialType::CRYSTAL,
-											MaterialType::CORAL, MaterialType::FAIRY_DUST};
-	const int MAX_MATERIALS_PER_BIOME = 6;
 	const float CREATOR_WALK_SPEED = 60.f;
-	const int DROP_CHANCE_PERCENT = 40;
 
-	// make sure every biome has its creature (new game, load, restart)
+	// make sure every biome has exactly ONE creature (new game, load, restart): add a missing one, remove extras
 	for (int b = 1; b < (int)Biome::COUNT; b++)
 	{
-		bool exists = false;
-		for (const BiomeCreator &creator : registry.biomeCreators.components)
-			if (creator.biome == b)
-				exists = true;
-		if (!exists)
+		std::vector<Entity> found;
+		for (Entity e : registry.biomeCreators.entities)
+			if (registry.biomeCreators.get(e).biome == b)
+				found.push_back(e);
+		if (found.empty())
 			createBiomeCreator(renderer, biome_center((Biome)b), b, biome_creator_tint(b));
+		for (size_t i = 1; i < found.size(); i++)
+			registry.remove_all_components_of(found[i]);
 	}
 
 	for (Entity e : registry.biomeCreators.entities)
@@ -7414,39 +7543,18 @@ void WorldSystem::update_biome_creators(float elapsed_ms)
 		if (creator.timer_ms > 0.f)
 			continue;
 
-		const MaterialType material = biome_materials[creator.biome - 1];
-		int lying = 0;
-		for (const Material &m : registry.materials.components)
-			if (m.type == material)
-				lying++;
-
-		// free tiles next to the creature, inside its biome, with nothing already on them
+		// make a new breakable object on a free tile next to the creature (like the garden's object creator);
+		// the player breaks them with a bomb potion to get the biome's material
 		std::vector<ivec2> free_tiles;
-		if (rand() % 100 < DROP_CHANCE_PERCENT && lying < MAX_MATERIALS_PER_BIOME)
+		const int biome = creator.biome;
+		if (rand() % 100 < BIOME_OBJECT_CHANCE_PERCENT && count_biome_objects(biome) < MAX_BIOME_OBJECTS)
 		{
-			const ivec2 here = ivec2(glm::floor((motion.position - world_bounds.min) / ground_tile_size));
+			const ivec2 here = world_to_tile(motion.position + feet_offset);
 			for (int dy = -2; dy <= 2; dy++)
 				for (int dx = -2; dx <= 2; dx++)
 				{
 					const ivec2 tile = here + ivec2(dx, dy);
-					if ((dx == 0 && dy == 0) || biome_at_tile(tile.y, tile.x) != (Biome)creator.biome)
-						continue;
-
-					bool occupied = false;
-					for (Entity m : registry.materials.entities)
-						if (ivec2(glm::floor((registry.motions.get(m).position - world_bounds.min) / ground_tile_size)) == tile)
-							occupied = true;
-					for (Entity o : registry.objects.entities)
-						if (ivec2(glm::floor((registry.motions.get(o).position - world_bounds.min) / ground_tile_size)) == tile)
-							occupied = true;
-					for (Entity d : registry.biomeDecors.entities)
-					{
-						const ivec2 decor_tile = ivec2(glm::floor((registry.motions.get(d).position - world_bounds.min) / ground_tile_size));
-						const int reach = registry.biomeDecors.get(d).big ? 1 : 0;
-						if (std::abs(decor_tile.x - tile.x) <= reach && std::abs(decor_tile.y - tile.y) <= reach)
-							occupied = true;
-					}
-					if (!occupied)
+					if ((dx != 0 || dy != 0) && biome_object_tile_free(biome, tile))
 						free_tiles.push_back(tile);
 				}
 		}
@@ -7455,8 +7563,8 @@ void WorldSystem::update_biome_creators(float elapsed_ms)
 		{
 			creator.timer_ms = 1000.f;
 			const ivec2 tile = free_tiles[rand() % free_tiles.size()];
-			const vec2 drop_pos = world_bounds.min + (vec2(tile) + 0.5f) * ground_tile_size;
-			createMaterial(renderer, drop_pos, material); // may move Motion storage, so nothing uses `motion` after this
+			const vec2 object_pos = world_bounds.min + (vec2(tile) + 0.5f) * ground_tile_size;
+			createBiomeObject(renderer, object_pos, biome); // may move component storage, so nothing uses `creator` or `motion` after this
 		}
 		else
 		{
@@ -7508,42 +7616,18 @@ struct BiomeDecorDef
 	float scale;
 };
 
+// scenery only (can't be broken): one piece per biome, and it's the single biggest thing in its biome
 static const BiomeDecorDef BIOME_DECOR[] = {
-	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_BLUE, {50, 47}, 2.f},
-	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_DARK_RED, {41, 38}, 2.f},
-	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_PINK, {53, 47}, 2.f},
-	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_VIOLET, {38, 39}, 2.f},
-	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_YELLOW_GREEN, {55, 50}, 2.f},
-	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_YELLOW, {53, 59}, 2.f},
-	{Biome::FAIRY, TEXTURE_ASSET_ID::DECOR_FAIRY_CURVED_TREE, {54, 60}, 1.8f},
-	{Biome::FAIRY, TEXTURE_ASSET_ID::DECOR_FAIRY_LIGHT_BALLS_TREE, {45, 70}, 1.8f},
+	{Biome::CRYSTAL, TEXTURE_ASSET_ID::DECOR_CRYSTAL_PINK, {53, 47}, 2.8f},
 	{Biome::FAIRY, TEXTURE_ASSET_ID::DECOR_FAIRY_GAZEBO, {106, 112}, 1.6f},
-	{Biome::FAIRY, TEXTURE_ASSET_ID::DECOR_FAIRY_TREE_IDOL, {93, 94}, 1.5f},
-	{Biome::UNDERWATER, TEXTURE_ASSET_ID::DECOR_UNDERWATER_ANCHOR, {56, 48}, 1.3f},
-	{Biome::UNDERWATER, TEXTURE_ASSET_ID::DECOR_UNDERWATER_CRAB, {137, 104}, 0.9f},
-	{Biome::UNDERWATER, TEXTURE_ASSET_ID::DECOR_UNDERWATER_STATUE, {81, 174}, 0.75f},
-	{Biome::UNDERWATER, TEXTURE_ASSET_ID::DECOR_UNDERWATER_BROKEN_COLUMN, {83, 94}, 1.f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_MOON_PURPLE, {32, 32}, 1.3f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_MOON_SAND, {32, 32}, 1.3f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_MOON_RED, {32, 32}, 1.3f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_RED, {30, 27}, 1.3f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_CYAN, {32, 29}, 1.3f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_YELLOW, {31, 29}, 1.3f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_PINK, {32, 29}, 1.3f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_ASTEROID_A, {31, 31}, 1.5f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_ASTEROID_B, {60, 30}, 1.5f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_ASTEROID_C, {25, 18}, 1.5f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_SPARKLE_A, {32, 31}, 1.2f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_SPARKLE_B, {27, 25}, 1.2f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_SPARKLE_C, {32, 30}, 1.2f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_PLANET_BLUE, {64, 64}, 1.6f},
-	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_PLANET_TEAL, {64, 64}, 1.6f},
+	{Biome::UNDERWATER, TEXTURE_ASSET_ID::DECOR_UNDERWATER_STATUE, {81, 174}, 0.95f},
+	{Biome::SPACE, TEXTURE_ASSET_ID::DECOR_SPACE_STAR_CYAN, {32, 29}, 4.2f}, // the cyan planet: biggest thing in space
 };
 
 // scatter decorations over each biome; same seed as the biome shapes, so a map always gets the same decorations
 void WorldSystem::spawn_biome_decor()
 {
-	const int TILES_PER_DECOR = 40;
+	const int TILES_PER_DECOR = 225; // ~4 scenery pieces per biome; the rest is breakable objects
 	std::mt19937 decor_rng(biome_map().seed + 12345u);
 	auto random_int = [&](int n)
 	{ return (int)(decor_rng() % (uint32_t)n); };
@@ -7585,10 +7669,8 @@ void WorldSystem::spawn_biome_decor()
 					continue;
 
 				bool fits = true;
-				const int room = big ? 1 : 0; // big pieces need their neighbours inside the biome too
-				for (int dy = -room; dy <= room && fits; dy++)
-					for (int dx = -room; dx <= room && fits; dx++)
-						fits = biome_at_tile(tile.y + dy, tile.x + dx) == (Biome)b;
+				// the whole piece has to be inside the biome (big ones like the gazebo cover more tiles)
+				fits = big ? biome_footprint_inside(b, tile, 2, 3) : biome_footprint_inside(b, tile, 1, 2);
 				for (const Placed &p : placed)
 					if (chebyshev(tile, p.tile) < ((big || p.big) ? 3 : 2))
 						fits = false;

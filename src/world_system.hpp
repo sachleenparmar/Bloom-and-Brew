@@ -214,6 +214,7 @@ private:
 	void hide_panel();
 	void update_biome_creators(float elapsed_ms);
 	void spawn_biome_decor();
+	void spawn_biome_objects(); // new game: a few breakable objects in each biome to start with
 	std::array<bool, (int)Biome::COUNT> biome_unlocked = {true, false, false, false, false};
 	bool is_biome_locked(Biome biome) const { return !biome_unlocked[(int)biome]; }
 	bool is_biome_locked_at(vec2 pos) const { return is_biome_locked(biome_at(pos)); }
