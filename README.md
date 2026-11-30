@@ -239,7 +239,7 @@ Players build and maintain an elemental garden by collecting seeds, growing flow
 
 ### [27] Story elements - [Basic]
 
-- **Implemented by:** Joaquin
+- **Implemented by:** Joaquin (cutscenes & text) & Jia (Text Panels)
 - **Overview:** The story is told through cutscenes and dialogue with the Crow. The game starts at a fogged-in altar where the Crow guides the player through growing one flower of each element. When they bloom, the altar bursts, the fog clears, the camera tours the biomes, and the Crow steals the player's seeds and flies off, starting the main game. Later, the Crow returns with weekly evaluation letters and explains new weather when it first appears.
 - **Implementation:**
   - **Cutscene system:** A cutscene is a list of steps such as saying a line, waiting, moving a character (in a straight line or along a Bézier curve), moving or zooming the camera, fading the screen, or animating any value. Steps run one after another, or at the same time when grouped with `with()`, and movements ease in and out so they look smooth.
